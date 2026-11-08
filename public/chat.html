@@ -1074,7 +1074,7 @@ $("selEdit").onclick = function () {
 $("selCopy").onclick = function () {
   var text = selectedIds().map(function (id) { return byId[id]; })
     .filter(function (m) { return m && !m.deleted; })
-    .map(function (m) { return m.text; }).join("\n");
+   .map(function (m) { return m.text || m.image_url || ""; }).filter(Boolean).join("\n");
   if (!text) return;
   copyText(text).then(function (ok) { toast(ok ? "Copied" : "Could not copy"); });
   clearSelection();
@@ -1163,12 +1163,12 @@ $("selFwd").onclick = async function () {
 };
 $("fwdCancel").onclick = function () { $("fwdModal").style.display = "none"; };
 
-function emitSend(cid, text) {
+function emitSend(cid, text, image) {
   return new Promise(function (resolve) {
     if (!socket) { resolve(false); return; }
     var done = false;
     var t = setTimeout(function () { if (!done) { done = true; resolve(false); } }, 8000);
-    socket.emit("send_message", { chatId: cid, text: text, forwarded: true }, function (r) {
+    socket.emit("send_message", { chatId: cid, text: text, image: image || "", forwarded: true }, function (r) {
       if (done) return;
       done = true;
       clearTimeout(t);
@@ -1186,7 +1186,7 @@ $("fwdSend").onclick = async function () {
     for (var j = 0; j < fwdIds.length; j++) {
       var m = byId[fwdIds[j]];
       if (!m) continue;
-      var ok = await emitSend(targets[i], m.text);
+     var ok = await emitSend(targets[i], m.text, m.image_url);
       if (!ok) okAll = false;
     }
   }
