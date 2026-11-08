@@ -49,7 +49,8 @@ router.get("/", async (req, res) => {
        FROM chats c
        JOIN users u ON u.id = IF(c.user1_id = ?, c.user2_id, c.user1_id)
        LEFT JOIN chat_prefs p ON p.chat_id = c.id AND p.user_id = ?
-       LEFT JOIN messages lm ON lm.id = (SELECT MAX(m2.id) FROM messages m2 WHERE m2.chat_id = c.id)
+       LEFT JOIN (SELECT chat_id, MAX(id) AS mid FROM messages GROUP BY chat_id) lmx ON lmx.chat_id = c.id
+       LEFT JOIN messages lm ON lm.id = lmx.mid
        WHERE (c.user1_id = ? OR c.user2_id = ?)
          AND (COALESCE(p.cleared_upto, 0) = 0 OR (lm.id IS NOT NULL AND lm.id > p.cleared_upto))`,
       [me, me, me, me, me]
