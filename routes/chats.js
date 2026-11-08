@@ -207,6 +207,16 @@ router.get("/:id/messages", async (req, res) => {
 
     const before = Number(req.query.before) || 0;
     const from = req.query.from ? new Date(String(req.query.from)) : null;
+        if (req.query.first && from && !isNaN(from.getTime())) {
+      const [f] = await db.query(
+        `SELECT m.id, m.created_at FROM messages m
+         WHERE m.chat_id = ? AND m.id > ? AND m.created_at >= ?
+           AND NOT EXISTS (SELECT 1 FROM message_hidden h WHERE h.message_id = m.id AND h.user_id = ?)
+         ORDER BY m.created_at ASC, m.id ASC LIMIT 1`,
+        [chatId, cleared, from, me]
+      );
+      return res.json({ first: f.length ? f[0] : null });
+    }
 
     const params = [chatId, cleared, me];
     let cond = "";
