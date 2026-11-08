@@ -114,10 +114,23 @@
     }
     paint();
 
+       var busy = false;
     sw.onclick = async function () {
-      if (isOn()) await stopAlerts();
-      else await startAlerts();
+      if (busy) return;
+      busy = true;
+      if (isOn()) {
+        localStorage.setItem("mychat_alerts_off", "1");
+        paint();
+        await stopAlerts();
+      } else {
+        localStorage.removeItem("mychat_alerts_off");
+        sw.style.background = "#4caf7a";
+        knob.style.left = "21px";
+        sub.textContent = "Turning on...";
+        await startAlerts();
+      }
       paint();
+      busy = false;
     };
 
     /* --- Appearance (add more rows here later) --- */
