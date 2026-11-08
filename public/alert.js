@@ -46,14 +46,16 @@
         await fetch(API + "/unsubscribe", { method: "POST", headers: hdr(), body: JSON.stringify({ endpoint: sub.endpoint }) });
         await sub.unsubscribe();
       }
-      alert("Alerts stopped on this device");
-    } catch (e) { alert("Could not stop alerts"); }
+    } catch (e) {}
   }
 
   async function startAlerts() {
     localStorage.removeItem("mychat_alerts_off");
-    var ok = await allow();
-    if (ok) alert("Alerts are ON");
+    return allow();
+  }
+
+  function isOn() {
+    return Notification.permission === "granted" && localStorage.getItem("mychat_alerts_off") !== "1";
   }
 
   function mk(tag, css, html) {
@@ -63,39 +65,99 @@
     return e;
   }
 
+  /* ---------- Settings popup (home page) ---------- */
+  function openSettings(logoutBtn) {
+    if (document.getElementById("settingsPop")) return;
+
+    var ov = mk("div", "position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:250;display:flex;align-items:center;justify-content:center;padding:16px");
+    ov.id = "settingsPop";
+    var box = mk("div", "background:#fff;border-radius:16px;width:100%;max-width:360px;max-height:90%;overflow:auto;display:flex;flex-direction:column");
+
+    var head = mk("div", "display:flex;align-items:center;padding:14px 16px;border-bottom:1px solid #edf1ed");
+    head.appendChild(mk("div", "font-size:17px;font-weight:600;color:#1f5a36;flex:1", "Settings"));
+    var close = mk("button", "border:none;background:none;font-size:18px;color:#5f6f65;cursor:pointer;padding:4px 8px", "&#10005;");
+    close.type = "button";
+    close.onclick = function () { ov.remove(); };
+    head.appendChild(close);
+    box.appendChild(head);
+
+    var body = mk("div", "padding:6px 16px 4px");
+
+    function section(text, first) {
+      body.appendChild(mk("div", "font-size:12px;color:#6b7b71;padding:10px 0 4px;" + (first ? "" : "border-top:1px solid #edf1ed"), text));
+    }
+    function softRow(title, sub) {
+      body.appendChild(mk("div", "padding:10px 0",
+        '<div style="font-size:15px;color:#9aa89f">' + title + '</div><div style="font-size:12px;color:#9aa89f">' + sub + '</div>'));
+    }
+
+    /* --- Notifications --- */
+    section("Notifications", true);
+    var row = mk("div", "display:flex;align-items:center;gap:12px;padding:10px 0");
+    var txt = mk("div", "flex:1");
+    txt.appendChild(mk("div", "font-size:15px;color:#1c2a21", "Alerts"));
+    var sub = mk("div", "font-size:12px;color:#6b7b71");
+    txt.appendChild(sub);
+    var sw = mk("div", "width:44px;height:26px;border-radius:13px;position:relative;cursor:pointer;flex:none");
+    var knob = mk("div", "position:absolute;top:3px;width:20px;height:20px;border-radius:50%;background:#fff");
+    sw.appendChild(knob);
+    row.appendChild(txt);
+    row.appendChild(sw);
+    body.appendChild(row);
+
+    function paint() {
+      var on = isOn();
+      sw.style.background = on ? "#4caf7a" : "#b8c7bc";
+      knob.style.left = on ? "21px" : "3px";
+      if (Notification.permission === "denied") sub.textContent = "Blocked in browser settings";
+      else sub.textContent = on ? "On for this device" : "Off for this device";
+    }
+    paint();
+
+    sw.onclick = async function () {
+      if (isOn()) await stopAlerts();
+      else await startAlerts();
+      paint();
+    };
+
+    /* --- Appearance (add more rows here later) --- */
+    section("Appearance", false);
+    softRow("Font", "Coming soon");
+    softRow("More settings", "Coming soon");
+
+    box.appendChild(body);
+
+    /* --- Logout --- */
+    var foot = mk("div", "padding:10px 16px 16px;border-top:1px solid #edf1ed");
+    var lo = mk("button", "width:100%;padding:11px;border:none;border-radius:22px;background:#fdeaea;color:#b3402f;font-size:14px;font-weight:600;cursor:pointer", "Logout");
+    lo.type = "button";
+    lo.onclick = function () { ov.remove(); if (logoutBtn) logoutBtn.click(); };
+    foot.appendChild(lo);
+    box.appendChild(foot);
+
+    ov.appendChild(box);
+    ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
+    document.body.appendChild(ov);
+  }
+
   var calBtn = document.getElementById("calBtn");
   var isChat = !!calBtn;
 
   if (!("Notification" in window)) return;
   if (Notification.permission === "granted" && localStorage.getItem("mychat_alerts_off") !== "1") subscribe();
 
-  /* ---- Home page: 3 dots menu (Alerts ON / OFF) ---- */
+  /* ---- Home page: name + 3 dots at the right end ---- */
   if (!isChat && window.self === window.top) {
     var lg = document.getElementById("logout");
+    var who = document.getElementById("who");
     if (lg) {
-      var dots = mk("button", "border:none;background:none;font-size:22px;cursor:pointer;color:#1f5a36;padding:4px 8px;line-height:1", "&#8942;");
+      if (who) who.style.marginLeft = "auto";
+      lg.style.display = "none";
+      var dots = mk("button", "border:none;background:none;font-size:24px;cursor:pointer;color:#1f5a36;padding:4px 8px;line-height:1;flex:none", "&#8942;");
       dots.type = "button";
-      dots.setAttribute("aria-label", "Menu");
+      dots.setAttribute("aria-label", "Settings");
       lg.parentNode.insertBefore(dots, lg);
-      dots.onclick = function (e) {
-        e.stopPropagation();
-        var old = document.getElementById("alertMenu");
-        if (old) { old.remove(); return; }
-        var on = Notification.permission === "granted" && localStorage.getItem("mychat_alerts_off") !== "1";
-        var m = mk("div", "position:fixed;top:60px;right:12px;z-index:250;background:#fff;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,.25);overflow:hidden");
-        m.id = "alertMenu";
-        var it = mk("button", "display:block;border:none;background:none;padding:12px 18px;font-size:15px;color:#1f5a36;cursor:pointer;white-space:nowrap", "Alerts: " + (on ? "ON (tap to stop)" : "OFF (tap to start)"));
-        it.onclick = async function () {
-          m.remove();
-          if (on) await stopAlerts(); else await startAlerts();
-        };
-        m.appendChild(it);
-        document.body.appendChild(m);
-      };
-      document.addEventListener("click", function () {
-        var o = document.getElementById("alertMenu");
-        if (o) o.remove();
-      });
+      dots.onclick = function () { openSettings(lg); };
     }
   }
 
