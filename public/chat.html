@@ -11,7 +11,7 @@
   .chatbar { flex: none; }
   .inputbar { flex: none; }
   .msgs { overscroll-behavior: contain; }
-  .tick { margin-left: 4px; font-size: 12px; color: #8a9a90; }
+  .tick { margin-left: 5px; font-size: 9px; letter-spacing: 1px; color: #8a9a90; vertical-align: middle; }
   .tick.seen { color: #2f8fe0; }
   .status.typing { color: #1f8a4c; font-weight: 600; }
 </style>
@@ -140,10 +140,10 @@ function showPresence(p) {
 /* ---------- Ticks ---------- */
 function setTick(el, state) {
   if (state === "sent") {
-    el.textContent = "\u2713";
+    el.textContent = "\u25CF";
     el.className = "tick";
   } else {
-    el.textContent = "\u2713\u2713";
+    el.textContent = "\u25CF\u25CF";
     el.className = "tick" + (state === "seen" ? " seen" : "");
   }
   el.setAttribute("data-state", state);
@@ -178,7 +178,7 @@ function addMsg(m) {
 
   if (mine) {
     var tk = document.createElement("span");
-    var state = m.seen ? "seen" : (m.delivered || otherOnline ? "delivered" : "sent");
+    var state = m.seen ? "seen" : (m.delivered ? "delivered" : "sent");
     setTick(tk, state);
     t.appendChild(tk);
     ticks[m.id] = tk;
@@ -219,9 +219,16 @@ function connectSocket() {
     if (m.chat_id !== chatId) return;
     addMsg(m);
     if (m.sender_id !== myId) {
+      socket.emit("delivered", { chatId: chatId, messageId: m.id });
       setStatus(otherOnline ? "online" : st.textContent, false);
       tellSeen();
     }
+  });
+
+  socket.on("message_delivered", function (d) {
+    if (d.chat_id !== chatId) return;
+    var el = ticks[d.id];
+    if (el && el.getAttribute("data-state") === "sent") setTick(el, "delivered");
   });
 
   socket.on("messages_seen", function (d) {
