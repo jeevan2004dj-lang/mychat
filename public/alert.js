@@ -136,7 +136,37 @@
     /* --- Appearance (add more rows here later) --- */
     section("Appearance", false);
     softRow("Font", "Coming soon");
-    softRow("More settings", "Coming soon");
+        softRow("More settings", "Coming soon");
+
+    /* --- Hidden lock --- */
+    if (window.MyChatLock) {
+      section("Hidden lock", false);
+
+      var setupRow = mk("div", "padding:10px 0;cursor:pointer");
+      var setupSub = mk("div", "font-size:12px;color:#6b7b71");
+      setupRow.appendChild(mk("div", "font-size:15px;color:#1c2a21", "Setup"));
+      setupRow.appendChild(setupSub);
+      var nSpots = window.MyChatLock.count();
+      setupSub.textContent = nSpots
+        ? nSpots + (nSpots > 1 ? " spots" : " spot") + " added. Lock is on"
+        : "Not set. Lock is off";
+      setupRow.onclick = function () { ov.remove(); window.MyChatLock.openSetup(); };
+      body.appendChild(setupRow);
+
+      var lockRow = mk("div", "padding:6px 0 10px");
+      lockRow.appendChild(mk("div", "font-size:15px;color:#1c2a21;margin-bottom:6px", "Lock again"));
+      var modeSel = mk("select", "padding:9px;border:1px solid #d5ded5;border-radius:10px;font-size:14px;width:100%;box-sizing:border-box");
+      [["close", "Every time the app is closed"], ["five", "After 5 minutes away"], ["logout", "Only after Logout"]].forEach(function (o) {
+        var op = document.createElement("option");
+        op.value = o[0];
+        op.textContent = o[1];
+        modeSel.appendChild(op);
+      });
+      modeSel.value = window.MyChatLock.getMode();
+      modeSel.onchange = function () { window.MyChatLock.setMode(modeSel.value); };
+      lockRow.appendChild(modeSel);
+      body.appendChild(lockRow);
+    }
 
     box.appendChild(body);
 
