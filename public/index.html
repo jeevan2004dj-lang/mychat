@@ -61,6 +61,8 @@
     cursor: pointer; user-select: none; -webkit-user-select: none;
     -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
   }
+   .row { touch-action: pan-y; }
+  .row * { -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
   .row.active { background: #eaf7ee; }
   .row.sel { background: #e3f4e8; }
   .startrow .avatar { background: #4caf7a; color: #ffffff; font-size: 24px; font-weight: 400; }
@@ -395,7 +397,9 @@ function render() {
 
     var a = document.createElement("a");
     a.className = "row" + (isSel ? " sel" : "") + (openChatId === c.id ? " active" : "");
-    a.href = "#";
+        a.href = "#";
+    a.draggable = false;
+    a.addEventListener("dragstart", function (ev) { ev.preventDefault(); });
 
     var pressTimer = null;
     var sx = 0, sy = 0;
