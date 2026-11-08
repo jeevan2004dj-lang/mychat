@@ -129,8 +129,8 @@ async function post(url, body) {
 }
 
 function saveLogin(d) {
-  localStorage.setItem('token', d.token);
-  localStorage.setItem('username', d.username);
+   localStorage.setItem('mychat_token', d.token);
+  localStorage.setItem('mychat_user', d.username);
   if (d.id) localStorage.setItem('userId', d.id);
   sessionStorage.removeItem('fails');
   location.href = '/index.html';
