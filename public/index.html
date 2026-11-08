@@ -401,26 +401,45 @@ function render() {
     a.draggable = false;
     a.addEventListener("dragstart", function (ev) { ev.preventDefault(); });
 
-    var pressTimer = null;
+        var pressTimer = null;
     var sx = 0, sy = 0;
-    a.addEventListener("pointerdown", function (ev) {
+    function pressStart(x, y) {
       if (selectedIds().length > 0) return;
-      sx = ev.clientX;
-      sy = ev.clientY;
+      sx = x; sy = y;
       clearTimeout(pressTimer);
       pressTimer = setTimeout(function () {
         ignoreClickUntil = Date.now() + 600;
         toggleSelect(c.id);
       }, 450);
+    }
+    function pressMove(x, y) {
+      if (Math.abs(x - sx) > 10 || Math.abs(y - sy) > 10) clearTimeout(pressTimer);
+    }
+    function pressEnd() { clearTimeout(pressTimer); }
+
+    // Laptop (mouse)
+    a.addEventListener("pointerdown", function (ev) {
+      if (ev.pointerType !== "mouse") return;
+      pressStart(ev.clientX, ev.clientY);
     });
     a.addEventListener("pointermove", function (ev) {
-      if (Math.abs(ev.clientX - sx) > 10 || Math.abs(ev.clientY - sy) > 10) {
-        clearTimeout(pressTimer);
-      }
+      if (ev.pointerType === "mouse") pressMove(ev.clientX, ev.clientY);
     });
-    ["pointerup", "pointercancel", "pointerleave"].forEach(function (name) {
-      a.addEventListener(name, function () { clearTimeout(pressTimer); });
+    ["pointerup", "pointerleave"].forEach(function (name) {
+      a.addEventListener(name, function (ev) { if (ev.pointerType === "mouse") pressEnd(); });
     });
+
+    // Phone (touch)
+    a.addEventListener("touchstart", function (ev) {
+      var t = ev.touches[0];
+      pressStart(t.clientX, t.clientY);
+    }, { passive: true });
+    a.addEventListener("touchmove", function (ev) {
+      var t = ev.touches[0];
+      pressMove(t.clientX, t.clientY);
+    }, { passive: true });
+    a.addEventListener("touchend", pressEnd);
+    a.addEventListener("touchcancel", pressEnd);
     a.addEventListener("contextmenu", function (ev) {
       ev.preventDefault();
       if (selectedIds().length === 0) {
