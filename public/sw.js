@@ -18,10 +18,11 @@ self.addEventListener("push", function (event) {
   if (times < 1) times = 1;
   if (times > 3) times = 3;
 
-    var pattern = [];
+  // Call-ring style: long buzz 2 seconds, pause 0.8 second
+  var pattern = [];
   for (var i = 0; i < times; i++) {
-    if (i > 0) pattern.push(250);
-    pattern.push(1000);
+    if (i > 0) pattern.push(800);
+    pattern.push(2000);
   }
 
   event.waitUntil(
