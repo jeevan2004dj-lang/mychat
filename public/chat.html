@@ -197,7 +197,11 @@
   .imgview .x { position: absolute; top: 12px; right: 12px; width: 40px; height: 40px; border-radius: 50%; border: none; background: rgba(255,255,255,0.25); color: #fff; font-size: 20px; cursor: pointer; }
   .plusmenu { position: absolute; left: 8px; bottom: 64px; background: #fff; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,0.25); display: none; flex-direction: column; z-index: 30; overflow: hidden; }
   .plusmenu button { background: none; border: none; padding: 12px 18px; font-size: 15px; text-align: left; cursor: pointer; color: #1f5a36; }
- .plusmenu button:hover { background: #f1f5f1; }
+  .plusmenu button:hover { background: #f1f5f1; }
+  .avview { position: absolute; inset: 0; background: rgba(0,0,0,0.92); display: none; flex-direction: column; align-items: center; justify-content: center; z-index: 80; }
+  .avview .x { position: absolute; top: 14px; right: 14px; width: 40px; height: 40px; border-radius: 50%; border: none; background: rgba(255,255,255,0.25); color: #fff; font-size: 20px; cursor: pointer; }
+  .avview .avname { position: absolute; top: 24px; left: 20px; right: 70px; color: #fff; font-size: 18px; font-weight: 600; }
+  .avbig { width: min(86vw, 420px); height: min(86vw, 420px); border-radius: 12px; background: #4caf7a center/cover no-repeat; color: #fff; font-size: 80px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
   .avatar.img { background-size: cover; background-position: center; color: transparent; }
 </style>
 </head>
@@ -287,6 +291,12 @@
   <div class="imgview" id="imgView">
     <button class="x" id="imgClose" type="button">&#10005;</button>
     <img id="imgBig" alt="">
+  </div>
+
+   <div class="avview" id="avView">
+    <button class="x" id="avClose" type="button">&#10005;</button>
+    <div class="avname" id="avName"></div>
+    <div class="avbig" id="avBig"></div>
   </div>
 
   <div class="overlay" id="delModal">
@@ -1450,7 +1460,8 @@ async function loadOld() {
     otherId = data.other_id;
     otherName = data.name;
     $("nm").textContent = data.name;
-   setAv($("av"), data.other_avatar, data.name);
+     setAv($("av"), data.other_avatar, data.name);
+    otherAvatar = data.other_avatar;
     addMessages(data.messages || []);
     hasOlder = !!data.has_older;
     render("bottom");
@@ -1562,6 +1573,28 @@ async function uploadPhoto(file) {
 }
 $("fileCam").onchange = function () { var f = this.files[0]; this.value = ""; uploadPhoto(f); };
 $("filePhoto").onchange = function () { var f = this.files[0]; this.value = ""; uploadPhoto(f); };
+
+/* ---------- View profile photo ---------- */
+var otherAvatar = null;
+function openAv() {
+  var big = $("avBig");
+  $("avName").textContent = otherName;
+  if (otherAvatar) {
+    big.style.backgroundImage = 'url("' + otherAvatar.replace("/upload/", "/upload/w_800,q_auto/") + '")';
+    big.textContent = "";
+  } else {
+    big.style.backgroundImage = "";
+    big.textContent = String(otherName || "").slice(0, 2).toUpperCase();
+  }
+  $("avView").style.display = "flex";
+}
+function closeAv() { $("avView").style.display = "none"; }
+$("av").style.cursor = "pointer";
+$("nm").style.cursor = "pointer";
+$("av").onclick = openAv;
+$("nm").onclick = openAv;
+$("avClose").onclick = closeAv;
+$("avView").onclick = function (e) { if (e.target === this) closeAv(); };
 
 document.addEventListener("visibilitychange", tellSeen);
 updateSelUI();
