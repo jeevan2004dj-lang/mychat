@@ -564,7 +564,7 @@ function connectSocket() {
     }
 
     found.last_id = m.id;
-    found.last_text = m.text;
+    found.last_text = m.text || (m.image_url ? "\uD83D\uDCF7 Photo" : "");
     found.last_time = m.created_at;
     found.last_sender = m.sender_id;
     found.last_read = 0;
