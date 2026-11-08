@@ -229,6 +229,18 @@
       modeSel.onchange = function () { window.MyChatLock.setMode(modeSel.value); };
       lockRow.appendChild(modeSel);
       body.appendChild(lockRow);
+            var remRow = mk("div", "padding:4px 0 10px");
+      var remBtn = mk("button", "width:100%;padding:10px;border:none;border-radius:22px;background:#fdeaea;color:#b3402f;font-size:14px;font-weight:600;cursor:pointer", "Remove lock");
+      remBtn.type = "button";
+      remBtn.onclick = function () {
+        if (!window.MyChatLock.count()) { alert("No lock is set"); return; }
+        if (!confirm("Remove the lock? All spots and lock settings will be deleted.")) return;
+        window.MyChatLock.clear();
+        ov.remove();
+        openSettings(logoutBtn);
+      };
+      remRow.appendChild(remBtn);
+      body.appendChild(remRow);
     }
 
     box.appendChild(body);
