@@ -54,6 +54,13 @@ function isMember(chat, me) {
   return chat.user1_id === me || chat.user2_id === me;
 }
 
+function cleanIds(list) {
+  return (Array.isArray(list) ? list : [])
+    .map(Number)
+    .filter(function (x) { return x > 0; })
+    .slice(0, 100);
+}
+
 // When a user comes online, all messages waiting for him become "delivered"
 async function markPendingDelivered(me) {
   const [rows] = await db.query(
@@ -151,7 +158,7 @@ io.on("connection", function (socket) {
     }
   });
 
-  // Send message
+  // Send message (also used for reply and forward)
   socket.on("send_message", async function (data, ack) {
     try {
       const chatId = Number(data && data.chatId);
@@ -164,9 +171,22 @@ io.on("connection", function (socket) {
       if (!chat) return ack && ack({ error: "Chat not found" });
       if (!isMember(chat, me)) return ack && ack({ error: "Not allowed" });
 
+      // Reply: find the message being replied to (must be in the same chat)
+      let replyTo = Number(data && data.replyTo) || null;
+      let reply = null;
+      if (replyTo) {
+        const [rr] = await db.query(
+          "SELECT id, sender_id, text, deleted FROM messages WHERE id = ? AND chat_id = ?",
+          [replyTo, chatId]
+        );
+        if (rr.length) reply = rr[0];
+        else replyTo = null;
+      }
+      const forwarded = data && data.forwarded ? 1 : 0;
+
       const [result] = await db.query(
-        "INSERT INTO messages (chat_id, sender_id, text) VALUES (?, ?, ?)",
-        [chatId, me, text]
+        "INSERT INTO messages (chat_id, sender_id, text, reply_to, forwarded) VALUES (?, ?, ?, ?, ?)",
+        [chatId, me, text, replyTo, forwarded]
       );
 
       const otherId = otherOf(chat, me);
@@ -179,12 +199,150 @@ io.on("connection", function (socket) {
         text: text,
         seen: 0,
         delivered: false,
+        edited: 0,
+        deleted: 0,
+        forwarded: forwarded,
+        reply_to: replyTo,
+        reply_text: reply ? String(reply.text || "").slice(0, 200) : null,
+        reply_sender: reply ? reply.sender_id : null,
+        reply_deleted: reply ? reply.deleted : 0,
+        reactions: [],
         created_at: new Date().toISOString()
       };
 
       io.to("user:" + otherId).emit("new_message", msg);
       io.to("user:" + me).emit("new_message", msg);
 
+      if (ack) ack({ ok: true });
+    } catch (e) {
+      console.error(e);
+      if (ack) ack({ error: "Server error" });
+    }
+  });
+
+  // Edit my own message
+  socket.on("edit_message", async function (data, ack) {
+    try {
+      const chatId = Number(data && data.chatId);
+      const messageId = Number(data && data.messageId);
+      const text = String((data && data.text) || "").trim();
+      if (!chatId || !messageId || !text || text.length > 2000) {
+        return ack && ack({ error: "Invalid message" });
+      }
+      const chat = await getChat(chatId);
+      if (!chat || !isMember(chat, me)) return ack && ack({ error: "Not allowed" });
+
+      const [own] = await db.query(
+        "SELECT id FROM messages WHERE id = ? AND chat_id = ? AND sender_id = ? AND deleted = 0",
+        [messageId, chatId, me]
+      );
+      if (own.length === 0) return ack && ack({ error: "Cannot edit this message" });
+
+      await db.query("UPDATE messages SET text = ?, edited = 1 WHERE id = ?", [text, messageId]);
+
+      const payload = { chat_id: chatId, id: messageId, text: text, edited: 1 };
+      io.to("user:" + otherOf(chat, me)).emit("message_edited", payload);
+      io.to("user:" + me).emit("message_edited", payload);
+      if (ack) ack({ ok: true });
+    } catch (e) {
+      console.error(e);
+      if (ack) ack({ error: "Server error" });
+    }
+  });
+
+  // Delete messages: for me only, or for everyone (only my own messages)
+  socket.on("delete_messages", async function (data, ack) {
+    try {
+      const chatId = Number(data && data.chatId);
+      const ids = cleanIds(data && data.ids);
+      const forAll = !!(data && data.forAll);
+      if (!chatId || ids.length === 0) return ack && ack({ error: "Invalid" });
+
+      const chat = await getChat(chatId);
+      if (!chat || !isMember(chat, me)) return ack && ack({ error: "Not allowed" });
+
+      if (forAll) {
+        const [mine] = await db.query(
+          "SELECT id FROM messages WHERE chat_id = ? AND sender_id = ? AND id IN (?)",
+          [chatId, me, ids]
+        );
+        const okIds = mine.map(function (r) { return Number(r.id); });
+        if (okIds.length === 0) return ack && ack({ error: "Not allowed" });
+
+        await db.query(
+          "UPDATE messages SET deleted = 1, text = '' WHERE chat_id = ? AND id IN (?)",
+          [chatId, okIds]
+        );
+        await db.query("DELETE FROM message_reactions WHERE message_id IN (?)", [okIds]);
+
+        const payload = { chat_id: chatId, ids: okIds, for_all: true };
+        io.to("user:" + otherOf(chat, me)).emit("messages_deleted", payload);
+        io.to("user:" + me).emit("messages_deleted", payload);
+      } else {
+        const [found] = await db.query(
+          "SELECT id FROM messages WHERE chat_id = ? AND id IN (?)",
+          [chatId, ids]
+        );
+        const okIds = found.map(function (r) { return Number(r.id); });
+        if (okIds.length > 0) {
+          await db.query(
+            "INSERT IGNORE INTO message_hidden (message_id, user_id) VALUES ?",
+            [okIds.map(function (id) { return [id, me]; })]
+          );
+        }
+        io.to("user:" + me).emit("messages_deleted", {
+          chat_id: chatId,
+          ids: okIds,
+          for_all: false
+        });
+      }
+      if (ack) ack({ ok: true });
+    } catch (e) {
+      console.error(e);
+      if (ack) ack({ error: "Server error" });
+    }
+  });
+
+  // React with an emoji (same emoji again removes it)
+  socket.on("react", async function (data, ack) {
+    try {
+      const chatId = Number(data && data.chatId);
+      const messageId = Number(data && data.messageId);
+      const emoji = String((data && data.emoji) || "").trim().slice(0, 16);
+      if (!chatId || !messageId || !emoji) return ack && ack({ error: "Invalid" });
+
+      const chat = await getChat(chatId);
+      if (!chat || !isMember(chat, me)) return ack && ack({ error: "Not allowed" });
+
+      const [m] = await db.query(
+        "SELECT id FROM messages WHERE id = ? AND chat_id = ? AND deleted = 0",
+        [messageId, chatId]
+      );
+      if (m.length === 0) return ack && ack({ error: "Message not found" });
+
+      const [cur] = await db.query(
+        "SELECT emoji FROM message_reactions WHERE message_id = ? AND user_id = ?",
+        [messageId, me]
+      );
+      if (cur.length && cur[0].emoji === emoji) {
+        await db.query(
+          "DELETE FROM message_reactions WHERE message_id = ? AND user_id = ?",
+          [messageId, me]
+        );
+      } else {
+        await db.query(
+          "INSERT INTO message_reactions (message_id, user_id, emoji) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE emoji = VALUES(emoji)",
+          [messageId, me, emoji]
+        );
+      }
+
+      const [rx] = await db.query(
+        "SELECT user_id, emoji FROM message_reactions WHERE message_id = ?",
+        [messageId]
+      );
+      const payload = { chat_id: chatId, message_id: messageId, reactions: rx };
+      io.to("user:" + otherOf(chat, me)).emit("reaction_update", payload);
+      io.to("user:" + me).emit("reaction_update", payload);
       if (ack) ack({ ok: true });
     } catch (e) {
       console.error(e);
