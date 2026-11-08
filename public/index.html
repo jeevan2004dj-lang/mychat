@@ -11,6 +11,21 @@
     padding: 6px 12px; border: 1px solid #4caf7a; border-radius: 16px;
     background: #ffffff; color: #1f5a36; font-size: 13px; cursor: pointer;
   }
+  .newbar {
+    display: flex; gap: 8px; padding: 10px 12px;
+    border-bottom: 1px solid #edf1ed; background: #ffffff;
+  }
+  .newbar input {
+    flex: 1; padding: 10px 14px; border: 1px solid #d5ded5;
+    border-radius: 22px; font-size: 14px; outline: none;
+  }
+  .newbar input:focus { border-color: #4caf7a; }
+  .newbar button {
+    padding: 10px 16px; border: none; border-radius: 22px;
+    background: #4caf7a; color: #ffffff; font-size: 14px;
+    font-weight: 600; cursor: pointer;
+  }
+  .empty { padding: 30px 16px; text-align: center; color: #6b7b71; font-size: 14px; }
 </style>
 </head>
 <body>
@@ -27,66 +42,136 @@ if (!localStorage.getItem("mychat_token")) {
     <button class="logout" id="logout" type="button">Logout</button>
   </header>
 
+  <div class="newbar">
+    <input id="newUser" type="text" placeholder="Type a username to chat" autocomplete="off">
+    <button id="newBtn" type="button">Chat</button>
+  </div>
+  <p class="errtext" id="err" style="display:none"></p>
+
   <main id="list" class="list"></main>
 </div>
 
 <script>
+var token = localStorage.getItem("mychat_token");
 document.getElementById("who").textContent = localStorage.getItem("mychat_user") || "";
 
-document.getElementById("logout").onclick = function () {
+function logout() {
   localStorage.removeItem("mychat_token");
   localStorage.removeItem("mychat_user");
   window.location.href = "login.html";
-};
-
-var chats = [
-  { name: "Ravi Kumar",      ini: "RK", last: "Tomato price today?",     time: "10:42",     unread: 2 },
-  { name: "Lakshmi Traders", ini: "LT", last: "Send 20 boxes tomorrow",  time: "09:15",     unread: 0 },
-  { name: "Suresh",          ini: "SU", last: "Thank you anna",          time: "Yesterday", unread: 1 },
-  { name: "Anitha",          ini: "AN", last: "Ok, see you",             time: "Yesterday", unread: 0 },
-  { name: "Mandi Group",     ini: "MG", last: "Rates updated",           time: "Monday",    unread: 0 }
-];
+}
+document.getElementById("logout").onclick = logout;
 
 var list = document.getElementById("list");
+var err = document.getElementById("err");
 
-chats.forEach(function (c) {
-  var a = document.createElement("a");
-  a.className = "row";
-  a.href = "chat.html?name=" + encodeURIComponent(c.name) + "&ini=" + encodeURIComponent(c.ini);
+function showErr(t) {
+  err.textContent = t;
+  err.style.display = t ? "block" : "none";
+}
 
-  var av = document.createElement("div");
-  av.className = "avatar";
-  av.textContent = c.ini;
-
-  var mid = document.createElement("div");
-  mid.className = "mid";
-  var nm = document.createElement("p");
-  nm.className = "name";
-  nm.textContent = c.name;
-  var ls = document.createElement("p");
-  ls.className = "last";
-  ls.textContent = c.last;
-  mid.appendChild(nm);
-  mid.appendChild(ls);
-
-  var rt = document.createElement("div");
-  rt.className = "right";
-  var tm = document.createElement("span");
-  tm.className = "time";
-  tm.textContent = c.time;
-  rt.appendChild(tm);
-  if (c.unread > 0) {
-    var b = document.createElement("span");
-    b.className = "badge";
-    b.textContent = c.unread;
-    rt.appendChild(b);
+function fmtTime(s) {
+  if (!s) return "";
+  var d = new Date(s);
+  var now = new Date();
+  if (d.toDateString() === now.toDateString()) {
+    return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   }
+  return d.toLocaleDateString([], { day: "2-digit", month: "short" });
+}
 
-  a.appendChild(av);
-  a.appendChild(mid);
-  a.appendChild(rt);
-  list.appendChild(a);
-});
+function openChat(id, name) {
+  window.location.href = "chat.html?id=" + encodeURIComponent(id) +
+    "&name=" + encodeURIComponent(name);
+}
+
+async function loadChats() {
+  try {
+    var res = await fetch("/api/chats", {
+      headers: { Authorization: "Bearer " + token }
+    });
+    if (res.status === 401) { logout(); return; }
+    var data = await res.json();
+    list.innerHTML = "";
+
+    if (!data.chats || data.chats.length === 0) {
+      var e = document.createElement("p");
+      e.className = "empty";
+      e.textContent = "No chats yet. Type a username above and tap Chat.";
+      list.appendChild(e);
+      return;
+    }
+
+    data.chats.forEach(function (c) {
+      var a = document.createElement("a");
+      a.className = "row";
+      a.href = "#";
+      a.onclick = function (ev) {
+        ev.preventDefault();
+        openChat(c.id, c.other_name);
+      };
+
+      var av = document.createElement("div");
+      av.className = "avatar";
+      av.textContent = c.other_name.slice(0, 2).toUpperCase();
+
+      var mid = document.createElement("div");
+      mid.className = "mid";
+      var nm = document.createElement("p");
+      nm.className = "name";
+      nm.textContent = c.other_name;
+      var ls = document.createElement("p");
+      ls.className = "last";
+      ls.textContent = c.last_text || "Say hello";
+      mid.appendChild(nm);
+      mid.appendChild(ls);
+
+      var rt = document.createElement("div");
+      rt.className = "right";
+      var tm = document.createElement("span");
+      tm.className = "time";
+      tm.textContent = fmtTime(c.last_time || c.created_at);
+      rt.appendChild(tm);
+
+      a.appendChild(av);
+      a.appendChild(mid);
+      a.appendChild(rt);
+      list.appendChild(a);
+    });
+  } catch (e) {
+    showErr("Cannot reach the server");
+  }
+}
+
+async function startChat() {
+  showErr("");
+  var u = document.getElementById("newUser").value.trim();
+  if (!u) { showErr("Enter a username"); return; }
+  try {
+    var res = await fetch("/api/chats", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + token
+      },
+      body: JSON.stringify({ username: u })
+    });
+    if (res.status === 401) { logout(); return; }
+    var data = await res.json();
+    if (!res.ok) { showErr(data.error || "Something went wrong"); return; }
+    openChat(data.chatId, data.name);
+  } catch (e) {
+    showErr("Cannot reach the server");
+  }
+}
+
+document.getElementById("newBtn").onclick = startChat;
+document.getElementById("newUser").onkeydown = function (e) {
+  if (e.key === "Enter") startChat();
+};
+document.getElementById("newUser").oninput = function () { showErr(""); };
+
+loadChats();
 </script>
 </body>
 </html>
