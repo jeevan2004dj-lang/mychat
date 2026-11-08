@@ -112,11 +112,15 @@ async function sendOtpMail(toEmail, code) {
       body: JSON.stringify({
         sender: { name: "MyChat", email: from },
         to: [{ email: toEmail }],
-        subject: "MyChat password reset code",
+                subject: "Your MyChat OTP to reset your password",
         htmlContent:
-          "<p>Your MyChat code is:</p>" +
-          "<h2 style='letter-spacing:4px'>" + code + "</h2>" +
-          "<p>It is valid for 2 minutes. If you did not ask for this, ignore this email.</p>"
+          `<div style="font-family:Arial,sans-serif;max-width:420px;margin:auto;border:1px solid #e0e0e0;border-radius:12px;padding:24px">
+            <h2 style="color:#128c7e;margin:0 0 12px">MyChat</h2>
+            <p style="font-size:15px;color:#333">Your OTP to reset your password is:</p>
+            <div style="font-size:32px;font-weight:bold;letter-spacing:8px;text-align:center;background:#e9f5ee;border-radius:8px;padding:14px;margin:12px 0">${code}</div>
+            <p style="font-size:14px;color:#333">This code is valid for <b>2 minutes</b> only. Do not share it with anyone.</p>
+            <p style="font-size:14px;color:#d32f2f">Did not request this? Contact support immediately at ${from}.</p>
+          </div>`
       })
     });
     if (!r.ok) {
