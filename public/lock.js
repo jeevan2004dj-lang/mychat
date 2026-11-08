@@ -399,6 +399,14 @@
       markUnlocked();
     },
     count: function () { return load().spots.length; },
+        clear: function () {
+      try {
+        localStorage.removeItem(KEY);
+        localStorage.removeItem(UNL);
+        localStorage.removeItem(ACT);
+        sessionStorage.removeItem(UNL);
+      } catch (e) {}
+    },
     getNeed: function () { return load().need || "all"; },
     setNeed: function (v) {
       var c = load();
