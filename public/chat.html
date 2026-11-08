@@ -44,7 +44,7 @@
   }
 
   .mrow {
-    display: flex; width: 100%; padding: 2px 8px;
+    display: flex; width: 100%; padding: 4px 8px;
     user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
     -webkit-tap-highlight-color: transparent;
   }
@@ -63,6 +63,7 @@
   .mcol .msg.out { border-top-right-radius: 3px; }
   .msg::after { content: ""; display: block; clear: both; }
   .mtext { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
+    .mtext a { color: #1a56c4; text-decoration: underline; }
   .msg.deleted .mtext { font-style: italic; color: #7a8a80; }
   .meta {
     float: right; margin: 7px 0 -3px 12px; font-size: 11px; color: #6b7b71;
@@ -663,7 +664,24 @@ function render(mode) {
   else msgs.scrollTop = msgs.scrollHeight - distBottom;
   updateDown();
 }
-
+function linkify(el, text) {
+  var re = /(https?:\/\/[^\s<]+|www\.[^\s<]+)/gi;
+  var last = 0, mt;
+  while ((mt = re.exec(text)) !== null) {
+    var url = mt[0].replace(/[.,!?;:)\]]+$/, "");
+    if (mt.index > last) el.appendChild(document.createTextNode(text.slice(last, mt.index)));
+    var a = document.createElement("a");
+    a.href = /^www\./i.test(url) ? "https://" + url : url;
+    a.textContent = url;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.onclick = function (ev) { if (selCount() > 0) ev.preventDefault(); };
+    el.appendChild(a);
+    last = mt.index + url.length;
+    re.lastIndex = last;
+  }
+  if (last < text.length) el.appendChild(document.createTextNode(text.slice(last)));
+}
 function buildRow(m) {
   var mine = m.sender_id === myId;
   var row = document.createElement("div");
@@ -746,7 +764,8 @@ function buildRow(m) {
   }
   var tx = document.createElement("span");
   tx.className = "mtext";
-  tx.textContent = m.deleted ? "\uD83D\uDEAB This message was deleted" : m.text;
+ if (m.deleted) tx.textContent = "\uD83D\uDEAB This message was deleted";
+else linkify(tx, m.text);
   b.appendChild(tx);
 
   var meta = document.createElement("span");
