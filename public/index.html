@@ -78,7 +78,8 @@
     align-items: center; justify-content: center; cursor: pointer;
     color: #1f5a36; font-size: 20px;
   }
-  .errtext { cursor: default; }
+    .errtext { cursor: default; }
+  .avatar.img { background-size: cover; background-position: center; color: transparent; }
 </style>
 </head>
 <body>
@@ -92,6 +93,8 @@ if (!localStorage.getItem("mychat_token")) {
 
   <section class="leftpane" id="leftpane">
     <header class="topbar" id="topbar">
+     <div class="avatar" id="myAv" title="Change profile photo" style="width:40px;height:40px;font-size:14px;flex:none;cursor:pointer"></div>
+      <input type="file" id="avFile" accept="image/*" hidden>
       <h1 id="siteName">MyChat</h1>
       <span class="who" id="who"></span>
       <button class="logout" id="logout" type="button">Logout</button>
@@ -460,7 +463,7 @@ function render() {
 
     var av = document.createElement("div");
     av.className = "avatar";
-    av.textContent = c.other_name.slice(0, 2).toUpperCase();
+    setAv(av, c.other_avatar, c.other_name);
     if (isSel) {
       var ck = document.createElement("span");
       ck.className = "chk";
@@ -837,6 +840,50 @@ searchInp.onkeydown = function (e) {
     render();
   } else if (matches.length === 0) {
     startChat(searchInp.value);
+  }
+};
+
+/* ---------- My profile photo ---------- */
+var CLOUD = "t2npjdqf";
+var PRESET = "mychat_upload";
+
+function setAv(el, url, name) {
+  if (url) {
+    el.classList.add("img");
+    el.style.backgroundImage = 'url("' + url.replace("/upload/", "/upload/w_150,h_150,c_fill,g_face/") + '")';
+    el.textContent = "";
+  } else {
+    el.classList.remove("img");
+    el.style.backgroundImage = "";
+    el.textContent = String(name || "").slice(0, 2).toUpperCase();
+  }
+}
+
+var myAv = document.getElementById("myAv");
+setAv(myAv, null, myName);
+fetch("/api/chats/me", { headers: { Authorization: "Bearer " + token } })
+  .then(function (r) { return r.json(); })
+  .then(function (d) { if (d && d.avatar_url) setAv(myAv, d.avatar_url, myName); })
+  .catch(function () {});
+
+myAv.onclick = function () { document.getElementById("avFile").click(); };
+document.getElementById("avFile").onchange = async function () {
+  var f = this.files[0];
+  this.value = "";
+  if (!f) return;
+  if (!/^image\//.test(f.type) || f.size > 5 * 1024 * 1024) { showErr("Choose a photo under 5 MB"); return; }
+  try {
+    var fd = new FormData();
+    fd.append("file", f);
+    fd.append("upload_preset", PRESET);
+    var res = await fetch("https://api.cloudinary.com/v1_1/" + CLOUD + "/image/upload", { method: "POST", body: fd });
+    var data = await res.json();
+    if (!res.ok || !data.secure_url) { showErr("Upload failed"); return; }
+    var ok = await postChat("me/avatar", { url: data.secure_url });
+    if (!ok) { showErr("Could not save photo"); return; }
+    setAv(myAv, data.secure_url, myName);
+  } catch (e) {
+    showErr("Upload failed");
   }
 };
 
