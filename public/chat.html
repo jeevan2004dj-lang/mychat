@@ -120,8 +120,8 @@
     background: #ffffff; border-radius: 26px; padding: 6px 8px; display: none;
     gap: 2px; box-shadow: 0 2px 12px rgba(0,0,0,0.25); z-index: 20;
   }
-  .reactbar button {
-    background: none; border: none; font-size: 32px; padding: 2px 6px;
+   .reactbar button {
+    background: none; border: none; font-size: 24px; padding: 1px 4px;
     cursor: pointer; border-radius: 50%; line-height: 1.2;
   }
   .reactbar button.mine { background: #dff3e4; }
@@ -970,9 +970,21 @@ function showReactBar(m) {
   };
   rb.appendChild(plus);
    if (window.twemoji) twemoji.parse(rb);
-  rb.style.display = "flex";
+   rb.style.display = "flex";
+  var srow = msgs.querySelector('.mrow[data-id="' + m.id + '"]');
+  if (srow) {
+    var ar = app.getBoundingClientRect();
+    var rr = srow.getBoundingClientRect();
+    var t = rr.top - ar.top - rb.offsetHeight - 4;
+    var maxT = ar.height - rb.offsetHeight - 80;
+    if (t < 76) t = 76;
+    if (t > maxT) t = maxT;
+    rb.style.top = t + "px";
+    rb.style.transform = "none";
+    if (m.sender_id === myId) { rb.style.left = "auto"; rb.style.right = "12px"; }
+    else { rb.style.right = "auto"; rb.style.left = "12px"; }
+  }
 }
-
 function updateSelUI() {
   var ids = selectedIds();
   var n = ids.length;
