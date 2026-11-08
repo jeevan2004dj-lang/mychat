@@ -1072,9 +1072,23 @@ $("selEdit").onclick = function () {
 };
 
 $("selCopy").onclick = function () {
-  var text = selectedIds().map(function (id) { return byId[id]; })
-    .filter(function (m) { return m && !m.deleted; })
-   .map(function (m) { return m.text || m.image_url || ""; }).filter(Boolean).join("\n");
+  var list = selectedIds().map(function (id) { return byId[id]; })
+    .filter(function (m) { return m && !m.deleted; });
+
+  // One photo selected: copy the real image
+  if (list.length === 1 && list[0].image_url && !list[0].text &&
+      window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+    var url = list[0].image_url.replace("/upload/", "/upload/f_png,w_1200/");
+    navigator.clipboard.write([
+      new ClipboardItem({ "image/png": fetch(url).then(function (r) { return r.blob(); }) })
+    ]).then(function () { toast("Photo copied"); },
+            function () { toast("Could not copy photo"); });
+    clearSelection();
+    return;
+  }
+
+  var text = list.map(function (m) { return m.text || m.image_url || ""; })
+    .filter(Boolean).join("\n");
   if (!text) return;
   copyText(text).then(function (ok) { toast(ok ? "Copied" : "Could not copy"); });
   clearSelection();
