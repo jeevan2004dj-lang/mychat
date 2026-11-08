@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <title>MyChat</title>
 <link rel="stylesheet" href="style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" rel="stylesheet">
 <style>
   html, body { position: fixed; inset: 0; width: 100%; overflow: hidden; }
   .app { position: absolute; top: 0; left: 50%; transform: translateX(-50%); height: 100%; }
@@ -78,7 +79,7 @@
   .reacts { display: flex; gap: 3px; margin: -7px 6px 4px; position: relative; z-index: 1; }
   .rp {
     background: #ffffff; border: 1px solid #d5ded5; border-radius: 12px;
-    padding: 1px 6px; font-size: 13px; box-shadow: 0 1px 2px rgba(0,0,0,0.12);
+    padding: 1px 6px; font-size: 16px; box-shadow: 0 1px 2px rgba(0,0,0,0.12);
   }
   .rp.mine { border-color: #4caf7a; background: #eaf7ee; }
   .mrow.flash .msg { animation: flashbox 1.4s ease-out; }
@@ -106,6 +107,9 @@
     display: flex; align-items: center; justify-content: center;
     opacity: 0; color: #1f5a36; pointer-events: none;
   }
+    .reactbar button, .egrid button, .etabs button, .rp, .mtext {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
+  }
   /* reaction bar */
   .reactbar {
     position: absolute; top: 60px; left: 50%; transform: translateX(-50%);
@@ -113,7 +117,7 @@
     gap: 2px; box-shadow: 0 2px 12px rgba(0,0,0,0.25); z-index: 20;
   }
   .reactbar button {
-    background: none; border: none; font-size: 26px; padding: 2px 6px;
+    background: none; border: none; font-size: 32px; padding: 2px 6px;
     cursor: pointer; border-radius: 50%; line-height: 1.2;
   }
   .reactbar button.mine { background: #dff3e4; }
@@ -140,10 +144,10 @@
   .etabs button.on { border-bottom-color: #4caf7a; }
   .egrid {
     flex: 1; overflow-y: auto; padding: 6px; display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); align-content: start;
+    grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); align-content: start;
   }
   .egrid button {
-    background: none; border: none; font-size: 24px; padding: 4px; cursor: pointer; border-radius: 8px;
+    background: none; border: none; font-size: 30px; padding: 4px; cursor: pointer; border-radius: 8px;
   }
   .egrid button:hover { background: #f1f5f1; }
 
