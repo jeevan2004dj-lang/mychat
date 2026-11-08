@@ -24,15 +24,24 @@
   function tok() {
     try { return localStorage.getItem("mychat_token") || ""; } catch (e) { return ""; }
   }
+    function who() {
+    try { return localStorage.getItem("mychat_user") || ""; } catch (e) { return ""; }
+  }
+  function cfgKey() { return KEY + "_" + who(); }
   function load() {
     try {
-      var c = JSON.parse(localStorage.getItem(KEY) || "null");
+           var raw = localStorage.getItem(cfgKey());
+      if (!raw && who()) {
+        var old = localStorage.getItem(KEY);
+        if (old) { localStorage.setItem(cfgKey(), old); localStorage.removeItem(KEY); raw = old; }
+      }
+      var c = JSON.parse(raw || "null");
       if (c && c.spots) return c;
     } catch (e) {}
     return { page: 1, mode: "close", spots: [] };
   }
   function save(c) {
-    try { localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) {}
+    try { localStorage.setItem(cfgKey(), JSON.stringify(c)); } catch (e) {}
   }
   function needOf(c) {
     var n = c.need;
@@ -401,7 +410,7 @@
     count: function () { return load().spots.length; },
         clear: function () {
       try {
-        localStorage.removeItem(KEY);
+        localStorage.removeItem(cfgKey());
         localStorage.removeItem(UNL);
         localStorage.removeItem(ACT);
         sessionStorage.removeItem(UNL);
