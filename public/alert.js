@@ -37,6 +37,25 @@
     return subscribe();
   }
 
+  async function stopAlerts() {
+    try {
+      localStorage.setItem("mychat_alerts_off", "1");
+      var reg = await navigator.serviceWorker.getRegistration();
+      var sub = reg ? await reg.pushManager.getSubscription() : null;
+      if (sub) {
+        await fetch(API + "/unsubscribe", { method: "POST", headers: hdr(), body: JSON.stringify({ endpoint: sub.endpoint }) });
+        await sub.unsubscribe();
+      }
+      alert("Alerts stopped on this device");
+    } catch (e) { alert("Could not stop alerts"); }
+  }
+
+  async function startAlerts() {
+    localStorage.removeItem("mychat_alerts_off");
+    var ok = await allow();
+    if (ok) alert("Alerts are ON");
+  }
+
   function mk(tag, css, html) {
     var e = document.createElement(tag);
     if (css) e.style.cssText = css;
@@ -48,7 +67,37 @@
   var isChat = !!calBtn;
 
   if (!("Notification" in window)) return;
-  if (Notification.permission === "granted") subscribe();
+  if (Notification.permission === "granted" && localStorage.getItem("mychat_alerts_off") !== "1") subscribe();
+
+  /* ---- Home page: 3 dots menu (Alerts ON / OFF) ---- */
+  if (!isChat && window.self === window.top) {
+    var lg = document.getElementById("logout");
+    if (lg) {
+      var dots = mk("button", "border:none;background:none;font-size:22px;cursor:pointer;color:#1f5a36;padding:4px 8px;line-height:1", "&#8942;");
+      dots.type = "button";
+      dots.setAttribute("aria-label", "Menu");
+      lg.parentNode.insertBefore(dots, lg);
+      dots.onclick = function (e) {
+        e.stopPropagation();
+        var old = document.getElementById("alertMenu");
+        if (old) { old.remove(); return; }
+        var on = Notification.permission === "granted" && localStorage.getItem("mychat_alerts_off") !== "1";
+        var m = mk("div", "position:fixed;top:60px;right:12px;z-index:250;background:#fff;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,.25);overflow:hidden");
+        m.id = "alertMenu";
+        var it = mk("button", "display:block;border:none;background:none;padding:12px 18px;font-size:15px;color:#1f5a36;cursor:pointer;white-space:nowrap", "Alerts: " + (on ? "ON (tap to stop)" : "OFF (tap to start)"));
+        it.onclick = async function () {
+          m.remove();
+          if (on) await stopAlerts(); else await startAlerts();
+        };
+        m.appendChild(it);
+        document.body.appendChild(m);
+      };
+      document.addEventListener("click", function () {
+        var o = document.getElementById("alertMenu");
+        if (o) o.remove();
+      });
+    }
+  }
 
   /* ---- Home page: "Allow alerts" button ---- */
   if (!isChat) {
