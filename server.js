@@ -6,21 +6,13 @@ const jwt = require("jsonwebtoken");
 const { Server } = require("socket.io");
 const db = require("./db");
 
-// ONE-TIME: prints new VAPID keys in the Render logs if they are not set yet.
-// After you save them in Render, we will delete these lines.
-const webpush = require("web-push");
-if (!process.env.VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY) {
-  const k = webpush.generateVAPIDKeys();
-  console.log("VAPID_PUBLIC_KEY=" + k.publicKey);
-  console.log("VAPID_PRIVATE_KEY=" + k.privateKey);
-}
-
 const app = express();
 app.use(express.json());
 app.use(express.static(path.join(__dirname, "public")));
 
 app.use("/api/auth", require("./routes/auth"));
 app.use("/api/chats", require("./routes/chats"));
+app.use("/api/push", require("./routes/push"));
 
 app.get("/api/health", async (req, res) => {
   try {
