@@ -398,20 +398,19 @@
   };
 
   /* ---------- start ---------- */
-  if (!unlocked()) showLock();
-
-  if (window.self === window.top) {
-    setInterval(function () { if (!document.hidden) touch(); }, 5000);
-    document.addEventListener("visibilitychange", function () {
-      if (document.hidden) { touch(); return; }
-        if (location.search.indexOf("lock=1") >= 0) {
+  if (location.search.indexOf("lock=1") >= 0) {
     if (load().spots.length) {
       try { sessionStorage.removeItem(UNL); localStorage.removeItem(UNL); } catch (e) {}
     }
     try { history.replaceState(null, "", location.pathname); } catch (e) {}
   }
   if (!unlocked()) showLock();
-      else touch();
+
+  if (window.self === window.top) {
+    setInterval(function () { if (!document.hidden) touch(); }, 5000);
+    document.addEventListener("visibilitychange", function () {
+            if (document.hidden) { touch(); return; }
+      if (!unlocked()) showLock(); else touch();
     });
     window.addEventListener("pageshow", function (ev) {
       if (ev.persisted && !unlocked()) showLock();
