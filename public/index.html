@@ -644,7 +644,17 @@ function connectSocket() {
     }
     render();
   });
-
+  // Someone reacted: show it in the chat list preview
+  socket.on("reaction_update", function (d) {
+    if (!d.added || Number(d.by) === myId) return;
+    var c = getChat(d.chat_id);
+    if (!c) return;
+    c.last_text = c.other_name + " reacted " + d.emoji + " to \u201C" + d.msg_text + "\u201D";
+    c.last_time = new Date().toISOString();
+    c.last_sender = d.by;
+    sortChats();
+    render();
+  });
   socket.on("unread_cleared", function (d) {
     var c = getChat(d.chat_id);
     if (c) {
