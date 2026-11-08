@@ -177,6 +177,13 @@
     softRow("Font", "Coming soon");
         softRow("More settings", "Coming soon");
 
+        /* --- Chats --- */
+    section("Chats", false);
+    var impRow = mk("div", "padding:10px 0;cursor:pointer");
+    impRow.appendChild(mk("div", "font-size:15px;color:#1c2a21", "Import WhatsApp chat"));
+    impRow.appendChild(mk("div", "font-size:12px;color:#6b7b71", "Add an exported chat file"));
+    impRow.onclick = function () { ov.remove(); if (window.MyChatImport) window.MyChatImport(); };
+    body.appendChild(impRow);
     /* --- Hidden lock --- */
     if (window.MyChatLock) {
       section("Hidden lock", false);
