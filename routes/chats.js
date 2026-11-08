@@ -17,18 +17,19 @@ function auth(req, res, next) {
 
 router.use(auth);
 
-// My chats list
+// My chats list (with unread count)
 router.get("/", async (req, res) => {
   try {
     const me = req.user.id;
     const [rows] = await db.query(
       `SELECT c.id, c.created_at, u.id AS other_id, u.username AS other_name,
         (SELECT text FROM messages m WHERE m.chat_id = c.id ORDER BY m.id DESC LIMIT 1) AS last_text,
-        (SELECT created_at FROM messages m WHERE m.chat_id = c.id ORDER BY m.id DESC LIMIT 1) AS last_time
+        (SELECT created_at FROM messages m WHERE m.chat_id = c.id ORDER BY m.id DESC LIMIT 1) AS last_time,
+        (SELECT COUNT(*) FROM messages m WHERE m.chat_id = c.id AND m.sender_id <> ? AND m.seen = 0) AS unread
        FROM chats c
        JOIN users u ON u.id = IF(c.user1_id = ?, c.user2_id, c.user1_id)
        WHERE c.user1_id = ? OR c.user2_id = ?`,
-      [me, me, me]
+      [me, me, me, me]
     );
     rows.sort(function (a, b) {
       return new Date(b.last_time || b.created_at) - new Date(a.last_time || a.created_at);
@@ -107,11 +108,12 @@ router.get("/:id/messages", async (req, res) => {
     const [o] = await db.query("SELECT username FROM users WHERE id = ?", [otherId]);
 
     const [msgs] = await db.query(
-      "SELECT id, sender_id, text, created_at FROM messages WHERE chat_id = ? ORDER BY id ASC LIMIT 200",
+      "SELECT id, sender_id, text, seen, created_at FROM messages WHERE chat_id = ? ORDER BY id ASC LIMIT 200",
       [chatId]
     );
     res.json({
       me: me,
+      other_id: otherId,
       name: o.length ? o[0].username : "Chat",
       messages: msgs
     });
