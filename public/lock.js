@@ -34,7 +34,11 @@
   function save(c) {
     try { localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) {}
   }
-
+  function needOf(c) {
+    var n = c.need;
+    if (!n || n === "all") return c.spots.length;
+    return Math.max(1, Math.min(Number(n), c.spots.length));
+  }
   /* ---------- is the app unlocked right now? ---------- */
   function unlocked() {
     var t = tok();
@@ -141,15 +145,15 @@
   }
 
   /* ---------- the secret taps and holds ---------- */
-  function attach(root, spots, onProgress, onDone) {
+  function attach(root, spots, need, onProgress, onDone) {
     var done = [], cnt = 0, tapK = null, tapN = 0, tapAt = 0, down = null, timers = [];
     function clr() { timers.forEach(clearTimeout); timers = []; }
     function mark(i) {
       if (done[i]) return;
       done[i] = true;
       cnt++;
-      if (onProgress) onProgress(cnt, spots.length);
-      if (cnt >= spots.length) onDone();
+      if (onProgress) onProgress(cnt, need);
+      if (cnt >= need) onDone();
     }
     function onDown(e) {
       clr();
@@ -196,7 +200,7 @@
     var ov = overlay("mclock", 2147483000, true);
     ov.appendChild(build(c.page));
     document.documentElement.appendChild(ov);
-    var detach = attach(ov, c.spots, null, function () {
+    var detach = attach(ov, c.spots, needOf(c), null, function () {
       detach();
       markUnlocked();
       ov.remove();
@@ -364,14 +368,14 @@
       var t = overlay("mctest", 2147483300, true);
       t.appendChild(build(c.page));
       var bar = el("div", "position:fixed;left:0;right:0;bottom:0;background:#1f5a36;color:#fff;padding:10px 12px;font:13px Arial,sans-serif;display:flex;gap:10px;align-items:center;z-index:2147483400;");
-      var status = T("span", "flex:1;", "Test: 0/" + c.spots.length + " done");
+      var status = T("span", "flex:1;", "Test: 0/" + needOf(c) + " done");
       var exit = T("button", "border:none;border-radius:14px;padding:6px 14px;background:#fff;color:#1f5a36;font-size:13px;cursor:pointer;", "Exit");
       exit.type = "button";
       bar.appendChild(status);
       bar.appendChild(exit);
       t.appendChild(bar);
       document.documentElement.appendChild(t);
-      var detach = attach(t, c.spots, function (n, total) {
+      var detach = attach(t, c.spots, needOf(c), function (n, total) {
         status.textContent = "Test: " + n + "/" + total + " done";
       }, function () {
         detach();
@@ -394,7 +398,14 @@
       save(c);
       markUnlocked();
     },
-    count: function () { return load().spots.length; }
+    count: function () { return load().spots.length; },
+    getNeed: function () { return load().need || "all"; },
+    setNeed: function (v) {
+      var c = load();
+      c.need = v;
+      save(c);
+      markUnlocked();
+    }
   };
 
   /* ---------- start ---------- */
