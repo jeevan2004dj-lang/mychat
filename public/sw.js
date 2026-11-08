@@ -42,7 +42,7 @@ self.addEventListener("notificationclick", function (event) {
       .then(function (c) { return c.match("/tapcfg"); })
       .then(function (r) { return r ? r.text() : ""; })
       .then(function (v) {
-        var url = v === "home" ? "/index.html" : v === "fake" ? "/index.html?lock=1" : v === "login" ? "/login.html" : "";
+        var url = v === "home" ? "/index.html" : v === "fake" ? "/index.html?lock=1" : v === "login" ? "/login.html?show=1" : "";
         if (!url) return;
         return self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (list) {
           if (list.length && list[0].navigate) {
