@@ -201,7 +201,7 @@
   .avview { position: absolute; inset: 0; background: rgba(0,0,0,0.92); display: none; flex-direction: column; align-items: center; justify-content: center; z-index: 80; }
   .avview .x { position: absolute; top: 14px; right: 14px; width: 40px; height: 40px; border-radius: 50%; border: none; background: rgba(255,255,255,0.25); color: #fff; font-size: 20px; cursor: pointer; }
   .avview .avname { position: absolute; top: 24px; left: 20px; right: 70px; color: #fff; font-size: 18px; font-weight: 600; }
-  .avbig { width: min(86vw, 420px); height: min(86vw, 420px); border-radius: 12px; background: #4caf7a center/cover no-repeat; color: #fff; font-size: 80px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+  .avbig { width: min(94vw, 700px); height: min(78vh, 700px); border-radius: 12px; background: #4caf7a center/contain no-repeat; color: #fff; font-size: 80px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
   .avatar.img { background-size: cover; background-position: center; color: transparent; }
 </style>
 </head>
@@ -1428,7 +1428,13 @@ function connectSocket() {
   });
 
   socket.on("presence", function (p) {
-    if (p.user_id === otherId) showPresence(p);
+       if (p.user_id === otherId) showPresence(p);
+  });
+
+  socket.on("avatar_update", function (d) {
+    if (Number(d.user_id) !== otherId) return;
+    otherAvatar = d.avatar_url;
+    setAv($("av"), d.avatar_url, otherName);
   });
 
   socket.on("typing", function (d) {
@@ -1580,10 +1586,12 @@ function openAv() {
   var big = $("avBig");
   $("avName").textContent = otherName;
   if (otherAvatar) {
-    big.style.backgroundImage = 'url("' + otherAvatar.replace("/upload/", "/upload/w_800,q_auto/") + '")';
+       big.style.backgroundImage = 'url("' + otherAvatar.replace("/upload/", "/upload/w_800,q_auto/") + '")';
+    big.style.backgroundColor = "transparent";
     big.textContent = "";
   } else {
     big.style.backgroundImage = "";
+    big.style.backgroundColor = "";
     big.textContent = String(otherName || "").slice(0, 2).toUpperCase();
   }
   $("avView").style.display = "flex";
