@@ -38,7 +38,7 @@ router.get("/", async (req, res) => {
         COALESCE(p.pinned, 0) AS pinned,
         COALESCE(p.muted, 0) AS muted,
         lm.id AS last_id,
-        lm.text AS last_text,
+        CASE WHEN lm.deleted = 1 THEN '🚫 This message was deleted' ELSE lm.text END AS last_text,
         lm.created_at AS last_time,
         lm.sender_id AS last_sender,
         lm.seen AS last_read,
@@ -49,11 +49,17 @@ router.get("/", async (req, res) => {
        FROM chats c
        JOIN users u ON u.id = IF(c.user1_id = ?, c.user2_id, c.user1_id)
        LEFT JOIN chat_prefs p ON p.chat_id = c.id AND p.user_id = ?
-       LEFT JOIN (SELECT chat_id, MAX(id) AS mid FROM messages GROUP BY chat_id) lmx ON lmx.chat_id = c.id
+       LEFT JOIN (
+         SELECT m2.chat_id, MAX(m2.id) AS mid
+         FROM messages m2
+         LEFT JOIN message_hidden h ON h.message_id = m2.id AND h.user_id = ?
+         WHERE h.message_id IS NULL
+         GROUP BY m2.chat_id
+       ) lmx ON lmx.chat_id = c.id
        LEFT JOIN messages lm ON lm.id = lmx.mid
        WHERE (c.user1_id = ? OR c.user2_id = ?)
          AND (COALESCE(p.cleared_upto, 0) = 0 OR (lm.id IS NOT NULL AND lm.id > p.cleared_upto))`,
-      [me, me, me, me, me]
+      [me, me, me, me, me, me]
     );
     rows.sort(function (a, b) {
       if (Number(b.pinned) !== Number(a.pinned)) return Number(b.pinned) - Number(a.pinned);
@@ -172,7 +178,10 @@ router.post("/:id/clear", async (req, res) => {
   }
 });
 
-// Old messages of one chat (last 200, without the ones I deleted)
+// Messages of one chat.
+//  - no params: last 200
+//  - ?before=ID: 100 older messages than ID
+//  - ?before=ID&from=ISO_DATE: all messages from that date up to ID (for the calendar jump)
 router.get("/:id/messages", async (req, res) => {
   try {
     const me = req.user.id;
@@ -192,19 +201,81 @@ router.get("/:id/messages", async (req, res) => {
     );
     const cleared = pr.length ? Number(pr[0].cleared_upto) : 0;
 
+    const before = Number(req.query.before) || 0;
+    const from = req.query.from ? new Date(String(req.query.from)) : null;
+
+    const params = [chatId, cleared, me];
+    let cond = "";
+    let limit = before ? 100 : 200;
+    if (before) {
+      cond += " AND m.id < ?";
+      params.push(before);
+      if (from && !isNaN(from.getTime())) {
+        cond += " AND m.created_at >= ?";
+        params.push(from);
+        limit = 1000;
+      }
+    }
+    params.push(limit);
+
     const [msgs] = await db.query(
-      `SELECT id, sender_id, text, seen, delivered, created_at FROM (
-         SELECT id, sender_id, text, seen, delivered, created_at
-         FROM messages WHERE chat_id = ? AND id > ?
-         ORDER BY id DESC LIMIT 200
+      `SELECT * FROM (
+         SELECT m.id, m.sender_id, m.text, m.seen, m.delivered, m.created_at,
+                m.edited, m.deleted, m.forwarded, m.reply_to,
+                LEFT(r.text, 200) AS reply_text,
+                r.sender_id AS reply_sender,
+                r.deleted AS reply_deleted
+         FROM messages m
+         LEFT JOIN messages r ON r.id = m.reply_to
+         WHERE m.chat_id = ? AND m.id > ?
+           AND NOT EXISTS (
+             SELECT 1 FROM message_hidden h WHERE h.message_id = m.id AND h.user_id = ?
+           )${cond}
+         ORDER BY m.id DESC LIMIT ?
        ) t ORDER BY id ASC`,
-      [chatId, cleared]
+      params
     );
+
+    // Are there still older messages?
+    let hasOlder = false;
+    const ref = msgs.length ? Number(msgs[0].id) : before;
+    if (ref) {
+      const [x] = await db.query(
+        `SELECT 1 FROM messages m
+         WHERE m.chat_id = ? AND m.id > ? AND m.id < ?
+           AND NOT EXISTS (
+             SELECT 1 FROM message_hidden h WHERE h.message_id = m.id AND h.user_id = ?
+           )
+         LIMIT 1`,
+        [chatId, cleared, ref, me]
+      );
+      hasOlder = x.length > 0;
+    }
+
+    // Reactions of these messages
+    if (msgs.length) {
+      const ids = msgs.map(function (m) { return Number(m.id); });
+      const [rx] = await db.query(
+        "SELECT message_id, user_id, emoji FROM message_reactions WHERE message_id IN (?)",
+        [ids]
+      );
+      const map = {};
+      rx.forEach(function (r) {
+        const k = Number(r.message_id);
+        if (!map[k]) map[k] = [];
+        map[k].push({ user_id: Number(r.user_id), emoji: r.emoji });
+      });
+      msgs.forEach(function (m) {
+        m.reactions = map[Number(m.id)] || [];
+      });
+    }
+
     res.json({
       me: me,
       other_id: otherId,
       name: o.length ? o[0].username : "Chat",
-      messages: msgs
+      messages: msgs,
+      has_older: hasOlder
     });
   } catch (e) {
     console.error(e);
