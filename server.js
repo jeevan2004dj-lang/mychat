@@ -25,6 +25,30 @@ app.get("/api/health", async (req, res) => {
 const server = http.createServer(app);
 const io = new Server(server);
 
+// userId -> number of open connections (phone + laptop = 2)
+const online = {};
+// chatId -> chat row (to avoid asking the database again and again)
+const chatCache = {};
+
+async function getChat(chatId) {
+  if (chatCache[chatId]) return chatCache[chatId];
+  const [rows] = await db.query(
+    "SELECT id, user1_id, user2_id FROM chats WHERE id = ?",
+    [chatId]
+  );
+  if (rows.length === 0) return null;
+  chatCache[chatId] = rows[0];
+  return rows[0];
+}
+
+function otherOf(chat, me) {
+  return chat.user1_id === me ? chat.user2_id : chat.user1_id;
+}
+
+function isMember(chat, me) {
+  return chat.user1_id === me || chat.user2_id === me;
+}
+
 // Check login token for every live connection
 io.use(function (socket, next) {
   try {
@@ -37,44 +61,91 @@ io.use(function (socket, next) {
 });
 
 io.on("connection", function (socket) {
-  // Each user has a private room, so we can send to them
-  socket.join("user:" + socket.user.id);
+  const me = socket.user.id;
 
+  // Private room for this user
+  socket.join("user:" + me);
+
+  // Online
+  online[me] = (online[me] || 0) + 1;
+  if (online[me] === 1) {
+    io.emit("presence", { user_id: me, online: true });
+  }
+
+  socket.on("disconnect", async function () {
+    online[me] = (online[me] || 1) - 1;
+    if (online[me] <= 0) {
+      delete online[me];
+      const now = new Date();
+      try {
+        await db.query("UPDATE users SET last_seen = ? WHERE id = ?", [now, me]);
+      } catch (e) {
+        console.error(e);
+      }
+      io.emit("presence", { user_id: me, online: false, last_seen: now.toISOString() });
+    }
+  });
+
+  // Ask: is this user online? last seen?
+  socket.on("get_presence", async function (data, ack) {
+    try {
+      const uid = Number(data && data.userId);
+      if (!uid) return ack && ack({ error: "Invalid" });
+      if (online[uid]) return ack && ack({ online: true });
+      const [rows] = await db.query("SELECT last_seen FROM users WHERE id = ?", [uid]);
+      const ls = rows.length && rows[0].last_seen ? new Date(rows[0].last_seen).toISOString() : null;
+      if (ack) ack({ online: false, last_seen: ls });
+    } catch (e) {
+      console.error(e);
+      if (ack) ack({ error: "Server error" });
+    }
+  });
+
+  // Typing indicator
+  socket.on("typing", async function (data) {
+    try {
+      const chatId = Number(data && data.chatId);
+      const chat = await getChat(chatId);
+      if (!chat || !isMember(chat, me)) return;
+      io.to("user:" + otherOf(chat, me)).emit("typing", {
+        chat_id: chatId,
+        typing: !!(data && data.typing)
+      });
+    } catch (e) {
+      console.error(e);
+    }
+  });
+
+  // Send message
   socket.on("send_message", async function (data, ack) {
     try {
-      const me = socket.user.id;
       const chatId = Number(data && data.chatId);
       const text = String((data && data.text) || "").trim();
       if (!chatId || !text || text.length > 2000) {
         return ack && ack({ error: "Invalid message" });
       }
 
-      const [chats] = await db.query(
-        "SELECT id, user1_id, user2_id FROM chats WHERE id = ?",
-        [chatId]
-      );
-      if (chats.length === 0) {
-        return ack && ack({ error: "Chat not found" });
-      }
-      const c = chats[0];
-      if (c.user1_id !== me && c.user2_id !== me) {
-        return ack && ack({ error: "Not allowed" });
-      }
+      const chat = await getChat(chatId);
+      if (!chat) return ack && ack({ error: "Chat not found" });
+      if (!isMember(chat, me)) return ack && ack({ error: "Not allowed" });
 
       const [result] = await db.query(
         "INSERT INTO messages (chat_id, sender_id, text) VALUES (?, ?, ?)",
         [chatId, me, text]
       );
 
+      const otherId = otherOf(chat, me);
+
       const msg = {
         id: result.insertId,
         chat_id: chatId,
         sender_id: me,
         text: text,
+        seen: 0,
+        delivered: !!online[otherId],
         created_at: new Date().toISOString()
       };
 
-      const otherId = c.user1_id === me ? c.user2_id : c.user1_id;
       io.to("user:" + otherId).emit("new_message", msg);
       io.to("user:" + me).emit("new_message", msg);
 
@@ -82,6 +153,25 @@ io.on("connection", function (socket) {
     } catch (e) {
       console.error(e);
       if (ack) ack({ error: "Server error" });
+    }
+  });
+
+  // Mark messages as seen (blue ticks)
+  socket.on("mark_seen", async function (data) {
+    try {
+      const chatId = Number(data && data.chatId);
+      const chat = await getChat(chatId);
+      if (!chat || !isMember(chat, me)) return;
+
+      await db.query(
+        "UPDATE messages SET seen = 1 WHERE chat_id = ? AND sender_id <> ? AND seen = 0",
+        [chatId, me]
+      );
+
+      io.to("user:" + otherOf(chat, me)).emit("messages_seen", { chat_id: chatId });
+      io.to("user:" + me).emit("unread_cleared", { chat_id: chatId });
+    } catch (e) {
+      console.error(e);
     }
   });
 });
