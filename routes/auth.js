@@ -5,7 +5,7 @@ const db = require("../db");
 
 const router = express.Router();
 
-const userRegex = /^[a-zA-Z0-9_]{3,30}$/;
+const userRegex = /^[a-zA-Z0-9_ ]{3,30}$/;
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function makeToken(user) {
@@ -23,7 +23,7 @@ router.post("/signup", async (req, res) => {
     const password = String(req.body.password || "");
 
     if (!userRegex.test(username)) {
-      return res.status(400).json({ error: "Username: 3-30 letters, numbers or _" });
+      return res.status(400).json({ error: "Username: 3-30 letters, numbers, spaces or _" });
     }
     if (!emailRegex.test(email)) {
       return res.status(400).json({ error: "Enter a valid email" });
