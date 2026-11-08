@@ -26,6 +26,7 @@
     font-weight: 600; cursor: pointer;
   }
   .empty { padding: 30px 16px; text-align: center; color: #6b7b71; font-size: 14px; }
+  .last.bold { color: #1c2a21; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -51,9 +52,17 @@ if (!localStorage.getItem("mychat_token")) {
   <main id="list" class="list"></main>
 </div>
 
+<script src="/socket.io/socket.io.js"></script>
 <script>
 var token = localStorage.getItem("mychat_token");
 document.getElementById("who").textContent = localStorage.getItem("mychat_user") || "";
+
+var myId = null;
+try {
+  myId = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).id;
+} catch (e) {}
+
+var socket = null;
 
 function logout() {
   localStorage.removeItem("mychat_token");
@@ -64,6 +73,7 @@ document.getElementById("logout").onclick = logout;
 
 var list = document.getElementById("list");
 var err = document.getElementById("err");
+var chats = [];
 
 function showErr(t) {
   err.textContent = t;
@@ -85,6 +95,69 @@ function openChat(id, name) {
     "&name=" + encodeURIComponent(name);
 }
 
+function sortChats() {
+  chats.sort(function (a, b) {
+    return new Date(b.last_time || b.created_at) - new Date(a.last_time || a.created_at);
+  });
+}
+
+function render() {
+  list.innerHTML = "";
+
+  if (chats.length === 0) {
+    var e = document.createElement("p");
+    e.className = "empty";
+    e.textContent = "No chats yet. Type a username above and tap Chat.";
+    list.appendChild(e);
+    return;
+  }
+
+  chats.forEach(function (c) {
+    var unread = Number(c.unread) || 0;
+
+    var a = document.createElement("a");
+    a.className = "row";
+    a.href = "#";
+    a.onclick = function (ev) {
+      ev.preventDefault();
+      openChat(c.id, c.other_name);
+    };
+
+    var av = document.createElement("div");
+    av.className = "avatar";
+    av.textContent = c.other_name.slice(0, 2).toUpperCase();
+
+    var mid = document.createElement("div");
+    mid.className = "mid";
+    var nm = document.createElement("p");
+    nm.className = "name";
+    nm.textContent = c.other_name;
+    var ls = document.createElement("p");
+    ls.className = "last" + (unread > 0 ? " bold" : "");
+    ls.textContent = c.last_text || "Say hello";
+    mid.appendChild(nm);
+    mid.appendChild(ls);
+
+    var rt = document.createElement("div");
+    rt.className = "right";
+    var tm = document.createElement("span");
+    tm.className = "time";
+    tm.textContent = fmtTime(c.last_time || c.created_at);
+    rt.appendChild(tm);
+    if (unread > 0) {
+      var b = document.createElement("span");
+      b.className = "badge";
+      b.textContent = unread > 99 ? "99+" : unread;
+      rt.appendChild(b);
+    }
+
+    a.appendChild(av);
+    a.appendChild(mid);
+    a.appendChild(rt);
+    list.appendChild(a);
+  });
+}
+
 async function loadChats() {
   try {
     var res = await fetch("/api/chats", {
@@ -92,55 +165,52 @@ async function loadChats() {
     });
     if (res.status === 401) { logout(); return; }
     var data = await res.json();
-    list.innerHTML = "";
-
-    if (!data.chats || data.chats.length === 0) {
-      var e = document.createElement("p");
-      e.className = "empty";
-      e.textContent = "No chats yet. Type a username above and tap Chat.";
-      list.appendChild(e);
-      return;
-    }
-
-    data.chats.forEach(function (c) {
-      var a = document.createElement("a");
-      a.className = "row";
-      a.href = "#";
-      a.onclick = function (ev) {
-        ev.preventDefault();
-        openChat(c.id, c.other_name);
-      };
-
-      var av = document.createElement("div");
-      av.className = "avatar";
-      av.textContent = c.other_name.slice(0, 2).toUpperCase();
-
-      var mid = document.createElement("div");
-      mid.className = "mid";
-      var nm = document.createElement("p");
-      nm.className = "name";
-      nm.textContent = c.other_name;
-      var ls = document.createElement("p");
-      ls.className = "last";
-      ls.textContent = c.last_text || "Say hello";
-      mid.appendChild(nm);
-      mid.appendChild(ls);
-
-      var rt = document.createElement("div");
-      rt.className = "right";
-      var tm = document.createElement("span");
-      tm.className = "time";
-      tm.textContent = fmtTime(c.last_time || c.created_at);
-      rt.appendChild(tm);
-
-      a.appendChild(av);
-      a.appendChild(mid);
-      a.appendChild(rt);
-      list.appendChild(a);
-    });
+    chats = data.chats || [];
+    sortChats();
+    render();
   } catch (e) {
     showErr("Cannot reach the server");
   }
+}
+
+function connectSocket() {
+  socket = io({ auth: { token: token } });
+
+  socket.on("connect_error", function (e) {
+    if (e && e.message === "Please login again") logout();
+  });
+
+  // Reload the list after reconnecting, so nothing is missed
+  socket.on("connect", function () {
+    loadChats();
+  });
+
+  socket.on("new_message", function (m) {
+    var found = null;
+    chats.forEach(function (c) {
+      if (c.id === m.chat_id) found = c;
+    });
+
+    if (!found) {
+      loadChats();
+      return;
+    }
+
+    found.last_text = m.text;
+    found.last_time = m.created_at;
+    if (m.sender_id !== myId) {
+      found.unread = (Number(found.unread) || 0) + 1;
+    }
+    sortChats();
+    render();
+  });
+
+  socket.on("unread_cleared", function (d) {
+    chats.forEach(function (c) {
+      if (c.id === d.chat_id) c.unread = 0;
+    });
+    render();
+  });
 }
 
 async function startChat() {
@@ -171,7 +241,12 @@ document.getElementById("newUser").onkeydown = function (e) {
 };
 document.getElementById("newUser").oninput = function () { showErr(""); };
 
-loadChats();
+// When coming back with the Back button, refresh the list
+window.addEventListener("pageshow", function (ev) {
+  if (ev.persisted) loadChats();
+});
+
+connectSocket();
 </script>
 </body>
 </html>
