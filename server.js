@@ -23,7 +23,12 @@ app.get("/api/health", async (req, res) => {
 });
 
 const server = http.createServer(app);
-const io = new Server(server);
+
+// Check every 5 seconds, so "net off" is noticed fast
+const io = new Server(server, {
+  pingInterval: 5000,
+  pingTimeout: 5000
+});
 
 // userId -> number of open connections (phone + laptop = 2)
 const online = {};
@@ -136,13 +141,14 @@ io.on("connection", function (socket) {
 
       const otherId = otherOf(chat, me);
 
+      // delivered stays false until the other phone says "I got it"
       const msg = {
         id: result.insertId,
         chat_id: chatId,
         sender_id: me,
         text: text,
         seen: 0,
-        delivered: !!online[otherId],
+        delivered: false,
         created_at: new Date().toISOString()
       };
 
@@ -156,7 +162,23 @@ io.on("connection", function (socket) {
     }
   });
 
-  // Mark messages as seen (blue ticks)
+  // The receiver's phone got the message (2 dots)
+  socket.on("delivered", async function (data) {
+    try {
+      const chatId = Number(data && data.chatId);
+      const messageId = Number(data && data.messageId);
+      const chat = await getChat(chatId);
+      if (!chat || !isMember(chat, me) || !messageId) return;
+      io.to("user:" + otherOf(chat, me)).emit("message_delivered", {
+        chat_id: chatId,
+        id: messageId
+      });
+    } catch (e) {
+      console.error(e);
+    }
+  });
+
+  // Mark messages as seen (blue dots)
   socket.on("mark_seen", async function (data) {
     try {
       const chatId = Number(data && data.chatId);
