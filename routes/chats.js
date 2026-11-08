@@ -81,10 +81,14 @@ router.post("/", async (req, res) => {
       return res.status(400).json({ error: "Enter a username" });
     }
 
-    const [users] = await db.query(
-      "SELECT id, username FROM users WHERE username = ?",
-      [username]
-    );
+    const digits = username.replace(/[\s\-]/g, "").replace(/^(\+91|91|0)(?=[6-9][0-9]{9}$)/, "");
+let users = [];
+if (/^[6-9][0-9]{9}$/.test(digits)) {
+  [users] = await db.query("SELECT id, username FROM users WHERE mobile = ?", [digits]);
+}
+if (users.length === 0) {
+  [users] = await db.query("SELECT id, username FROM users WHERE username = ?", [username]);
+}
     if (users.length === 0) {
       return res.status(404).json({ error: "User not found" });
     }
