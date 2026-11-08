@@ -38,7 +38,7 @@ router.get("/", async (req, res) => {
         COALESCE(p.pinned, 0) AS pinned,
         COALESCE(p.muted, 0) AS muted,
         lm.id AS last_id,
-        CASE WHEN lm.deleted = 1 THEN '🚫 This message was deleted' ELSE lm.text END AS last_text,
+       CASE WHEN lm.deleted = 1 THEN '🚫 This message was deleted' WHEN lm.image_url IS NOT NULL AND lm.text = '' THEN '📷 Photo' ELSE lm.text END AS last_text,
         lm.created_at AS last_time,
         lm.sender_id AS last_sender,
         lm.seen AS last_read,
@@ -221,8 +221,8 @@ router.get("/:id/messages", async (req, res) => {
     const [msgs] = await db.query(
       `SELECT * FROM (
          SELECT m.id, m.sender_id, m.text, m.seen, m.delivered, m.created_at,
-                m.edited, m.deleted, m.forwarded, m.reply_to,
-                LEFT(r.text, 200) AS reply_text,
+               m.edited, m.deleted, m.forwarded, m.reply_to, m.image_url,
+             IF(r.image_url IS NOT NULL AND r.text = '', '📷 Photo', LEFT(r.text, 200)) AS reply_text,
                 r.sender_id AS reply_sender,
                 r.deleted AS reply_deleted
          FROM messages m
