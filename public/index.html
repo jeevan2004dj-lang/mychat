@@ -140,7 +140,8 @@ if (!localStorage.getItem("mychat_token")) {
   <button class="x" id="avClose" type="button">&#10005;</button>
   <div class="avname" id="avName"></div>
   <div class="avbig" id="avBig"></div>
-  <button class="avchange" id="avChange" type="button" style="display:none">Change photo</button>
+   <button class="avchange" id="avChange" type="button" style="display:none">Change photo</button>
+  <button class="avchange" id="avRemove" type="button" style="display:none;background:#d23b3b">Remove photo</button>
 </div>
 
 <script src="/socket.io/socket.io.js"></script>
@@ -896,7 +897,8 @@ function openAv(url, name, mine) {
     big.style.backgroundImage = "";
     big.textContent = String(name || "").slice(0, 2).toUpperCase();
   }
-  document.getElementById("avChange").style.display = mine ? "block" : "none";
+    document.getElementById("avChange").style.display = mine ? "block" : "none";
+  document.getElementById("avRemove").style.display = (mine && url) ? "block" : "none";
   document.getElementById("avView").style.display = "flex";
 }
 function closeAv() { document.getElementById("avView").style.display = "none"; }
@@ -904,6 +906,13 @@ document.getElementById("avClose").onclick = closeAv;
 document.getElementById("avView").onclick = function (e) { if (e.target === this) closeAv(); };
 document.getElementById("avChange").onclick = function () { closeAv(); document.getElementById("avFile").click(); };
 myAv.onclick = function () { openAv(myAv._url, myName, true); };
+document.getElementById("avRemove").onclick = async function () {
+  if (!confirm("Remove your profile photo?")) return;
+  var ok = await postChat("me/avatar", { url: "" });
+  if (!ok) { showErr("Could not remove photo"); return; }
+  setAv(myAv, null, myName);
+  closeAv();
+};
 document.getElementById("avFile").onchange = async function () {
   var f = this.files[0];
   this.value = "";
