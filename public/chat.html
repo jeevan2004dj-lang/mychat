@@ -246,7 +246,8 @@
         <button class="iconbtn" id="selAll" type="button" aria-label="Select all"></button>
     <button class="iconbtn" id="selReply" type="button" aria-label="Reply"></button>
     <button class="iconbtn" id="selEdit" type="button" aria-label="Edit"></button>
-    <button class="iconbtn" id="selCopy" type="button" aria-label="Copy"></button>
+        <button class="iconbtn" id="selCopy" type="button" aria-label="Copy"></button>
+    <button class="iconbtn" id="selDown" type="button" aria-label="Download"></button>
     <button class="iconbtn" id="selFwd" type="button" aria-label="Forward"></button>
     <button class="iconbtn" id="selDel" type="button" aria-label="Delete"></button>
   </header>
@@ -388,6 +389,7 @@ $("selClose").innerHTML = icon(P.close);
 $("selReply").innerHTML = icon(P.reply);
 $("selEdit").innerHTML = icon(P.edit);
 $("selCopy").innerHTML = icon(P.copy);
+$("selDown").innerHTML = icon('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>');
 $("selFwd").innerHTML = icon(P.fwd);
 $("selDel").innerHTML = icon(P.del);
   $("selAll").innerHTML = icon(P.selall);
@@ -1020,7 +1022,9 @@ function updateSelUI() {
 
   $("selReply").style.display = (one && !one.deleted) ? "block" : "none";
   $("selEdit").style.display = (one && !one.deleted && one.sender_id === myId) ? "block" : "none";
-  $("selCopy").style.display = (n > 0 && !anyDeleted) ? "block" : "none";
+    var onePhoto = !!(one && !one.deleted && one.image_url && !one.text);
+  $("selCopy").style.display = (n > 0 && !anyDeleted && !onePhoto) ? "block" : "none";
+  $("selDown").style.display = onePhoto ? "block" : "none";
   $("selFwd").style.display = (n > 0 && !anyDeleted) ? "block" : "none";
   $("selDel").style.display = n > 0 ? "block" : "none";
 
@@ -1091,6 +1095,20 @@ $("selCopy").onclick = function () {
     .filter(Boolean).join("\n");
   if (!text) return;
   copyText(text).then(function (ok) { toast(ok ? "Copied" : "Could not copy"); });
+  clearSelection();
+};
+
+$("selDown").onclick = function () {
+  var ids = selectedIds();
+  var m = ids.length === 1 ? byId[ids[0]] : null;
+  if (!m || !m.image_url) return;
+  var a = document.createElement("a");
+  a.href = m.image_url.replace("/upload/", "/upload/fl_attachment/");
+  a.download = "photo";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  toast("Downloading photo");
   clearSelection();
 };
 
