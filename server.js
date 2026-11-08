@@ -54,6 +54,32 @@ function isMember(chat, me) {
   return chat.user1_id === me || chat.user2_id === me;
 }
 
+// When a user comes online, all messages waiting for him become "delivered"
+async function markPendingDelivered(me) {
+  const [rows] = await db.query(
+    `SELECT DISTINCT m.chat_id, m.sender_id
+     FROM messages m
+     JOIN chats c ON c.id = m.chat_id
+     WHERE m.delivered = 0 AND m.sender_id <> ?
+       AND (c.user1_id = ? OR c.user2_id = ?)`,
+    [me, me, me]
+  );
+  if (rows.length === 0) return;
+
+  await db.query(
+    `UPDATE messages m
+     JOIN chats c ON c.id = m.chat_id
+     SET m.delivered = 1
+     WHERE m.delivered = 0 AND m.sender_id <> ?
+       AND (c.user1_id = ? OR c.user2_id = ?)`,
+    [me, me, me]
+  );
+
+  rows.forEach(function (r) {
+    io.to("user:" + r.sender_id).emit("messages_delivered", { chat_id: r.chat_id });
+  });
+}
+
 // Check login token for every live connection
 io.use(function (socket, next) {
   try {
@@ -76,6 +102,10 @@ io.on("connection", function (socket) {
   if (online[me] === 1) {
     io.emit("presence", { user_id: me, online: true });
   }
+
+  markPendingDelivered(me).catch(function (e) {
+    console.error(e);
+  });
 
   socket.on("disconnect", async function () {
     online[me] = (online[me] || 1) - 1;
@@ -162,13 +192,19 @@ io.on("connection", function (socket) {
     }
   });
 
-  // The receiver's phone got the message (2 dots)
+  // The receiver's phone got the message (2 ticks)
   socket.on("delivered", async function (data) {
     try {
       const chatId = Number(data && data.chatId);
       const messageId = Number(data && data.messageId);
       const chat = await getChat(chatId);
       if (!chat || !isMember(chat, me) || !messageId) return;
+
+      await db.query(
+        "UPDATE messages SET delivered = 1 WHERE id = ? AND chat_id = ? AND sender_id <> ?",
+        [messageId, chatId, me]
+      );
+
       io.to("user:" + otherOf(chat, me)).emit("message_delivered", {
         chat_id: chatId,
         id: messageId
@@ -178,7 +214,7 @@ io.on("connection", function (socket) {
     }
   });
 
-  // Mark messages as seen (blue dots)
+  // Mark messages as seen (blue ticks)
   socket.on("mark_seen", async function (data) {
     try {
       const chatId = Number(data && data.chatId);
@@ -186,7 +222,7 @@ io.on("connection", function (socket) {
       if (!chat || !isMember(chat, me)) return;
 
       await db.query(
-        "UPDATE messages SET seen = 1 WHERE chat_id = ? AND sender_id <> ? AND seen = 0",
+        "UPDATE messages SET seen = 1, delivered = 1 WHERE chat_id = ? AND sender_id <> ? AND seen = 0",
         [chatId, me]
       );
 
