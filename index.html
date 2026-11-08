@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MyChat</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .who { font-size: 13px; color: #3f7a57; }
+  .logout {
+    padding: 6px 12px; border: 1px solid #4caf7a; border-radius: 16px;
+    background: #ffffff; color: #1f5a36; font-size: 13px; cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<script>
+if (!localStorage.getItem("mychat_token")) {
+  window.location.href = "login.html";
+}
+</script>
+
+<div class="app">
+  <header class="topbar">
+    <h1 id="siteName">MyChat</h1>
+    <span class="who" id="who"></span>
+    <button class="logout" id="logout" type="button">Logout</button>
+  </header>
+
+  <main id="list" class="list"></main>
+</div>
+
+<script>
+document.getElementById("who").textContent = localStorage.getItem("mychat_user") || "";
+
+document.getElementById("logout").onclick = function () {
+  localStorage.removeItem("mychat_token");
+  localStorage.removeItem("mychat_user");
+  window.location.href = "login.html";
+};
+
+var chats = [
+  { name: "Ravi Kumar",      ini: "RK", last: "Tomato price today?",     time: "10:42",     unread: 2 },
+  { name: "Lakshmi Traders", ini: "LT", last: "Send 20 boxes tomorrow",  time: "09:15",     unread: 0 },
+  { name: "Suresh",          ini: "SU", last: "Thank you anna",          time: "Yesterday", unread: 1 },
+  { name: "Anitha",          ini: "AN", last: "Ok, see you",             time: "Yesterday", unread: 0 },
+  { name: "Mandi Group",     ini: "MG", last: "Rates updated",           time: "Monday",    unread: 0 }
+];
+
+var list = document.getElementById("list");
+
+chats.forEach(function (c) {
+  var a = document.createElement("a");
+  a.className = "row";
+  a.href = "chat.html?name=" + encodeURIComponent(c.name) + "&ini=" + encodeURIComponent(c.ini);
+
+  var av = document.createElement("div");
+  av.className = "avatar";
+  av.textContent = c.ini;
+
+  var mid = document.createElement("div");
+  mid.className = "mid";
+  var nm = document.createElement("p");
+  nm.className = "name";
+  nm.textContent = c.name;
+  var ls = document.createElement("p");
+  ls.className = "last";
+  ls.textContent = c.last;
+  mid.appendChild(nm);
+  mid.appendChild(ls);
+
+  var rt = document.createElement("div");
+  rt.className = "right";
+  var tm = document.createElement("span");
+  tm.className = "time";
+  tm.textContent = c.time;
+  rt.appendChild(tm);
+  if (c.unread > 0) {
+    var b = document.createElement("span");
+    b.className = "badge";
+    b.textContent = c.unread;
+    rt.appendChild(b);
+  }
+
+  a.appendChild(av);
+  a.appendChild(mid);
+  a.appendChild(rt);
+  list.appendChild(a);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MyChat - Login</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .box { padding: 24px 20px; display: flex; flex-direction: column; gap: 12px; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 4px; }
+  .tab {
+    flex: 1; padding: 10px; border: 1px solid #d5ded5; border-radius: 22px;
+    background: #ffffff; font-size: 15px; cursor: pointer; color: #1f5a36;
+  }
+  .tab.active { background: #dff3e4; border-color: #4caf7a; font-weight: 600; }
+  .box label { font-size: 13px; color: #5f6f65; margin-bottom: -6px; }
+  .box input {
+    padding: 11px 14px; border: 1px solid #d5ded5; border-radius: 10px;
+    font-size: 15px; outline: none;
+  }
+  .box input:focus { border-color: #4caf7a; }
+  .go {
+    padding: 12px; border: none; border-radius: 22px; background: #4caf7a;
+    color: #ffffff; font-size: 16px; font-weight: 600; cursor: pointer; margin-top: 4px;
+  }
+  .msg { font-size: 14px; color: #b3402f; min-height: 18px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar"><h1>MyChat</h1></header>
+
+  <div class="box">
+    <div class="tabs">
+      <button class="tab active" id="tabLogin" type="button">Login</button>
+      <button class="tab" id="tabSignup" type="button">Sign up</button>
+    </div>
+
+    <label for="username">Username</label>
+    <input id="username" type="text" autocomplete="username">
+
+    <label for="email" id="emailLabel" style="display:none">Email</label>
+    <input id="email" type="email" autocomplete="email" style="display:none">
+
+    <label for="password">Password</label>
+    <input id="password" type="password" autocomplete="current-password">
+
+    <p class="msg" id="msg"></p>
+    <button class="go" id="go" type="button">Login</button>
+  </div>
+</div>
+
+<script>
+var mode = "login";
+var tabLogin = document.getElementById("tabLogin");
+var tabSignup = document.getElementById("tabSignup");
+var emailLabel = document.getElementById("emailLabel");
+var emailInput = document.getElementById("email");
+var go = document.getElementById("go");
+var msg = document.getElementById("msg");
+
+function setMode(m) {
+  mode = m;
+  msg.textContent = "";
+  var signup = (m === "signup");
+  tabLogin.className = "tab" + (signup ? "" : " active");
+  tabSignup.className = "tab" + (signup ? " active" : "");
+  emailLabel.style.display = signup ? "block" : "none";
+  emailInput.style.display = signup ? "block" : "none";
+  go.textContent = signup ? "Create account" : "Login";
+}
+
+tabLogin.onclick = function () { setMode("login"); };
+tabSignup.onclick = function () { setMode("signup"); };
+
+async function submitForm() {
+  msg.textContent = "";
+  var body = {
+    username: document.getElementById("username").value,
+    password: document.getElementById("password").value
+  };
+  if (mode === "signup") body.email = emailInput.value;
+
+  go.disabled = true;
+  try {
+    var res = await fetch("/api/auth/" + mode, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    var data = await res.json();
+    if (!res.ok) {
+      msg.textContent = data.error || "Something went wrong";
+    } else {
+      localStorage.setItem("mychat_token", data.token);
+      localStorage.setItem("mychat_user", data.username);
+      window.location.href = "index.html";
+    }
+  } catch (e) {
+    msg.textContent = "Cannot reach the server";
+  }
+  go.disabled = false;
+}
+
+go.onclick = submitForm;
+document.getElementById("password").onkeydown = function (e) {
+  if (e.key === "Enter") submitForm();
+};
+</script>
+</body>
+</html>

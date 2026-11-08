@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MyChat</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<script>
+if (!localStorage.getItem("mychat_token")) {
+  window.location.href = "login.html";
+}
+</script>
+<div class="app">
+  <header class="chatbar">
+    <a class="back" href="index.html" aria-label="Back">&#8592;</a>
+    <div class="avatar" id="av"></div>
+    <div>
+      <p class="name" id="nm"></p>
+      <p class="status" id="st">online</p>
+    </div>
+  </header>
+
+  <main class="msgs" id="msgs"></main>
+
+  <p class="errtext" id="err" style="display:none">Type a message first</p>
+
+  <footer class="inputbar">
+    <input id="inp" type="text" placeholder="Type a message" autocomplete="off">
+    <button class="send" id="send" aria-label="Send">&#10148;</button>
+  </footer>
+</div>
+
+<script>
+var params = new URLSearchParams(window.location.search);
+var chatName = params.get("name") || "Chat";
+var chatIni = params.get("ini") || "?";
+
+document.getElementById("nm").textContent = chatName;
+document.getElementById("av").textContent = chatIni;
+document.title = chatName + " - MyChat";
+
+var msgs = document.getElementById("msgs");
+var inp = document.getElementById("inp");
+var err = document.getElementById("err");
+var st = document.getElementById("st");
+
+function nowTime() {
+  return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+function addMsg(kind, text, time) {
+  var d = document.createElement("div");
+  d.className = "msg " + kind;
+  d.appendChild(document.createTextNode(text));
+  var t = document.createElement("span");
+  t.className = "mtime";
+  t.textContent = time;
+  d.appendChild(t);
+  msgs.appendChild(d);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+addMsg("in", "Hello, tomato price today?", "10:40");
+addMsg("out", "Hi, 450 per box today", "10:41");
+addMsg("in", "Ok, thank you", "10:42");
+
+function sendMsg() {
+  var v = inp.value.trim();
+  if (!v) {
+    err.style.display = "block";
+    return;
+  }
+  err.style.display = "none";
+  addMsg("out", v, nowTime());
+  inp.value = "";
+
+  setTimeout(function () { st.textContent = "typing..."; }, 500);
+  setTimeout(function () {
+    st.textContent = "online";
+    addMsg("in", "Ok, noted", nowTime());
+  }, 1800);
+}
+
+document.getElementById("send").onclick = sendMsg;
+inp.onkeydown = function (e) { if (e.key === "Enter") sendMsg(); };
+inp.oninput = function () { err.style.display = "none"; };
+</script>
+</body>
+</html>
