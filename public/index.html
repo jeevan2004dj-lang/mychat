@@ -28,6 +28,7 @@
   .empty { padding: 30px 16px; text-align: center; color: #6b7b71; font-size: 14px; }
   .last.bold { color: #1c2a21; font-weight: 600; }
   .last.typingtxt { color: #1f8a4c; font-weight: 600; }
+  .draftlabel { color: #d23b3b; font-weight: 600; }
   .avatar { position: relative; }
   .dot {
     position: absolute; right: 0; bottom: 0; width: 12px; height: 12px;
@@ -99,6 +100,14 @@ function fmtTime(s) {
   return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
 }
 
+function getDraft(chatId) {
+  try {
+    return localStorage.getItem("mychat_draft_" + (localStorage.getItem("mychat_user") || "") + "_" + chatId) || "";
+  } catch (e) {
+    return "";
+  }
+}
+
 function openChat(id, name) {
   window.location.href = "chat.html?id=" + encodeURIComponent(id) +
     "&name=" + encodeURIComponent(name);
@@ -150,6 +159,13 @@ function render() {
     if (typingMap[c.id]) {
       ls.className = "last typingtxt";
       ls.textContent = "typing...";
+    } else if (getDraft(c.id)) {
+      ls.className = "last";
+      var dl = document.createElement("span");
+      dl.className = "draftlabel";
+      dl.textContent = "Draft: ";
+      ls.appendChild(dl);
+      ls.appendChild(document.createTextNode(getDraft(c.id)));
     } else {
       ls.className = "last" + (unread > 0 ? " bold" : "");
       ls.textContent = c.last_text || "Say hello";
