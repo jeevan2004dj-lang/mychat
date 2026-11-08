@@ -1,0 +1,40 @@
+self.addEventListener("install", function () {
+  self.skipWaiting();
+});
+
+self.addEventListener("activate", function (event) {
+  event.waitUntil(self.clients.claim());
+});
+
+self.addEventListener("push", function (event) {
+  var data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch (e) {}
+
+  var title = data.title || "Update";
+  var body = data.body || "";
+  var times = Number(data.vibrate) || 1;
+  if (times < 1) times = 1;
+  if (times > 3) times = 3;
+
+  var pattern = [];
+  for (var i = 0; i < times; i++) {
+    if (i > 0) pattern.push(120);
+    pattern.push(250);
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: body,
+      vibrate: pattern,
+      tag: "update",
+      renotify: true
+    })
+  );
+});
+
+// Tap = only close. The app does not open.
+self.addEventListener("notificationclick", function (event) {
+  event.notification.close();
+});
