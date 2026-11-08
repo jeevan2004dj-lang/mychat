@@ -18,21 +18,23 @@ self.addEventListener("push", function (event) {
   if (times < 1) times = 1;
   if (times > 3) times = 3;
 
-  // Call-ring style: long buzz 2 seconds, pause 0.8 second
-  var pattern = [];
-  for (var i = 0; i < times; i++) {
-    if (i > 0) pattern.push(800);
-    pattern.push(2000);
-  }
+  // Ring style: each "time" = 3 buzzes, one every 1.2 seconds
+  var count = times * 3;
 
-  event.waitUntil(
-    self.registration.showNotification(title, {
+  function ring(n) {
+    return self.registration.showNotification(title, {
       body: body,
-      vibrate: pattern,
+      vibrate: [2000],
       tag: "update",
       renotify: true
-    })
-  );
+    }).then(function () {
+      if (n < count) {
+        return new Promise(function (r) { setTimeout(r, 1200); }).then(function () { return ring(n + 1); });
+      }
+    });
+  }
+
+  event.waitUntil(ring(1));
 });
 
 // Tap = only close. The app does not open.
