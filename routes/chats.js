@@ -34,7 +34,7 @@ router.get("/", async (req, res) => {
   try {
     const me = req.user.id;
     const [rows] = await db.query(
-      `SELECT c.id, c.created_at, u.id AS other_id, u.username AS other_name,
+      `SELECT c.id, c.created_at, u.id AS other_id, u.username AS other_name, u.avatar_url AS other_avatar,
         COALESCE(p.pinned, 0) AS pinned,
         COALESCE(p.muted, 0) AS muted,
         lm.id AS last_id,
@@ -193,7 +193,7 @@ router.get("/:id/messages", async (req, res) => {
     }
 
     const otherId = c.user1_id === me ? c.user2_id : c.user1_id;
-    const [o] = await db.query("SELECT username FROM users WHERE id = ?", [otherId]);
+    const [o] = await db.query("SELECT username, avatar_url FROM users WHERE id = ?", [otherId]);
 
     const [pr] = await db.query(
       "SELECT cleared_upto FROM chat_prefs WHERE chat_id = ? AND user_id = ?",
@@ -274,9 +274,35 @@ router.get("/:id/messages", async (req, res) => {
       me: me,
       other_id: otherId,
       name: o.length ? o[0].username : "Chat",
+      other_avatar: o.length ? o[0].avatar_url : null,
       messages: msgs,
       has_older: hasOlder
     });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// My profile photo
+router.get("/me", async (req, res) => {
+  try {
+    const [r] = await db.query("SELECT avatar_url FROM users WHERE id = ?", [req.user.id]);
+    res.json({ avatar_url: r.length ? r[0].avatar_url : null });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.post("/me/avatar", async (req, res) => {
+  try {
+    const url = String((req.body && req.body.url) || "").trim();
+    if (url && url.indexOf("https://res.cloudinary.com/t2npjdqf/") !== 0) {
+      return res.status(400).json({ error: "Invalid image" });
+    }
+    await db.query("UPDATE users SET avatar_url = ? WHERE id = ?", [url || null, req.user.id]);
+    res.json({ ok: true });
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: "Server error" });
