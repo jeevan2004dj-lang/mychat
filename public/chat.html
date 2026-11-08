@@ -956,14 +956,18 @@ async function jumpToDate(val) {
     if (!got) break;
   }
 
-  var target = null;
+    var target = null, tt = null;
   for (var i = 0; i < messages.length; i++) {
-    if (new Date(messages[i].created_at) >= start) { target = messages[i]; break; }
+    var t = new Date(messages[i].created_at);
+    if (t >= start && (!tt || t < tt)) { target = messages[i]; tt = t; }
   }
   if (!target) { toast("No messages after this date"); return; }
-  var same = new Date(target.created_at).toDateString() === start.toDateString();
-  if (!same) toast("No messages on this date. Showing the next day");
+  var same = tt.toDateString() === start.toDateString();
   jumpTo(target.id);
+  if (!same) {
+    var f = function (d) { return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }); };
+    toast("No chat on " + f(start) + ". Showing " + f(tt));
+  }
 }
 
 $("calBtn").onclick = function () {
