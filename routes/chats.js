@@ -34,7 +34,7 @@ router.get("/", async (req, res) => {
   try {
     const me = req.user.id;
     const [rows] = await db.query(
-      `SELECT c.id, c.created_at, u.id AS other_id, u.username AS other_name, u.avatar_url AS other_avatar,
+      `SELECT c.id, c.created_at, u.id AS other_id, COALESCE(NULLIF(p.nickname, ''), u.username) AS other_name, u.avatar_url AS other_avatar,
         COALESCE(p.pinned, 0) AS pinned,
         COALESCE(p.muted, 0) AS muted,
         lm.id AS last_id,
@@ -147,6 +147,16 @@ router.post("/:id/prefs", async (req, res) => {
         [body.muted ? 1 : 0, chatId, me]
       );
     }
+        if (typeof body.nickname === "string") {
+      const nn = body.nickname.trim().slice(0, 50);
+      await db.query(
+        "UPDATE chat_prefs SET nickname = ? WHERE chat_id = ? AND user_id = ?",
+        [nn || null, chatId, me]
+      );
+      const oid = chat.user1_id === me ? chat.user2_id : chat.user1_id;
+      const [ou] = await db.query("SELECT username FROM users WHERE id = ?", [oid]);
+      return res.json({ ok: true, name: nn || (ou.length ? ou[0].username : "Chat") });
+    }
     res.json({ ok: true });
   } catch (e) {
     console.error(e);
@@ -200,7 +210,7 @@ router.get("/:id/messages", async (req, res) => {
     const [o] = await db.query("SELECT username, avatar_url FROM users WHERE id = ?", [otherId]);
 
     const [pr] = await db.query(
-      "SELECT cleared_upto FROM chat_prefs WHERE chat_id = ? AND user_id = ?",
+      "SELECT cleared_upto, nickname FROM chat_prefs WHERE chat_id = ? AND user_id = ?",
       [chatId, me]
     );
     const cleared = pr.length ? Number(pr[0].cleared_upto) : 0;
@@ -287,7 +297,7 @@ router.get("/:id/messages", async (req, res) => {
     res.json({
       me: me,
       other_id: otherId,
-      name: o.length ? o[0].username : "Chat",
+     name: (pr.length && pr[0].nickname) ? pr[0].nickname : (o.length ? o[0].username : "Chat"),
       other_avatar: o.length ? o[0].avatar_url : null,
       messages: msgs,
       has_older: hasOlder
