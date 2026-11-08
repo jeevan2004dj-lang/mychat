@@ -87,9 +87,9 @@ if (!localStorage.getItem("mychat_token")) {
   <header class="topbar" id="selbar" style="display:none">
     <button class="iconbtn" id="selClose" type="button" aria-label="Cancel">&#10005;</button>
     <h1 id="selCount">1</h1>
-    <button class="iconbtn" id="selPin" type="button" aria-label="Pin or unpin">&#128204;</button>
-    <button class="iconbtn" id="selMute" type="button" aria-label="Mute or unmute">&#128277;</button>
-    <button class="iconbtn" id="selDel" type="button" aria-label="Delete">&#128465;</button>
+    <button class="iconbtn" id="selPin" type="button" aria-label="Pin or unpin"></button>
+<button class="iconbtn" id="selMute" type="button" aria-label="Mute or unmute"></button>
+<button class="iconbtn" id="selDel" type="button" aria-label="Delete"></button>
   </header>
 
   <div class="searchbar" id="searchbar">
@@ -156,7 +156,15 @@ function makeTick(read, delivered) {
   s.innerHTML = (read || delivered) ? TWO_TICKS : ONE_TICK;
   return s;
 }
-
+var IC = '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1f5a36" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">';
+var PIN_PATHS = '<path d="M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4"/><path d="M9 15l-4.5 4.5"/><path d="M14.5 4l5.5 5.5"/>';
+var BELL_PATHS = '<path d="M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6"/><path d="M9 17v1a3 3 0 0 0 6 0v-1"/>';
+var SLASH = '<path d="M3 3l18 18"/>';
+var ICON_PIN = IC + PIN_PATHS + '</svg>';
+var ICON_UNPIN = IC + PIN_PATHS + SLASH + '</svg>';
+var ICON_UNMUTE = IC + BELL_PATHS + '</svg>';
+var ICON_MUTE = IC + BELL_PATHS + SLASH + '</svg>';
+var ICON_TRASH = IC + '<path d="M4 7h16"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg>';
 /* ---------- Helpers ---------- */
 function showErr(t) {
   clearTimeout(errTimer);
@@ -220,9 +228,15 @@ function updateSelUI() {
   topbar.style.display = n > 0 ? "none" : "flex";
   selbar.style.display = n > 0 ? "flex" : "none";
   searchbar.style.display = (n === 0 && searchOpen) ? "flex" : "none";
-  document.getElementById("selCount").textContent = String(n);
-}
+   document.getElementById("selCount").textContent = String(n);
 
+  var sids = selectedIds();
+  var allPinned = sids.length > 0 && sids.every(function (id) { var c = getChat(id); return c && Number(c.pinned) === 1; });
+  var allMuted = sids.length > 0 && sids.every(function (id) { var c = getChat(id); return c && Number(c.muted) === 1; });
+  document.getElementById("selPin").innerHTML = allPinned ? ICON_UNPIN : ICON_PIN;
+  document.getElementById("selMute").innerHTML = allMuted ? ICON_UNMUTE : ICON_MUTE;
+  document.getElementById("selDel").innerHTML = ICON_TRASH;
+}
 function toggleSelect(id) {
   if (selected[id]) delete selected[id];
   else selected[id] = true;
