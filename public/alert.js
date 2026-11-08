@@ -186,14 +186,31 @@
 
   /* ---- Chat page: alert button + picker ---- */
   var chatId = Number(new URLSearchParams(location.search).get("id"));
-  var bell = document.createElement("button");
-  bell.className = "iconbtn";
-  bell.type = "button";
-  bell.setAttribute("aria-label", "Send alert");
-  bell.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>';
-  calBtn.parentNode.insertBefore(bell, calBtn);
+   var dots = document.createElement("button");
+  dots.className = "iconbtn";
+  dots.type = "button";
+  dots.setAttribute("aria-label", "Menu");
+  dots.style.cssText = "font-size:24px;line-height:1;color:#1f5a36";
+  dots.innerHTML = "&#8942;";
+  calBtn.parentNode.insertBefore(dots, calBtn.nextSibling);
 
-  bell.onclick = function () {
+  dots.onclick = function (e) {
+    e.stopPropagation();
+    var old = document.getElementById("chatMenu");
+    if (old) { old.remove(); return; }
+    var m = mk("div", "position:fixed;top:64px;right:12px;z-index:250;background:#fff;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,.25);overflow:hidden");
+    m.id = "chatMenu";
+    var it = mk("button", "display:block;width:100%;border:none;background:none;padding:13px 20px;font-size:15px;color:#1f5a36;cursor:pointer;text-align:left;white-space:nowrap", "Special alert");
+    it.onclick = function () { m.remove(); openSpecial(); };
+    m.appendChild(it);
+    document.body.appendChild(m);
+  };
+  document.addEventListener("click", function () {
+    var o = document.getElementById("chatMenu");
+    if (o) o.remove();
+  });
+
+  function openSpecial() {
     var ov = mk("div", "position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:300;display:flex;align-items:center;justify-content:center;padding:16px");
     var box = mk("div", "background:#fff;border-radius:14px;width:100%;max-width:340px;padding:16px;display:flex;flex-direction:column;gap:10px;font-size:15px");
     var fs = "padding:10px;border:1px solid #d5ded5;border-radius:10px;font-size:15px;width:100%;box-sizing:border-box";
