@@ -205,6 +205,10 @@
   .avview .avname { position: absolute; top: 24px; left: 20px; right: 70px; color: #fff; font-size: 18px; font-weight: 600; }
   .avbig { width: min(94vw, 700px); height: min(78vh, 700px); border-radius: 12px; background: #4caf7a center/contain no-repeat; color: #fff; font-size: 80px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
   .avatar.img { background-size: cover; background-position: center; color: transparent; }
+  mark { background: #fde68a; color: inherit; border-radius: 3px; padding: 0 1px; }
+  mark.cur { background: #f5a623; }
+  #sInp { flex: 1; min-width: 0; border: none; outline: none; background: transparent; font-size: 16px; padding: 0 6px; }
+  #sCnt { font-size: 12px; color: #5f6f65; white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -239,6 +243,7 @@
       <p class="status" id="st"></p>
     </div>
     <button class="iconbtn" id="calBtn" type="button" aria-label="Jump to date"></button>
+    <button class="iconbtn" id="srchBtn" type="button" aria-label="Search in chat"></button>
     <input class="dateinp" id="dateInp" type="date" tabindex="-1" aria-hidden="true">
   </header>
 
@@ -253,7 +258,13 @@
     <button class="iconbtn" id="selFwd" type="button" aria-label="Forward"></button>
     <button class="iconbtn" id="selDel" type="button" aria-label="Delete"></button>
   </header>
-
+  <header class="chatbar" id="sbar" style="display:none">
+    <button class="iconbtn" id="sClose" type="button" aria-label="Close search"></button>
+    <input id="sInp" type="text" placeholder="Search" autocomplete="off">
+    <span id="sCnt"></span>
+    <button class="iconbtn" id="sUp" type="button" aria-label="Older match"></button>
+    <button class="iconbtn" id="sDn" type="button" aria-label="Newer match"></button>
+  </header>
   <div class="reactbar" id="reactbar"></div>
 
   <div class="mwrap">
@@ -300,6 +311,7 @@
     <button class="x" id="avClose" type="button">&#10005;</button>
     <div class="avname" id="avName"></div>
     <div class="avbig" id="avBig"></div>
+     <button id="avRename" type="button" style="margin-top:14px;padding:10px 22px;border:none;border-radius:22px;background:#4caf7a;color:#fff;font-size:15px;font-weight:600;cursor:pointer">Edit name</button>
   </div>
 
   <div class="overlay" id="delModal">
@@ -435,6 +447,13 @@ var reactTarget = null;
 var newCount = 0;
 var ignoreClickUntil = 0;
 var toastTimer = null;
+  var searching = false;
+var searchTerm = "";
+var matchList = [];
+var matchPos = 0;
+var curId = 0;
+var searchSeq = 0;
+var searchTimer = null;
 
 /* ---------- Keyboard fix (phone page only) ---------- */
 function fit() {
@@ -659,6 +678,7 @@ function render(mode) {
     msgs.appendChild(buildRow(m));
   });
 
+    highlightAll();
    if (window.twemoji) twemoji.parse(msgs);
   if (mode === "bottom") msgs.scrollTop = msgs.scrollHeight;
   else msgs.scrollTop = msgs.scrollHeight - distBottom;
@@ -1073,8 +1093,7 @@ function showReactBar(m) {
 }
 function updateSelUI() {
   var ids = selectedIds();
-  var n = ids.length;
-  $("normalbar").style.display = n > 0 ? "none" : "flex";
+  var n = ids.length;  $("normalbar").style.display = (n > 0 || searching) ? "none" : "flex";
   $("selbar").style.display = n > 0 ? "flex" : "none";
   $("selCount").textContent = String(n);
 
@@ -1708,6 +1727,152 @@ $("nm").onclick = openAv;
 $("avClose").onclick = closeAv;
 $("avView").onclick = function (e) { if (e.target === this) closeAv(); };
 
+  $("avRename").onclick = async function () {
+  var v = prompt("Name for this contact (empty = original name)", otherName);
+  if (v === null) return;
+  try {
+    var res = await fetch("/api/chats/" + chatId + "/prefs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+      body: JSON.stringify({ nickname: v.trim() })
+    });
+    if (res.status === 401) { logout(); return; }
+    var d = await res.json();
+    if (!res.ok) { toast("Could not save name"); return; }
+    otherName = d.name;
+    $("nm").textContent = d.name;
+    document.title = d.name + " - MyChat";
+    setAv($("av"), otherAvatar, d.name);
+    closeAv();
+    try { if (window.parent !== window && window.parent.loadChats) window.parent.loadChats(); } catch (e) {}
+    toast("Name saved");
+  } catch (e) {
+    toast("Cannot reach the server");
+  }
+};
+  /* ---------- Search in chat ---------- */
+$("srchBtn").innerHTML = icon('<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>');
+$("sClose").innerHTML = icon(P.back);
+$("sUp").innerHTML = icon('<polyline points="18 15 12 9 6 15"/>');
+$("sDn").innerHTML = icon(P.down);
+
+function highlightAll() {
+  if (!searching || !searchTerm) return;
+  var re = new RegExp(searchTerm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+  var els = msgs.querySelectorAll(".mtext");
+  for (var i = 0; i < els.length; i++) {
+    var el = els[i];
+    if (el.parentNode.classList.contains("deleted")) continue;
+    var nodes = [];
+    var w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) nodes.push(w.currentNode);
+    nodes.forEach(function (n) {
+      var t = n.nodeValue;
+      re.lastIndex = 0;
+      if (!re.test(t)) return;
+      re.lastIndex = 0;
+      var frag = document.createDocumentFragment();
+      var last = 0, mt;
+      while ((mt = re.exec(t)) !== null) {
+        if (mt.index > last) frag.appendChild(document.createTextNode(t.slice(last, mt.index)));
+        var mk = document.createElement("mark");
+        mk.textContent = mt[0];
+        frag.appendChild(mk);
+        last = mt.index + mt[0].length;
+      }
+      if (last < t.length) frag.appendChild(document.createTextNode(t.slice(last)));
+      n.parentNode.replaceChild(frag, n);
+    });
+  }
+  if (curId) {
+    var cm = msgs.querySelector('.mrow[data-id="' + curId + '"] mark');
+    if (cm) cm.className = "cur";
+  }
+}
+
+function openSearch() {
+  searching = true;
+  $("normalbar").style.display = "none";
+  $("sbar").style.display = "flex";
+  $("sInp").value = "";
+  $("sCnt").textContent = "";
+  $("sInp").focus();
+}
+
+function closeSearch() {
+  searching = false;
+  searchTerm = "";
+  matchList = [];
+  curId = 0;
+  searchSeq++;
+  $("sbar").style.display = "none";
+  $("normalbar").style.display = "flex";
+  render("keep");
+}
+
+async function gotoMatch(pos, seq) {
+  var mt = matchList[pos];
+  var id = Number(mt.id);
+  matchPos = pos;
+  curId = id;
+  $("sCnt").textContent = (pos + 1) + " of " + matchList.length;
+  var tries = 0;
+  while (!byId[id] && hasOlder && tries < 30) {
+    tries++;
+    var got = await loadOlder(new Date(mt.created_at).toISOString());
+    if (!got) break;
+    if (seq !== searchSeq) return;
+  }
+  if (seq !== searchSeq) return;
+  if (!byId[id]) { toast("Could not load that message"); return; }
+  render("keep");
+  jumpTo(id);
+}
+
+async function runSearch(term) {
+  var seq = ++searchSeq;
+  searchTerm = term;
+  matchList = [];
+  matchPos = 0;
+  curId = 0;
+  if (!term) { $("sCnt").textContent = ""; render("keep"); return; }
+  try {
+    var res = await fetch("/api/chats/" + chatId + "/messages?search=" + encodeURIComponent(term),
+      { headers: { Authorization: "Bearer " + token } });
+    if (res.status === 401) { logout(); return; }
+    var d = await res.json();
+    if (seq !== searchSeq) return;
+    if (!res.ok) { $("sCnt").textContent = "Error"; return; }
+    matchList = d.matches || [];
+  } catch (e) {
+    $("sCnt").textContent = "Offline";
+    return;
+  }
+  if (!matchList.length) { $("sCnt").textContent = "No results"; render("keep"); return; }
+  gotoMatch(0, seq);
+}
+
+function stepMatch(d) {
+  if (!matchList.length) return;
+  var p = matchPos + d;
+  if (p < 0) p = matchList.length - 1;
+  else if (p >= matchList.length) p = 0;
+  gotoMatch(p, searchSeq);
+}
+
+$("srchBtn").onclick = openSearch;
+$("sClose").onclick = closeSearch;
+$("sUp").onclick = function () { stepMatch(1); };
+$("sDn").onclick = function () { stepMatch(-1); };
+$("sInp").oninput = function () {
+  var v = this.value.trim();
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(function () { runSearch(v); }, 350);
+};
+$("sInp").onkeydown = function (e) {
+  if (e.key === "Enter") stepMatch(e.shiftKey ? -1 : 1);
+  if (e.key === "Escape") closeSearch();
+};
 document.addEventListener("visibilitychange", tellSeen);
 updateSelUI();
 loadOld();
