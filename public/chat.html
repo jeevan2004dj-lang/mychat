@@ -593,6 +593,9 @@ function norm(m) {
   m.id = Number(m.id);
   m.sender_id = Number(m.sender_id);
  m.text = String(m.text || "");
+    m.media_url = m.media_url || null;
+  m.media_type = m.media_type || null;
+  m.media_name = m.media_name || null;
   m.image_url = m.image_url || null;
   m.seen = !!Number(m.seen);
   m.delivered = !!Number(m.delivered);
@@ -714,7 +717,33 @@ function buildRow(m) {
     };
     b.appendChild(im);
   }
-
+  if (m.media_url && !m.deleted) {
+    if (m.media_type === "video") {
+      var vd = document.createElement("video");
+      vd.className = "mimg";
+      vd.src = m.media_url;
+      vd.controls = true;
+      vd.preload = "metadata";
+      vd.setAttribute("playsinline", "");
+      b.appendChild(vd);
+    } else if (m.media_type === "audio") {
+      var au = document.createElement("audio");
+      au.src = m.media_url;
+      au.controls = true;
+      au.preload = "none";
+      au.style.cssText = "display:block;width:230px;max-width:100%;margin-bottom:3px;";
+      b.appendChild(au);
+    } else {
+      var fl = document.createElement("a");
+      fl.href = m.media_url;
+      fl.target = "_blank";
+      fl.rel = "noopener";
+      fl.textContent = "\uD83D\uDCCE " + (m.media_name || "File");
+      fl.style.cssText = "display:block;color:#1a56c4;margin-bottom:3px;word-break:break-all;";
+      fl.onclick = function (ev) { if (selCount() > 0) ev.preventDefault(); };
+      b.appendChild(fl);
+    }
+  }
   var tx = document.createElement("span");
   tx.className = "mtext";
   tx.textContent = m.deleted ? "\uD83D\uDEAB This message was deleted" : m.text;
