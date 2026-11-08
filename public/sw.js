@@ -18,10 +18,10 @@ self.addEventListener("push", function (event) {
   if (times < 1) times = 1;
   if (times > 3) times = 3;
 
-  var pattern = [];
+    var pattern = [];
   for (var i = 0; i < times; i++) {
-    if (i > 0) pattern.push(120);
-    pattern.push(250);
+    if (i > 0) pattern.push(250);
+    pattern.push(1000);
   }
 
   event.waitUntil(
