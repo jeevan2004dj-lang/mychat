@@ -1089,6 +1089,243 @@ function openImport() {
   };
 }
 window.MyChatImport = openImport;
+  /* ---------- Import WhatsApp chat ---------- */
+var IMP_CLOUD = "t2npjdqf";
+var IMP_PRESET = "mychat_upload";
+
+function impKind(name) {
+  var e = String(name).split(".").pop().toLowerCase();
+  if (["jpg", "jpeg", "png", "gif", "webp"].indexOf(e) >= 0) return "image";
+  if (["mp4", "mov", "3gp", "mkv", "webm"].indexOf(e) >= 0) return "video";
+  if (["opus", "ogg", "mp3", "m4a", "aac", "amr", "wav"].indexOf(e) >= 0) return "audio";
+  return "file";
+}
+
+function impLoadZip() {
+  return new Promise(function (resolve, reject) {
+    if (window.JSZip) { resolve(); return; }
+    var s = document.createElement("script");
+    s.src = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
+    s.onload = function () { resolve(); };
+    s.onerror = function () { reject(new Error("zip")); };
+    document.head.appendChild(s);
+  });
+}
+
+async function impUpload(ent, fname) {
+  try {
+    var blob = await ent.async("blob");
+    if (blob.size > 100 * 1024 * 1024) return null;
+    var kind = impKind(fname);
+    var fd = new FormData();
+    fd.append("file", blob, fname);
+    fd.append("upload_preset", IMP_PRESET);
+    var res = await fetch("https://api.cloudinary.com/v1_1/" + IMP_CLOUD + "/auto/upload", { method: "POST", body: fd });
+    var d = await res.json();
+    if (!res.ok || !d.secure_url) return null;
+    if (kind === "image" && d.resource_type !== "image") kind = "file";
+    return { url: d.secure_url, kind: kind };
+  } catch (e) {
+    return null;
+  }
+}
+
+function parseWhatsApp(text) {
+  var re = /^\[?(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4}),?\s+(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?\s*([APap]\.?[Mm]\.?)?\]?\s*(?:-\s*)?(.*)$/;
+  var lines = text.replace(/[\u200e\u200f\u202a-\u202e]/g, "").split(/\r?\n/);
+  var parsed = [], cur = null;
+  lines.forEach(function (ln) {
+    var m = re.exec(ln);
+    if (m) {
+      cur = { a: +m[1], b: +m[2], y: +m[3], h: +m[4], mi: +m[5], s: +(m[6] || 0),
+        ap: m[7] ? m[7].toLowerCase().replace(/\./g, "") : "", rest: m[8] };
+      parsed.push(cur);
+    } else if (cur) {
+      cur.rest += "\n" + ln;
+    }
+  });
+  var dayFirst = true;
+  if (!parsed.some(function (p) { return p.a > 12; }) && parsed.some(function (p) { return p.b > 12; })) dayFirst = false;
+  var msgs = [], names = [];
+  parsed.forEach(function (p) {
+    var i = p.rest.indexOf(": ");
+    if (i < 1) return;
+    var name = p.rest.slice(0, i).trim();
+    var body = p.rest.slice(i + 2).trim();
+    var nl = body.indexOf("\n");
+    var first = (nl < 0 ? body : body.slice(0, nl)).trim();
+    var file = "";
+    var am = /^<attached:\s*(.+?)>$/i.exec(first) || /^(.+?)\s*\(file attached\)$/i.exec(first);
+    if (am) {
+      file = am[1].trim();
+      body = nl < 0 ? "" : body.slice(nl + 1).trim();
+    } else if (/<Media omitted>|\b(image|video|audio|sticker|GIF|document) omitted/i.test(body)) {
+      return;
+    }
+    if (!body && !file) return;
+    var day = dayFirst ? p.a : p.b;
+    var mon = dayFirst ? p.b : p.a;
+    var yr = p.y < 100 ? p.y + 2000 : p.y;
+    var hr = p.h;
+    if (p.ap) hr = (hr % 12) + (p.ap === "pm" ? 12 : 0);
+    var d = new Date(yr, mon - 1, day, hr, p.mi, p.s);
+    if (isNaN(d.getTime())) return;
+    if (names.indexOf(name) < 0) names.push(name);
+    msgs.push({ name: name, text: body, file: file, at: d.toISOString() });
+  });
+  return { msgs: msgs, names: names };
+}
+
+function openImport() {
+  if (document.getElementById("impPop")) return;
+  var ov = document.createElement("div");
+  ov.id = "impPop";
+  ov.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:300;display:flex;align-items:center;justify-content:center;padding:16px";
+  var box = document.createElement("div");
+  box.style.cssText = "background:#fff;border-radius:16px;width:100%;max-width:340px;max-height:90%;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px;font-size:15px";
+  var inp = "padding:10px;border:1px solid #d5ded5;border-radius:10px;font-size:15px;width:100%;box-sizing:border-box";
+  box.innerHTML =
+    '<b style="color:#1f5a36;font-size:17px">Import WhatsApp chat</b>' +
+    '<div style="font-size:13px;color:#6b7b71">In WhatsApp: open the chat, 3 dots, More, Export chat, Include media. Choose the .zip file here. A .txt file imports text only.</div>' +
+    '<input type="file" id="impFile" accept=".zip,.txt,text/plain,application/zip">' +
+    '<div id="impMeLbl" style="display:none;font-size:13px;color:#6b7b71">Which name is you?</div>' +
+    '<select id="impMe" style="display:none;' + inp + '"></select>' +
+    '<input id="impNum" type="tel" inputmode="numeric" maxlength="10" placeholder="Their mobile number (10 digits)" style="' + inp + '">' +
+    '<div id="impMsg" style="font-size:13px;min-height:16px"></div>' +
+    '<button id="impGo" type="button" style="padding:11px;border:none;border-radius:20px;background:#4caf7a;color:#fff;font-weight:600;font-size:14px;cursor:pointer">Check and import</button>' +
+    '<button id="impCancel" type="button" style="padding:11px;border:none;border-radius:20px;background:#eaf7ee;color:#1f5a36;font-weight:600;font-size:14px;cursor:pointer">Close</button>';
+  ov.appendChild(box);
+  document.body.appendChild(ov);
+
+  function $(id) { return document.getElementById(id); }
+  function say(t, ok) {
+    $("impMsg").style.color = ok ? "#1f8a4c" : "#b3402f";
+    $("impMsg").textContent = t;
+  }
+  function hdrs() { return { "Content-Type": "application/json", Authorization: "Bearer " + token }; }
+  var data = null, files = {}, busy = false;
+
+  $("impCancel").onclick = function () { if (!busy) ov.remove(); };
+
+  $("impFile").onchange = async function () {
+    data = null;
+    files = {};
+    $("impMe").style.display = "none";
+    $("impMeLbl").style.display = "none";
+    var f = this.files[0];
+    if (!f) return;
+    var txt = "";
+    try {
+      if (/\.zip$/i.test(f.name)) {
+        say("Reading zip...", true);
+        await impLoadZip();
+        var zip = await JSZip.loadAsync(f);
+        var txtEntry = null;
+        zip.forEach(function (path, ent) {
+          if (ent.dir) return;
+          var base = path.split("/").pop();
+          if (/\.txt$/i.test(base)) {
+            if (!txtEntry || /chat/i.test(base)) txtEntry = ent;
+          } else {
+            files[base.toLowerCase()] = ent;
+          }
+        });
+        if (!txtEntry) { say("No chat .txt found in the zip"); return; }
+        txt = await txtEntry.async("string");
+      } else {
+        if (f.size > 8 * 1024 * 1024) { say("File is too big"); return; }
+        txt = await f.text();
+      }
+    } catch (e) {
+      say("Could not read this file");
+      return;
+    }
+    var d = parseWhatsApp(txt);
+    if (d.names.length !== 2) {
+      say(d.names.length ? "This looks like a group chat. Only chats between 2 people can be imported" : "No messages found in this file");
+      return;
+    }
+    data = d;
+    var sel = $("impMe");
+    sel.innerHTML = "";
+    d.names.forEach(function (n) {
+      var o = document.createElement("option");
+      o.value = n;
+      o.textContent = n;
+      sel.appendChild(o);
+    });
+    var guess = d.names.filter(function (n) { return n.toLowerCase() === myName.toLowerCase(); });
+    if (guess.length) sel.value = guess[0];
+    sel.style.display = "block";
+    $("impMeLbl").style.display = "block";
+    var withMedia = d.msgs.filter(function (m) { return m.file && files[m.file.toLowerCase()]; }).length;
+    say(d.msgs.length + " messages, " + withMedia + " with photos, videos, voice or files", true);
+  };
+
+  $("impGo").onclick = async function () {
+    if (busy) return;
+    if (!data) { say("Choose the chat file first"); return; }
+    var num = $("impNum").value.trim();
+    if (!/^[6-9][0-9]{9}$/.test(num)) { say("Enter a 10-digit mobile number"); return; }
+    busy = true;
+    say("Checking number...", true);
+    try {
+      var c = await fetch("/api/chats/import-check", { method: "POST", headers: hdrs(), body: JSON.stringify({ mobile: num }) });
+      if (c.status === 401) { logout(); return; }
+      var cd = await c.json();
+      if (!c.ok) { say(cd.error || "Number check failed"); busy = false; return; }
+      var meName = $("impMe").value;
+      var total = data.msgs.length;
+      if (!confirm("Number matches user \"" + cd.name + "\".\nImport " + total + " messages?\nMessages from \"" + meName + "\" will show as yours.")) {
+        say("");
+        busy = false;
+        return;
+      }
+      var added = 0, failed = 0, part = [];
+      var flush = async function () {
+        if (!part.length) return true;
+        var r = await fetch("/api/chats/import", { method: "POST", headers: hdrs(), body: JSON.stringify({ mobile: num, messages: part }) });
+        var d = await r.json();
+        if (!r.ok) { say(d.error || "Import failed"); return false; }
+        added += d.added;
+        part = [];
+        return true;
+      };
+      for (var i = 0; i < total; i++) {
+        var m = data.msgs[i];
+        var o = { mine: m.name === meName, text: m.text.slice(0, 4000), at: m.at };
+        if (m.file) {
+          var ent = files[m.file.toLowerCase()];
+          if (ent) {
+            say("Message " + (i + 1) + " of " + total + ": uploading " + m.file + "...", true);
+            var up = await impUpload(ent, m.file);
+            if (up) {
+              o.name = m.file;
+              if (up.kind === "image") o.image = up.url;
+              else o.media = { url: up.url, type: up.kind, name: m.file };
+            } else {
+              failed++;
+            }
+          }
+        }
+        if (!o.text && !o.image && !o.media) continue;
+        part.push(o);
+        if (part.length >= 100) {
+          say("Saving messages... " + (i + 1) + " of " + total, true);
+          if (!(await flush())) { busy = false; return; }
+        }
+      }
+      if (!(await flush())) { busy = false; return; }
+      say("Done. " + added + " messages added" + (failed ? ". " + failed + " files could not be uploaded" : ""), true);
+      loadChats();
+      setTimeout(function () { ov.remove(); }, 2500);
+    } catch (e) {
+      say("Something went wrong. Try again");
+    }
+    busy = false;
+  };
+}
+window.MyChatImport = openImport;
 // When coming back with the Back button, refresh the list
 window.addEventListener("pageshow", function (ev) {
   if (ev.persisted) loadChats();
