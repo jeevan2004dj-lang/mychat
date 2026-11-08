@@ -197,7 +197,8 @@
   .imgview .x { position: absolute; top: 12px; right: 12px; width: 40px; height: 40px; border-radius: 50%; border: none; background: rgba(255,255,255,0.25); color: #fff; font-size: 20px; cursor: pointer; }
   .plusmenu { position: absolute; left: 8px; bottom: 64px; background: #fff; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,0.25); display: none; flex-direction: column; z-index: 30; overflow: hidden; }
   .plusmenu button { background: none; border: none; padding: 12px 18px; font-size: 15px; text-align: left; cursor: pointer; color: #1f5a36; }
-  .plusmenu button:hover { background: #f1f5f1; }
+ .plusmenu button:hover { background: #f1f5f1; }
+  .avatar.img { background-size: cover; background-position: center; color: transparent; }
 </style>
 </head>
 <body>
@@ -331,6 +332,17 @@ if (!chatId) {
 
 function $(id) { return document.getElementById(id); }
 
+function setAv(el, url, name) {
+  if (url) {
+    el.classList.add("img");
+    el.style.backgroundImage = 'url("' + url.replace("/upload/", "/upload/w_150,h_150,c_fill,g_face/") + '")';
+    el.textContent = "";
+  } else {
+    el.classList.remove("img");
+    el.style.backgroundImage = "";
+    el.textContent = String(name || "").slice(0, 2).toUpperCase();
+  }
+}
 var app = $("app");
 var msgs = $("msgs");
 var inp = $("inp");
@@ -1117,7 +1129,7 @@ $("selFwd").onclick = async function () {
       r.className = "fwdrow";
       var av = document.createElement("div");
       av.className = "avatar";
-      av.textContent = c.other_name.slice(0, 2).toUpperCase();
+      setAv(av, c.other_avatar, c.other_name);
       var fn = document.createElement("div");
       fn.className = "fn";
       fn.textContent = c.other_name;
@@ -1438,7 +1450,7 @@ async function loadOld() {
     otherId = data.other_id;
     otherName = data.name;
     $("nm").textContent = data.name;
-    $("av").textContent = data.name.slice(0, 2).toUpperCase();
+   setAv($("av"), data.other_avatar, data.name);
     addMessages(data.messages || []);
     hasOlder = !!data.has_older;
     render("bottom");
