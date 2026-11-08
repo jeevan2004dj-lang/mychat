@@ -1593,6 +1593,16 @@ async function uploadPhoto(file) {
 }
 $("fileCam").onchange = function () { var f = this.files[0]; this.value = ""; uploadPhoto(f); };
 $("filePhoto").onchange = function () { var f = this.files[0]; this.value = ""; uploadPhoto(f); };
+  document.addEventListener("paste", function (e) {
+  var items = (e.clipboardData && e.clipboardData.items) || [];
+  for (var i = 0; i < items.length; i++) {
+    if (items[i].kind === "file" && /^image\//.test(items[i].type)) {
+      var f = items[i].getAsFile();
+      if (f) { e.preventDefault(); uploadPhoto(f); }
+      return;
+    }
+  }
+});
 
 /* ---------- View profile photo ---------- */
 var otherAvatar = null;
