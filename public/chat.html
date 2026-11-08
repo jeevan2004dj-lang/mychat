@@ -12,19 +12,20 @@ if (!localStorage.getItem("mychat_token")) {
   window.location.href = "login.html";
 }
 </script>
+
 <div class="app">
   <header class="chatbar">
     <a class="back" href="index.html" aria-label="Back">&#8592;</a>
     <div class="avatar" id="av"></div>
     <div>
       <p class="name" id="nm"></p>
-      <p class="status" id="st">online</p>
+      <p class="status" id="st"></p>
     </div>
   </header>
 
   <main class="msgs" id="msgs"></main>
 
-  <p class="errtext" id="err" style="display:none">Type a message first</p>
+  <p class="errtext" id="err" style="display:none"></p>
 
   <footer class="inputbar">
     <input id="inp" type="text" placeholder="Type a message" autocomplete="off">
@@ -32,60 +33,121 @@ if (!localStorage.getItem("mychat_token")) {
   </footer>
 </div>
 
+<script src="/socket.io/socket.io.js"></script>
 <script>
+var token = localStorage.getItem("mychat_token");
 var params = new URLSearchParams(window.location.search);
+var chatId = Number(params.get("id"));
 var chatName = params.get("name") || "Chat";
-var chatIni = params.get("ini") || "?";
+
+if (!chatId) {
+  window.location.href = "index.html";
+}
 
 document.getElementById("nm").textContent = chatName;
-document.getElementById("av").textContent = chatIni;
+document.getElementById("av").textContent = chatName.slice(0, 2).toUpperCase();
 document.title = chatName + " - MyChat";
 
 var msgs = document.getElementById("msgs");
 var inp = document.getElementById("inp");
 var err = document.getElementById("err");
-var st = document.getElementById("st");
+var myId = null;
+var shown = {};
 
-function nowTime() {
-  return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+function showErr(t) {
+  err.textContent = t;
+  err.style.display = t ? "block" : "none";
 }
 
-function addMsg(kind, text, time) {
+function fmtTime(s) {
+  return new Date(s).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+function addMsg(m) {
+  if (shown[m.id]) return;
+  shown[m.id] = true;
   var d = document.createElement("div");
-  d.className = "msg " + kind;
-  d.appendChild(document.createTextNode(text));
+  d.className = "msg " + (m.sender_id === myId ? "out" : "in");
+  d.appendChild(document.createTextNode(m.text));
   var t = document.createElement("span");
   t.className = "mtime";
-  t.textContent = time;
+  t.textContent = fmtTime(m.created_at);
   d.appendChild(t);
   msgs.appendChild(d);
   msgs.scrollTop = msgs.scrollHeight;
 }
 
-addMsg("in", "Hello, tomato price today?", "10:40");
-addMsg("out", "Hi, 450 per box today", "10:41");
-addMsg("in", "Ok, thank you", "10:42");
+function logout() {
+  localStorage.removeItem("mychat_token");
+  localStorage.removeItem("mychat_user");
+  window.location.href = "login.html";
+}
+
+var socket = null;
+
+function connectSocket() {
+  socket = io({ auth: { token: token } });
+
+  socket.on("connect_error", function (e) {
+    if (e && e.message === "Please login again") {
+      logout();
+    } else {
+      showErr("Connecting...");
+    }
+  });
+
+  socket.on("connect", function () {
+    showErr("");
+  });
+
+  socket.on("new_message", function (m) {
+    if (m.chat_id === chatId) addMsg(m);
+  });
+}
+
+async function loadOld() {
+  try {
+    var res = await fetch("/api/chats/" + chatId + "/messages", {
+      headers: { Authorization: "Bearer " + token }
+    });
+    if (res.status === 401) { logout(); return; }
+    var data = await res.json();
+    if (!res.ok) {
+      showErr(data.error || "Something went wrong");
+      return;
+    }
+    myId = data.me;
+    document.getElementById("nm").textContent = data.name;
+    document.getElementById("av").textContent = data.name.slice(0, 2).toUpperCase();
+    data.messages.forEach(addMsg);
+    connectSocket();
+  } catch (e) {
+    showErr("Cannot reach the server");
+  }
+}
 
 function sendMsg() {
   var v = inp.value.trim();
   if (!v) {
-    err.style.display = "block";
+    showErr("Type a message first");
     return;
   }
-  err.style.display = "none";
-  addMsg("out", v, nowTime());
+  if (!socket) {
+    showErr("Not connected yet");
+    return;
+  }
+  showErr("");
+  socket.emit("send_message", { chatId: chatId, text: v }, function (r) {
+    if (r && r.error) showErr(r.error);
+  });
   inp.value = "";
-
-  setTimeout(function () { st.textContent = "typing..."; }, 500);
-  setTimeout(function () {
-    st.textContent = "online";
-    addMsg("in", "Ok, noted", nowTime());
-  }, 1800);
 }
 
 document.getElementById("send").onclick = sendMsg;
 inp.onkeydown = function (e) { if (e.key === "Enter") sendMsg(); };
-inp.oninput = function () { err.style.display = "none"; };
+inp.oninput = function () { showErr(""); };
+
+loadOld();
 </script>
 </body>
 </html>
