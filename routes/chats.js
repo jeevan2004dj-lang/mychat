@@ -214,7 +214,18 @@ router.get("/:id/messages", async (req, res) => {
       [chatId, me]
     );
     const cleared = pr.length ? Number(pr[0].cleared_upto) : 0;
-
+    const search = String(req.query.search || "").trim().slice(0, 100);
+    if (search) {
+      const like = "%" + search.replace(/[\\%_]/g, "\\$&") + "%";
+      const [sm] = await db.query(
+        `SELECT m.id, m.created_at FROM messages m
+         WHERE m.chat_id = ? AND m.id > ? AND m.deleted = 0 AND m.text LIKE ?
+           AND NOT EXISTS (SELECT 1 FROM message_hidden h WHERE h.message_id = m.id AND h.user_id = ?)
+         ORDER BY m.id DESC LIMIT 500`,
+        [chatId, cleared, like, me]
+      );
+      return res.json({ matches: sm });
+    }
     const before = Number(req.query.before) || 0;
     const from = req.query.from ? new Date(String(req.query.from)) : null;
         if (req.query.first && from && !isNaN(from.getTime())) {
