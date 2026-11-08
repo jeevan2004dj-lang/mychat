@@ -2,9 +2,19 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <title>MyChat</title>
 <link rel="stylesheet" href="style.css">
+<style>
+  html, body { position: fixed; inset: 0; width: 100%; overflow: hidden; }
+  .app { position: absolute; top: 0; left: 50%; transform: translateX(-50%); height: 100%; }
+  .chatbar { flex: none; }
+  .inputbar { flex: none; }
+  .msgs { overscroll-behavior: contain; }
+  .tick { margin-left: 4px; font-size: 12px; color: #8a9a90; }
+  .tick.seen { color: #2f8fe0; }
+  .status.typing { color: #1f8a4c; font-weight: 600; }
+</style>
 </head>
 <body>
 <script>
@@ -13,7 +23,7 @@ if (!localStorage.getItem("mychat_token")) {
 }
 </script>
 
-<div class="app">
+<div class="app" id="app">
   <header class="chatbar">
     <a class="back" href="index.html" aria-label="Back">&#8592;</a>
     <div class="avatar" id="av"></div>
@@ -48,12 +58,42 @@ document.getElementById("nm").textContent = chatName;
 document.getElementById("av").textContent = chatName.slice(0, 2).toUpperCase();
 document.title = chatName + " - MyChat";
 
+var app = document.getElementById("app");
 var msgs = document.getElementById("msgs");
 var inp = document.getElementById("inp");
 var err = document.getElementById("err");
-var myId = null;
-var shown = {};
+var st = document.getElementById("st");
 
+var myId = null;
+var otherId = null;
+var otherOnline = false;
+var typingTimer = null;
+var stopTypingTimer = null;
+var iAmTyping = false;
+var shown = {};
+var ticks = {};
+
+/* ---------- Keyboard fix: fit the page to the visible area ---------- */
+function fit() {
+  var vv = window.visualViewport;
+  var h = vv ? vv.height : window.innerHeight;
+  var top = vv ? vv.offsetTop : 0;
+  app.style.height = h + "px";
+  app.style.top = top + "px";
+  window.scrollTo(0, 0);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+if (window.visualViewport) {
+  window.visualViewport.addEventListener("resize", fit);
+  window.visualViewport.addEventListener("scroll", fit);
+}
+window.addEventListener("resize", fit);
+inp.addEventListener("focus", function () {
+  setTimeout(fit, 300);
+});
+fit();
+
+/* ---------- Helpers ---------- */
 function showErr(t) {
   err.textContent = t;
   err.style.display = t ? "block" : "none";
@@ -63,18 +103,15 @@ function fmtTime(s) {
   return new Date(s).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
-function addMsg(m) {
-  if (shown[m.id]) return;
-  shown[m.id] = true;
-  var d = document.createElement("div");
-  d.className = "msg " + (m.sender_id === myId ? "out" : "in");
-  d.appendChild(document.createTextNode(m.text));
-  var t = document.createElement("span");
-  t.className = "mtime";
-  t.textContent = fmtTime(m.created_at);
-  d.appendChild(t);
-  msgs.appendChild(d);
-  msgs.scrollTop = msgs.scrollHeight;
+function fmtLastSeen(s) {
+  if (!s) return "";
+  var d = new Date(s);
+  var now = new Date();
+  var t = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  if (d.toDateString() === now.toDateString()) return "last seen today at " + t;
+  var y = new Date(now.getTime() - 86400000);
+  if (d.toDateString() === y.toDateString()) return "last seen yesterday at " + t;
+  return "last seen " + d.toLocaleDateString([], { day: "2-digit", month: "short" }) + " at " + t;
 }
 
 function logout() {
@@ -83,6 +120,82 @@ function logout() {
   window.location.href = "login.html";
 }
 
+/* ---------- Status line (online / last seen / typing) ---------- */
+function setStatus(text, isTyping) {
+  st.textContent = text;
+  st.className = "status" + (isTyping ? " typing" : "");
+}
+
+function showPresence(p) {
+  if (!p || p.error) return;
+  otherOnline = !!p.online;
+  if (p.online) {
+    setStatus("online", false);
+    upgradeSentTicks();
+  } else {
+    setStatus(fmtLastSeen(p.last_seen), false);
+  }
+}
+
+/* ---------- Ticks ---------- */
+function setTick(el, state) {
+  if (state === "sent") {
+    el.textContent = "\u2713";
+    el.className = "tick";
+  } else {
+    el.textContent = "\u2713\u2713";
+    el.className = "tick" + (state === "seen" ? " seen" : "");
+  }
+  el.setAttribute("data-state", state);
+}
+
+function upgradeSentTicks() {
+  Object.keys(ticks).forEach(function (id) {
+    var el = ticks[id];
+    if (el.getAttribute("data-state") === "sent") setTick(el, "delivered");
+  });
+}
+
+function markAllSeen() {
+  Object.keys(ticks).forEach(function (id) {
+    setTick(ticks[id], "seen");
+  });
+}
+
+/* ---------- Messages ---------- */
+function addMsg(m) {
+  if (shown[m.id]) return;
+  shown[m.id] = true;
+
+  var mine = m.sender_id === myId;
+  var d = document.createElement("div");
+  d.className = "msg " + (mine ? "out" : "in");
+  d.appendChild(document.createTextNode(m.text));
+
+  var t = document.createElement("span");
+  t.className = "mtime";
+  t.appendChild(document.createTextNode(fmtTime(m.created_at)));
+
+  if (mine) {
+    var tk = document.createElement("span");
+    var state = m.seen ? "seen" : (m.delivered || otherOnline ? "delivered" : "sent");
+    setTick(tk, state);
+    t.appendChild(tk);
+    ticks[m.id] = tk;
+  }
+
+  d.appendChild(t);
+  msgs.appendChild(d);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function tellSeen() {
+  if (socket && document.visibilityState === "visible") {
+    socket.emit("mark_seen", { chatId: chatId });
+  }
+}
+
+/* ---------- Live connection ---------- */
 var socket = null;
 
 function connectSocket() {
@@ -98,10 +211,38 @@ function connectSocket() {
 
   socket.on("connect", function () {
     showErr("");
+    socket.emit("get_presence", { userId: otherId }, showPresence);
+    tellSeen();
   });
 
   socket.on("new_message", function (m) {
-    if (m.chat_id === chatId) addMsg(m);
+    if (m.chat_id !== chatId) return;
+    addMsg(m);
+    if (m.sender_id !== myId) {
+      setStatus(otherOnline ? "online" : st.textContent, false);
+      tellSeen();
+    }
+  });
+
+  socket.on("messages_seen", function (d) {
+    if (d.chat_id === chatId) markAllSeen();
+  });
+
+  socket.on("presence", function (p) {
+    if (p.user_id === otherId) showPresence(p);
+  });
+
+  socket.on("typing", function (d) {
+    if (d.chat_id !== chatId) return;
+    clearTimeout(typingTimer);
+    if (d.typing) {
+      setStatus("typing...", true);
+      typingTimer = setTimeout(function () {
+        setStatus(otherOnline ? "online" : "", false);
+      }, 4000);
+    } else {
+      setStatus(otherOnline ? "online" : "", false);
+    }
   });
 }
 
@@ -117,6 +258,7 @@ async function loadOld() {
       return;
     }
     myId = data.me;
+    otherId = data.other_id;
     document.getElementById("nm").textContent = data.name;
     document.getElementById("av").textContent = data.name.slice(0, 2).toUpperCase();
     data.messages.forEach(addMsg);
@@ -124,6 +266,15 @@ async function loadOld() {
   } catch (e) {
     showErr("Cannot reach the server");
   }
+}
+
+/* ---------- Sending ---------- */
+function stopTyping() {
+  clearTimeout(stopTypingTimer);
+  if (iAmTyping && socket) {
+    socket.emit("typing", { chatId: chatId, typing: false });
+  }
+  iAmTyping = false;
 }
 
 function sendMsg() {
@@ -137,15 +288,28 @@ function sendMsg() {
     return;
   }
   showErr("");
+  stopTyping();
   socket.emit("send_message", { chatId: chatId, text: v }, function (r) {
     if (r && r.error) showErr(r.error);
   });
   inp.value = "";
+  inp.focus();
 }
 
 document.getElementById("send").onclick = sendMsg;
 inp.onkeydown = function (e) { if (e.key === "Enter") sendMsg(); };
-inp.oninput = function () { showErr(""); };
+inp.oninput = function () {
+  showErr("");
+  if (!socket) return;
+  if (!iAmTyping) {
+    iAmTyping = true;
+    socket.emit("typing", { chatId: chatId, typing: true });
+  }
+  clearTimeout(stopTypingTimer);
+  stopTypingTimer = setTimeout(stopTyping, 2000);
+};
+
+document.addEventListener("visibilitychange", tellSeen);
 
 loadOld();
 </script>
