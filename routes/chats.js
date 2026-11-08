@@ -309,91 +309,7 @@ router.post("/me/avatar", async (req, res) => {
   }
 });
 
-// ---------- Import a WhatsApp chat ----------
-const importMobileRegex = /^[6-9][0-9]{9}$/;
-
-async function findByMobile(me, mobile) {
-  if (!importMobileRegex.test(mobile)) return { error: "Enter a 10-digit mobile number" };
-  const [u] = await db.query("SELECT id, username FROM users WHERE mobile = ?", [mobile]);
-  if (u.length === 0) return { error: "No user with this number", code: 404 };
-  if (u[0].id === me) return { error: "This is your own number" };
-  return { user: u[0] };
-}
-
-router.post("/import-check", async (req, res) => {
-  try {
-    const r = await findByMobile(req.user.id, String((req.body && req.body.mobile) || "").trim());
-    if (r.error) return res.status(r.code || 400).json({ error: r.error });
-    res.json({ name: r.user.username });
-  } catch (e) {
-    console.error(e);
-    res.status(500).json({ error: "Server error" });
-  }
-});
-
-router.post("/import", async (req, res) => {
-  try {
-    const me = req.user.id;
-    const body = req.body || {};
-    const r = await findByMobile(me, String(body.mobile || "").trim());
-    if (r.error) return res.status(r.code || 400).json({ error: r.error });
-    const other = r.user.id;
-    const u1 = Math.min(me, other);
-    const u2 = Math.max(me, other);
-
-    let chatId;
-    const [found] = await db.query("SELECT id FROM chats WHERE user1_id = ? AND user2_id = ?", [u1, u2]);
-    if (found.length) {
-      chatId = found[0].id;
-    } else {
-      const [ins] = await db.query("INSERT INTO chats (user1_id, user2_id) VALUES (?, ?)", [u1, u2]);
-      chatId = ins.insertId;
-    }
-
-    const list = Array.isArray(body.messages) ? body.messages.slice(0, 500) : [];
-    const rows = [];
-    list.forEach(function (m) {
-      const text = String((m && m.text) || "").slice(0, 4000);
-      const at = new Date(String((m && m.at) || ""));
-      if (!text || isNaN(at.getTime())) return;
-      rows.push({ sender: m.mine ? me : other, text: text, at: at });
-    });
-    if (rows.length === 0) return res.json({ chatId: chatId, added: 0, skipped: 0 });
-
-    // skip messages that were imported before
-    let min = rows[0].at.getTime();
-    let max = min;
-    rows.forEach(function (x) {
-      const t = x.at.getTime();
-      if (t < min) min = t;
-      if (t > max) max = t;
-    });
-    const [old] = await db.query(
-      "SELECT sender_id, text, created_at FROM messages WHERE chat_id = ? AND created_at BETWEEN ? AND ?",
-      [chatId, new Date(min), new Date(max)]
-    );
-    const had = {};
-    old.forEach(function (o) {
-      had[o.sender_id + "|" + new Date(o.created_at).getTime() + "|" + o.text] = true;
-    });
-    const fresh = rows.filter(function (x) {
-      return !had[x.sender + "|" + x.at.getTime() + "|" + x.text];
-    });
-
-    if (fresh.length) {
-      const values = fresh.map(function (x) { return [chatId, x.sender, x.text, 1, 1, x.at]; });
-      await db.query(
-        "INSERT INTO messages (chat_id, sender_id, text, seen, delivered, created_at) VALUES ?",
-        [values]
-      );
-    }
-    res.json({ chatId: chatId, added: fresh.length, skipped: rows.length - fresh.length });
-  } catch (e) {
-    console.error(e);
-    res.status(500).json({ error: "Server error" });
-  }
-});
-// ---------- Import a WhatsApp chat ----------
+// ---------- Import a WhatsApp chat (text, photos, videos, voice, files) ----------
 const importMobileRegex = /^[6-9][0-9]{9}$/;
 const CLOUD_PREFIX = "https://res.cloudinary.com/t2npjdqf/";
 
@@ -499,4 +415,5 @@ router.post("/import", async (req, res) => {
     res.status(500).json({ error: "Server error" });
   }
 });
+
 module.exports = router;
