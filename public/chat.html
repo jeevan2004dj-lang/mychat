@@ -64,6 +64,18 @@ var inp = document.getElementById("inp");
 var err = document.getElementById("err");
 var st = document.getElementById("st");
 
+var draftKey = "mychat_draft_" + (localStorage.getItem("mychat_user") || "") + "_" + chatId;
+
+function saveDraft(v) {
+  try {
+    if (v) localStorage.setItem(draftKey, v);
+    else localStorage.removeItem(draftKey);
+  } catch (e) {}
+}
+
+// Bring back the unsent text
+try { inp.value = localStorage.getItem(draftKey) || ""; } catch (e) {}
+
 var myId = null;
 var otherId = null;
 var otherOnline = false;
@@ -300,6 +312,7 @@ function sendMsg() {
     if (r && r.error) showErr(r.error);
   });
   inp.value = "";
+  saveDraft("");
   inp.focus();
 }
 
@@ -307,6 +320,7 @@ document.getElementById("send").onclick = sendMsg;
 inp.onkeydown = function (e) { if (e.key === "Enter") sendMsg(); };
 inp.oninput = function () {
   showErr("");
+  saveDraft(inp.value);
   if (!socket) return;
   if (!iAmTyping) {
     iAmTyping = true;
