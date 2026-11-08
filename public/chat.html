@@ -209,7 +209,7 @@
   mark.cur { background: #f5a623; }
   #sInp { flex: 1; min-width: 0; border: none; outline: none; background: transparent; font-size: 16px; padding: 0 6px; }
   #sCnt { font-size: 12px; color: #5f6f65; white-space: nowrap; }
-  .chatbar .who { display: flex; flex-direction: column; justify-content: center; gap: 3px; }
+  .chatbar .who { display: flex; flex-direction: column; justify-content: center; gap: 6px; }
   .chatbar .who p { margin: 0 !important; padding: 0 !important; line-height: 1.25 !important; min-height: 0 !important; height: auto !important; }
 </style>
 </head>
@@ -244,8 +244,8 @@
       <p class="name" id="nm"></p>
       <p class="status" id="st"></p>
     </div>
+        <button class="iconbtn" id="srchBtn" type="button" aria-label="Search in chat"></button>
     <button class="iconbtn" id="calBtn" type="button" aria-label="Jump to date"></button>
-    <button class="iconbtn" id="srchBtn" type="button" aria-label="Search in chat"></button>
     <input class="dateinp" id="dateInp" type="date" tabindex="-1" aria-hidden="true">
   </header>
 
