@@ -83,7 +83,7 @@
   .avview { position: fixed; inset: 0; background: rgba(0,0,0,0.92); display: none; flex-direction: column; align-items: center; justify-content: center; gap: 18px; z-index: 200; }
   .avview .x { position: absolute; top: 14px; right: 14px; width: 40px; height: 40px; border-radius: 50%; border: none; background: rgba(255,255,255,0.25); color: #fff; font-size: 20px; cursor: pointer; }
   .avview .avname { position: absolute; top: 24px; left: 20px; right: 70px; color: #fff; font-size: 18px; font-weight: 600; }
-  .avbig { width: min(86vw, 420px); height: min(86vw, 420px); border-radius: 12px; background: #4caf7a center/cover no-repeat; color: #fff; font-size: 80px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+  .avbig { width: min(94vw, 700px); height: min(78vh, 700px); border-radius: 12px; background: #4caf7a center/contain no-repeat; color: #fff; font-size: 80px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
   .avchange { padding: 10px 22px; border: none; border-radius: 22px; background: #4caf7a; color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; }
 </style>
 </head>
@@ -702,6 +702,13 @@ function connectSocket() {
     sortChats();
     render();
   });
+    socket.on("avatar_update", function (d) {
+    var changed = false;
+    chats.forEach(function (c) {
+      if (Number(c.other_id) === Number(d.user_id)) { c.other_avatar = d.avatar_url; changed = true; }
+    });
+    if (changed) render();
+  });
   socket.on("unread_cleared", function (d) {
     var c = getChat(d.chat_id);
     if (c) {
@@ -891,10 +898,12 @@ function openAv(url, name, mine) {
   var big = document.getElementById("avBig");
   document.getElementById("avName").textContent = name;
   if (url) {
-    big.style.backgroundImage = 'url("' + url.replace("/upload/", "/upload/w_800,q_auto/") + '")';
+       big.style.backgroundImage = 'url("' + url.replace("/upload/", "/upload/w_800,q_auto/") + '")';
+    big.style.backgroundColor = "transparent";
     big.textContent = "";
   } else {
     big.style.backgroundImage = "";
+    big.style.backgroundColor = "";
     big.textContent = String(name || "").slice(0, 2).toUpperCase();
   }
     document.getElementById("avChange").style.display = mine ? "block" : "none";
@@ -910,7 +919,8 @@ document.getElementById("avRemove").onclick = async function () {
   if (!confirm("Remove your profile photo?")) return;
   var ok = await postChat("me/avatar", { url: "" });
   if (!ok) { showErr("Could not remove photo"); return; }
-  setAv(myAv, null, myName);
+    setAv(myAv, null, myName);
+  if (socket) socket.emit("avatar_changed");
   closeAv();
 };
 document.getElementById("avFile").onchange = async function () {
@@ -927,7 +937,8 @@ document.getElementById("avFile").onchange = async function () {
     if (!res.ok || !data.secure_url) { showErr("Upload failed"); return; }
     var ok = await postChat("me/avatar", { url: data.secure_url });
     if (!ok) { showErr("Could not save photo"); return; }
-    setAv(myAv, data.secure_url, myName);
+        setAv(myAv, data.secure_url, myName);
+    if (socket) socket.emit("avatar_changed");
   } catch (e) {
     showErr("Upload failed");
   }
