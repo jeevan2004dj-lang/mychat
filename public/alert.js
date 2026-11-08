@@ -64,7 +64,31 @@
     if (html) e.innerHTML = html;
     return e;
   }
+  function getTap() { try { return localStorage.getItem("mychat_tap") || ""; } catch (e) { return ""; } }
+  function setTap(v) {
+    try { localStorage.setItem("mychat_tap", v); } catch (e) {}
+    try {
+      if (window.caches) caches.open("mychat-cfg").then(function (c) { return c.put("/tapcfg", new Response(v)); });
+    } catch (e) {}
+  }
+  if (getTap()) setTap(getTap());
 
+  function pickTap() {
+    if (document.getElementById("tapPop")) return;
+    var ov = mk("div", "position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:400;display:flex;align-items:center;justify-content:center;padding:16px");
+    ov.id = "tapPop";
+    var box = mk("div", "background:#fff;border-radius:16px;width:100%;max-width:340px;padding:18px;display:flex;flex-direction:column;gap:10px");
+    box.appendChild(mk("div", "font-size:17px;font-weight:600;color:#1f5a36", "When an alert is tapped, open:"));
+    [["home", "Home page"], ["fake", "Hidden trick page"], ["login", "Login page"]].forEach(function (o) {
+      var b = mk("button", "padding:12px;border:none;border-radius:22px;background:#eaf7ee;color:#1f5a36;font-size:15px;font-weight:600;cursor:pointer", o[1]);
+      b.type = "button";
+      b.onclick = function () { setTap(o[0]); ov.remove(); };
+      box.appendChild(b);
+    });
+    box.appendChild(mk("div", "font-size:12px;color:#6b7b71", "You can change this later in Settings."));
+    ov.appendChild(box);
+    document.body.appendChild(ov);
+  }
   /* ---------- Settings popup (home page) ---------- */
   function openSettings(logoutBtn) {
     if (document.getElementById("settingsPop")) return;
@@ -105,6 +129,20 @@
     row.appendChild(sw);
     body.appendChild(row);
 
+    var tapRow = mk("div", "padding:0 0 10px");
+    tapRow.appendChild(mk("div", "font-size:13px;color:#6b7b71;margin-bottom:6px", "When an alert is tapped, open"));
+    var tapSel = mk("select", "padding:9px;border:1px solid #d5ded5;border-radius:10px;font-size:14px;width:100%;box-sizing:border-box");
+    [["", "Choose..."], ["home", "Home page"], ["fake", "Hidden trick page"], ["login", "Login page"]].forEach(function (o) {
+      var op = document.createElement("option");
+      op.value = o[0];
+      op.textContent = o[1];
+      if (!o[0]) op.disabled = true;
+      tapSel.appendChild(op);
+    });
+    tapSel.value = getTap();
+    tapSel.onchange = function () { setTap(tapSel.value); };
+    tapRow.appendChild(tapSel);
+    body.appendChild(tapRow);
     function paint() {
       var on = isOn();
       sw.style.background = on ? "#4caf7a" : "#b8c7bc";
@@ -127,7 +165,8 @@
         sw.style.background = "#4caf7a";
         knob.style.left = "21px";
         sub.textContent = "Turning on...";
-        await startAlerts();
+            await startAlerts();
+        if (isOn() && !getTap()) pickTap();
       }
       paint();
       busy = false;
@@ -188,7 +227,8 @@
 
   if (!("Notification" in window)) return;
   if (Notification.permission === "granted" && localStorage.getItem("mychat_alerts_off") !== "1") subscribe();
-
+  if (isOn() && !getTap() && !isChat && window.self === window.top) setTimeout(pickTap, 800);
+  
   /* ---- Home page: name + 3 dots at the right end ---- */
   if (!isChat && window.self === window.top) {
     var lg = document.getElementById("logout");
@@ -208,7 +248,7 @@
   if (!isChat) {
     if (Notification.permission === "default" && window.self === window.top) {
       var ab = mk("button", "position:fixed;left:12px;bottom:12px;z-index:150;padding:10px 16px;border:none;border-radius:20px;background:#4caf7a;color:#fff;font-size:14px;font-weight:600;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)", "Allow alerts");
-      ab.onclick = async function () { if (await allow()) ab.remove(); };
+      ab.onclick = async function () { if (await allow()) { ab.remove(); if (!getTap()) pickTap(); } };
       document.body.appendChild(ab);
     }
     return;
