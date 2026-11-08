@@ -1018,6 +1018,7 @@ function parseWhatsApp(text) {
     } else if (/<Media omitted>|\b(image|video|audio|sticker|GIF|document) omitted/i.test(body)) {
       return;
     }
+        if (/^(you deleted this message|this message was deleted)\.?$/i.test(body)) return;
     if (!body && !file) return;
     var day = dayFirst ? p.a : p.b;
     var mon = dayFirst ? p.b : p.a;
