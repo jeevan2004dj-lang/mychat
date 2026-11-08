@@ -684,7 +684,15 @@ function buildRow(m) {
     order.forEach(function (em) {
       var pill = document.createElement("span");
       pill.className = "rp" + (em === mineEmoji ? " mine" : "");
-      pill.textContent = em + (counts[em] > 1 ? " " + counts[em] : "");
+           pill.textContent = em + (counts[em] > 1 ? " " + counts[em] : "");
+      if (em === mineEmoji) {
+        pill.style.cursor = "pointer";
+        pill.onclick = function (ev) {
+          if (selCount() > 0) return;
+          ev.stopPropagation();
+          sendReaction(m.id, em);
+        };
+      }
       rc.appendChild(pill);
     });
     col.appendChild(rc);
