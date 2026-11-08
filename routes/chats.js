@@ -38,7 +38,7 @@ router.get("/", async (req, res) => {
         COALESCE(p.pinned, 0) AS pinned,
         COALESCE(p.muted, 0) AS muted,
         lm.id AS last_id,
-       CASE WHEN lm.deleted = 1 THEN '🚫 This message was deleted' WHEN lm.image_url IS NOT NULL AND lm.text = '' THEN '📷 Photo' ELSE lm.text END AS last_text,
+       CASE WHEN lm.deleted = 1 THEN '🚫 This message was deleted' WHEN lm.media_type = 'video' AND lm.text = '' THEN '🎥 Video' WHEN lm.media_type = 'audio' AND lm.text = '' THEN '🎤 Voice message' WHEN lm.media_type = 'file' AND lm.text = '' THEN '📎 File' WHEN lm.image_url IS NOT NULL AND lm.text = '' THEN '📷 Photo' ELSE lm.text END AS last_text,
         lm.created_at AS last_time,
         lm.sender_id AS last_sender,
         lm.seen AS last_read,
@@ -221,7 +221,7 @@ router.get("/:id/messages", async (req, res) => {
     const [msgs] = await db.query(
       `SELECT * FROM (
          SELECT m.id, m.sender_id, m.text, m.seen, m.delivered, m.created_at,
-               m.edited, m.deleted, m.forwarded, m.reply_to, m.image_url,
+               m.edited, m.deleted, m.forwarded, m.reply_to, m.image_url, m.media_url, m.media_type, m.media_name,
              IF(r.image_url IS NOT NULL AND r.text = '', '📷 Photo', LEFT(r.text, 200)) AS reply_text,
                 r.sender_id AS reply_sender,
                 r.deleted AS reply_deleted
@@ -384,6 +384,112 @@ router.post("/import", async (req, res) => {
       const values = fresh.map(function (x) { return [chatId, x.sender, x.text, 1, 1, x.at]; });
       await db.query(
         "INSERT INTO messages (chat_id, sender_id, text, seen, delivered, created_at) VALUES ?",
+        [values]
+      );
+    }
+    res.json({ chatId: chatId, added: fresh.length, skipped: rows.length - fresh.length });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+// ---------- Import a WhatsApp chat ----------
+const importMobileRegex = /^[6-9][0-9]{9}$/;
+const CLOUD_PREFIX = "https://res.cloudinary.com/t2npjdqf/";
+
+async function findByMobile(me, mobile) {
+  if (!importMobileRegex.test(mobile)) return { error: "Enter a 10-digit mobile number" };
+  const [u] = await db.query("SELECT id, username FROM users WHERE mobile = ?", [mobile]);
+  if (u.length === 0) return { error: "No user with this number", code: 404 };
+  if (u[0].id === me) return { error: "This is your own number" };
+  return { user: u[0] };
+}
+
+router.post("/import-check", async (req, res) => {
+  try {
+    const r = await findByMobile(req.user.id, String((req.body && req.body.mobile) || "").trim());
+    if (r.error) return res.status(r.code || 400).json({ error: r.error });
+    res.json({ name: r.user.username });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.post("/import", async (req, res) => {
+  try {
+    const me = req.user.id;
+    const body = req.body || {};
+    const r = await findByMobile(me, String(body.mobile || "").trim());
+    if (r.error) return res.status(r.code || 400).json({ error: r.error });
+    const other = r.user.id;
+    const u1 = Math.min(me, other);
+    const u2 = Math.max(me, other);
+
+    let chatId;
+    const [found] = await db.query("SELECT id FROM chats WHERE user1_id = ? AND user2_id = ?", [u1, u2]);
+    if (found.length) {
+      chatId = found[0].id;
+    } else {
+      const [ins] = await db.query("INSERT INTO chats (user1_id, user2_id) VALUES (?, ?)", [u1, u2]);
+      chatId = ins.insertId;
+    }
+
+    const list = Array.isArray(body.messages) ? body.messages.slice(0, 500) : [];
+    const rows = [];
+    list.forEach(function (m) {
+      if (!m) return;
+      const text = String(m.text || "").slice(0, 4000);
+      const at = new Date(String(m.at || ""));
+      if (isNaN(at.getTime())) return;
+      let image = String(m.image || "").slice(0, 500);
+      if (image.indexOf(CLOUD_PREFIX) !== 0) image = "";
+      let mu = "", mt = "";
+      const md = m.media;
+      if (md && typeof md.url === "string" && md.url.indexOf(CLOUD_PREFIX) === 0 &&
+          ["video", "audio", "file"].indexOf(md.type) >= 0) {
+        mu = md.url.slice(0, 500);
+        mt = md.type;
+      }
+      if (!text && !image && !mu) return;
+      rows.push({
+        sender: m.mine ? me : other,
+        text: text,
+        at: at,
+        image: image || null,
+        mu: mu || null,
+        mt: mt || null,
+        mn: (image || mu) ? String(m.name || "").slice(0, 200) : ""
+      });
+    });
+    if (rows.length === 0) return res.json({ chatId: chatId, added: 0, skipped: 0 });
+
+    // skip messages that were imported before
+    let min = rows[0].at.getTime();
+    let max = min;
+    rows.forEach(function (x) {
+      const t = x.at.getTime();
+      if (t < min) min = t;
+      if (t > max) max = t;
+    });
+    const [old] = await db.query(
+      "SELECT sender_id, text, created_at, media_name FROM messages WHERE chat_id = ? AND created_at BETWEEN ? AND ?",
+      [chatId, new Date(min), new Date(max)]
+    );
+    const had = {};
+    old.forEach(function (o) {
+      had[o.sender_id + "|" + new Date(o.created_at).getTime() + "|" + o.text + "|" + (o.media_name || "")] = true;
+    });
+    const fresh = rows.filter(function (x) {
+      return !had[x.sender + "|" + x.at.getTime() + "|" + x.text + "|" + x.mn];
+    });
+
+    if (fresh.length) {
+      const values = fresh.map(function (x) {
+        return [chatId, x.sender, x.text, 1, 1, x.at, x.image, x.mu, x.mt, x.mn || null];
+      });
+      await db.query(
+        "INSERT INTO messages (chat_id, sender_id, text, seen, delivered, created_at, image_url, media_url, media_type, media_name) VALUES ?",
         [values]
       );
     }
