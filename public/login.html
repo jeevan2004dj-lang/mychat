@@ -4,116 +4,298 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MyChat - Login</title>
-<link rel="stylesheet" href="style.css">
 <style>
-  .box { padding: 24px 20px; display: flex; flex-direction: column; gap: 12px; }
-  .tabs { display: flex; gap: 8px; margin-bottom: 4px; }
-  .tab {
-    flex: 1; padding: 10px; border: 1px solid #d5ded5; border-radius: 22px;
-    background: #ffffff; font-size: 15px; cursor: pointer; color: #1f5a36;
-  }
-  .tab.active { background: #dff3e4; border-color: #4caf7a; font-weight: 600; }
-  .box label { font-size: 13px; color: #5f6f65; margin-bottom: -6px; }
-  .box input {
-    padding: 11px 14px; border: 1px solid #d5ded5; border-radius: 10px;
-    font-size: 15px; outline: none;
-  }
-  .box input:focus { border-color: #4caf7a; }
-  .go {
-    padding: 12px; border: none; border-radius: 22px; background: #4caf7a;
-    color: #ffffff; font-size: 16px; font-weight: 600; cursor: pointer; margin-top: 4px;
-  }
-  .msg { font-size: 14px; color: #b3402f; min-height: 18px; }
-  .pwrow { position: relative; display: flex; }
-.pwrow input { flex: 1; padding-right: 48px; }
-.eye { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; font-size: 18px; cursor: pointer; }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Arial,sans-serif;background:#e9f5ee;min-height:100vh;display:flex;align-items:center;justify-content:center}
+  .box{background:#fff;width:92%;max-width:380px;padding:24px;border-radius:14px;box-shadow:0 4px 18px rgba(0,0,0,.12)}
+  h2{margin:0 0 4px;color:#128c7e;text-align:center}
+  .sub{text-align:center;color:#666;font-size:14px;margin-bottom:16px}
+  label{display:block;font-size:13px;color:#444;margin:10px 0 4px}
+  input{width:100%;padding:11px;border:1px solid #ccc;border-radius:8px;font-size:16px}
+  input:focus{outline:none;border-color:#128c7e}
+  button{width:100%;padding:12px;margin-top:16px;border:0;border-radius:8px;background:#128c7e;color:#fff;font-size:16px;cursor:pointer}
+  button:disabled{background:#9bc9c3;cursor:not-allowed}
+  .link{background:none;color:#128c7e;padding:0;margin-top:12px;font-size:14px;text-decoration:underline;width:auto;display:block;margin-left:auto;margin-right:auto}
+  .msg{margin-top:12px;font-size:14px;text-align:center;min-height:18px}
+  .err{color:#d32f2f}
+  .ok{color:#2e7d32}
+  .hide{display:none}
+  .timer{text-align:center;margin-top:10px;font-size:15px;color:#555}
 </style>
 </head>
 <body>
-<div class="app">
-  <header class="topbar"><h1>MyChat</h1></header>
+<div class="box">
+  <h2>MyChat</h2>
 
-  <div class="box">
-    <div class="tabs">
-      <button class="tab active" id="tabLogin" type="button">Login</button>
-      <button class="tab" id="tabSignup" type="button">Sign up</button>
-    </div>
+  <!-- LOGIN -->
+  <div id="vLogin">
+    <div class="sub">Login with mobile number</div>
+    <label>Mobile number</label>
+    <input id="lMobile" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit mobile">
+    <label>Password</label>
+    <input id="lPass" type="password" placeholder="Password">
+    <button id="lBtn">Login</button>
+    <button id="lForgot" class="link hide">Forgot password?</button>
+    <button id="toSignup" class="link">New user? Sign up</button>
+    <div id="lMsg" class="msg"></div>
+  </div>
 
-    <label for="username">Username</label>
-    <input id="username" type="text" autocomplete="username">
+  <!-- SIGNUP -->
+  <div id="vSignup" class="hide">
+    <div class="sub">Create your account</div>
+    <label>Name</label>
+    <input id="sName" type="text" maxlength="30" placeholder="Letters, numbers, space, _">
+    <label>Email</label>
+    <input id="sEmail" type="email" placeholder="you@example.com">
+    <label>Mobile number</label>
+    <input id="sMobile" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit mobile">
+    <label>Password</label>
+    <input id="sPass" type="password" placeholder="At least 6 characters">
+    <button id="sBtn">Sign up</button>
+    <button id="toLogin1" class="link">Back to login</button>
+    <div id="sMsg" class="msg"></div>
+  </div>
 
-    <label for="email" id="emailLabel" style="display:none">Email</label>
-    <input id="email" type="email" autocomplete="email" style="display:none">
+  <!-- FORGOT: email -->
+  <div id="vEmail" class="hide">
+    <div class="sub">Enter your registered email</div>
+    <label>Email</label>
+    <input id="fEmail" type="email" placeholder="you@example.com">
+    <button id="fSend" disabled>Send OTP</button>
+    <button id="toLogin2" class="link">Back to login</button>
+    <div id="fMsg" class="msg"></div>
+  </div>
 
-    <label for="password">Password</label>
-    <div class="pwrow">
-  <input id="password" type="password" autocomplete="current-password">
-  <button class="eye" id="eye" type="button" aria-label="Show password">👁</button>
-</div>
+  <!-- FORGOT: OTP -->
+  <div id="vOtp" class="hide">
+    <div class="sub">Enter the 6-digit code sent to your email</div>
+    <label>OTP</label>
+    <input id="oCode" type="tel" inputmode="numeric" maxlength="6" placeholder="6-digit code">
+    <div id="oTimer" class="timer">02:00</div>
+    <button id="oBtn">Verify</button>
+    <button id="oResend" class="link" disabled>Resend OTP</button>
+    <button id="toLogin3" class="link">Back to login</button>
+    <div id="oMsg" class="msg"></div>
+  </div>
 
-    <p class="msg" id="msg"></p>
-    <button class="go" id="go" type="button">Login</button>
+  <!-- FORGOT: new password -->
+  <div id="vNew" class="hide">
+    <div class="sub">Set a new password</div>
+    <label>New password</label>
+    <input id="nPass" type="password" placeholder="At least 6 characters">
+    <label>Confirm password</label>
+    <input id="nPass2" type="password" placeholder="Type again">
+    <button id="nBtn">Save password</button>
+    <div id="nMsg" class="msg"></div>
   </div>
 </div>
 
 <script>
-var mode = "login";
-var tabLogin = document.getElementById("tabLogin");
-var tabSignup = document.getElementById("tabSignup");
-var emailLabel = document.getElementById("emailLabel");
-var emailInput = document.getElementById("email");
-var go = document.getElementById("go");
-var msg = document.getElementById("msg");
+var $ = function (id) { return document.getElementById(id); };
+var mobileRe = /^[6-9][0-9]{9}$/;
+var emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+var views = ['vLogin', 'vSignup', 'vEmail', 'vOtp', 'vNew'];
+var resetEmail = '';
+var resetCode = '';
+var timerId = null;
 
-function setMode(m) {
-  mode = m;
-  msg.textContent = "";
-  var signup = (m === "signup");
-  tabLogin.className = "tab" + (signup ? "" : " active");
-  tabSignup.className = "tab" + (signup ? " active" : "");
-  emailLabel.style.display = signup ? "block" : "none";
-  emailInput.style.display = signup ? "block" : "none";
-  go.textContent = signup ? "Create account" : "Login";
+function show(id) {
+  views.forEach(function (v) { $(v).classList.add('hide'); });
+  $(id).classList.remove('hide');
+}
+function say(el, text, ok) {
+  el.textContent = text || '';
+  el.className = 'msg ' + (ok ? 'ok' : 'err');
+}
+function onlyDigits(input) {
+  input.addEventListener('input', function () {
+    input.value = input.value.replace(/\D/g, '');
+  });
+}
+onlyDigits($('lMobile')); onlyDigits($('sMobile')); onlyDigits($('oCode'));
+
+async function post(url, body) {
+  var r = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  var data = {};
+  try { data = await r.json(); } catch (e) {}
+  return { ok: r.ok, data: data };
 }
 
-tabLogin.onclick = function () { setMode("login"); };
-tabSignup.onclick = function () { setMode("signup"); };
+function saveLogin(d) {
+  localStorage.setItem('token', d.token);
+  localStorage.setItem('username', d.username);
+  if (d.id) localStorage.setItem('userId', d.id);
+  sessionStorage.removeItem('fails');
+  location.href = '/index.html';
+}
 
-async function submitForm() {
-  msg.textContent = "";
-  var body = {
-    username: document.getElementById("username").value,
-    password: document.getElementById("password").value
-  };
-  if (mode === "signup") body.email = emailInput.value;
+/* ---------- navigation ---------- */
+$('toSignup').onclick = function () { show('vSignup'); };
+['toLogin1', 'toLogin2', 'toLogin3'].forEach(function (id) {
+  $(id).onclick = function () { stopTimer(); show('vLogin'); };
+});
+$('lForgot').onclick = function () { show('vEmail'); };
 
-  go.disabled = true;
+function updateForgotLink() {
+  var fails = Number(sessionStorage.getItem('fails') || 0);
+  if (fails >= 3) $('lForgot').classList.remove('hide');
+}
+updateForgotLink();
+
+/* ---------- login ---------- */
+async function doLogin() {
+  var mobile = $('lMobile').value.trim();
+  var password = $('lPass').value;
+  if (!mobileRe.test(mobile)) return say($('lMsg'), 'Enter a valid 10-digit mobile');
+  if (!password) return say($('lMsg'), 'Enter your password');
+  $('lBtn').disabled = true;
   try {
-    var res = await fetch("/api/auth/" + mode, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body)
-    });
-    var data = await res.json();
-    if (!res.ok) {
-      msg.textContent = data.error || "Something went wrong";
-    } else {
-      localStorage.setItem("mychat_token", data.token);
-      localStorage.setItem("mychat_user", data.username);
-      window.location.href = "index.html";
+    var r = await post('/api/auth/login', { mobile: mobile, password: password });
+    if (r.ok) return saveLogin(r.data);
+    if (r.data.error === 'Wrong mobile or password') {
+      var n = Number(sessionStorage.getItem('fails') || 0) + 1;
+      sessionStorage.setItem('fails', n);
+      updateForgotLink();
+    }
+    say($('lMsg'), r.data.error || 'Login failed');
+  } catch (e) {
+    say($('lMsg'), 'Network error. Try again.');
+  }
+  $('lBtn').disabled = false;
+}
+$('lBtn').onclick = doLogin;
+$('lPass').addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
+
+/* ---------- signup ---------- */
+$('sBtn').onclick = async function () {
+  var username = $('sName').value.trim();
+  var email = $('sEmail').value.trim();
+  var mobile = $('sMobile').value.trim();
+  var password = $('sPass').value;
+  if (!/^[a-zA-Z0-9_ ]{3,30}$/.test(username)) return say($('sMsg'), 'Name: 3-30 letters, numbers, spaces or _');
+  if (!emailRe.test(email)) return say($('sMsg'), 'Enter a valid email');
+  if (!mobileRe.test(mobile)) return say($('sMsg'), 'Mobile must be 10 digits starting with 6-9');
+  if (password.length < 6) return say($('sMsg'), 'Password must be at least 6 characters');
+  $('sBtn').disabled = true;
+  try {
+    var r = await post('/api/auth/signup', { username: username, email: email, mobile: mobile, password: password });
+    if (r.ok) return saveLogin(r.data);
+    say($('sMsg'), r.data.error || 'Signup failed');
+  } catch (e) {
+    say($('sMsg'), 'Network error. Try again.');
+  }
+  $('sBtn').disabled = false;
+};
+
+/* ---------- forgot: email ---------- */
+$('fEmail').addEventListener('input', function () {
+  $('fSend').disabled = !emailRe.test($('fEmail').value.trim());
+});
+
+async function sendOtp(msgEl, btn) {
+  var email = resetEmail || $('fEmail').value.trim().toLowerCase();
+  btn.disabled = true;
+  say(msgEl, 'Sending...', true);
+  try {
+    var r = await post('/api/auth/forgot', { email: email });
+    if (r.ok) {
+      resetEmail = email;
+      $('oCode').value = '';
+      say($('oMsg'), 'Code sent. Check inbox and Spam.', true);
+      show('vOtp');
+      startTimer(120);
+      return;
+    }
+    say(msgEl, r.data.error || 'Could not send code');
+  } catch (e) {
+    say(msgEl, 'Network error. Try again.');
+  }
+  btn.disabled = !emailRe.test($('fEmail').value.trim());
+}
+$('fSend').onclick = function () { sendOtp($('fMsg'), $('fSend')); };
+$('oResend').onclick = function () { sendOtp($('oMsg'), $('oResend')); };
+
+/* ---------- forgot: timer ---------- */
+function pad(n) { return (n < 10 ? '0' : '') + n; }
+function startTimer(sec) {
+  stopTimer();
+  var left = sec;
+  $('oResend').disabled = true;
+  $('oBtn').disabled = false;
+  $('oTimer').textContent = pad(Math.floor(left / 60)) + ':' + pad(left % 60);
+  timerId = setInterval(function () {
+    left--;
+    if (left <= 0) {
+      stopTimer();
+      $('oTimer').textContent = 'Code expired';
+      $('oResend').disabled = false;
+      $('oBtn').disabled = true;
+      return;
+    }
+    $('oTimer').textContent = pad(Math.floor(left / 60)) + ':' + pad(left % 60);
+  }, 1000);
+}
+function stopTimer() {
+  if (timerId) { clearInterval(timerId); timerId = null; }
+}
+
+/* ---------- forgot: verify OTP ---------- */
+$('oBtn').onclick = async function () {
+  var code = $('oCode').value.trim();
+  if (!/^[0-9]{6}$/.test(code)) return say($('oMsg'), 'Enter the 6-digit code');
+  $('oBtn').disabled = true;
+  try {
+    var r = await post('/api/auth/verify-otp', { email: resetEmail, code: code });
+    if (r.ok) {
+      resetCode = code;
+      stopTimer();
+      $('nPass').value = '';
+      $('nPass2').value = '';
+      say($('nMsg'), '');
+      show('vNew');
+      return;
+    }
+    say($('oMsg'), r.data.error || 'Wrong code');
+    var err = String(r.data.error || '');
+    if (err.indexOf('resend') > -1 || err.indexOf('expired') > -1) {
+      stopTimer();
+      $('oTimer').textContent = 'Please resend';
+      $('oResend').disabled = false;
+      return;
     }
   } catch (e) {
-    msg.textContent = "Cannot reach the server";
+    say($('oMsg'), 'Network error. Try again.');
   }
-  go.disabled = false;
-}
-document.getElementById("eye").onclick = function () {
-  var p = document.getElementById("password");
-  p.type = p.type === "password" ? "text" : "password";
+  $('oBtn').disabled = false;
 };
-go.onclick = submitForm;
-document.getElementById("password").onkeydown = function (e) {
-  if (e.key === "Enter") submitForm();
+
+/* ---------- forgot: new password ---------- */
+$('nBtn').onclick = async function () {
+  var p1 = $('nPass').value;
+  var p2 = $('nPass2').value;
+  if (p1.length < 6) return say($('nMsg'), 'Password must be at least 6 characters');
+  if (p1 !== p2) return say($('nMsg'), 'Passwords do not match');
+  $('nBtn').disabled = true;
+  try {
+    var r = await post('/api/auth/reset', { email: resetEmail, code: resetCode, password: p1 });
+    if (r.ok) {
+      sessionStorage.removeItem('fails');
+      $('lForgot').classList.add('hide');
+      $('lPass').value = '';
+      show('vLogin');
+      say($('lMsg'), 'Password changed. Please login.', true);
+      $('nBtn').disabled = false;
+      return;
+    }
+    say($('nMsg'), r.data.error || 'Could not save password');
+  } catch (e) {
+    say($('nMsg'), 'Network error. Try again.');
+  }
+  $('nBtn').disabled = false;
 };
 </script>
 </body>
