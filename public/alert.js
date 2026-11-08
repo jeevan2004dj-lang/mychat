@@ -147,6 +147,10 @@
       var on = isOn();
       sw.style.background = on ? "#4caf7a" : "#b8c7bc";
       knob.style.left = on ? "21px" : "3px";
+            tapSel.disabled = !on;
+      tapSel.style.background = on ? "#fff" : "#e6e9e6";
+      tapSel.style.color = on ? "#000" : "#9aa89f";
+      tapRow.style.opacity = on ? "1" : ".6";
       if (Notification.permission === "denied") sub.textContent = "Blocked in browser settings";
       else sub.textContent = on ? "On for this device" : "Off for this device";
     }
