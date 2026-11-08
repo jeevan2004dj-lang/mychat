@@ -143,6 +143,16 @@ io.on("connection", function (socket) {
     }
   });
 
+    // My profile photo changed: tell everyone
+  socket.on("avatar_changed", async function () {
+    try {
+      const [r] = await db.query("SELECT avatar_url FROM users WHERE id = ?", [me]);
+      io.emit("avatar_update", { user_id: me, avatar_url: r.length ? r[0].avatar_url : null });
+    } catch (e) {
+      console.error(e);
+    }
+  });
+
   // Typing indicator
   socket.on("typing", async function (data) {
     try {
