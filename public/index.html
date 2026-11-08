@@ -79,7 +79,12 @@
     color: #1f5a36; font-size: 20px;
   }
     .errtext { cursor: default; }
-  .avatar.img { background-size: cover; background-position: center; color: transparent; }
+   .avatar.img { background-size: cover; background-position: center; color: transparent; }
+  .avview { position: fixed; inset: 0; background: rgba(0,0,0,0.92); display: none; flex-direction: column; align-items: center; justify-content: center; gap: 18px; z-index: 200; }
+  .avview .x { position: absolute; top: 14px; right: 14px; width: 40px; height: 40px; border-radius: 50%; border: none; background: rgba(255,255,255,0.25); color: #fff; font-size: 20px; cursor: pointer; }
+  .avview .avname { position: absolute; top: 24px; left: 20px; right: 70px; color: #fff; font-size: 18px; font-weight: 600; }
+  .avbig { width: min(86vw, 420px); height: min(86vw, 420px); border-radius: 12px; background: #4caf7a center/cover no-repeat; color: #fff; font-size: 80px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+  .avchange { padding: 10px 22px; border: none; border-radius: 22px; background: #4caf7a; color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -129,6 +134,13 @@ if (!localStorage.getItem("mychat_token")) {
     <iframe id="chatFrame" title="Chat"></iframe>
   </section>
 
+</div>
+
+<div class="avview" id="avView">
+  <button class="x" id="avClose" type="button">&#10005;</button>
+  <div class="avname" id="avName"></div>
+  <div class="avbig" id="avBig"></div>
+  <button class="avchange" id="avChange" type="button" style="display:none">Change photo</button>
 </div>
 
 <script src="/socket.io/socket.io.js"></script>
@@ -463,7 +475,14 @@ function render() {
 
     var av = document.createElement("div");
     av.className = "avatar";
-    setAv(av, c.other_avatar, c.other_name);
+        setAv(av, c.other_avatar, c.other_name);
+    av.style.cursor = "pointer";
+    av.onclick = function (ev) {
+      if (selectedIds().length > 0 || Date.now() < ignoreClickUntil) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      openAv(c.other_avatar, c.other_name, false);
+    };
     if (isSel) {
       var ck = document.createElement("span");
       ck.className = "chk";
@@ -848,6 +867,7 @@ var CLOUD = "t2npjdqf";
 var PRESET = "mychat_upload";
 
 function setAv(el, url, name) {
+  el._url = url || null;
   if (url) {
     el.classList.add("img");
     el.style.backgroundImage = 'url("' + url.replace("/upload/", "/upload/w_150,h_150,c_fill,g_face/") + '")';
@@ -866,7 +886,24 @@ fetch("/api/chats/me", { headers: { Authorization: "Bearer " + token } })
   .then(function (d) { if (d && d.avatar_url) setAv(myAv, d.avatar_url, myName); })
   .catch(function () {});
 
-myAv.onclick = function () { document.getElementById("avFile").click(); };
+function openAv(url, name, mine) {
+  var big = document.getElementById("avBig");
+  document.getElementById("avName").textContent = name;
+  if (url) {
+    big.style.backgroundImage = 'url("' + url.replace("/upload/", "/upload/w_800,q_auto/") + '")';
+    big.textContent = "";
+  } else {
+    big.style.backgroundImage = "";
+    big.textContent = String(name || "").slice(0, 2).toUpperCase();
+  }
+  document.getElementById("avChange").style.display = mine ? "block" : "none";
+  document.getElementById("avView").style.display = "flex";
+}
+function closeAv() { document.getElementById("avView").style.display = "none"; }
+document.getElementById("avClose").onclick = closeAv;
+document.getElementById("avView").onclick = function (e) { if (e.target === this) closeAv(); };
+document.getElementById("avChange").onclick = function () { closeAv(); document.getElementById("avFile").click(); };
+myAv.onclick = function () { openAv(myAv._url, myName, true); };
 document.getElementById("avFile").onchange = async function () {
   var f = this.files[0];
   this.value = "";
