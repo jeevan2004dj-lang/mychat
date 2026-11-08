@@ -191,6 +191,13 @@
     padding: 8px 14px; border-radius: 16px; z-index: 60; display: none; max-width: 90%; text-align: center;
   }
   .dateinp { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; right: 40px; top: 40px; }
+  .mimg { display: block; max-width: 100%; max-height: 300px; border-radius: 8px; margin-bottom: 3px; cursor: pointer; }
+  .imgview { position: absolute; inset: 0; background: #000; display: none; align-items: center; justify-content: center; z-index: 70; }
+  .imgview img { max-width: 100%; max-height: 100%; }
+  .imgview .x { position: absolute; top: 12px; right: 12px; width: 40px; height: 40px; border-radius: 50%; border: none; background: rgba(255,255,255,0.25); color: #fff; font-size: 20px; cursor: pointer; }
+  .plusmenu { position: absolute; left: 8px; bottom: 64px; background: #fff; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,0.25); display: none; flex-direction: column; z-index: 30; overflow: hidden; }
+  .plusmenu button { background: none; border: none; padding: 12px 18px; font-size: 15px; text-align: left; cursor: pointer; color: #1f5a36; }
+  .plusmenu button:hover { background: #f1f5f1; }
 </style>
 </head>
 <body>
@@ -264,10 +271,22 @@
   </div>
 
   <footer class="inputbar">
+       <button class="iconbtn" id="plusBtn" type="button" aria-label="Attach"></button>
     <button class="iconbtn" id="emojiBtn" type="button" aria-label="Emoji"></button>
     <input id="inp" type="text" placeholder="Type a message" autocomplete="off" maxlength="2000">
     <button class="send" id="send" type="button" aria-label="Send"></button>
-  </footer>
+    </footer>
+
+  <div class="plusmenu" id="plusMenu">
+    <button type="button" id="pmCam">📷 Camera</button>
+    <button type="button" id="pmPhoto">🖼️ Photo</button>
+  </div>
+  <input type="file" id="fileCam" accept="image/*" capture="environment" hidden>
+  <input type="file" id="filePhoto" accept="image/*" hidden>
+  <div class="imgview" id="imgView">
+    <button class="x" id="imgClose" type="button">&#10005;</button>
+    <img id="imgBig" alt="">
+  </div>
 
   <div class="overlay" id="delModal">
     <div class="box">
@@ -351,6 +370,7 @@ $("selFwd").innerHTML = icon(P.fwd);
 $("selDel").innerHTML = icon(P.del);
   $("selAll").innerHTML = icon(P.selall);
 $("emojiBtn").innerHTML = icon(P.smile);
+$("plusBtn").innerHTML = icon('<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>');
 $("downIcon").innerHTML = icon(P.down);
 $("rbClose").innerHTML = icon(P.close);
 $("send").innerHTML = icon(P.send).replace('width="22" height="22"', 'width="20" height="20"');
@@ -464,7 +484,7 @@ function logout() {
 function snippet(m) {
   if (!m) return "";
   if (m.deleted) return "This message was deleted";
-  var t = String(m.text || "");
+  var t = String(m.text || (m.image_url ? "\uD83D\uDCF7 Photo" : ""));
   return t.length > 100 ? t.slice(0, 100) + "..." : t;
 }
 
@@ -547,7 +567,8 @@ function markMineSeen() {
 function norm(m) {
   m.id = Number(m.id);
   m.sender_id = Number(m.sender_id);
-  m.text = String(m.text || "");
+ m.text = String(m.text || "");
+  m.image_url = m.image_url || null;
   m.seen = !!Number(m.seen);
   m.delivered = !!Number(m.delivered);
   m.edited = !!Number(m.edited);
@@ -651,6 +672,22 @@ function buildRow(m) {
       jumpTo(m.reply_to);
     };
     b.appendChild(q);
+  }
+
+   if (m.image_url && !m.deleted) {
+    var im = document.createElement("img");
+    im.className = "mimg";
+    im.src = m.image_url.replace("/upload/", "/upload/w_600,q_auto/");
+    im.onload = function () {
+      if (messages.length && m.id === messages[messages.length - 1].id) msgs.scrollTop = msgs.scrollHeight;
+    };
+    im.onclick = function (ev) {
+      if (selCount() > 0) return;
+      ev.stopPropagation();
+      $("imgBig").src = m.image_url;
+      $("imgView").style.display = "flex";
+    };
+    b.appendChild(im);
   }
 
   var tx = document.createElement("span");
@@ -1461,8 +1498,48 @@ $("send").onclick = sendMsg;
 inp.onkeydown = function (e) { if (e.key === "Enter") sendMsg(); };
 inp.oninput = afterInputChange;
 
-document.addEventListener("visibilitychange", tellSeen);
+/* ---------- Photo upload (Cloudinary) ---------- */
+var CLOUD = "t2npjdqf";
+var PRESET = "mychat_upload";
 
+$("plusBtn").onclick = function (e) {
+  e.stopPropagation();
+  var pm = $("plusMenu");
+  pm.style.display = pm.style.display === "flex" ? "none" : "flex";
+};
+document.addEventListener("click", function () { $("plusMenu").style.display = "none"; });
+$("pmCam").onclick = function () { $("fileCam").click(); };
+$("pmPhoto").onclick = function () { $("filePhoto").click(); };
+$("imgClose").onclick = function () { $("imgView").style.display = "none"; $("imgBig").src = ""; };
+
+async function uploadPhoto(file) {
+  if (!file) return;
+  if (!/^image\//.test(file.type)) { toast("Only photos allowed"); return; }
+  if (file.size > 5 * 1024 * 1024) { toast("Photo is larger than 5 MB"); return; }
+  if (!socket) { toast("Not connected yet"); return; }
+  toast("Sending photo...");
+  try {
+    var fd = new FormData();
+    fd.append("file", file);
+    fd.append("upload_preset", PRESET);
+    var res = await fetch("https://api.cloudinary.com/v1_1/" + CLOUD + "/image/upload", { method: "POST", body: fd });
+    var data = await res.json();
+    if (!res.ok || !data.secure_url) { toast("Upload failed"); return; }
+    var payload = { chatId: chatId, text: "", image: data.secure_url };
+    if (replyTo) payload.replyTo = replyTo.id;
+    socket.emit("send_message", payload, function (r) {
+      if (r && r.error) toast(r.error);
+    });
+    replyTo = null;
+    updateReplyBar();
+  } catch (e) {
+    toast("Upload failed");
+  }
+}
+$("fileCam").onchange = function () { var f = this.files[0]; this.value = ""; uploadPhoto(f); };
+$("filePhoto").onchange = function () { var f = this.files[0]; this.value = ""; uploadPhoto(f); };
+
+document.addEventListener("visibilitychange", tellSeen);
 updateSelUI();
 loadOld();
 })();
