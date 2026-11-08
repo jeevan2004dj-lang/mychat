@@ -192,6 +192,23 @@
       setupRow.onclick = function () { ov.remove(); window.MyChatLock.openSetup(); };
       body.appendChild(setupRow);
 
+      var needRow = mk("div", "padding:6px 0 10px");
+      needRow.appendChild(mk("div", "font-size:15px;color:#1c2a21;margin-bottom:6px", "To unlock, do"));
+      var needSel = mk("select", "padding:9px;border:1px solid #d5ded5;border-radius:10px;font-size:14px;width:100%;box-sizing:border-box");
+      var cnt = window.MyChatLock.count();
+      var opts = [["all", "All spots (AND)"]];
+      for (var q = 1; q <= cnt; q++) opts.push([String(q), q === 1 ? "Any 1 spot (OR)" : "Any " + q + " spots"]);
+      opts.forEach(function (o) {
+        var op = document.createElement("option");
+        op.value = o[0];
+        op.textContent = o[1];
+        needSel.appendChild(op);
+      });
+      needSel.value = String(window.MyChatLock.getNeed());
+      if (!needSel.value) needSel.value = "all";
+      needSel.onchange = function () { window.MyChatLock.setNeed(needSel.value); };
+      needRow.appendChild(needSel);
+      body.appendChild(needRow);
       var lockRow = mk("div", "padding:6px 0 10px");
       lockRow.appendChild(mk("div", "font-size:15px;color:#1c2a21;margin-bottom:6px", "Lock again"));
       var modeSel = mk("select", "padding:9px;border:1px solid #d5ded5;border-radius:10px;font-size:14px;width:100%;box-sizing:border-box");
