@@ -6,6 +6,7 @@
 <title>MyChat</title>
 <link rel="stylesheet" href="style.css">
   <link href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js" crossorigin="anonymous"></script>
 <style>
   html, body { position: fixed; inset: 0; width: 100%; overflow: hidden; }
   .app { position: absolute; top: 0; left: 50%; transform: translateX(-50%); height: 100%; }
@@ -111,6 +112,8 @@
     .reactbar button, .egrid button, .etabs button, .rp, .mtext {
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
   }
+    img.emoji { height: 1.25em; width: 1.25em; vertical-align: -0.25em; margin: 0 1px; }
+  .reactbar img.emoji, .egrid img.emoji, .etabs img.emoji { height: 1em; width: 1em; vertical-align: middle; margin: 0; }
   /* reaction bar */
   .reactbar {
     position: absolute; top: 60px; left: 50%; transform: translateX(-50%);
@@ -606,6 +609,7 @@ function render(mode) {
     msgs.appendChild(buildRow(m));
   });
 
+   if (window.twemoji) twemoji.parse(msgs);
   if (mode === "bottom") msgs.scrollTop = msgs.scrollHeight;
   else msgs.scrollTop = msgs.scrollHeight - distBottom;
   updateDown();
@@ -928,6 +932,7 @@ function showReactBar(m) {
     openEmoji();
   };
   rb.appendChild(plus);
+   if (window.twemoji) twemoji.parse(rb);
   rb.style.display = "flex";
 }
 
@@ -1149,6 +1154,7 @@ function showCat(i) {
     b.onclick = function () { pickEmoji(em); };
     grid.appendChild(b);
   });
+  if (window.twemoji) twemoji.parse(grid);
   grid.scrollTop = 0;
 }
 
@@ -1161,7 +1167,8 @@ function showCat(i) {
     b.onclick = function () { showCat(i); };
     tabs.appendChild(b);
   });
-  showCat(0);
+   showCat(0);
+  if (window.twemoji) twemoji.parse(tabs);
 })();
 
 function openEmoji() {
