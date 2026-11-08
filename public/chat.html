@@ -2,18 +2,31 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MyChat</title>
 <link rel="stylesheet" href="style.css">
 <style>
-  html, body { position: fixed; inset: 0; width: 100%; overflow: hidden; }
-  .app { position: absolute; top: 0; left: 50%; transform: translateX(-50%); height: 100%; }
-  .chatbar { flex: none; }
-  .inputbar { flex: none; }
-  .msgs { overscroll-behavior: contain; }
-  .tick { margin-left: 5px; font-size: 9px; letter-spacing: 1px; color: #8a9a90; vertical-align: middle; }
-  .tick.seen { color: #2f8fe0; }
-  .status.typing { color: #1f8a4c; font-weight: 600; }
+  .who { font-size: 13px; color: #3f7a57; }
+  .logout {
+    padding: 6px 12px; border: 1px solid #4caf7a; border-radius: 16px;
+    background: #ffffff; color: #1f5a36; font-size: 13px; cursor: pointer;
+  }
+  .newbar {
+    display: flex; gap: 8px; padding: 10px 12px;
+    border-bottom: 1px solid #edf1ed; background: #ffffff;
+  }
+  .newbar input {
+    flex: 1; padding: 10px 14px; border: 1px solid #d5ded5;
+    border-radius: 22px; font-size: 14px; outline: none;
+  }
+  .newbar input:focus { border-color: #4caf7a; }
+  .newbar button {
+    padding: 10px 16px; border: none; border-radius: 22px;
+    background: #4caf7a; color: #ffffff; font-size: 14px;
+    font-weight: 600; cursor: pointer;
+  }
+  .empty { padding: 30px 16px; text-align: center; color: #6b7b71; font-size: 14px; }
+  .last.bold { color: #1c2a21; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -23,302 +36,221 @@ if (!localStorage.getItem("mychat_token")) {
 }
 </script>
 
-<div class="app" id="app">
-  <header class="chatbar">
-    <a class="back" href="index.html" aria-label="Back">&#8592;</a>
-    <div class="avatar" id="av"></div>
-    <div>
-      <p class="name" id="nm"></p>
-      <p class="status" id="st"></p>
-    </div>
+<div class="app">
+  <header class="topbar">
+    <h1 id="siteName">MyChat</h1>
+    <span class="who" id="who"></span>
+    <button class="logout" id="logout" type="button">Logout</button>
   </header>
 
-  <main class="msgs" id="msgs"></main>
-
+  <div class="newbar">
+    <input id="newUser" type="text" placeholder="Type a username to chat" autocomplete="off">
+    <button id="newBtn" type="button">Chat</button>
+  </div>
   <p class="errtext" id="err" style="display:none"></p>
 
-  <footer class="inputbar">
-    <input id="inp" type="text" placeholder="Type a message" autocomplete="off">
-    <button class="send" id="send" aria-label="Send">&#10148;</button>
-  </footer>
+  <main id="list" class="list"></main>
 </div>
 
 <script src="/socket.io/socket.io.js"></script>
 <script>
 var token = localStorage.getItem("mychat_token");
-var params = new URLSearchParams(window.location.search);
-var chatId = Number(params.get("id"));
-var chatName = params.get("name") || "Chat";
-
-if (!chatId) {
-  window.location.href = "index.html";
-}
-
-document.getElementById("nm").textContent = chatName;
-document.getElementById("av").textContent = chatName.slice(0, 2).toUpperCase();
-document.title = chatName + " - MyChat";
-
-var app = document.getElementById("app");
-var msgs = document.getElementById("msgs");
-var inp = document.getElementById("inp");
-var err = document.getElementById("err");
-var st = document.getElementById("st");
+document.getElementById("who").textContent = localStorage.getItem("mychat_user") || "";
 
 var myId = null;
-var otherId = null;
-var otherOnline = false;
-var typingTimer = null;
-var stopTypingTimer = null;
-var iAmTyping = false;
-var shown = {};
-var ticks = {};
+try {
+  myId = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).id;
+} catch (e) {}
 
-/* ---------- Keyboard fix: fit the page to the visible area ---------- */
-function fit() {
-  var vv = window.visualViewport;
-  var h = vv ? vv.height : window.innerHeight;
-  var top = vv ? vv.offsetTop : 0;
-  app.style.height = h + "px";
-  app.style.top = top + "px";
-  window.scrollTo(0, 0);
-  msgs.scrollTop = msgs.scrollHeight;
-}
-if (window.visualViewport) {
-  window.visualViewport.addEventListener("resize", fit);
-  window.visualViewport.addEventListener("scroll", fit);
-}
-window.addEventListener("resize", fit);
-inp.addEventListener("focus", function () {
-  setTimeout(fit, 300);
-});
-fit();
-
-/* ---------- Helpers ---------- */
-function showErr(t) {
-  err.textContent = t;
-  err.style.display = t ? "block" : "none";
-}
-
-function fmtTime(s) {
-  return new Date(s).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-}
-
-function fmtLastSeen(s) {
-  if (!s) return "";
-  var d = new Date(s);
-  var now = new Date();
-  var t = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  if (d.toDateString() === now.toDateString()) return "last seen today at " + t;
-  var y = new Date(now.getTime() - 86400000);
-  if (d.toDateString() === y.toDateString()) return "last seen yesterday at " + t;
-  return "last seen " + d.toLocaleDateString([], { day: "2-digit", month: "short" }) + " at " + t;
-}
+var socket = null;
 
 function logout() {
   localStorage.removeItem("mychat_token");
   localStorage.removeItem("mychat_user");
   window.location.href = "login.html";
 }
+document.getElementById("logout").onclick = logout;
 
-/* ---------- Status line (online / last seen / typing) ---------- */
-function setStatus(text, isTyping) {
-  st.textContent = text;
-  st.className = "status" + (isTyping ? " typing" : "");
+var list = document.getElementById("list");
+var err = document.getElementById("err");
+var chats = [];
+
+function showErr(t) {
+  err.textContent = t;
+  err.style.display = t ? "block" : "none";
 }
 
-function showPresence(p) {
-  if (!p || p.error) return;
-  otherOnline = !!p.online;
-  if (p.online) {
-    setStatus("online", false);
-    upgradeSentTicks();
-  } else {
-    setStatus(fmtLastSeen(p.last_seen), false);
+function fmtTime(s) {
+  if (!s) return "";
+  var d = new Date(s);
+  var now = new Date();
+  if (d.toDateString() === now.toDateString()) {
+    return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   }
+  return d.toLocaleDateString([], { day: "2-digit", month: "short" });
 }
 
-/* ---------- Ticks ---------- */
-function setTick(el, state) {
-  if (state === "sent") {
-    el.textContent = "\u25CF";
-    el.className = "tick";
-  } else {
-    el.textContent = "\u25CF\u25CF";
-    el.className = "tick" + (state === "seen" ? " seen" : "");
-  }
-  el.setAttribute("data-state", state);
+function openChat(id, name) {
+  window.location.href = "chat.html?id=" + encodeURIComponent(id) +
+    "&name=" + encodeURIComponent(name);
 }
 
-function upgradeSentTicks() {
-  Object.keys(ticks).forEach(function (id) {
-    var el = ticks[id];
-    if (el.getAttribute("data-state") === "sent") setTick(el, "delivered");
+function sortChats() {
+  chats.sort(function (a, b) {
+    return new Date(b.last_time || b.created_at) - new Date(a.last_time || a.created_at);
   });
 }
 
-function markAllSeen() {
-  Object.keys(ticks).forEach(function (id) {
-    setTick(ticks[id], "seen");
-  });
-}
+function render() {
+  list.innerHTML = "";
 
-/* ---------- Messages ---------- */
-function addMsg(m) {
-  if (shown[m.id]) return;
-  shown[m.id] = true;
-
-  var mine = m.sender_id === myId;
-  var d = document.createElement("div");
-  d.className = "msg " + (mine ? "out" : "in");
-  d.appendChild(document.createTextNode(m.text));
-
-  var t = document.createElement("span");
-  t.className = "mtime";
-  t.appendChild(document.createTextNode(fmtTime(m.created_at)));
-
-  if (mine) {
-    var tk = document.createElement("span");
-    var state = m.seen ? "seen" : (m.delivered ? "delivered" : "sent");
-    setTick(tk, state);
-    t.appendChild(tk);
-    ticks[m.id] = tk;
+  if (chats.length === 0) {
+    var e = document.createElement("p");
+    e.className = "empty";
+    e.textContent = "No chats yet. Type a username above and tap Chat.";
+    list.appendChild(e);
+    return;
   }
 
-  d.appendChild(t);
-  msgs.appendChild(d);
-  msgs.scrollTop = msgs.scrollHeight;
-}
+  chats.forEach(function (c) {
+    var unread = Number(c.unread) || 0;
 
-function tellSeen() {
-  if (socket && document.visibilityState === "visible") {
-    socket.emit("mark_seen", { chatId: chatId });
-  }
-}
+    var a = document.createElement("a");
+    a.className = "row";
+    a.href = "#";
+    a.onclick = function (ev) {
+      ev.preventDefault();
+      openChat(c.id, c.other_name);
+    };
 
-/* ---------- Live connection ---------- */
-var socket = null;
+    var av = document.createElement("div");
+    av.className = "avatar";
+    av.textContent = c.other_name.slice(0, 2).toUpperCase();
 
-function connectSocket() {
-  socket = io({ auth: { token: token } });
+    var mid = document.createElement("div");
+    mid.className = "mid";
+    var nm = document.createElement("p");
+    nm.className = "name";
+    nm.textContent = c.other_name;
+    var ls = document.createElement("p");
+    ls.className = "last" + (unread > 0 ? " bold" : "");
+    ls.textContent = c.last_text || "Say hello";
+    mid.appendChild(nm);
+    mid.appendChild(ls);
 
-  socket.on("connect_error", function (e) {
-    if (e && e.message === "Please login again") {
-      logout();
-    } else {
-      showErr("Connecting...");
+    var rt = document.createElement("div");
+    rt.className = "right";
+    var tm = document.createElement("span");
+    tm.className = "time";
+    tm.textContent = fmtTime(c.last_time || c.created_at);
+    rt.appendChild(tm);
+    if (unread > 0) {
+      var b = document.createElement("span");
+      b.className = "badge";
+      b.textContent = unread > 99 ? "99+" : unread;
+      rt.appendChild(b);
     }
-  });
 
-  socket.on("connect", function () {
-    showErr("");
-    socket.emit("get_presence", { userId: otherId }, showPresence);
-    tellSeen();
-  });
-
-  socket.on("new_message", function (m) {
-    if (m.chat_id !== chatId) return;
-    addMsg(m);
-    if (m.sender_id !== myId) {
-      socket.emit("delivered", { chatId: chatId, messageId: m.id });
-      setStatus(otherOnline ? "online" : st.textContent, false);
-      tellSeen();
-    }
-  });
-
-  socket.on("message_delivered", function (d) {
-    if (d.chat_id !== chatId) return;
-    var el = ticks[d.id];
-    if (el && el.getAttribute("data-state") === "sent") setTick(el, "delivered");
-  });
-
-  socket.on("messages_seen", function (d) {
-    if (d.chat_id === chatId) markAllSeen();
-  });
-
-  socket.on("presence", function (p) {
-    if (p.user_id === otherId) showPresence(p);
-  });
-
-  socket.on("typing", function (d) {
-    if (d.chat_id !== chatId) return;
-    clearTimeout(typingTimer);
-    if (d.typing) {
-      setStatus("typing...", true);
-      typingTimer = setTimeout(function () {
-        setStatus(otherOnline ? "online" : "", false);
-      }, 4000);
-    } else {
-      setStatus(otherOnline ? "online" : "", false);
-    }
+    a.appendChild(av);
+    a.appendChild(mid);
+    a.appendChild(rt);
+    list.appendChild(a);
   });
 }
 
-async function loadOld() {
+async function loadChats() {
   try {
-    var res = await fetch("/api/chats/" + chatId + "/messages", {
+    var res = await fetch("/api/chats", {
       headers: { Authorization: "Bearer " + token }
     });
     if (res.status === 401) { logout(); return; }
     var data = await res.json();
-    if (!res.ok) {
-      showErr(data.error || "Something went wrong");
-      return;
-    }
-    myId = data.me;
-    otherId = data.other_id;
-    document.getElementById("nm").textContent = data.name;
-    document.getElementById("av").textContent = data.name.slice(0, 2).toUpperCase();
-    data.messages.forEach(addMsg);
-    connectSocket();
+    chats = data.chats || [];
+    sortChats();
+    render();
   } catch (e) {
     showErr("Cannot reach the server");
   }
 }
 
-/* ---------- Sending ---------- */
-function stopTyping() {
-  clearTimeout(stopTypingTimer);
-  if (iAmTyping && socket) {
-    socket.emit("typing", { chatId: chatId, typing: false });
-  }
-  iAmTyping = false;
-}
+function connectSocket() {
+  socket = io({ auth: { token: token } });
 
-function sendMsg() {
-  var v = inp.value.trim();
-  if (!v) {
-    showErr("Type a message first");
-    return;
-  }
-  if (!socket) {
-    showErr("Not connected yet");
-    return;
-  }
-  showErr("");
-  stopTyping();
-  socket.emit("send_message", { chatId: chatId, text: v }, function (r) {
-    if (r && r.error) showErr(r.error);
+  socket.on("connect_error", function (e) {
+    if (e && e.message === "Please login again") logout();
   });
-  inp.value = "";
-  inp.focus();
+
+  // Reload the list after reconnecting, so nothing is missed
+  socket.on("connect", function () {
+    loadChats();
+  });
+
+  socket.on("new_message", function (m) {
+    var found = null;
+    chats.forEach(function (c) {
+      if (c.id === m.chat_id) found = c;
+    });
+
+    if (!found) {
+      if (m.sender_id !== myId) {
+        socket.emit("delivered", { chatId: m.chat_id, messageId: m.id });
+      }
+      loadChats();
+      return;
+    }
+
+    found.last_text = m.text;
+    found.last_time = m.created_at;
+    if (m.sender_id !== myId) {
+      socket.emit("delivered", { chatId: m.chat_id, messageId: m.id });
+      found.unread = (Number(found.unread) || 0) + 1;
+    }
+    sortChats();
+    render();
+  });
+
+  socket.on("unread_cleared", function (d) {
+    chats.forEach(function (c) {
+      if (c.id === d.chat_id) c.unread = 0;
+    });
+    render();
+  });
 }
 
-document.getElementById("send").onclick = sendMsg;
-inp.onkeydown = function (e) { if (e.key === "Enter") sendMsg(); };
-inp.oninput = function () {
+async function startChat() {
   showErr("");
-  if (!socket) return;
-  if (!iAmTyping) {
-    iAmTyping = true;
-    socket.emit("typing", { chatId: chatId, typing: true });
+  var u = document.getElementById("newUser").value.trim();
+  if (!u) { showErr("Enter a username"); return; }
+  try {
+    var res = await fetch("/api/chats", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + token
+      },
+      body: JSON.stringify({ username: u })
+    });
+    if (res.status === 401) { logout(); return; }
+    var data = await res.json();
+    if (!res.ok) { showErr(data.error || "Something went wrong"); return; }
+    openChat(data.chatId, data.name);
+  } catch (e) {
+    showErr("Cannot reach the server");
   }
-  clearTimeout(stopTypingTimer);
-  stopTypingTimer = setTimeout(stopTyping, 2000);
+}
+
+document.getElementById("newBtn").onclick = startChat;
+document.getElementById("newUser").onkeydown = function (e) {
+  if (e.key === "Enter") startChat();
 };
+document.getElementById("newUser").oninput = function () { showErr(""); };
 
-document.addEventListener("visibilitychange", tellSeen);
+// When coming back with the Back button, refresh the list
+window.addEventListener("pageshow", function (ev) {
+  if (ev.persisted) loadChats();
+});
 
-loadOld();
+connectSocket();
 </script>
 </body>
 </html>
