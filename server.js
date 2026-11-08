@@ -315,16 +315,18 @@ io.on("connection", function (socket) {
       if (!chat || !isMember(chat, me)) return ack && ack({ error: "Not allowed" });
 
       const [m] = await db.query(
-        "SELECT id FROM messages WHERE id = ? AND chat_id = ? AND deleted = 0",
+                "SELECT id, text FROM messages WHERE id = ? AND chat_id = ? AND deleted = 0",
         [messageId, chatId]
       );
       if (m.length === 0) return ack && ack({ error: "Message not found" });
+      let added = true;
 
       const [cur] = await db.query(
         "SELECT emoji FROM message_reactions WHERE message_id = ? AND user_id = ?",
         [messageId, me]
       );
-      if (cur.length && cur[0].emoji === emoji) {
+           if (cur.length && cur[0].emoji === emoji) {
+        added = false;
         await db.query(
           "DELETE FROM message_reactions WHERE message_id = ? AND user_id = ?",
           [messageId, me]
@@ -340,7 +342,15 @@ io.on("connection", function (socket) {
         "SELECT user_id, emoji FROM message_reactions WHERE message_id = ?",
         [messageId]
       );
-      const payload = { chat_id: chatId, message_id: messageId, reactions: rx };
+           const payload = {
+        chat_id: chatId,
+        message_id: messageId,
+        reactions: rx,
+        by: me,
+        added: added,
+        emoji: emoji,
+        msg_text: String(m[0].text || "").slice(0, 40)
+      };
       io.to("user:" + otherOf(chat, me)).emit("reaction_update", payload);
       io.to("user:" + me).emit("reaction_update", payload);
       if (ack) ack({ ok: true });
