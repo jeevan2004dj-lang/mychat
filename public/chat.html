@@ -949,24 +949,33 @@ async function jumpToDate(val) {
   if (isNaN(start.getTime())) return;
   if (messages.length === 0) { toast("No messages yet"); return; }
 
+  var first = null;
+  try {
+    var res = await fetch("/api/chats/" + chatId + "/messages?first=1&from=" + encodeURIComponent(start.toISOString()),
+      { headers: { Authorization: "Bearer " + token } });
+    if (res.status === 401) { logout(); return; }
+    var d = await res.json();
+    if (res.ok) first = d.first;
+  } catch (e) {
+    toast("Cannot reach the server");
+    return;
+  }
+  if (!first) { toast("No messages after this date"); return; }
+
+  var fid = Number(first.id);
+  var ft = new Date(first.created_at);
   var tries = 0;
-  while (hasOlder && messages.length && new Date(messages[0].created_at) > start && tries < 10) {
+  while (!byId[fid] && hasOlder && tries < 30) {
     tries++;
-    var got = await loadOlder(start.toISOString());
+    var got = await loadOlder(ft.toISOString());
     if (!got) break;
   }
+  if (!byId[fid]) { toast("Could not load that day"); return; }
 
-    var target = null, tt = null;
-  for (var i = 0; i < messages.length; i++) {
-    var t = new Date(messages[i].created_at);
-    if (t >= start && (!tt || t < tt)) { target = messages[i]; tt = t; }
-  }
-  if (!target) { toast("No messages after this date"); return; }
-  var same = tt.toDateString() === start.toDateString();
-  jumpTo(target.id);
-  if (!same) {
-    var f = function (d) { return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }); };
-    toast("No chat on " + f(start) + ". Showing " + f(tt));
+  jumpTo(fid);
+  if (ft.toDateString() !== start.toDateString()) {
+    var f = function (x) { return x.toLocaleDateString("en-GB", { day: "numeric", month: "short" }); };
+    toast("No chat on " + f(start) + ". Showing " + f(ft));
   }
 }
 
