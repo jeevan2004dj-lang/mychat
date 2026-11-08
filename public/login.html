@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MyChat - Login</title>
+ <script>if (localStorage.getItem("mychat_token") && location.search.indexOf("show=1") < 0) location.replace("index.html");</script>
 <style>
   *{box-sizing:border-box}
   body{margin:0;font-family:Arial,sans-serif;background:#e9f5ee;min-height:100vh;display:flex;align-items:center;justify-content:center}
