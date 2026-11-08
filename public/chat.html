@@ -690,8 +690,9 @@ function buildRow(m) {
   // Long press (phone), right click or double click (laptop) selects the message
   var timer = null;
   var sx = 0, sy = 0;
-  row.addEventListener("pointerdown", function (ev) {
+   row.addEventListener("pointerdown", function (ev) {
     if (ev.button > 0) return;
+    if (selCount() > 0) return;
     sx = ev.clientX;
     sy = ev.clientY;
     clearTimeout(timer);
@@ -714,7 +715,8 @@ function buildRow(m) {
   row.addEventListener("dblclick", function () {
     if (selCount() === 0) ensureSelected(m.id);
   });
-    row.addEventListener("click", function () {
+      row.addEventListener("click", function (ev) {
+    if (ev.detail > 1) return;
     if (Date.now() < ignoreClickUntil) return;
     if (selCount() > 0) toggleSelect(m.id);
   });
@@ -950,6 +952,9 @@ function startReply(m) {
   inp.focus();
 }
 $("selClose").onclick = clearSelection;
+document.addEventListener("keydown", function (e) {
+  if (e.key === "Escape" && selCount() > 0) clearSelection();
+});
 
 $("selReply").onclick = function () {
   var ids = selectedIds();
