@@ -209,11 +209,17 @@
     var c = load();
     var sel = null, m = "tap", num = 1, note = "", root = null;
 
-    var ov = overlay("mcsetup", 2147483100, false);
-    var holder = el("div", "padding-bottom:330px;");
-    ov.appendChild(holder);
-    var panel = el("div", "position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #ccc;box-shadow:0 -2px 10px rgba(0,0,0,.2);padding:10px 12px;max-height:50vh;overflow:auto;font:14px Arial,sans-serif;color:#1c2a21;");
+        var ov = overlay("mcsetup", 2147483100, false);
+    var wide = window.matchMedia("(min-width: 700px)").matches;
+    ov.style.overflow = "hidden";
+    ov.style.display = "flex";
+    ov.style.flexDirection = wide ? "row" : "column";
+    var panel = el("div", "box-sizing:border-box;flex:none;overflow:auto;background:#fff;padding:10px 12px;font:14px Arial,sans-serif;color:#1c2a21;" +
+      (wide ? "width:50%;height:100%;border-right:2px solid #9fc7ab;" : "width:100%;height:50%;border-bottom:2px solid #9fc7ab;"));
+    var holder = el("div", "box-sizing:border-box;flex:none;overflow:auto;background:#fff;" +
+      (wide ? "width:50%;height:100%;" : "width:100%;height:50%;"));
     ov.appendChild(panel);
+    ov.appendChild(holder);
     document.documentElement.appendChild(ov);
 
     function btn(text, css, fn) {
@@ -253,8 +259,13 @@
     }
 
     function drawPanel() {
-      panel.innerHTML = "";
+           panel.innerHTML = "";
       if (m === "hold" && num > 5) num = 5;
+
+      var hd = el("div", "display:flex;align-items:center;gap:10px;margin-bottom:10px;");
+      hd.appendChild(btn("\u2190 Back", "background:#eaf7ee;color:#1f5a36;", function () { ov.remove(); }));
+      hd.appendChild(T("b", "font-size:16px;color:#1f5a36;", "Hidden lock setup"));
+      panel.appendChild(hd);
 
       var r1 = el("div", "display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px;");
       r1.appendChild(T("b", "", "Page:"));
