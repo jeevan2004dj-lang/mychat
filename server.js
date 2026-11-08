@@ -163,7 +163,11 @@ io.on("connection", function (socket) {
     try {
       const chatId = Number(data && data.chatId);
       const text = String((data && data.text) || "").trim();
-      if (!chatId || !text || text.length > 2000) {
+            const image = String((data && data.image) || "").trim();
+      if (image && image.indexOf("https://res.cloudinary.com/t2npjdqf/") !== 0) {
+        return ack && ack({ error: "Invalid image" });
+      }
+      if (!chatId || (!text && !image) || text.length > 2000) {
         return ack && ack({ error: "Invalid message" });
       }
 
@@ -185,8 +189,8 @@ io.on("connection", function (socket) {
       const forwarded = data && data.forwarded ? 1 : 0;
 
       const [result] = await db.query(
-        "INSERT INTO messages (chat_id, sender_id, text, reply_to, forwarded) VALUES (?, ?, ?, ?, ?)",
-        [chatId, me, text, replyTo, forwarded]
+                "INSERT INTO messages (chat_id, sender_id, text, reply_to, forwarded, image_url) VALUES (?, ?, ?, ?, ?, ?)",
+        [chatId, me, text, replyTo, forwarded, image || null]
       );
 
       const otherId = otherOf(chat, me);
@@ -196,7 +200,8 @@ io.on("connection", function (socket) {
         id: result.insertId,
         chat_id: chatId,
         sender_id: me,
-        text: text,
+                text: text,
+        image_url: image || null,
         seen: 0,
         delivered: false,
         edited: 0,
@@ -270,7 +275,7 @@ io.on("connection", function (socket) {
         if (okIds.length === 0) return ack && ack({ error: "Not allowed" });
 
         await db.query(
-          "UPDATE messages SET deleted = 1, text = '' WHERE chat_id = ? AND id IN (?)",
+                    "UPDATE messages SET deleted = 1, text = '', image_url = NULL WHERE chat_id = ? AND id IN (?)",
           [chatId, okIds]
         );
         await db.query("DELETE FROM message_reactions WHERE message_id IN (?)", [okIds]);
