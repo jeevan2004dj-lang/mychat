@@ -27,6 +27,12 @@
   }
   .empty { padding: 30px 16px; text-align: center; color: #6b7b71; font-size: 14px; }
   .last.bold { color: #1c2a21; font-weight: 600; }
+  .last.typingtxt { color: #1f8a4c; font-weight: 600; }
+  .avatar { position: relative; }
+  .dot {
+    position: absolute; right: 0; bottom: 0; width: 12px; height: 12px;
+    border-radius: 50%; background: #2fbf6b; border: 2px solid #ffffff;
+  }
 </style>
 </head>
 <body>
@@ -74,6 +80,9 @@ document.getElementById("logout").onclick = logout;
 var list = document.getElementById("list");
 var err = document.getElementById("err");
 var chats = [];
+var onlineMap = {};
+var typingMap = {};
+var typingTimers = {};
 
 function showErr(t) {
   err.textContent = t;
@@ -85,9 +94,9 @@ function fmtTime(s) {
   var d = new Date(s);
   var now = new Date();
   if (d.toDateString() === now.toDateString()) {
-    return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
   }
-  return d.toLocaleDateString([], { day: "2-digit", month: "short" });
+  return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
 }
 
 function openChat(id, name) {
@@ -126,6 +135,11 @@ function render() {
     var av = document.createElement("div");
     av.className = "avatar";
     av.textContent = c.other_name.slice(0, 2).toUpperCase();
+    if (onlineMap[c.other_id]) {
+      var dot = document.createElement("span");
+      dot.className = "dot";
+      av.appendChild(dot);
+    }
 
     var mid = document.createElement("div");
     mid.className = "mid";
@@ -133,8 +147,13 @@ function render() {
     nm.className = "name";
     nm.textContent = c.other_name;
     var ls = document.createElement("p");
-    ls.className = "last" + (unread > 0 ? " bold" : "");
-    ls.textContent = c.last_text || "Say hello";
+    if (typingMap[c.id]) {
+      ls.className = "last typingtxt";
+      ls.textContent = "typing...";
+    } else {
+      ls.className = "last" + (unread > 0 ? " bold" : "");
+      ls.textContent = c.last_text || "Say hello";
+    }
     mid.appendChild(nm);
     mid.appendChild(ls);
 
@@ -168,9 +187,21 @@ async function loadChats() {
     chats = data.chats || [];
     sortChats();
     render();
+    fetchPresence();
   } catch (e) {
     showErr("Cannot reach the server");
   }
+}
+
+function fetchPresence() {
+  if (!socket || !socket.connected) return;
+  chats.forEach(function (c) {
+    socket.emit("get_presence", { userId: c.other_id }, function (p) {
+      if (!p || p.error) return;
+      onlineMap[c.other_id] = !!p.online;
+      render();
+    });
+  });
 }
 
 function connectSocket() {
@@ -186,12 +217,16 @@ function connectSocket() {
   });
 
   socket.on("new_message", function (m) {
+    typingMap[m.chat_id] = false;
     var found = null;
     chats.forEach(function (c) {
       if (c.id === m.chat_id) found = c;
     });
 
     if (!found) {
+      if (m.sender_id !== myId) {
+        socket.emit("delivered", { chatId: m.chat_id, messageId: m.id });
+      }
       loadChats();
       return;
     }
@@ -199,9 +234,27 @@ function connectSocket() {
     found.last_text = m.text;
     found.last_time = m.created_at;
     if (m.sender_id !== myId) {
+      socket.emit("delivered", { chatId: m.chat_id, messageId: m.id });
       found.unread = (Number(found.unread) || 0) + 1;
     }
     sortChats();
+    render();
+  });
+
+  socket.on("presence", function (p) {
+    onlineMap[p.user_id] = !!p.online;
+    render();
+  });
+
+  socket.on("typing", function (d) {
+    typingMap[d.chat_id] = !!d.typing;
+    clearTimeout(typingTimers[d.chat_id]);
+    if (d.typing) {
+      typingTimers[d.chat_id] = setTimeout(function () {
+        typingMap[d.chat_id] = false;
+        render();
+      }, 4000);
+    }
     render();
   });
 
