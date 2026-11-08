@@ -97,6 +97,7 @@ if (!localStorage.getItem("mychat_token")) {
     <header class="topbar" id="selbar" style="display:none">
       <button class="iconbtn" id="selClose" type="button" aria-label="Cancel">&#10005;</button>
       <h1 id="selCount">1</h1>
+      <button class="iconbtn" id="selAll" type="button" aria-label="Select all"></button>
       <button class="iconbtn" id="selPin" type="button" aria-label="Pin or unpin"></button>
       <button class="iconbtn" id="selMute" type="button" aria-label="Mute or unmute"></button>
       <button class="iconbtn" id="selDel" type="button" aria-label="Delete"></button>
@@ -183,6 +184,7 @@ var ICON_UNPIN = IC + PIN_PATHS + SLASH + '</svg>';
 var ICON_UNMUTE = IC + BELL_PATHS + '</svg>';
 var ICON_MUTE = IC + BELL_PATHS + SLASH + '</svg>';
 var ICON_TRASH = IC + '<path d="M4 7h16"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg>';
+var ICON_SELALL = IC + '<polyline points="3 7 5 9 9 5"/><polyline points="3 17 5 19 9 15"/><line x1="13" y1="7" x2="21" y2="7"/><line x1="13" y1="17" x2="21" y2="17"/></svg>';
 
 /* ---------- Helpers ---------- */
 function isWide() {
@@ -268,6 +270,16 @@ function getChat(id) {
   return null;
 }
 
+/* Chats that match the search box right now */
+function visibleChats() {
+  var q = searchQuery.trim().toLowerCase();
+  return chats.filter(function (c) {
+    if (!q) return true;
+    return c.other_name.toLowerCase().indexOf(q) >= 0 ||
+      String(c.last_text || "").toLowerCase().indexOf(q) >= 0;
+  });
+}
+
 /* ---------- Selection (long press) ---------- */
 function selectedIds() {
   return Object.keys(selected).filter(function (k) { return selected[k]; }).map(Number);
@@ -282,6 +294,7 @@ function updateSelUI() {
   var sids = selectedIds();
   var allPinned = sids.length > 0 && sids.every(function (id) { var c = getChat(id); return c && Number(c.pinned) === 1; });
   var allMuted = sids.length > 0 && sids.every(function (id) { var c = getChat(id); return c && Number(c.muted) === 1; });
+  document.getElementById("selAll").innerHTML = ICON_SELALL;
   document.getElementById("selPin").innerHTML = allPinned ? ICON_UNPIN : ICON_PIN;
   document.getElementById("selMute").innerHTML = allMuted ? ICON_UNMUTE : ICON_MUTE;
   document.getElementById("selDel").innerHTML = ICON_TRASH;
@@ -338,11 +351,7 @@ function render() {
     return;
   }
 
-  var shownChats = chats.filter(function (c) {
-    if (!q) return true;
-    return c.other_name.toLowerCase().indexOf(q) >= 0 ||
-      String(c.last_text || "").toLowerCase().indexOf(q) >= 0;
-  });
+  var shownChats = visibleChats();
 
   if (shownChats.length === 0 && !startUser) {
     var e2 = document.createElement("p");
@@ -390,6 +399,7 @@ function render() {
     var pressTimer = null;
     var sx = 0, sy = 0;
     a.addEventListener("pointerdown", function (ev) {
+      if (selectedIds().length > 0) return;
       sx = ev.clientX;
       sy = ev.clientY;
       clearTimeout(pressTimer);
@@ -406,7 +416,13 @@ function render() {
     ["pointerup", "pointercancel", "pointerleave"].forEach(function (name) {
       a.addEventListener(name, function () { clearTimeout(pressTimer); });
     });
-    a.addEventListener("contextmenu", function (ev) { ev.preventDefault(); });
+    a.addEventListener("contextmenu", function (ev) {
+      ev.preventDefault();
+      if (selectedIds().length === 0) {
+        ignoreClickUntil = Date.now() + 400;
+        toggleSelect(c.id);
+      }
+    });
 
     a.onclick = function (ev) {
       ev.preventDefault();
@@ -657,6 +673,18 @@ async function postChat(path, body) {
 }
 
 document.getElementById("selClose").onclick = clearSelection;
+
+// Select all: picks every chat shown in the list right now
+document.getElementById("selAll").onclick = function () {
+  visibleChats().forEach(function (c) { selected[c.id] = true; });
+  updateSelUI();
+  render();
+};
+
+// Esc key clears the selection (laptop)
+document.addEventListener("keydown", function (e) {
+  if (e.key === "Escape" && selectedIds().length > 0) clearSelection();
+});
 
 document.getElementById("selPin").onclick = async function () {
   var ids = selectedIds();
