@@ -214,12 +214,35 @@
     ov.style.overflow = "hidden";
     ov.style.display = "flex";
     ov.style.flexDirection = wide ? "row" : "column";
-    var panel = el("div", "box-sizing:border-box;flex:none;overflow:auto;background:#fff;padding:10px 12px;font:14px Arial,sans-serif;color:#1c2a21;" +
-      (wide ? "width:50%;height:100%;border-right:2px solid #9fc7ab;" : "width:100%;height:50%;border-bottom:2px solid #9fc7ab;"));
-    var holder = el("div", "box-sizing:border-box;flex:none;overflow:auto;background:#fff;" +
+        var panel = el("div", "box-sizing:border-box;flex:none;overflow:auto;background:#fff;padding:14px 16px;font:15px Arial,sans-serif;color:#1c2a21;display:flex;flex-direction:column;gap:14px;" +
       (wide ? "width:50%;height:100%;" : "width:100%;height:50%;"));
+    var bar = el("div", "flex:none;background:#9fc7ab;position:relative;touch-action:none;" +
+      (wide ? "cursor:col-resize;width:10px;height:100%;" : "cursor:row-resize;height:10px;width:100%;"));
+    bar.appendChild(el("div", "position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#1f5a36;border-radius:3px;" +
+      (wide ? "width:4px;height:40px;" : "width:40px;height:4px;")));
+    var holder = el("div", "box-sizing:border-box;flex:1;min-width:0;min-height:0;overflow:auto;background:#fff;");
     ov.appendChild(panel);
+    ov.appendChild(bar);
     ov.appendChild(holder);
+    bar.addEventListener("pointerdown", function (e) {
+      e.preventDefault();
+      try { bar.setPointerCapture(e.pointerId); } catch (x) {}
+      function move(ev) {
+        var r = ov.getBoundingClientRect();
+        var p = wide ? (ev.clientX - r.left) / r.width : (ev.clientY - r.top) / r.height;
+        p = Math.max(0.2, Math.min(0.8, p));
+        if (wide) panel.style.width = (p * 100) + "%";
+        else panel.style.height = (p * 100) + "%";
+      }
+      function stop() {
+        bar.removeEventListener("pointermove", move);
+        bar.removeEventListener("pointerup", stop);
+        bar.removeEventListener("pointercancel", stop);
+      }
+      bar.addEventListener("pointermove", move);
+      bar.addEventListener("pointerup", stop);
+      bar.addEventListener("pointercancel", stop);
+    });
     document.documentElement.appendChild(ov);
 
     function btn(text, css, fn) {
