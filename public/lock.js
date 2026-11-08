@@ -294,6 +294,7 @@
         var dup = c.spots.some(function (x) { return x.k === sel.k && x.m === m && x.n === num; });
         if (dup) { note = "This spot is already added"; drawPanel(); return; }
         c.spots.push({ k: sel.k, l: sel.l, m: m, n: num });
+        markUnlocked();
         save(c);
         marks();
         drawPanel();
