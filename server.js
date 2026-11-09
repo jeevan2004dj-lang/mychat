@@ -61,7 +61,36 @@ async function ensurePrivacyColumns() {
     console.error("Could not check privacy columns", e);
   }
 }
-
+// Hide and lock chat: adds the "locked" column and 2 tables (only the first time)
+async function ensureHideTables() {
+  try {
+    const [cols] = await db.query(
+      "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'chat_prefs' AND COLUMN_NAME = 'locked'"
+    );
+    if (cols.length === 0) {
+      await db.query("ALTER TABLE chat_prefs ADD COLUMN locked TINYINT(1) NOT NULL DEFAULT 0");
+      console.log("Added column chat_prefs.locked");
+    }
+    await db.query(
+      "CREATE TABLE IF NOT EXISTS chat_lock_codes (" +
+      "user_id INT NOT NULL PRIMARY KEY, " +
+      "code_hash VARCHAR(100) NOT NULL, " +
+      "tries INT NOT NULL DEFAULT 0, " +
+      "blocked_until DATETIME NULL)"
+    );
+    await db.query(
+      "CREATE TABLE IF NOT EXISTS chat_lock_resets (" +
+      "id INT AUTO_INCREMENT PRIMARY KEY, " +
+      "user_id INT NOT NULL, " +
+      "code_hash VARCHAR(100) NOT NULL, " +
+      "expires_at DATETIME NOT NULL, " +
+      "tries INT NOT NULL DEFAULT 0, " +
+      "INDEX (user_id))"
+    );
+  } catch (e) {
+    console.error("Could not set up hide and lock tables", e);
+  }
+}
 async function getPriv(uid) {
   uid = Number(uid);
   if (privCache[uid]) return privCache[uid];
@@ -608,7 +637,7 @@ async function deliverDueScheduled() {
 }
 
 const PORT = process.env.PORT || 3000;
-ensurePrivacyColumns().then(function () {
+ensurePrivacyColumns().then(ensureHideTables).then(function () {
   server.listen(PORT, () => {
     console.log("MyChat running on http://localhost:" + PORT);
     setInterval(deliverDueScheduled, 15 * 1000);
