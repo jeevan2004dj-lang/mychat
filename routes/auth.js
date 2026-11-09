@@ -112,7 +112,7 @@ async function sendOtpMail(toEmail, code) {
       body: JSON.stringify({
         sender: { name: "MyChat", email: from },
         to: [{ email: toEmail }],
-                subject: "Your MyChat OTP to reset your password",
+        subject: "Your MyChat OTP to reset your password",
         htmlContent:
           `<div style="font-family:Arial,sans-serif;max-width:420px;margin:auto;border:1px solid #e0e0e0;border-radius:12px;padding:24px">
             <h2 style="color:#128c7e;margin:0 0 12px">MyChat</h2>
@@ -135,12 +135,27 @@ async function sendOtpMail(toEmail, code) {
   }
 }
 
-// Checks email + code. Returns { error } or { userId, rowId }
-async function checkOtp(email, code) {
-  const [users] = await db.query("SELECT id FROM users WHERE email = ?", [email]);
-  if (users.length === 0) return { error: "Code expired. Please resend." };
-  const userId = users[0].id;
+// Finds the user by mobile AND checks the email matches that mobile
+async function findUser(mobile, email) {
+  if (!mobileRegex.test(mobile)) {
+    return { status: 400, error: "Enter a valid 10-digit mobile number" };
+  }
+  if (!emailRegex.test(email)) {
+    return { status: 400, error: "Enter a valid email" };
+  }
 
+  const [rows] = await db.query("SELECT id, email FROM users WHERE mobile = ?", [mobile]);
+  if (rows.length === 0) {
+    return { status: 404, error: "This mobile number is not registered" };
+  }
+  if (String(rows[0].email).toLowerCase() !== email) {
+    return { status: 400, error: "Email does not match this mobile number" };
+  }
+  return { userId: rows[0].id };
+}
+
+// Checks the OTP code for a user. Returns { error } or { userId, rowId }
+async function checkOtp(userId, code) {
   const [rows] = await db.query(
     "SELECT id, code_hash, tries FROM password_resets " +
     "WHERE user_id = ? AND expires_at > NOW() ORDER BY id DESC LIMIT 1",
@@ -161,25 +176,20 @@ async function checkOtp(email, code) {
   return { userId: userId, rowId: row.id };
 }
 
-/* ---------- Forgot: send OTP ---------- */
+/* ---------- Forgot: send OTP (mobile + email must match) ---------- */
 router.post("/forgot", async (req, res) => {
   try {
+    const mobile = String(req.body.mobile || "").trim();
     const email = String(req.body.email || "").trim().toLowerCase();
-    if (!emailRegex.test(email)) {
-      return res.status(400).json({ error: "Enter a valid email" });
-    }
 
-    const [users] = await db.query("SELECT id FROM users WHERE email = ?", [email]);
-    if (users.length === 0) {
-      return res.status(404).json({ error: "This email is not registered" });
-    }
-    const userId = users[0].id;
+    const u = await findUser(mobile, email);
+    if (u.error) return res.status(u.status).json({ error: u.error });
 
     // 60 seconds gap between codes
     const [recent] = await db.query(
       "SELECT id FROM password_resets " +
       "WHERE user_id = ? AND expires_at > DATE_ADD(NOW(), INTERVAL 60 SECOND)",
-      [userId]
+      [u.userId]
     );
     if (recent.length > 0) {
       return res.status(429).json({ error: "Please wait a minute before asking for a new code" });
@@ -188,11 +198,11 @@ router.post("/forgot", async (req, res) => {
     const code = String(crypto.randomInt(100000, 1000000));
     const hash = await bcrypt.hash(code, 8);
 
-    await db.query("DELETE FROM password_resets WHERE user_id = ?", [userId]);
+    await db.query("DELETE FROM password_resets WHERE user_id = ?", [u.userId]);
     const [ins] = await db.query(
       "INSERT INTO password_resets (user_id, code_hash, expires_at, tries) " +
       "VALUES (?, ?, DATE_ADD(NOW(), INTERVAL 2 MINUTE), 0)",
-      [userId, hash]
+      [u.userId, hash]
     );
 
     const sent = await sendOtpMail(email, code);
@@ -211,13 +221,18 @@ router.post("/forgot", async (req, res) => {
 /* ---------- Forgot: check OTP ---------- */
 router.post("/verify-otp", async (req, res) => {
   try {
+    const mobile = String(req.body.mobile || "").trim();
     const email = String(req.body.email || "").trim().toLowerCase();
     const code = String(req.body.code || "").trim();
-    if (!emailRegex.test(email) || !/^[0-9]{6}$/.test(code)) {
+
+    if (!/^[0-9]{6}$/.test(code)) {
       return res.status(400).json({ error: "Enter the 6-digit code" });
     }
 
-    const r = await checkOtp(email, code);
+    const u = await findUser(mobile, email);
+    if (u.error) return res.status(u.status).json({ error: u.error });
+
+    const r = await checkOtp(u.userId, code);
     if (r.error) return res.status(400).json({ error: r.error });
 
     res.json({ ok: true });
@@ -230,23 +245,27 @@ router.post("/verify-otp", async (req, res) => {
 /* ---------- Forgot: set new password ---------- */
 router.post("/reset", async (req, res) => {
   try {
+    const mobile = String(req.body.mobile || "").trim();
     const email = String(req.body.email || "").trim().toLowerCase();
     const code = String(req.body.code || "").trim();
     const password = String(req.body.password || "");
 
-    if (!emailRegex.test(email) || !/^[0-9]{6}$/.test(code)) {
+    if (!/^[0-9]{6}$/.test(code)) {
       return res.status(400).json({ error: "Enter the 6-digit code" });
     }
     if (password.length < 6) {
       return res.status(400).json({ error: "Password must be at least 6 characters" });
     }
 
-    const r = await checkOtp(email, code);
+    const u = await findUser(mobile, email);
+    if (u.error) return res.status(u.status).json({ error: u.error });
+
+    const r = await checkOtp(u.userId, code);
     if (r.error) return res.status(400).json({ error: r.error });
 
     const hash = await bcrypt.hash(password, 10);
-    await db.query("UPDATE users SET password_hash = ? WHERE id = ?", [hash, r.userId]);
-    await db.query("DELETE FROM password_resets WHERE user_id = ?", [r.userId]);
+    await db.query("UPDATE users SET password_hash = ? WHERE id = ?", [hash, u.userId]);
+    await db.query("DELETE FROM password_resets WHERE user_id = ?", [u.userId]);
 
     res.json({ ok: true });
   } catch (e) {
