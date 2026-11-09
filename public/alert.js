@@ -262,441 +262,324 @@
     document.body.appendChild(ov);
   }
 
-  /* ================= Chat page: side page + clock icon ================= */
-  function initChat() {
-    var chatId = Number(new URLSearchParams(location.search).get("id"));
-    if (!chatId) return;
-    var calBtn = document.getElementById("calBtn");
-    if (!calBtn) return;
-
-    var MAX = 5;
+  /* ---------- Scheduled messages (chat page): clock icon + side page ---------- */
+  function initSchedule() {
+    var cid = Number(new URLSearchParams(location.search).get("id"));
+    if (!cid) return;
+    var CH = "/api/chats/" + cid + "/scheduled";
     var CLOUD = "t2npjdqf";
     var PRESET = "mychat_upload";
-    var SCHED = "/api/chats/" + chatId + "/scheduled";
-    var GREEN = "#1f5a36";
-    var WARN_BG = "#fff1cc";
-    var WARN_TX = "#8a5a00";
-    var DANGER = "#b3402f";
-    var fieldCss = "padding:10px;border:1px solid #d5ded5;border-radius:10px;font-size:15px;width:100%;box-sizing:border-box";
-
     var items = [];
-    var view = "menu";
-    var editItem = null;
-    var overlay = null;
-    var titleEl = null;
-    var bodyEl = null;
-    var backEl = null;
-    var busyForm = false;
+    var max = 5;
+    var ov = null;        // the open side page (or null)
+    var box = null;
+    var view = "list";    // "list" or "form"
+    var pickedFile = null;
 
-    function esc(s) {
-      return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
-        return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
-      });
-    }
-    function pad(n) { return n < 10 ? "0" + n : "" + n; }
-    function fmt(d) {
-      return d.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
-    }
-    function setDT(dEl, tEl, dt) {
-      dEl.value = dt.getFullYear() + "-" + pad(dt.getMonth() + 1) + "-" + pad(dt.getDate());
-      tEl.value = pad(dt.getHours()) + ":" + pad(dt.getMinutes());
-    }
-    function todayStr() {
-      var d = new Date();
-      return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
-    }
+    var FIELD = "padding:10px;border:1px solid #d5ded5;border-radius:10px;font-size:16px;width:100%;box-sizing:border-box;font-family:inherit";
+    var GREEN = "padding:12px;border:none;border-radius:22px;background:#4caf7a;color:#fff;font-size:15px;font-weight:600;cursor:pointer";
+    var SOFT = "padding:12px;border:none;border-radius:22px;background:#eaf7ee;color:#1f5a36;font-size:15px;font-weight:600;cursor:pointer";
+
+    /* clock button with a count badge, placed after the calendar button */
+    var btn = mk("button", "position:relative;color:#1f5a36");
+    btn.className = "iconbtn";
+    btn.type = "button";
+    btn.setAttribute("aria-label", "Scheduled messages");
+    btn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>';
+    var badge = mk("span", "position:absolute;top:2px;right:0;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#4caf7a;color:#fff;font-size:11px;font-weight:600;line-height:16px;text-align:center;box-sizing:border-box;display:none");
+    btn.appendChild(badge);
+    calBtn.parentNode.insertBefore(btn, calBtn.nextSibling);
+    clockBtn = btn;
 
     async function call(method, url, body) {
-      var r = await fetch(url, { method: method, headers: hdr(), body: body ? JSON.stringify(body) : undefined });
-      var d = {};
-      try { d = await r.json(); } catch (e) {}
-      if (r.status === 401) {
+      var res = await fetch(url, { method: method, headers: hdr(), body: body ? JSON.stringify(body) : undefined });
+      if (res.status === 401) {
         localStorage.removeItem("mychat_token");
         localStorage.removeItem("mychat_user");
         location.href = "login.html";
+        throw new Error("Please login again");
       }
-      return { ok: r.ok, data: d };
+      var d = {};
+      try { d = await res.json(); } catch (e) {}
+      if (!res.ok) throw new Error(d.error || "Something went wrong");
+      return d;
     }
 
-    /* ----- 3 dots (top bar) ----- */
-    var dots = document.createElement("button");
-    dots.className = "iconbtn";
-    dots.type = "button";
-    dots.setAttribute("aria-label", "Menu");
-    dots.style.cssText = "font-size:24px;line-height:1;color:" + GREEN;
-    dots.innerHTML = "&#8942;";
-    calBtn.parentNode.insertBefore(dots, calBtn.nextSibling);
-    dots.onclick = function (e) { e.stopPropagation(); openPanel("menu"); };
-
-    /* ----- clock icon (chat bar) ----- */
-    var CLOCK = '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>';
-    var clk = document.createElement("button");
-    clk.className = "iconbtn";
-    clk.type = "button";
-    clk.setAttribute("aria-label", "Scheduled messages");
-    var sendBtn = document.getElementById("send");
-    if (sendBtn && sendBtn.parentNode) sendBtn.parentNode.insertBefore(clk, sendBtn);
-    else document.querySelector(".inputbar").appendChild(clk);
-    clk.onclick = function (e) { e.stopPropagation(); openPanel("sched"); };
-
-    function updateClock() {
-      var n = items.length;
-      clk.style.cssText = "position:relative;border-radius:50%;" + (n
-        ? "background:" + WARN_BG + ";color:" + WARN_TX + ";"
-        : "background:none;color:" + GREEN + ";");
-      clk.innerHTML = CLOCK + (n
-        ? '<span style="position:absolute;top:-2px;right:-2px;background:#e08a00;color:#fff;font-size:11px;font-weight:600;min-width:16px;height:16px;line-height:16px;border-radius:8px;text-align:center;padding:0 4px">' + n + "</span>"
-        : "");
+    function paintBadge() {
+      badge.style.display = items.length ? "block" : "none";
+      badge.textContent = String(items.length);
     }
-    updateClock();
 
-    async function loadItems() {
+    async function load() {
       try {
-        var r = await call("GET", SCHED);
-        if (r.ok) {
-          items = r.data.items || [];
-          updateClock();
-          if (overlay && view === "sched") render();
-          else if (overlay && view === "menu") render();
-        }
-      } catch (e) {}
-    }
-    loadItems();
-    setInterval(function () { if (document.visibilityState === "visible") loadItems(); }, 20000);
-
-    /* ----- side page shell ----- */
-    function openPanel(v) {
-      view = v;
-      editItem = null;
-      if (!overlay) build();
-      render();
-      loadItems();
-    }
-    function closePanel() {
-      if (overlay) { overlay.remove(); overlay = null; }
-    }
-    function goBack() {
-      if (view === "form") { view = "sched"; editItem = null; }
-      else view = "menu";
-      render();
+        var d = await call("GET", CH);
+        items = d.items || [];
+        max = d.max || 5;
+      } catch (e) { return; }
+      paintBadge();
+      if (ov && view === "list") drawList();
     }
 
-    function build() {
-      overlay = mk("div", "position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:300");
-      var pn = mk("div", "position:absolute;left:0;top:0;bottom:0;width:88%;max-width:380px;background:#fff;display:flex;flex-direction:column;transform:translateX(-100%);transition:transform .2s ease");
-      var head = mk("div", "display:flex;align-items:center;gap:6px;padding:10px 8px;border-bottom:1px solid #edf1ed");
-      backEl = mk("button", "border:none;background:none;font-size:22px;color:" + GREEN + ";cursor:pointer;padding:4px 10px;line-height:1", "&#8592;");
-      backEl.type = "button";
-      backEl.setAttribute("aria-label", "Back");
-      backEl.onclick = goBack;
-      titleEl = mk("div", "flex:1;font-size:17px;font-weight:600;color:" + GREEN);
-      var x = mk("button", "border:none;background:none;font-size:18px;color:#5f6f65;cursor:pointer;padding:4px 10px", "&#10005;");
-      x.type = "button";
-      x.setAttribute("aria-label", "Close");
-      x.onclick = closePanel;
-      head.appendChild(backEl);
-      head.appendChild(titleEl);
-      head.appendChild(x);
-      bodyEl = mk("div", "flex:1;overflow-y:auto;padding:6px 16px 20px");
-      pn.appendChild(head);
-      pn.appendChild(bodyEl);
-      overlay.appendChild(pn);
-      overlay.onclick = function (e) { if (e.target === overlay) closePanel(); };
-      document.body.appendChild(overlay);
-      setTimeout(function () { pn.style.transform = "translateX(0)"; }, 10);
+    function p2(n) { return n < 10 ? "0" + n : "" + n; }
+    function toLocalInput(d) {
+      return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()) + "T" + p2(d.getHours()) + ":" + p2(d.getMinutes());
     }
-
-    function render() {
-      if (!overlay) return;
-      bodyEl.innerHTML = "";
-      backEl.style.visibility = view === "menu" ? "hidden" : "visible";
-      if (view === "menu") { titleEl.textContent = "Chat settings"; renderMenu(); }
-      else if (view === "special") { titleEl.textContent = "Special alert"; renderSpecial(); }
-      else if (view === "sched") { titleEl.textContent = "Scheduled messages"; renderSched(); }
-      else { titleEl.textContent = editItem ? "Edit scheduled message" : "New scheduled message"; renderForm(); }
+    function fmtWhen(iso) {
+      return new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
     }
-
-    function menuRow(iconText, bg, color, title, sub, fn) {
-      var r = mk("div", "display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid #edf1ed;cursor:pointer");
-      r.appendChild(mk("div", "width:36px;height:36px;border-radius:50%;background:" + bg + ";color:" + color + ";display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;flex:none", iconText));
-      var t = mk("div", "flex:1");
-      t.appendChild(mk("div", "font-size:15px;color:#1c2a21", title));
-      t.appendChild(mk("div", "font-size:12px;color:#6b7b71", sub));
-      r.appendChild(t);
-      r.appendChild(mk("div", "color:#9aa89f;font-size:18px", "&#8250;"));
-      r.onclick = fn;
-      bodyEl.appendChild(r);
+    function mediaLabel(it) {
+      if (!it.media_url) return "";
+      if (it.media_type === "image") return "\uD83D\uDCF7 Photo";
+      if (it.media_type === "video") return "\uD83C\uDFA5 Video";
+      return "\uD83C\uDFA4 Voice";
     }
-
-    function renderMenu() {
-      menuRow("Alert", "#eaf7ee", GREEN, "Special alert", "Send an alert to this chat", function () { view = "special"; render(); });
-      menuRow("Time", WARN_BG, WARN_TX, "Scheduled messages", items.length + " of " + MAX + " scheduled", function () { view = "sched"; render(); });
+    function kindOf(f) {
+      var t = String(f.type || "");
+      var e = String(f.name || "").split(".").pop().toLowerCase();
+      if (/^image\//.test(t) || ["jpg", "jpeg", "png", "gif", "webp"].indexOf(e) >= 0) return "image";
+      if (/^video\//.test(t) || ["mp4", "mov", "3gp", "mkv", "webm"].indexOf(e) >= 0) return "video";
+      if (/^audio\//.test(t) || ["opus", "ogg", "mp3", "m4a", "aac", "amr", "wav"].indexOf(e) >= 0) return "audio";
+      return "";
     }
-
-    /* ----- Special alert ----- */
-    function renderSpecial() {
-      var wrap = mk("div", "display:flex;flex-direction:column;gap:10px;padding-top:10px");
-      var sel = mk("select", fieldCss);
-      TYPES.forEach(function (t, i) { var o = document.createElement("option"); o.value = i; o.textContent = t; sel.appendChild(o); });
-      var code = mk("input", fieldCss);
-      code.type = "text"; code.inputMode = "numeric"; code.maxLength = 6; code.placeholder = "Code number (1 to 6 digits)";
-      var vib = mk("select", fieldCss);
-      [1, 2, 3].forEach(function (n) { var o = document.createElement("option"); o.value = n; o.textContent = "Vibrate " + n + (n > 1 ? " times" : " time"); vib.appendChild(o); });
-      var msg = mk("div", "font-size:13px;color:" + DANGER + ";min-height:16px");
-      var send = mk("button", "padding:11px;border:none;border-radius:20px;background:#4caf7a;color:#fff;font-weight:600;font-size:14px;cursor:pointer", "Send");
-      send.type = "button";
-      [sel, code, vib, msg, send].forEach(function (e) { wrap.appendChild(e); });
-      bodyEl.appendChild(wrap);
-      send.onclick = async function () {
-        msg.style.color = DANGER;
-        if (!/^[0-9]{1,6}$/.test(code.value.trim())) { msg.textContent = "Code must be 1 to 6 digits"; return; }
-        send.disabled = true;
-        try {
-          var r = await fetch(API + "/send", {
-            method: "POST", headers: hdr(),
-            body: JSON.stringify({ chatId: chatId, type: Number(sel.value), code: code.value.trim(), vibrate: Number(vib.value) })
-          });
-          var d = await r.json();
-          if (r.ok) { msg.style.color = "#1f8a4c"; msg.textContent = "Sent"; setTimeout(closePanel, 700); return; }
-          msg.textContent = d.error || "Failed";
-        } catch (e) { msg.textContent = "Cannot reach the server"; }
-        send.disabled = false;
-      };
-    }
-
-    /* ----- Scheduled list ----- */
-    var SHORT = { text: "Txt", image: "Img", video: "Vid", audio: "Aud" };
-
-    function renderSched() {
-      bodyEl.appendChild(mk("div", "font-size:13px;color:#6b7b71;margin:10px 0 4px", items.length + " of " + MAX + " used"));
-      if (!items.length) bodyEl.appendChild(mk("div", "font-size:14px;color:#9aa89f;padding:14px 0", "Nothing scheduled"));
-
-      items.forEach(function (it) {
-        var type = it.media_url ? it.media_type : "text";
-        var row = mk("div", "display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #edf1ed");
-        row.appendChild(mk("div", "width:36px;height:36px;border-radius:50%;background:" + WARN_BG + ";color:" + WARN_TX + ";display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;flex:none", SHORT[type] || "Txt"));
-        var label = it.media_url ? ((it.media_name || type) + (it.text ? " - " + it.text : "")) : it.text;
-        var t = mk("div", "flex:1;min-width:0");
-        t.appendChild(mk("div", "font-size:14px;color:#1c2a21;white-space:nowrap;overflow:hidden;text-overflow:ellipsis", esc(label)));
-        t.appendChild(mk("div", "font-size:12px;color:#6b7b71", fmt(new Date(it.send_at))));
-        row.appendChild(t);
-
-        var ed = mk("button", "border:none;border-radius:14px;background:#eaf7ee;color:" + GREEN + ";font-size:12px;font-weight:600;padding:6px 10px;cursor:pointer", "Edit");
-        ed.type = "button";
-        ed.onclick = function () { editItem = it; view = "form"; render(); };
-        var cx = mk("button", "border:none;border-radius:14px;background:#fdeaea;color:" + DANGER + ";font-size:12px;font-weight:600;padding:6px 10px;cursor:pointer", "Cancel");
-        cx.type = "button";
-        cx.onclick = async function () {
-          if (!confirm("Cancel this scheduled message?")) return;
-          cx.disabled = true;
-          var r = await call("DELETE", SCHED + "/" + it.id);
-          if (!r.ok) { err.textContent = r.data.error || "Could not cancel"; cx.disabled = false; }
-          await loadItems();
-          render();
-        };
-        row.appendChild(ed);
-        row.appendChild(cx);
-        bodyEl.appendChild(row);
-      });
-
-      var nb = mk("button", "width:100%;margin-top:16px;padding:12px;border:none;border-radius:22px;background:#4caf7a;color:#fff;font-size:15px;font-weight:600;cursor:pointer", "New scheduled message");
-      nb.type = "button";
-      var err = mk("div", "font-size:13px;color:" + DANGER + ";min-height:18px;margin-top:8px;text-align:center");
-      nb.onclick = function () {
-        if (items.length >= MAX) { err.textContent = "Limit reached. You can schedule 5 messages per chat."; return; }
-        editItem = null;
-        view = "form";
-        render();
-      };
-      bodyEl.appendChild(nb);
-      bodyEl.appendChild(err);
-    }
-
-    /* ----- Upload to Cloudinary ----- */
-    async function uploadFile(file, type) {
-      var kind = type === "image" ? "image" : "video";
+    async function upload(file) {
+      var kind = kindOf(file);
+      if (!kind) throw new Error("Only photo, video or voice files");
+      var limit = kind === "image" ? 5 : 50;
+      if (file.size > limit * 1024 * 1024) throw new Error("File is larger than " + limit + " MB");
       var fd = new FormData();
       fd.append("file", file);
       fd.append("upload_preset", PRESET);
-      var r = await fetch("https://api.cloudinary.com/v1_1/" + CLOUD + "/" + kind + "/upload", { method: "POST", body: fd });
-      var d = {};
-      try { d = await r.json(); } catch (e) {}
-      if (!r.ok || !d.secure_url) {
-        throw new Error(type === "image" ? "Upload failed" : "Upload failed. Video and audio may not be allowed in your Cloudinary settings.");
-      }
-      return d.secure_url;
+      var res = await fetch("https://api.cloudinary.com/v1_1/" + CLOUD + "/auto/upload", { method: "POST", body: fd });
+      var d = await res.json();
+      if (!res.ok || !d.secure_url) throw new Error("Upload failed");
+      return { url: d.secure_url, type: kind, name: file.name };
     }
 
-    var LIMITS = { image: 5, audio: 20, video: 50 };
-    var ACCEPT = { image: "image/*", video: "video/*", audio: "audio/*" };
-
-    /* ----- New / edit form ----- */
-    function renderForm() {
-      var type = editItem ? (editItem.media_url ? editItem.media_type : "text") : "text";
-      var file = null;
-      var wrap = mk("div", "display:flex;flex-direction:column;gap:10px;padding-top:10px");
-      bodyEl.appendChild(wrap);
-
-      var chipsBox = mk("div", "display:flex;flex-wrap:wrap;gap:6px");
-      var inner = mk("div", "display:flex;flex-direction:column;gap:10px");
-
-      function chipStyle(on) {
-        return "border:1px solid " + (on ? "#4caf7a" : "#d5ded5") + ";background:" + (on ? "#eaf7ee" : "#fff") + ";color:" + GREEN + ";border-radius:16px;padding:6px 12px;font-size:13px;cursor:pointer";
+    /* ----- side page ----- */
+    function fitPanel() {
+      if (!ov) return;
+      var vv = window.visualViewport;
+      ov.style.top = vv ? vv.offsetTop + "px" : "0";
+      ov.style.height = vv ? vv.height + "px" : "100%";
+    }
+    function onKey(e) {
+      if (e.key !== "Escape" || !ov) return;
+      if (view === "form") drawList(); else closePanel();
+    }
+    function openPanel() {
+      if (ov) return;
+      ov = mk("div", "position:fixed;left:0;right:0;top:0;height:100%;background:rgba(0,0,0,.4);z-index:260;display:flex;justify-content:flex-end");
+      box = mk("div", "background:#fff;width:100%;max-width:380px;height:100%;display:flex;flex-direction:column;box-shadow:-2px 0 12px rgba(0,0,0,.25);transform:translateX(100%);transition:transform .2s");
+      ov.appendChild(box);
+      ov.onclick = function (e) { if (e.target === ov) closePanel(); };
+      document.body.appendChild(ov);
+      document.addEventListener("keydown", onKey);
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener("resize", fitPanel);
+        window.visualViewport.addEventListener("scroll", fitPanel);
       }
-
-      function drawInner() {
-        inner.innerHTML = "";
-        if (!editItem) {
-          chipsBox.innerHTML = "";
-          [["text", "Text"], ["image", "Image"], ["video", "Video"], ["audio", "Audio"]].forEach(function (o) {
-            var c = mk("button", chipStyle(type === o[0]), o[1]);
-            c.type = "button";
-            c.onclick = function () { type = o[0]; file = null; drawInner(); };
-            chipsBox.appendChild(c);
-          });
-        }
-
-        var txt = mk("input", fieldCss);
-        txt.type = "text";
-        txt.maxLength = 2000;
-        txt.placeholder = type === "text" ? "Type your message" : "Caption (optional)";
-        txt.value = editItem ? (editItem.text || "") : "";
-        var fileInfo = null;
-
-        if (type !== "text") {
-          if (editItem) {
-            inner.appendChild(mk("div", "font-size:13px;color:#6b7b71", esc(SHORT[type] + ": " + (editItem.media_name || "file")) + " (file cannot be changed)"));
-          } else {
-            var pick = mk("button", "padding:11px;border:1px dashed #b8c7bc;border-radius:10px;background:#f6faf6;color:" + GREEN + ";font-size:14px;cursor:pointer", "Choose " + type + " file");
-            pick.type = "button";
-            fileInfo = mk("div", "font-size:12px;color:#6b7b71", file ? esc(file.name) : "No file chosen");
-            var fi = document.createElement("input");
-            fi.type = "file";
-            fi.accept = ACCEPT[type];
-            fi.style.display = "none";
-            fi.onchange = function () {
-              var f = fi.files[0];
-              fi.value = "";
-              if (!f) return;
-              if (f.type.indexOf(type + "/") !== 0) { msg.textContent = "Choose a " + type + " file"; return; }
-              if (f.size > LIMITS[type] * 1024 * 1024) { msg.textContent = "File is larger than " + LIMITS[type] + " MB"; return; }
-              msg.textContent = "";
-              file = f;
-              fileInfo.textContent = f.name;
-            };
-            pick.onclick = function () { fi.click(); };
-            inner.appendChild(pick);
-            inner.appendChild(fileInfo);
-            inner.appendChild(fi);
-          }
-        }
-        inner.appendChild(txt);
-        txtRef = txt;
+      fitPanel();
+      drawList();
+      setTimeout(function () { if (box) box.style.transform = "translateX(0)"; }, 10);
+      load();
+    }
+    function closePanel() {
+      if (!ov) return;
+      document.removeEventListener("keydown", onKey);
+      if (window.visualViewport) {
+        window.visualViewport.removeEventListener("resize", fitPanel);
+        window.visualViewport.removeEventListener("scroll", fitPanel);
       }
+      ov.remove();
+      ov = null;
+      box = null;
+      load();
+    }
+    function head(title, onBack, isClose) {
+      var h = mk("div", "display:flex;align-items:center;gap:6px;padding:12px;border-bottom:1px solid #edf1ed;flex:none");
+      var b = mk("button", "border:none;background:none;font-size:20px;color:#1f5a36;cursor:pointer;padding:4px 8px;line-height:1", isClose ? "&#10005;" : "&#8592;");
+      b.type = "button";
+      b.setAttribute("aria-label", isClose ? "Close" : "Back");
+      b.onclick = onBack;
+      h.appendChild(b);
+      h.appendChild(mk("div", "font-size:17px;font-weight:600;color:#1f5a36;flex:1", title));
+      return h;
+    }
 
-      var txtRef = null;
-      var msg = mk("div", "font-size:13px;color:" + DANGER + ";min-height:18px");
+    /* ----- list view ----- */
+    function card(it) {
+      var c = mk("div", "border:1px solid #e2e9e2;border-radius:12px;padding:10px 12px;margin-bottom:10px");
+      c.appendChild(mk("div", "font-size:13px;font-weight:600;color:#1f8a4c;margin-bottom:4px", "Sends " + fmtWhen(it.send_at)));
+      if (it.media_url) c.appendChild(mk("div", "font-size:13px;color:#4a5a50;margin-bottom:2px", mediaLabel(it)));
+      if (it.text) {
+        var t = mk("div", "font-size:14px;color:#1c2a21;white-space:pre-wrap;word-break:break-word;max-height:4.2em;overflow:hidden");
+        t.textContent = it.text;
+        c.appendChild(t);
+      }
+      var row = mk("div", "display:flex;gap:8px;margin-top:10px");
+      var ed = mk("button", "flex:1;padding:8px;border:none;border-radius:18px;background:#eaf7ee;color:#1f5a36;font-size:13px;font-weight:600;cursor:pointer", "Edit");
+      ed.type = "button";
+      ed.onclick = function () { drawForm(it); };
+      var cn = mk("button", "flex:1;padding:8px;border:none;border-radius:18px;background:#fdeaea;color:#b3402f;font-size:13px;font-weight:600;cursor:pointer", "Cancel message");
+      cn.type = "button";
+      cn.onclick = async function () {
+        if (!confirm("Cancel this scheduled message?")) return;
+        cn.disabled = true;
+        try { await call("DELETE", CH + "/" + it.id); } catch (e) { alert(e.message); }
+        load();
+      };
+      row.appendChild(ed);
+      row.appendChild(cn);
+      c.appendChild(row);
+      return c;
+    }
 
-      wrap.appendChild(chipsBox);
-      wrap.appendChild(inner);
+    function drawList() {
+      if (!box) return;
+      view = "list";
+      box.innerHTML = "";
+      var h = head("Scheduled messages", closePanel, true);
+      h.appendChild(mk("div", "font-size:13px;color:#6b7b71", items.length + " of " + max));
+      box.appendChild(h);
+      var body = mk("div", "flex:1;overflow-y:auto;padding:10px 12px");
+      if (!items.length) {
+        body.appendChild(mk("div", "text-align:center;color:#6b7b71;font-size:14px;padding:30px 10px", "No scheduled messages.<br>Tap the button below to schedule one."));
+      }
+      items.forEach(function (it) { body.appendChild(card(it)); });
+      box.appendChild(body);
+      var foot = mk("div", "padding:10px 12px 14px;border-top:1px solid #edf1ed;flex:none");
+      var add = mk("button", GREEN + ";width:100%", "Schedule a message");
+      add.type = "button";
+      if (items.length >= max) {
+        add.disabled = true;
+        add.style.opacity = ".5";
+        add.style.cursor = "default";
+        add.textContent = "Limit reached (" + max + ")";
+      }
+      add.onclick = function () { drawForm(null); };
+      foot.appendChild(add);
+      box.appendChild(foot);
+    }
 
-      var lbl = mk("div", "font-size:13px;color:#6b7b71;margin-top:4px", "Deliver at");
-      var dt = mk("div", "display:flex;gap:8px");
-      var d = mk("input", fieldCss + ";flex:1");
-      d.type = "date";
-      d.min = todayStr();
-      var t = mk("input", fieldCss + ";width:120px;flex:none");
-      t.type = "time";
-      var start = editItem ? new Date(editItem.send_at) : new Date(Date.now() + 3600 * 1000);
-      setDT(d, t, start);
-      dt.appendChild(d);
-      dt.appendChild(t);
+    /* ----- add / edit view ----- */
+    function drawForm(it) {
+      if (!box) return;
+      view = "form";
+      pickedFile = null;
+      box.innerHTML = "";
+      box.appendChild(head(it ? "Edit scheduled message" : "Schedule a message", drawList, false));
+      var body = mk("div", "flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px");
 
-      var q = mk("div", "display:flex;flex-wrap:wrap;gap:6px");
-      [["In 1 hour", "h"], ["Tonight 9:00 PM", "n"], ["Tomorrow 8:00 AM", "m"]].forEach(function (o) {
-        var b = mk("button", "border:1px solid #d5ded5;background:#fff;color:" + GREEN + ";border-radius:16px;padding:5px 10px;font-size:12px;cursor:pointer", o[0]);
-        b.type = "button";
-        b.onclick = function () {
-          var n = new Date();
-          if (o[1] === "h") n = new Date(Date.now() + 3600 * 1000);
-          else if (o[1] === "n") { n.setHours(21, 0, 0, 0); if (n.getTime() <= Date.now()) n.setDate(n.getDate() + 1); }
-          else { n.setDate(n.getDate() + 1); n.setHours(8, 0, 0, 0); }
-          setDT(d, t, n);
+      var ta = mk("textarea", FIELD + ";min-height:110px;resize:vertical");
+      ta.maxLength = 2000;
+      ta.placeholder = "Type a message";
+      ta.value = it ? it.text : "";
+      body.appendChild(ta);
+
+      var msg = mk("div", "font-size:13px;min-height:16px;color:#b3402f");
+
+      var fileBox = mk("div", "display:flex;align-items:center;gap:8px;flex-wrap:wrap");
+      if (it) {
+        if (it.media_url) fileBox.appendChild(mk("div", "font-size:13px;color:#6b7b71", mediaLabel(it) + " attached. The file cannot be changed here."));
+      } else {
+        var fi = mk("input");
+        fi.type = "file";
+        fi.accept = "image/*,video/*,audio/*";
+        fi.style.display = "none";
+        var pick = mk("button", "padding:9px 14px;border:1px solid #4caf7a;border-radius:20px;background:#fff;color:#1f5a36;font-size:14px;font-weight:600;cursor:pointer", "Attach photo, video or voice");
+        pick.type = "button";
+        var fn = mk("span", "flex:1;min-width:0;font-size:13px;color:#4a5a50;overflow:hidden;text-overflow:ellipsis;white-space:nowrap");
+        var rm = mk("button", "border:none;background:none;color:#b3402f;font-size:16px;cursor:pointer;display:none", "&#10005;");
+        rm.type = "button";
+        pick.onclick = function () { fi.click(); };
+        fi.onchange = function () {
+          var f = fi.files[0];
+          fi.value = "";
+          if (!f) return;
+          if (!kindOf(f)) { msg.style.color = "#b3402f"; msg.textContent = "Only photo, video or voice files"; return; }
           msg.textContent = "";
+          pickedFile = f;
+          fn.textContent = f.name;
+          rm.style.display = "inline";
         };
-        q.appendChild(b);
-      });
+        rm.onclick = function () { pickedFile = null; fn.textContent = ""; rm.style.display = "none"; };
+        fileBox.appendChild(pick);
+        fileBox.appendChild(fn);
+        fileBox.appendChild(rm);
+        fileBox.appendChild(fi);
+      }
+      body.appendChild(fileBox);
 
-      d.oninput = t.oninput = function () { msg.textContent = ""; };
+      body.appendChild(mk("div", "font-size:13px;color:#6b7b71;margin-top:4px", "Send at"));
+      var when = mk("input", FIELD);
+      when.type = "datetime-local";
+      when.min = toLocalInput(new Date(Date.now() + 60000));
+      when.max = toLocalInput(new Date(Date.now() + 364 * 86400000));
+      when.value = it ? toLocalInput(new Date(it.send_at)) : "";
+      body.appendChild(when);
+      body.appendChild(msg);
 
-      var save = mk("button", "padding:12px;border:none;border-radius:22px;background:#4caf7a;color:#fff;font-size:15px;font-weight:600;cursor:pointer;margin-top:4px", editItem ? "Save changes" : "Schedule");
-      save.type = "button";
-      var cancel = mk("button", "padding:12px;border:none;border-radius:22px;background:#eaf7ee;color:" + GREEN + ";font-size:15px;font-weight:600;cursor:pointer", "Cancel");
-      cancel.type = "button";
-      cancel.onclick = goBack;
-
-      [lbl, dt, q, msg, save, cancel].forEach(function (e) { wrap.appendChild(e); });
-      drawInner();
-
-      save.onclick = async function () {
-        if (busyForm) return;
-        msg.style.color = DANGER;
-        var text = txtRef ? txtRef.value.trim() : "";
-        if (type === "text" && !text) { msg.textContent = "Type a message first"; return; }
-        if (type !== "text" && !editItem && !file) { msg.textContent = "Choose a " + type + " file first"; return; }
-        if (!d.value || !t.value) { msg.textContent = "Pick a date and time"; return; }
-        var when = new Date(d.value + "T" + t.value);
-        if (isNaN(when.getTime()) || when.getTime() <= Date.now() + 30000) { msg.textContent = "Pick a time in the future"; return; }
-        if (!editItem && items.length >= MAX) { msg.textContent = "Limit reached. You can schedule 5 messages per chat."; return; }
-
-        busyForm = true;
-        save.disabled = true;
-        cancel.disabled = true;
+      var go = mk("button", GREEN, it ? "Save changes" : "Schedule");
+      go.type = "button";
+      go.onclick = async function () {
+        msg.style.color = "#b3402f";
+        msg.textContent = "";
+        var text = ta.value.trim();
+        if (!text && !pickedFile && !(it && it.media_url)) { msg.textContent = "Type a message or choose a file"; return; }
+        if (!when.value) { msg.textContent = "Pick a date and time"; return; }
+        var at = new Date(when.value);
+        if (isNaN(at.getTime()) || at.getTime() < Date.now() + 30000) { msg.textContent = "Pick a time in the future"; return; }
+        go.disabled = true;
         try {
-          var r;
-          if (editItem) {
-            msg.style.color = "#6b7b71";
-            msg.textContent = "Saving...";
-            r = await call("PUT", SCHED + "/" + editItem.id, { text: text, sendAt: when.toISOString() });
+          if (it) {
+            await call("PUT", CH + "/" + it.id, { text: text, sendAt: at.toISOString() });
           } else {
             var media = null;
-            if (type !== "text") {
+            if (pickedFile) {
               msg.style.color = "#6b7b71";
               msg.textContent = "Uploading file...";
-              var url = await uploadFile(file, type);
-              media = { url: url, type: type, name: file.name };
+              media = await upload(pickedFile);
             }
-            msg.textContent = "Saving...";
-            r = await call("POST", SCHED, { text: text, media: media, sendAt: when.toISOString() });
+            await call("POST", CH, { text: text, media: media, sendAt: at.toISOString() });
           }
-          if (r.ok) {
-            busyForm = false;
-            editItem = null;
-            view = "sched";
-            await loadItems();
-            render();
-            return;
-          }
-          msg.style.color = DANGER;
-          msg.textContent = r.data.error || "Could not save";
+          await load();
+          drawList();
+          return;
         } catch (e) {
-          msg.style.color = DANGER;
-          msg.textContent = e && e.message ? e.message : "Cannot reach the server";
+          msg.style.color = "#b3402f";
+          msg.textContent = e.message || "Failed";
         }
-        busyForm = false;
-        save.disabled = false;
-        cancel.disabled = false;
+        go.disabled = false;
       };
+      body.appendChild(go);
+
+      var back = mk("button", SOFT, "Cancel");
+      back.type = "button";
+      back.onclick = drawList;
+      body.appendChild(back);
+
+      box.appendChild(body);
     }
+
+    btn.onclick = function (e) { e.stopPropagation(); openPanel(); };
+
+    /* count goes down when a scheduled message is sent */
+    if (window.io) {
+      try {
+        var sk = io({ auth: { token: token } });
+        sk.on("scheduled_sent", function (d) { if (Number(d.chat_id) === cid) load(); });
+        sk.on("connect", load);
+      } catch (e) {}
+    }
+    load();
   }
 
   var calBtn = document.getElementById("calBtn");
   var isChat = !!calBtn;
+  var clockBtn = null;
+  if (isChat) { try { initSchedule(); } catch (e) {} }
 
-  if (!("Notification" in window)) {
-    if (isChat) initChat();
-    return;
-  }
+  if (!("Notification" in window)) return;
   if (Notification.permission === "granted" && localStorage.getItem("mychat_alerts_off") !== "1") subscribe();
   if (isOn() && !getTap() && !isChat && window.self === window.top) setTimeout(pickTap, 800);
 
@@ -725,6 +608,66 @@
     return;
   }
 
-  /* ---- Chat page ---- */
-  initChat();
+  /* ---- Chat page: alert button + picker ---- */
+  var chatId = Number(new URLSearchParams(location.search).get("id"));
+  var dots = document.createElement("button");
+  dots.className = "iconbtn";
+  dots.type = "button";
+  dots.setAttribute("aria-label", "Menu");
+  dots.style.cssText = "font-size:24px;line-height:1;color:#1f5a36";
+  dots.innerHTML = "&#8942;";
+  var anchor = clockBtn || calBtn;
+  anchor.parentNode.insertBefore(dots, anchor.nextSibling);
+
+  dots.onclick = function (e) {
+    e.stopPropagation();
+    var old = document.getElementById("chatMenu");
+    if (old) { old.remove(); return; }
+    var m = mk("div", "position:fixed;top:64px;right:12px;z-index:250;background:#fff;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,.25);overflow:hidden");
+    m.id = "chatMenu";
+    var it = mk("button", "display:block;width:100%;border:none;background:none;padding:13px 20px;font-size:15px;color:#1f5a36;cursor:pointer;text-align:left;white-space:nowrap", "Special alert");
+    it.onclick = function () { m.remove(); openSpecial(); };
+    m.appendChild(it);
+    document.body.appendChild(m);
+  };
+  document.addEventListener("click", function () {
+    var o = document.getElementById("chatMenu");
+    if (o) o.remove();
+  });
+
+  function openSpecial() {
+    var ov = mk("div", "position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:300;display:flex;align-items:center;justify-content:center;padding:16px");
+    var box = mk("div", "background:#fff;border-radius:14px;width:100%;max-width:340px;padding:16px;display:flex;flex-direction:column;gap:10px;font-size:15px");
+    var fs = "padding:10px;border:1px solid #d5ded5;border-radius:10px;font-size:15px;width:100%;box-sizing:border-box";
+    box.innerHTML = '<b style="color:#1f5a36">Send alert</b>';
+    var sel = mk("select", fs);
+    TYPES.forEach(function (t, i) { var o = document.createElement("option"); o.value = i; o.textContent = t; sel.appendChild(o); });
+    var code = mk("input", fs); code.type = "text"; code.inputMode = "numeric"; code.maxLength = 6; code.placeholder = "Code number (1 to 6 digits)";
+    var vib = mk("select", fs);
+    [1, 2, 3].forEach(function (n) { var o = document.createElement("option"); o.value = n; o.textContent = "Vibrate " + n + (n > 1 ? " times" : " time"); vib.appendChild(o); });
+    var msg = mk("div", "font-size:13px;color:#b3402f;min-height:16px");
+    var send = mk("button", "padding:11px;border:none;border-radius:20px;background:#4caf7a;color:#fff;font-weight:600;font-size:14px;cursor:pointer", "Send");
+    var cancel = mk("button", "padding:11px;border:none;border-radius:20px;background:#eaf7ee;color:#1f5a36;font-weight:600;font-size:14px;cursor:pointer", "Cancel");
+    [sel, code, vib, msg, send, cancel].forEach(function (e) { box.appendChild(e); });
+    ov.appendChild(box);
+    document.body.appendChild(ov);
+    cancel.onclick = function () { ov.remove(); };
+    ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
+
+    send.onclick = async function () {
+      msg.style.color = "#b3402f";
+      if (!/^[0-9]{1,6}$/.test(code.value.trim())) { msg.textContent = "Code must be 1 to 6 digits"; return; }
+      send.disabled = true;
+      try {
+        var r = await fetch(API + "/send", {
+          method: "POST", headers: hdr(),
+          body: JSON.stringify({ chatId: chatId, type: Number(sel.value), code: code.value.trim(), vibrate: Number(vib.value) })
+        });
+        var d = await r.json();
+        if (r.ok) { msg.style.color = "#1f8a4c"; msg.textContent = "Sent"; setTimeout(function () { ov.remove(); }, 700); return; }
+        msg.textContent = d.error || "Failed";
+      } catch (e) { msg.textContent = "Cannot reach the server"; }
+      send.disabled = false;
+    };
+  };
 })();
