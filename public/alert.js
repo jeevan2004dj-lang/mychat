@@ -72,6 +72,7 @@
     } catch (e) {}
   }
   if (getTap()) setTap(getTap());
+    window.MyChatAlerts = { isOn: isOn, start: startAlerts, stop: stopAlerts, getTap: getTap, setTap: setTap, pickTap: pickTap };
 
   function pickTap() {
     if (document.getElementById("tapPop")) return;
@@ -594,7 +595,10 @@
       dots.type = "button";
       dots.setAttribute("aria-label", "Settings");
       lg.parentNode.insertBefore(dots, lg);
-      dots.onclick = function () { openSettings(lg); };
+            dots.onclick = function () {
+        if (window.matchMedia("(min-width: 900px)").matches && window.openSettingsRight) window.openSettingsRight();
+        else location.href = "settings.html";
+      };
     }
   }
 
