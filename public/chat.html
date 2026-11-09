@@ -567,6 +567,11 @@ function setStatus(text, isTyping) {
 
 function showPresence(p) {
   if (!p || p.error) return;
+  if (p.hidden) {
+    otherOnline = false;
+    setStatus("", false);
+    return;
+  }
   otherOnline = !!p.online;
   if (p.online) {
     setStatus("online", false);
@@ -1552,7 +1557,7 @@ function connectSocket() {
     otherAvatar = d.avatar_url;
     setAv($("av"), d.avatar_url, otherName);
   });
-
+  socket.on("privacy_update", function () { fetchPresence(); });
   socket.on("typing", function (d) {
     if (Number(d.chat_id) !== chatId) return;
     clearTimeout(typingTimer);
