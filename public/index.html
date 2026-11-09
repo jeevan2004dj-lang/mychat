@@ -688,7 +688,7 @@ function connectSocket() {
       typingTimers[d.chat_id] = setTimeout(function () {
         typingMap[d.chat_id] = false;
         render();
-      }, 4000);
+      }, 5000);
     }
     render();
   });
