@@ -688,7 +688,7 @@ function connectSocket() {
     onlineMap[p.user_id] = !!p.online;
     render();
   });
-
+  socket.on("privacy_update", function () { fetchPresence(); });
   socket.on("typing", function (d) {
     typingMap[d.chat_id] = !!d.typing;
     clearTimeout(typingTimers[d.chat_id]);
