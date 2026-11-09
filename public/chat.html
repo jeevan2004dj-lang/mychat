@@ -1557,7 +1557,9 @@ function connectSocket() {
     otherAvatar = d.avatar_url;
     setAv($("av"), d.avatar_url, otherName);
   });
-  socket.on("privacy_update", function () { fetchPresence(); });
+    socket.on("privacy_update", function () {
+    socket.emit("get_presence", { userId: otherId }, showPresence);
+  });
   socket.on("typing", function (d) {
     if (Number(d.chat_id) !== chatId) return;
     clearTimeout(typingTimer);
