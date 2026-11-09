@@ -266,7 +266,15 @@ function closeRight() {
   placeholder.style.display = "flex";
   render();
 }
-
+function openSettingsRight() {
+  openChatId = null;
+  frame.removeAttribute("data-id");
+  frame.src = "settings.html?embed=1";
+  frame.style.display = "block";
+  placeholder.style.display = "none";
+  render();
+}
+window.openSettingsRight = openSettingsRight;
 function openChat(id, name) {
   if (isWide()) {
     openRight(id, name);
