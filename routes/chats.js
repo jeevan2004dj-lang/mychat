@@ -33,8 +33,13 @@ async function memberChat(me, chatId) {
 router.get("/", async (req, res) => {
   try {
     const me = req.user.id;
+    const [mp] = await db.query("SELECT priv_receipts FROM users WHERE id = ?", [me]);
+    const myReceipts = mp.length ? Number(mp[0].priv_receipts) === 1 : true;
+
     const [rows] = await db.query(
       `SELECT c.id, c.created_at, u.id AS other_id, COALESCE(NULLIF(p.nickname, ''), u.username) AS other_name, u.avatar_url AS other_avatar,
+        u.priv_photo AS other_photo_on,
+        u.priv_receipts AS other_receipts_on,
         COALESCE(p.pinned, 0) AS pinned,
         COALESCE(p.muted, 0) AS muted,
         lm.id AS last_id,
@@ -61,6 +66,18 @@ router.get("/", async (req, res) => {
          AND (COALESCE(p.cleared_upto, 0) = 0 OR (lm.id IS NOT NULL AND lm.id > p.cleared_upto))`,
       [me, me, me, me, me, me]
     );
+
+    // Privacy: hide the other person's photo, and hide blue ticks if either side turned receipts off
+    rows.forEach(function (r) {
+      if (Number(r.other_photo_on) !== 1) r.other_avatar = null;
+      const otherReceipts = Number(r.other_receipts_on) === 1;
+      if (Number(r.last_sender) === me && (!myReceipts || !otherReceipts)) {
+        r.last_read = 0;
+      }
+      delete r.other_photo_on;
+      delete r.other_receipts_on;
+    });
+
     rows.sort(function (a, b) {
       if (Number(b.pinned) !== Number(a.pinned)) return Number(b.pinned) - Number(a.pinned);
       return new Date(b.last_time || b.created_at) - new Date(a.last_time || a.created_at);
@@ -207,7 +224,15 @@ router.get("/:id/messages", async (req, res) => {
     }
 
     const otherId = c.user1_id === me ? c.user2_id : c.user1_id;
-    const [o] = await db.query("SELECT username, avatar_url FROM users WHERE id = ?", [otherId]);
+    const [o] = await db.query(
+      "SELECT username, avatar_url, priv_photo, priv_receipts FROM users WHERE id = ?",
+      [otherId]
+    );
+    const [mp] = await db.query("SELECT priv_receipts FROM users WHERE id = ?", [me]);
+    const myReceipts = mp.length ? Number(mp[0].priv_receipts) === 1 : true;
+    const otherReceipts = o.length ? Number(o[0].priv_receipts) === 1 : true;
+    const hideTicks = !myReceipts || !otherReceipts;
+    const otherPhotoOn = o.length ? Number(o[0].priv_photo) === 1 : true;
 
     const [pr] = await db.query(
       "SELECT cleared_upto, nickname FROM chat_prefs WHERE chat_id = ? AND user_id = ?",
@@ -271,6 +296,13 @@ router.get("/:id/messages", async (req, res) => {
       params
     );
 
+    // Privacy: if either side turned read receipts off, my messages never show as seen
+    if (hideTicks) {
+      msgs.forEach(function (m) {
+        if (Number(m.sender_id) === me) m.seen = 0;
+      });
+    }
+
     // Are there still older messages?
     let hasOlder = false;
     const ref = msgs.length ? Number(msgs[0].id) : before;
@@ -309,7 +341,7 @@ router.get("/:id/messages", async (req, res) => {
       me: me,
       other_id: otherId,
       name: (pr.length && pr[0].nickname) ? pr[0].nickname : (o.length ? o[0].username : "Chat"),
-      other_avatar: o.length ? o[0].avatar_url : null,
+      other_avatar: (o.length && otherPhotoOn) ? o[0].avatar_url : null,
       messages: msgs,
       has_older: hasOlder
     });
@@ -337,6 +369,49 @@ router.post("/me/avatar", async (req, res) => {
       return res.status(400).json({ error: "Invalid image" });
     }
     await db.query("UPDATE users SET avatar_url = ? WHERE id = ?", [url || null, req.user.id]);
+    res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// ---------- Privacy settings (blue ticks, last seen, typing, profile photo) ----------
+router.get("/me/privacy", async (req, res) => {
+  try {
+    const [r] = await db.query(
+      "SELECT priv_receipts, priv_lastseen, priv_typing, priv_photo FROM users WHERE id = ?",
+      [req.user.id]
+    );
+    const u = r.length ? r[0] : {};
+    res.json({
+      priv_receipts: Number(u.priv_receipts) === 0 ? 0 : 1,
+      priv_lastseen: Number(u.priv_lastseen) === 0 ? 0 : 1,
+      priv_typing: Number(u.priv_typing) === 0 ? 0 : 1,
+      priv_photo: Number(u.priv_photo) === 0 ? 0 : 1
+    });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.post("/me/privacy", async (req, res) => {
+  try {
+    const body = req.body || {};
+    const keys = ["priv_receipts", "priv_lastseen", "priv_typing", "priv_photo"];
+    const sets = [];
+    const vals = [];
+    keys.forEach(function (k) {
+      if (body[k] !== undefined && body[k] !== null) {
+        const on = body[k] === true || body[k] === 1 || body[k] === "1";
+        sets.push(k + " = ?");
+        vals.push(on ? 1 : 0);
+      }
+    });
+    if (sets.length === 0) return res.status(400).json({ error: "Nothing to save" });
+    vals.push(req.user.id);
+    await db.query("UPDATE users SET " + sets.join(", ") + " WHERE id = ?", vals);
     res.json({ ok: true });
   } catch (e) {
     console.error(e);
