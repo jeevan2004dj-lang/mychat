@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MyChat - Login</title>
- <script>if (localStorage.getItem("mychat_token") && location.search.indexOf("show=1") < 0) location.replace("index.html");</script>
+<script>if (localStorage.getItem("mychat_token") && location.search.indexOf("show=1") < 0) location.replace("index.html");</script>
 <style>
   *{box-sizing:border-box}
   body{margin:0;font-family:Arial,sans-serif;background:#e9f5ee;min-height:100vh;display:flex;align-items:center;justify-content:center}
@@ -14,9 +14,12 @@
   label{display:block;font-size:13px;color:#444;margin:10px 0 4px}
   input{width:100%;padding:11px;border:1px solid #ccc;border-radius:8px;font-size:16px}
   input:focus{outline:none;border-color:#128c7e}
+  input.bad{border-color:#d32f2f}
+  input[readonly]{background:#f1f1f1;color:#555}
   button{width:100%;padding:12px;margin-top:16px;border:0;border-radius:8px;background:#128c7e;color:#fff;font-size:16px;cursor:pointer}
   button:disabled{background:#9bc9c3;cursor:not-allowed}
   .link{background:none;color:#128c7e;padding:0;margin-top:12px;font-size:14px;text-decoration:underline;width:auto;display:block;margin-left:auto;margin-right:auto}
+  .link:disabled{background:none;color:#9bc9c3}
   .msg{margin-top:12px;font-size:14px;text-align:center;min-height:18px}
   .err{color:#d32f2f}
   .ok{color:#2e7d32}
@@ -25,6 +28,12 @@
   .pw{position:relative}
   .pw input{padding-right:44px}
   .eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:36px;height:36px;margin:0;padding:0;background:none;color:#555;font-size:20px;opacity:.5}
+  .eye:disabled{background:none}
+  .lblrow{display:flex;justify-content:space-between;align-items:center;margin:10px 0 4px}
+  .lblrow label{margin:0}
+  .lblrow .link{margin:0;font-size:13px}
+  .ferr{color:#d32f2f;font-size:12px;margin-top:4px;min-height:14px}
+  .hint{font-size:12px;color:#888;margin-top:6px;text-align:center}
 </style>
 </head>
 <body>
@@ -60,12 +69,22 @@
     <div id="sMsg" class="msg"></div>
   </div>
 
-  <!-- FORGOT: email -->
+  <!-- FORGOT: mobile + email -->
   <div id="vEmail" class="hide">
-    <div class="sub">Enter your registered email</div>
+    <div class="sub">Enter your registered mobile number and email</div>
+
+    <div class="lblrow">
+      <label>Mobile number</label>
+      <button id="fEdit" type="button" class="link hide">Edit</button>
+    </div>
+    <input id="fMobile" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit mobile">
+    <div id="fMobileErr" class="ferr"></div>
+
     <label>Email</label>
     <input id="fEmail" type="email" placeholder="you@example.com">
-    <button id="fSend" disabled>Send OTP</button>
+    <div id="fEmailErr" class="ferr"></div>
+
+    <button id="fSend">Send OTP</button>
     <button id="toLogin2" class="link">Back to login</button>
     <div id="fMsg" class="msg"></div>
   </div>
@@ -99,6 +118,7 @@ var $ = function (id) { return document.getElementById(id); };
 var mobileRe = /^[6-9][0-9]{9}$/;
 var emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 var views = ['vLogin', 'vSignup', 'vEmail', 'vOtp', 'vNew'];
+var resetMobile = '';
 var resetEmail = '';
 var resetCode = '';
 var timerId = null;
@@ -111,12 +131,16 @@ function say(el, text, ok) {
   el.textContent = text || '';
   el.className = 'msg ' + (ok ? 'ok' : 'err');
 }
+function fieldErr(inputEl, errEl, text) {
+  errEl.textContent = text || '';
+  if (text) inputEl.classList.add('bad'); else inputEl.classList.remove('bad');
+}
 function onlyDigits(input) {
   input.addEventListener('input', function () {
     input.value = input.value.replace(/\D/g, '');
   });
 }
-onlyDigits($('lMobile')); onlyDigits($('sMobile')); onlyDigits($('oCode'));
+onlyDigits($('lMobile')); onlyDigits($('sMobile')); onlyDigits($('fMobile')); onlyDigits($('oCode'));
 
 async function post(url, body) {
   var r = await fetch(url, {
@@ -130,7 +154,7 @@ async function post(url, body) {
 }
 
 function saveLogin(d) {
-   localStorage.setItem('mychat_token', d.token);
+  localStorage.setItem('mychat_token', d.token);
   localStorage.setItem('mychat_user', d.username);
   if (d.id) localStorage.setItem('userId', d.id);
   sessionStorage.removeItem('fails');
@@ -142,13 +166,36 @@ $('toSignup').onclick = function () { show('vSignup'); };
 ['toLogin1', 'toLogin2', 'toLogin3'].forEach(function (id) {
   $(id).onclick = function () { stopTimer(); show('vLogin'); };
 });
-$('lForgot').onclick = function () { show('vEmail'); };
 
 function updateForgotLink() {
   var fails = Number(sessionStorage.getItem('fails') || 0);
   if (fails >= 3) $('lForgot').classList.remove('hide');
 }
 updateForgotLink();
+
+/* open the forgot screen: pick the mobile from the login screen if it is valid */
+$('lForgot').onclick = function () {
+  var typed = $('lMobile').value.trim();
+  fieldErr($('fMobile'), $('fMobileErr'), '');
+  fieldErr($('fEmail'), $('fEmailErr'), '');
+  say($('fMsg'), '');
+  $('fEmail').value = '';
+  if (mobileRe.test(typed)) {
+    $('fMobile').value = typed;
+    $('fMobile').readOnly = true;           // locked, use Edit to change
+    $('fEdit').classList.remove('hide');
+  } else {
+    $('fMobile').value = typed;             // whatever was typed (maybe empty)
+    $('fMobile').readOnly = false;
+    $('fEdit').classList.add('hide');
+  }
+  show('vEmail');
+};
+$('fEdit').onclick = function () {
+  $('fMobile').readOnly = false;
+  $('fEdit').classList.add('hide');
+  $('fMobile').focus();
+};
 
 /* ---------- login ---------- */
 async function doLogin() {
@@ -195,33 +242,87 @@ $('sBtn').onclick = async function () {
   $('sBtn').disabled = false;
 };
 
-/* ---------- forgot: email ---------- */
-$('fEmail').addEventListener('input', function () {
-  $('fSend').disabled = !emailRe.test($('fEmail').value.trim());
-});
+/* ---------- forgot: mobile + email ---------- */
+$('fMobile').addEventListener('input', function () { fieldErr($('fMobile'), $('fMobileErr'), ''); say($('fMsg'), ''); });
+$('fEmail').addEventListener('input', function () { fieldErr($('fEmail'), $('fEmailErr'), ''); say($('fMsg'), ''); });
 
-async function sendOtp(msgEl, btn) {
-  var email = resetEmail || $('fEmail').value.trim().toLowerCase();
+/* checks both fields; returns true if OK */
+function validateForgot() {
+  var mobile = $('fMobile').value.trim();
+  var email = $('fEmail').value.trim();
+  var good = true;
+
+  if (!mobile) {
+    fieldErr($('fMobile'), $('fMobileErr'), 'Mobile number is required');
+    good = false;
+  } else if (!mobileRe.test(mobile)) {
+    fieldErr($('fMobile'), $('fMobileErr'), 'Mobile must be 10 digits starting with 6-9');
+    good = false;
+  } else {
+    fieldErr($('fMobile'), $('fMobileErr'), '');
+  }
+
+  if (!email) {
+    fieldErr($('fEmail'), $('fEmailErr'), 'Email is required');
+    good = false;
+  } else if (!emailRe.test(email)) {
+    fieldErr($('fEmail'), $('fEmailErr'), 'Enter a valid email');
+    good = false;
+  } else {
+    fieldErr($('fEmail'), $('fEmailErr'), '');
+  }
+  return good;
+}
+
+/* show a server error on the right field */
+function showForgotError(text) {
+  var t = String(text || '');
+  if (t.toLowerCase().indexOf('mobile') > -1 && t.toLowerCase().indexOf('email') < 0) {
+    fieldErr($('fMobile'), $('fMobileErr'), t);
+  } else if (t.toLowerCase().indexOf('email') > -1) {
+    fieldErr($('fEmail'), $('fEmailErr'), t);
+  } else {
+    say($('fMsg'), t || 'Could not send code');
+  }
+}
+
+/* send OTP. fromResend = true when pressed on the OTP screen */
+async function sendOtp(fromResend) {
+  var btn = fromResend ? $('oResend') : $('fSend');
+  var msgEl = fromResend ? $('oMsg') : $('fMsg');
+
+  if (!fromResend) {
+    if (!validateForgot()) return;
+    resetMobile = $('fMobile').value.trim();
+    resetEmail = $('fEmail').value.trim().toLowerCase();
+  }
+
   btn.disabled = true;
   say(msgEl, 'Sending...', true);
   try {
-    var r = await post('/api/auth/forgot', { email: email });
+    var r = await post('/api/auth/forgot', { mobile: resetMobile, email: resetEmail });
     if (r.ok) {
-      resetEmail = email;
       $('oCode').value = '';
-      say($('oMsg'), 'Code sent. Check inbox and Spam.', true);
+      say($('oMsg'), 'Code sent to your email. Check inbox and Spam.', true);
+      say($('fMsg'), '');
       show('vOtp');
       startTimer(120);
+      btn.disabled = false;
       return;
     }
-    say(msgEl, r.data.error || 'Could not send code');
+    if (fromResend) {
+      say($('oMsg'), r.data.error || 'Could not send code');
+    } else {
+      say($('fMsg'), '');
+      showForgotError(r.data.error);
+    }
   } catch (e) {
     say(msgEl, 'Network error. Try again.');
   }
-  btn.disabled = !emailRe.test($('fEmail').value.trim());
+  btn.disabled = false;
 }
-$('fSend').onclick = function () { sendOtp($('fMsg'), $('fSend')); };
-$('oResend').onclick = function () { sendOtp($('oMsg'), $('oResend')); };
+$('fSend').onclick = function () { sendOtp(false); };
+$('oResend').onclick = function () { sendOtp(true); };
 
 /* ---------- forgot: timer ---------- */
 function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -253,7 +354,7 @@ $('oBtn').onclick = async function () {
   if (!/^[0-9]{6}$/.test(code)) return say($('oMsg'), 'Enter the 6-digit code');
   $('oBtn').disabled = true;
   try {
-    var r = await post('/api/auth/verify-otp', { email: resetEmail, code: code });
+    var r = await post('/api/auth/verify-otp', { mobile: resetMobile, email: resetEmail, code: code });
     if (r.ok) {
       resetCode = code;
       stopTimer();
@@ -265,7 +366,7 @@ $('oBtn').onclick = async function () {
     }
     say($('oMsg'), r.data.error || 'Wrong code');
     var err = String(r.data.error || '');
-    if (err.indexOf('resend') > -1 || err.indexOf('expired') > -1) {
+    if (err.indexOf('resend') > -1 || err.indexOf('Resend') > -1 || err.indexOf('expired') > -1) {
       stopTimer();
       $('oTimer').textContent = 'Please resend';
       $('oResend').disabled = false;
@@ -285,10 +386,11 @@ $('nBtn').onclick = async function () {
   if (p1 !== p2) return say($('nMsg'), 'Passwords do not match');
   $('nBtn').disabled = true;
   try {
-    var r = await post('/api/auth/reset', { email: resetEmail, code: resetCode, password: p1 });
+    var r = await post('/api/auth/reset', { mobile: resetMobile, email: resetEmail, code: resetCode, password: p1 });
     if (r.ok) {
       sessionStorage.removeItem('fails');
       $('lForgot').classList.add('hide');
+      $('lMobile').value = resetMobile;     // keep the mobile ready for login
       $('lPass').value = '';
       show('vLogin');
       say($('lMsg'), 'Password changed. Please login.', true);
@@ -301,7 +403,9 @@ $('nBtn').onclick = async function () {
   }
   $('nBtn').disabled = false;
 };
- document.querySelectorAll('input[type=password]').forEach(function (inp) {
+
+/* ---------- show / hide password (eye) ---------- */
+document.querySelectorAll('input[type=password]').forEach(function (inp) {
   var wrap = document.createElement('div');
   wrap.className = 'pw';
   inp.parentNode.insertBefore(wrap, inp);
@@ -309,11 +413,11 @@ $('nBtn').onclick = async function () {
   var b = document.createElement('button');
   b.type = 'button';
   b.className = 'eye';
-  b.textContent = '👁';
+  b.textContent = '\uD83D\uDC41';
   b.onclick = function () {
-    var show = inp.type === 'password';
-    inp.type = show ? 'text' : 'password';
-    b.style.opacity = show ? '1' : '.5';
+    var showPw = inp.type === 'password';
+    inp.type = showPw ? 'text' : 'password';
+    b.style.opacity = showPw ? '1' : '.5';
   };
   wrap.appendChild(b);
 });
