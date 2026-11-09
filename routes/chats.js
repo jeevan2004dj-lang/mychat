@@ -377,6 +377,15 @@ router.post("/me/avatar", async (req, res) => {
 });
 
 // ---------- Privacy settings (blue ticks, last seen, typing, profile photo) ----------
+// The page uses short names: receipts, lastseen, typing, photo.
+// The database columns are priv_receipts, priv_lastseen, priv_typing, priv_photo.
+const PRIV_MAP = {
+  receipts: "priv_receipts",
+  lastseen: "priv_lastseen",
+  typing: "priv_typing",
+  photo: "priv_photo"
+};
+
 router.get("/me/privacy", async (req, res) => {
   try {
     const [r] = await db.query(
@@ -385,10 +394,10 @@ router.get("/me/privacy", async (req, res) => {
     );
     const u = r.length ? r[0] : {};
     res.json({
-      priv_receipts: Number(u.priv_receipts) === 0 ? 0 : 1,
-      priv_lastseen: Number(u.priv_lastseen) === 0 ? 0 : 1,
-      priv_typing: Number(u.priv_typing) === 0 ? 0 : 1,
-      priv_photo: Number(u.priv_photo) === 0 ? 0 : 1
+      receipts: Number(u.priv_receipts) !== 0,
+      lastseen: Number(u.priv_lastseen) !== 0,
+      typing: Number(u.priv_typing) !== 0,
+      photo: Number(u.priv_photo) !== 0
     });
   } catch (e) {
     console.error(e);
@@ -399,13 +408,14 @@ router.get("/me/privacy", async (req, res) => {
 router.post("/me/privacy", async (req, res) => {
   try {
     const body = req.body || {};
-    const keys = ["priv_receipts", "priv_lastseen", "priv_typing", "priv_photo"];
     const sets = [];
     const vals = [];
-    keys.forEach(function (k) {
-      if (body[k] !== undefined && body[k] !== null) {
-        const on = body[k] === true || body[k] === 1 || body[k] === "1";
-        sets.push(k + " = ?");
+    Object.keys(PRIV_MAP).forEach(function (k) {
+      let v = body[k];
+      if (v === undefined || v === null) v = body[PRIV_MAP[k]];
+      if (v !== undefined && v !== null) {
+        const on = v === true || v === 1 || v === "1";
+        sets.push(PRIV_MAP[k] + " = ?");
         vals.push(on ? 1 : 0);
       }
     });
