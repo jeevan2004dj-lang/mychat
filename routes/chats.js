@@ -82,13 +82,13 @@ router.post("/", async (req, res) => {
     }
 
     const digits = username.replace(/[\s\-]/g, "").replace(/^(\+91|91|0)(?=[6-9][0-9]{9}$)/, "");
-let users = [];
-if (/^[6-9][0-9]{9}$/.test(digits)) {
-  [users] = await db.query("SELECT id, username FROM users WHERE mobile = ?", [digits]);
-}
-if (users.length === 0) {
-  [users] = await db.query("SELECT id, username FROM users WHERE username = ?", [username]);
-}
+    let users = [];
+    if (/^[6-9][0-9]{9}$/.test(digits)) {
+      [users] = await db.query("SELECT id, username FROM users WHERE mobile = ?", [digits]);
+    }
+    if (users.length === 0) {
+      [users] = await db.query("SELECT id, username FROM users WHERE username = ?", [username]);
+    }
     if (users.length === 0) {
       return res.status(404).json({ error: "User not found" });
     }
@@ -147,7 +147,7 @@ router.post("/:id/prefs", async (req, res) => {
         [body.muted ? 1 : 0, chatId, me]
       );
     }
-        if (typeof body.nickname === "string") {
+    if (typeof body.nickname === "string") {
       const nn = body.nickname.trim().slice(0, 50);
       await db.query(
         "UPDATE chat_prefs SET nickname = ? WHERE chat_id = ? AND user_id = ?",
@@ -228,7 +228,7 @@ router.get("/:id/messages", async (req, res) => {
     }
     const before = Number(req.query.before) || 0;
     const from = req.query.from ? new Date(String(req.query.from)) : null;
-        if (req.query.first && from && !isNaN(from.getTime())) {
+    if (req.query.first && from && !isNaN(from.getTime())) {
       const [f] = await db.query(
         `SELECT m.id, m.created_at FROM messages m
          WHERE m.chat_id = ? AND m.id > ? AND m.created_at >= ?
@@ -308,7 +308,7 @@ router.get("/:id/messages", async (req, res) => {
     res.json({
       me: me,
       other_id: otherId,
-     name: (pr.length && pr[0].nickname) ? pr[0].nickname : (o.length ? o[0].username : "Chat"),
+      name: (pr.length && pr[0].nickname) ? pr[0].nickname : (o.length ? o[0].username : "Chat"),
       other_avatar: o.length ? o[0].avatar_url : null,
       messages: msgs,
       has_older: hasOlder
@@ -445,6 +445,163 @@ router.post("/import", async (req, res) => {
       );
     }
     res.json({ chatId: chatId, added: fresh.length, skipped: rows.length - fresh.length });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// ---------- Scheduled messages (max 5 per chat, per sender) ----------
+const SCHED_MAX = 5;
+const SCHED_TYPES = ["image", "video", "audio"];
+
+// ISO string -> "YYYY-MM-DD HH:MM:SS" in UTC (stored as UTC)
+function toUtcSql(d) {
+  return d.toISOString().slice(0, 19).replace("T", " ");
+}
+
+// Reads and checks the time from the request. Returns { when } or { error }
+function readSendAt(value) {
+  const when = new Date(String(value || ""));
+  if (isNaN(when.getTime())) return { error: "Pick a date and time" };
+  const now = Date.now();
+  if (when.getTime() <= now + 20 * 1000) return { error: "Pick a time in the future" };
+  if (when.getTime() > now + 365 * 24 * 3600 * 1000) return { error: "Pick a date within one year" };
+  return { when: when };
+}
+
+const SCHED_COLUMNS =
+  "id, chat_id, text, media_url, media_type, media_name, " +
+  "DATE_FORMAT(send_at, '%Y-%m-%dT%H:%i:%sZ') AS send_at";
+
+// List my pending scheduled messages in this chat
+router.get("/:id/scheduled", async (req, res) => {
+  try {
+    const me = req.user.id;
+    const chatId = Number(req.params.id);
+    const chat = await memberChat(me, chatId);
+    if (!chat) return res.status(404).json({ error: "Chat not found" });
+
+    const [rows] = await db.query(
+      "SELECT " + SCHED_COLUMNS + " FROM scheduled_messages " +
+      "WHERE chat_id = ? AND sender_id = ? AND status = 'pending' ORDER BY send_at ASC, id ASC",
+      [chatId, me]
+    );
+    res.json({ items: rows, max: SCHED_MAX });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// Add a scheduled message (text, image, video or audio)
+router.post("/:id/scheduled", async (req, res) => {
+  try {
+    const me = req.user.id;
+    const chatId = Number(req.params.id);
+    const chat = await memberChat(me, chatId);
+    if (!chat) return res.status(404).json({ error: "Chat not found" });
+
+    const body = req.body || {};
+    const text = String(body.text || "").trim();
+    if (text.length > 2000) return res.status(400).json({ error: "Message is too long" });
+
+    let mediaUrl = null;
+    let mediaType = null;
+    let mediaName = null;
+    const md = body.media;
+    if (md && md.url) {
+      const url = String(md.url).trim();
+      const type = String(md.type || "").trim();
+      if (url.indexOf(CLOUD_PREFIX) !== 0 || url.length > 500) {
+        return res.status(400).json({ error: "Invalid file" });
+      }
+      if (SCHED_TYPES.indexOf(type) < 0) {
+        return res.status(400).json({ error: "Invalid file type" });
+      }
+      mediaUrl = url;
+      mediaType = type;
+      mediaName = String(md.name || "").slice(0, 200) || null;
+    }
+    if (!text && !mediaUrl) return res.status(400).json({ error: "Type a message or choose a file" });
+
+    const t = readSendAt(body.sendAt);
+    if (t.error) return res.status(400).json({ error: t.error });
+
+    const [cnt] = await db.query(
+      "SELECT COUNT(*) AS n FROM scheduled_messages WHERE chat_id = ? AND sender_id = ? AND status = 'pending'",
+      [chatId, me]
+    );
+    if (Number(cnt[0].n) >= SCHED_MAX) {
+      return res.status(400).json({ error: "Limit reached. You can schedule 5 messages per chat." });
+    }
+
+    const [ins] = await db.query(
+      "INSERT INTO scheduled_messages (chat_id, sender_id, text, media_url, media_type, media_name, send_at, status) " +
+      "VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')",
+      [chatId, me, text, mediaUrl, mediaType, mediaName, toUtcSql(t.when)]
+    );
+    res.json({ ok: true, id: ins.insertId });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// Edit a scheduled message (text and time) before it is sent
+router.put("/:id/scheduled/:sid", async (req, res) => {
+  try {
+    const me = req.user.id;
+    const chatId = Number(req.params.id);
+    const sid = Number(req.params.sid);
+    const chat = await memberChat(me, chatId);
+    if (!chat) return res.status(404).json({ error: "Chat not found" });
+
+    const [rows] = await db.query(
+      "SELECT id, media_url FROM scheduled_messages " +
+      "WHERE id = ? AND chat_id = ? AND sender_id = ? AND status = 'pending'",
+      [sid, chatId, me]
+    );
+    if (rows.length === 0) {
+      return res.status(404).json({ error: "Not found. It may already be sent." });
+    }
+
+    const body = req.body || {};
+    const text = String(body.text || "").trim();
+    if (text.length > 2000) return res.status(400).json({ error: "Message is too long" });
+    if (!text && !rows[0].media_url) return res.status(400).json({ error: "Type a message" });
+
+    const t = readSendAt(body.sendAt);
+    if (t.error) return res.status(400).json({ error: t.error });
+
+    const [up] = await db.query(
+      "UPDATE scheduled_messages SET text = ?, send_at = ? " +
+      "WHERE id = ? AND chat_id = ? AND sender_id = ? AND status = 'pending'",
+      [text, toUtcSql(t.when), sid, chatId, me]
+    );
+    if (!up.affectedRows) return res.status(404).json({ error: "Not found. It may already be sent." });
+    res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// Cancel a scheduled message before it is sent
+router.delete("/:id/scheduled/:sid", async (req, res) => {
+  try {
+    const me = req.user.id;
+    const chatId = Number(req.params.id);
+    const sid = Number(req.params.sid);
+    const chat = await memberChat(me, chatId);
+    if (!chat) return res.status(404).json({ error: "Chat not found" });
+
+    const [del] = await db.query(
+      "DELETE FROM scheduled_messages WHERE id = ? AND chat_id = ? AND sender_id = ? AND status = 'pending'",
+      [sid, chatId, me]
+    );
+    if (!del.affectedRows) return res.status(404).json({ error: "Not found. It may already be sent." });
+    res.json({ ok: true });
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: "Server error" });
