@@ -36,6 +36,75 @@ const online = {};
 // chatId -> chat row (to avoid asking the database again and again)
 const chatCache = {};
 
+/* ---------- Privacy settings (read receipts, last seen, typing, photo) ---------- */
+const PRIV_COLUMNS = ["priv_receipts", "priv_lastseen", "priv_typing", "priv_photo"];
+const PRIV_DEFAULT = { receipts: true, lastseen: true, typing: true, photo: true };
+// userId -> privacy settings (cleared when the user changes them)
+const privCache = {};
+
+// Adds the 4 privacy columns to the users table (only the first time)
+async function ensurePrivacyColumns() {
+  try {
+    const [rows] = await db.query(
+      "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users'"
+    );
+    const have = {};
+    rows.forEach(function (r) { have[String(r.COLUMN_NAME).toLowerCase()] = true; });
+    for (let i = 0; i < PRIV_COLUMNS.length; i++) {
+      const col = PRIV_COLUMNS[i];
+      if (!have[col]) {
+        await db.query("ALTER TABLE users ADD COLUMN " + col + " TINYINT(1) NOT NULL DEFAULT 1");
+        console.log("Added column users." + col);
+      }
+    }
+  } catch (e) {
+    console.error("Could not check privacy columns", e);
+  }
+}
+
+async function getPriv(uid) {
+  uid = Number(uid);
+  if (privCache[uid]) return privCache[uid];
+  try {
+    const [rows] = await db.query(
+      "SELECT priv_receipts, priv_lastseen, priv_typing, priv_photo FROM users WHERE id = ?",
+      [uid]
+    );
+    if (rows.length === 0) return PRIV_DEFAULT;
+    const r = rows[0];
+    const p = {
+      receipts: Number(r.priv_receipts) !== 0,
+      lastseen: Number(r.priv_lastseen) !== 0,
+      typing: Number(r.priv_typing) !== 0,
+      photo: Number(r.priv_photo) !== 0
+    };
+    privCache[uid] = p;
+    return p;
+  } catch (e) {
+    console.error(e);
+    return PRIV_DEFAULT;
+  }
+}
+
+// Tell everyone that this user is online / offline.
+// If the user (or the person watching) hid last seen, only a "hidden" signal is sent.
+async function emitPresence(uid, isOnline, lastSeen) {
+  const p = await getPriv(uid);
+  const viewers = {};
+  io.sockets.sockets.forEach(function (s) {
+    if (s.user) viewers[s.user.id] = true;
+  });
+  const ids = Object.keys(viewers).map(Number);
+  for (let i = 0; i < ids.length; i++) {
+    const vid = ids[i];
+    const vp = vid === uid ? p : await getPriv(vid);
+    const hidden = !p.lastseen || !vp.lastseen;
+    const payload = hidden ? { user_id: uid, hidden: true } : { user_id: uid, online: isOnline };
+    if (!hidden && lastSeen) payload.last_seen = lastSeen;
+    io.to("user:" + vid).emit("presence", payload);
+  }
+}
+
 async function getChat(chatId) {
   if (chatCache[chatId]) return chatCache[chatId];
   const [rows] = await db.query(
@@ -108,7 +177,9 @@ io.on("connection", function (socket) {
   // Online
   online[me] = (online[me] || 0) + 1;
   if (online[me] === 1) {
-    io.emit("presence", { user_id: me, online: true });
+    emitPresence(me, true).catch(function (e) {
+      console.error(e);
+    });
   }
 
   markPendingDelivered(me).catch(function (e) {
@@ -125,7 +196,9 @@ io.on("connection", function (socket) {
       } catch (e) {
         console.error(e);
       }
-      io.emit("presence", { user_id: me, online: false, last_seen: now.toISOString() });
+      emitPresence(me, false, now.toISOString()).catch(function (e) {
+        console.error(e);
+      });
     }
   });
 
@@ -134,6 +207,14 @@ io.on("connection", function (socket) {
     try {
       const uid = Number(data && data.userId);
       if (!uid) return ack && ack({ error: "Invalid" });
+
+      // If either person hid last seen, nothing is shown (like WhatsApp)
+      if (uid !== me) {
+        const mine = await getPriv(me);
+        const theirs = await getPriv(uid);
+        if (!mine.lastseen || !theirs.lastseen) return ack && ack({ hidden: true });
+      }
+
       if (online[uid]) return ack && ack({ online: true });
       const [rows] = await db.query("SELECT last_seen FROM users WHERE id = ?", [uid]);
       const ls = rows.length && rows[0].last_seen ? new Date(rows[0].last_seen).toISOString() : null;
@@ -144,22 +225,44 @@ io.on("connection", function (socket) {
     }
   });
 
-  // My profile photo changed: tell everyone
+  // My profile photo changed: tell everyone (unless I hid my photo)
   socket.on("avatar_changed", async function () {
     try {
+      const p = await getPriv(me);
       const [r] = await db.query("SELECT avatar_url FROM users WHERE id = ?", [me]);
-      io.emit("avatar_update", { user_id: me, avatar_url: r.length ? r[0].avatar_url : null });
+      io.emit("avatar_update", {
+        user_id: me,
+        avatar_url: (r.length && p.photo) ? r[0].avatar_url : null
+      });
     } catch (e) {
       console.error(e);
     }
   });
 
-  // Typing indicator
+  // I changed my privacy settings: refresh the saved copy and tell everyone to refresh
+  socket.on("privacy_changed", async function () {
+    try {
+      delete privCache[me];
+      const p = await getPriv(me);
+      io.emit("privacy_update", { user_id: me });
+      const [r] = await db.query("SELECT avatar_url FROM users WHERE id = ?", [me]);
+      io.emit("avatar_update", {
+        user_id: me,
+        avatar_url: (r.length && p.photo) ? r[0].avatar_url : null
+      });
+    } catch (e) {
+      console.error(e);
+    }
+  });
+
+  // Typing indicator (not sent when I turned it off)
   socket.on("typing", async function (data) {
     try {
       const chatId = Number(data && data.chatId);
       const chat = await getChat(chatId);
       if (!chat || !isMember(chat, me)) return;
+      const p = await getPriv(me);
+      if (!p.typing) return;
       io.to("user:" + otherOf(chat, me)).emit("typing", {
         chat_id: chatId,
         typing: !!(data && data.typing)
@@ -398,7 +501,9 @@ io.on("connection", function (socket) {
     }
   });
 
-  // Mark messages as seen (blue ticks)
+  // Mark messages as seen.
+  // The unread count always clears. Blue ticks are shown to the sender
+  // only when BOTH people have read receipts turned on (like WhatsApp).
   socket.on("mark_seen", async function (data) {
     try {
       const chatId = Number(data && data.chatId);
@@ -410,7 +515,12 @@ io.on("connection", function (socket) {
         [chatId, me]
       );
 
-      io.to("user:" + otherOf(chat, me)).emit("messages_seen", { chat_id: chatId });
+      const otherId = otherOf(chat, me);
+      const mine = await getPriv(me);
+      const theirs = await getPriv(otherId);
+      if (mine.receipts && theirs.receipts) {
+        io.to("user:" + otherId).emit("messages_seen", { chat_id: chatId });
+      }
       io.to("user:" + me).emit("unread_cleared", { chat_id: chatId });
     } catch (e) {
       console.error(e);
@@ -498,7 +608,9 @@ async function deliverDueScheduled() {
 }
 
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => {
-  console.log("MyChat running on http://localhost:" + PORT);
-  setInterval(deliverDueScheduled, 15 * 1000);
+ensurePrivacyColumns().then(function () {
+  server.listen(PORT, () => {
+    console.log("MyChat running on http://localhost:" + PORT);
+    setInterval(deliverDueScheduled, 15 * 1000);
+  });
 });
