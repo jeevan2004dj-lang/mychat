@@ -144,7 +144,7 @@ io.on("connection", function (socket) {
     }
   });
 
-    // My profile photo changed: tell everyone
+  // My profile photo changed: tell everyone
   socket.on("avatar_changed", async function () {
     try {
       const [r] = await db.query("SELECT avatar_url FROM users WHERE id = ?", [me]);
@@ -174,7 +174,7 @@ io.on("connection", function (socket) {
     try {
       const chatId = Number(data && data.chatId);
       const text = String((data && data.text) || "").trim();
-            const image = String((data && data.image) || "").trim();
+      const image = String((data && data.image) || "").trim();
       if (image && image.indexOf("https://res.cloudinary.com/t2npjdqf/") !== 0) {
         return ack && ack({ error: "Invalid image" });
       }
@@ -200,7 +200,7 @@ io.on("connection", function (socket) {
       const forwarded = data && data.forwarded ? 1 : 0;
 
       const [result] = await db.query(
-                "INSERT INTO messages (chat_id, sender_id, text, reply_to, forwarded, image_url) VALUES (?, ?, ?, ?, ?, ?)",
+        "INSERT INTO messages (chat_id, sender_id, text, reply_to, forwarded, image_url) VALUES (?, ?, ?, ?, ?, ?)",
         [chatId, me, text, replyTo, forwarded, image || null]
       );
 
@@ -211,7 +211,7 @@ io.on("connection", function (socket) {
         id: result.insertId,
         chat_id: chatId,
         sender_id: me,
-                text: text,
+        text: text,
         image_url: image || null,
         seen: 0,
         delivered: false,
@@ -286,7 +286,7 @@ io.on("connection", function (socket) {
         if (okIds.length === 0) return ack && ack({ error: "Not allowed" });
 
         await db.query(
-                    "UPDATE messages SET deleted = 1, text = '', image_url = NULL, media_url = NULL WHERE chat_id = ? AND id IN (?)",
+          "UPDATE messages SET deleted = 1, text = '', image_url = NULL, media_url = NULL WHERE chat_id = ? AND id IN (?)",
           [chatId, okIds]
         );
         await db.query("DELETE FROM message_reactions WHERE message_id IN (?)", [okIds]);
@@ -331,7 +331,7 @@ io.on("connection", function (socket) {
       if (!chat || !isMember(chat, me)) return ack && ack({ error: "Not allowed" });
 
       const [m] = await db.query(
-                "SELECT id, text FROM messages WHERE id = ? AND chat_id = ? AND deleted = 0",
+        "SELECT id, text FROM messages WHERE id = ? AND chat_id = ? AND deleted = 0",
         [messageId, chatId]
       );
       if (m.length === 0) return ack && ack({ error: "Message not found" });
@@ -341,7 +341,7 @@ io.on("connection", function (socket) {
         "SELECT emoji FROM message_reactions WHERE message_id = ? AND user_id = ?",
         [messageId, me]
       );
-           if (cur.length && cur[0].emoji === emoji) {
+      if (cur.length && cur[0].emoji === emoji) {
         added = false;
         await db.query(
           "DELETE FROM message_reactions WHERE message_id = ? AND user_id = ?",
@@ -358,7 +358,7 @@ io.on("connection", function (socket) {
         "SELECT user_id, emoji FROM message_reactions WHERE message_id = ?",
         [messageId]
       );
-           const payload = {
+      const payload = {
         chat_id: chatId,
         message_id: messageId,
         reactions: rx,
@@ -418,7 +418,87 @@ io.on("connection", function (socket) {
   });
 });
 
+/* ---------- Scheduled messages: send the ones that are due ---------- */
+let schedBusy = false;
+
+async function deliverDueScheduled() {
+  if (schedBusy) return;
+  schedBusy = true;
+  try {
+    const [due] = await db.query(
+      "SELECT id, chat_id, sender_id, text, media_url, media_type, media_name " +
+      "FROM scheduled_messages " +
+      "WHERE status = 'pending' AND send_at <= UTC_TIMESTAMP() " +
+      "ORDER BY send_at ASC, id ASC LIMIT 50"
+    );
+
+    for (let i = 0; i < due.length; i++) {
+      const s = due[i];
+      try {
+        // Claim it first, so it can never be sent twice or after a cancel
+        const [claim] = await db.query(
+          "UPDATE scheduled_messages SET status = 'sent' WHERE id = ? AND status = 'pending'",
+          [s.id]
+        );
+        if (!claim.affectedRows) continue;
+
+        const chat = await getChat(Number(s.chat_id));
+        if (!chat || !isMember(chat, Number(s.sender_id))) continue;
+
+        // Photos use image_url. Video and audio use media_url + media_type.
+        const isImage = s.media_type === "image";
+        const imageUrl = isImage ? s.media_url : null;
+        const mediaUrl = !isImage && s.media_url ? s.media_url : null;
+        const mediaType = !isImage && s.media_url ? s.media_type : null;
+        const mediaName = s.media_url ? (s.media_name || null) : null;
+        const text = String(s.text || "");
+
+        const [result] = await db.query(
+          "INSERT INTO messages (chat_id, sender_id, text, image_url, media_url, media_type, media_name) VALUES (?, ?, ?, ?, ?, ?, ?)",
+          [s.chat_id, s.sender_id, text, imageUrl, mediaUrl, mediaType, mediaName]
+        );
+
+        const msg = {
+          id: result.insertId,
+          chat_id: Number(s.chat_id),
+          sender_id: Number(s.sender_id),
+          text: text,
+          image_url: imageUrl,
+          media_url: mediaUrl,
+          media_type: mediaType,
+          media_name: mediaName,
+          seen: 0,
+          delivered: false,
+          edited: 0,
+          deleted: 0,
+          forwarded: 0,
+          reply_to: null,
+          reply_text: null,
+          reply_sender: null,
+          reply_deleted: 0,
+          reactions: [],
+          created_at: new Date().toISOString()
+        };
+
+        const otherId = otherOf(chat, Number(s.sender_id));
+        io.to("user:" + otherId).emit("new_message", msg);
+        io.to("user:" + s.sender_id).emit("new_message", msg);
+        io.to("user:" + s.sender_id).emit("scheduled_sent", {
+          chat_id: Number(s.chat_id),
+          id: Number(s.id)
+        });
+      } catch (e) {
+        console.error("Scheduled send failed", s.id, e);
+      }
+    }
+  } catch (e) {
+    console.error("Scheduled check failed", e);
+  }
+  schedBusy = false;
+}
+
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
   console.log("MyChat running on http://localhost:" + PORT);
+  setInterval(deliverDueScheduled, 15 * 1000);
 });
