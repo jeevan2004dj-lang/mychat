@@ -1560,7 +1560,7 @@ function connectSocket() {
       setStatus("typing...", true);
       typingTimer = setTimeout(function () {
         setStatus(otherOnline ? "online" : "", false);
-      }, 4000);
+      }, 5000);
     } else {
       setStatus(otherOnline ? "online" : "", false);
     }
