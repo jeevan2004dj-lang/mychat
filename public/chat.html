@@ -434,6 +434,7 @@ var otherOnline = false;
 var typingTimer = null;
 var stopTypingTimer = null;
 var iAmTyping = false;
+var lastTypingSent = 0;
 var socket = null;
 
 var messages = [];
@@ -1642,8 +1643,10 @@ function afterInputChange() {
   if (editingId) return;
   saveDraft(inp.value);
   if (!socket) return;
-  if (!iAmTyping) {
+    var nowT = Date.now();
+  if (!iAmTyping || nowT - lastTypingSent > 2000) {
     iAmTyping = true;
+    lastTypingSent = nowT;
     socket.emit("typing", { chatId: chatId, typing: true });
   }
   clearTimeout(stopTypingTimer);
