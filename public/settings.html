@@ -581,13 +581,21 @@ function pageLock(b) {
     })));
   }
 
-  b.appendChild(mk("div", "sec", "Lock the app again"));
+    b.appendChild(mk("div", "sec", "Lock the app again"));
   var mode = L.getMode();
   b.appendChild(card([
     radioRow("Every time the app is closed", "", mode === "close", function () { L.setMode("close"); render(); }),
-    radioRow("After 5 minutes away", "", mode === "five", function () { L.setMode("five"); render(); }),
+    radioRow("Every time I leave the app", "Home button, back or switching apps", mode === "leave", function () { L.setMode("leave"); render(); }),
+    radioRow("After no activity", "Lock if you do not touch the app for some time", mode === "idle", function () { L.setMode("idle"); render(); }),
     radioRow("Only after log out", "", mode === "logout", function () { L.setMode("logout"); render(); })
   ]));
+  if (mode === "idle") {
+    b.appendChild(mk("div", "sec", "Lock after no activity for"));
+    var idleNow = L.getIdle();
+    b.appendChild(card([1, 2, 5, 10, 30].map(function (mins) {
+      return radioRow(mins + (mins === 1 ? " minute" : " minutes"), "", idleNow === mins, function () { L.setIdle(mins); render(); });
+    })));
+  }
 
   b.appendChild(card([row({ icon: "trash", title: "Remove lock", red: true, onclick: removeLock })]));
   b.appendChild(mk("div", "note", "Saved on this device only."));
