@@ -1442,8 +1442,9 @@ function renderMenu() {
   who.appendChild(chg);
   pc.appendChild(av);
   pc.appendChild(who);
-  pc.onclick = function () { $("photoFile").click(); };
+    pc.onclick = function () { $("photoFile").click(); };
   m.appendChild(pc);
+  m.appendChild(card([row({ icon: "user", title: "Change name", sub: "The name others see", chev: true, onclick: changeName })]));
 
   var list = NAV.map(function (n) {
     return row({
