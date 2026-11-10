@@ -426,7 +426,7 @@ document.querySelectorAll('input[type=password]').forEach(function (inp) {
  document.querySelectorAll("input").forEach(function (i) {
   i.addEventListener("focus", function () {
     setTimeout(function () {
-      i.scrollIntoView({ block: "center", behavior: "smooth" });
+      document.querySelector(".box").scrollIntoView({ block: "center", behavior: "smooth" });
     }, 300);
   });
 });
@@ -434,7 +434,7 @@ if (window.visualViewport) {
   visualViewport.addEventListener("resize", function () {
     var a = document.activeElement;
     if (a && a.tagName === "INPUT") {
-      a.scrollIntoView({ block: "center", behavior: "smooth" });
+      document.querySelector(".box").scrollIntoView({ block: "center", behavior: "smooth" });
     }
   });
 }
