@@ -1,0 +1,226 @@
+(function () {
+  var TH = 38; /* about 1 cm */
+
+  /* ---------- small helpers ---------- */
+  function tok() { try { return localStorage.getItem("mychat_token") || ""; } catch (e) { return ""; } }
+  function who() { try { return localStorage.getItem("mychat_user") || ""; } catch (e) { return ""; } }
+  function key() { return "mychat_panic_" + who(); }
+  function readLocal() {
+    try {
+      var c = JSON.parse(localStorage.getItem(key()) || "null");
+      return c && typeof c === "object" ? c : null;
+    } catch (e) { return null; }
+  }
+  function writeLocal(c) { try { localStorage.setItem(key(), JSON.stringify(c)); } catch (e) {} }
+  function validUrl(u) { return typeof u === "string" && /^https?:\/\/\S+$/.test(u); }
+  function validIdx(c) {
+    var o = [];
+    (c.urls || []).forEach(function (u, i) { if (validUrl(u)) o.push(i); });
+    return o;
+  }
+  function active(c) { return !!(c && c.on && validIdx(c).length > 0); }
+  function getTop() {
+    try { void window.top.location.href; return window.top; } catch (e) { return window; }
+  }
+
+  function showMsg(text) {
+    try {
+      var old = document.getElementById("mcPanicMsg");
+      if (old) old.remove();
+      var d = document.createElement("div");
+      d.id = "mcPanicMsg";
+      d.textContent = text;
+      d.style.cssText = "position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:rgba(30,40,35,.94);color:#fff;font-size:13px;padding:9px 14px;border-radius:16px;z-index:2147483200;max-width:88%;text-align:center";
+      document.body.appendChild(d);
+      setTimeout(function () { d.remove(); }, 3500);
+    } catch (e) {}
+  }
+
+  /* ---------- sockets (so we can disconnect them) ---------- */
+  var socks = [];
+  function registerSocket(s) { if (s && socks.indexOf(s) < 0) socks.push(s); }
+  function disconnectAll() {
+    socks.forEach(function (s) { try { s.disconnect(); } catch (e) {} });
+    try { if (window.socket && window.socket.disconnect) window.socket.disconnect(); } catch (e) {}
+    try {
+      var f = document.getElementById("chatFrame");
+      if (f && f.contentWindow && f.contentWindow.MyChatPanic) f.contentWindow.MyChatPanic.disconnectSockets();
+    } catch (e) {}
+  }
+  window.addEventListener("pagehide", disconnectAll);
+  window.addEventListener("pageshow", function (ev) {
+    if (!ev.persisted || !tok()) return;
+    socks.forEach(function (s) { try { s.connect(); } catch (e) {} });
+    try { if (window.socket && window.socket.connect) window.socket.connect(); } catch (e) {}
+  });
+
+  /* ---------- full logout ---------- */
+  async function steps() {
+    disconnectAll();
+    try {
+      var reg = await navigator.serviceWorker.getRegistration();
+      var sub = reg ? await reg.pushManager.getSubscription() : null;
+      if (sub) {
+        try {
+          await fetch("/api/push/unsubscribe", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok() },
+            body: JSON.stringify({ endpoint: sub.endpoint })
+          });
+        } catch (e) {}
+        try { await sub.unsubscribe(); } catch (e) {}
+      }
+    } catch (e) {}
+    try {
+      if (window.caches) {
+        var c = await caches.open("mychat-cfg");
+        await c.delete("/tok");
+      }
+    } catch (e) {}
+  }
+
+  function logout() {
+    return new Promise(function (resolve) {
+      var done = false;
+      function finish() {
+        if (done) return;
+        done = true;
+        try {
+          localStorage.removeItem("mychat_token");
+          localStorage.removeItem("mychat_user");
+        } catch (e) {}
+        try { getTop().location.href = "/login.html"; } catch (e) { window.location.href = "/login.html"; }
+        resolve();
+      }
+      setTimeout(finish, 4000);
+      steps().then(finish, finish);
+    });
+  }
+
+  /* ---------- the config ---------- */
+  function pull() {
+    var t = tok();
+    if (!t) return;
+    fetch("/api/push/panic", { headers: { Authorization: "Bearer " + t } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d || !d.cfg || typeof d.cfg !== "object") return;
+        var loc = readLocal();
+        var c = d.cfg;
+        c.dynIdx = loc && typeof loc.dynIdx === "number" ? loc.dynIdx : -1;
+        writeLocal(c);
+      })
+      .catch(function () {});
+  }
+
+  /* ---------- the actions ---------- */
+  function pickUrl(c) {
+    var ok = validIdx(c);
+    if (!ok.length) return "";
+    if (c.mode === "dynamic") {
+      var cur = typeof c.dynIdx === "number" ? c.dynIdx : -1;
+      for (var k = 1; k <= 5; k++) {
+        var i = (((cur + k) % 5) + 5) % 5;
+        if (ok.indexOf(i) >= 0) {
+          c.dynIdx = i;
+          writeLocal(c);
+          return c.urls[i];
+        }
+      }
+      return c.urls[ok[0]];
+    }
+    var s = Number(c.staticIdx);
+    if (ok.indexOf(s) < 0) s = ok[0];
+    return c.urls[s];
+  }
+
+  function openUrl(u) {
+    if (!u) return;
+    try { getTop().location.href = u; } catch (e) { window.location.href = u; }
+  }
+
+  function lockApp() {
+    var L = null;
+    try { L = getTop().MyChatLock; } catch (e) {}
+    if (!L) L = window.MyChatLock;
+    if (!L || !L.count || L.count() === 0 || !L.lockNow) {
+      showMsg("Set up App lock first (Settings > Hidden lock)");
+      return false;
+    }
+    return L.lockNow() !== false;
+  }
+
+  var KINDS = ["url", "lock", "both", "logout"];
+  function panic(sign) {
+    var c = readLocal();
+    if (!active(c)) return;
+    var kind = sign < 0 ? c.up : c.down;
+    if (KINDS.indexOf(kind) < 0) kind = sign < 0 ? "url" : "lock";
+    if (kind === "url") {
+      openUrl(pickUrl(c));
+    } else if (kind === "lock") {
+      lockApp();
+    } else if (kind === "both") {
+      var u = pickUrl(c);
+      var ok = lockApp();
+      setTimeout(function () { openUrl(u); }, ok ? 150 : 0);
+    } else if (kind === "logout") {
+      logout();
+    }
+  }
+
+  /* ---------- drag on a round button (copied from the demo) ---------- */
+  function attachDrag(btn, onTap) {
+    var sx = 0, sy = 0, pid = null, armed = false, sign = 0, on = false;
+    var RING = "0 0 0 4px rgba(76,175,122,0.25), 0 0 0 5px #d23b3b";
+    var keepShadow = "";
+    btn.style.touchAction = "none";
+    btn.style.userSelect = "none";
+    btn.style.webkitUserSelect = "none";
+    btn.style.webkitTouchCallout = "none";
+    btn.addEventListener("pointerdown", function (e) {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      pid = e.pointerId; sx = e.clientX; sy = e.clientY; armed = false;
+      on = active(readLocal());
+      keepShadow = btn.style.boxShadow;
+      try { btn.setPointerCapture(pid); } catch (x) {}
+      btn.style.transition = "none";
+    });
+    btn.addEventListener("pointermove", function (e) {
+      if (e.pointerId !== pid || !on) return;
+      var dx = e.clientX - sx, dy = e.clientY - sy;
+      btn.style.transform = "translateY(" + Math.max(-60, Math.min(60, dy)) + "px)";
+      var a = Math.abs(dy) >= TH && Math.abs(dy) >= Math.abs(dx);
+      sign = dy < 0 ? -1 : 1;
+      if (a !== armed) {
+        armed = a;
+        btn.style.boxShadow = a ? RING : keepShadow;
+        if (a && navigator.vibrate) { try { navigator.vibrate(20); } catch (x) {} }
+      }
+    });
+    function end(e, cancel) {
+      if (e.pointerId !== pid) return;
+      pid = null;
+      var d = Math.hypot(e.clientX - sx, e.clientY - sy);
+      btn.style.transition = "transform .18s, box-shadow .15s";
+      btn.style.transform = "";
+      btn.style.boxShadow = keepShadow;
+      if (cancel) { armed = false; return; }
+      if (armed) { armed = false; panic(sign); }
+      else if (d < 10) onTap();
+    }
+    btn.addEventListener("pointerup", function (e) { end(e, false); });
+    btn.addEventListener("pointercancel", function (e) { end(e, true); });
+    btn.addEventListener("click", function (e) { if (e.detail === 0) onTap(); });
+  }
+
+  window.MyChatPanic = {
+    logout: logout,
+    attachDrag: attachDrag,
+    registerSocket: registerSocket,
+    disconnectSockets: disconnectAll,
+    panic: panic
+  };
+
+  pull();
+})();
