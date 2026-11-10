@@ -171,7 +171,7 @@
 
   /* ---------- drag on a round button (copied from the demo) ---------- */
   function attachDrag(btn, onTap) {
-    var sx = 0, sy = 0, pid = null, armed = false, sign = 0, on = false;
+    var sx = 0, sy = 0, pid = null, armed = false, sign = 0, on = false, dragged = false;
     var RING = "0 0 0 4px rgba(76,175,122,0.25), 0 0 0 5px #d23b3b";
     var keepShadow = "";
     btn.style.touchAction = "none";
@@ -181,6 +181,7 @@
     btn.addEventListener("pointerdown", function (e) {
       if (e.pointerType === "mouse" && e.button !== 0) return;
       pid = e.pointerId; sx = e.clientX; sy = e.clientY; armed = false;
+      dragged = false;
       on = active(readLocal());
       keepShadow = btn.style.boxShadow;
       try { btn.setPointerCapture(pid); } catch (x) {}
@@ -212,12 +213,13 @@
       btn.style.transform = "";
       btn.style.boxShadow = keepShadow;
       if (cancel) { armed = false; return; }
-      if (armed) { armed = false; panic(sign); }
-      else if (d < 10) onTap();
+     if (armed) { armed = false; dragged = true; panic(sign); }
+else if (d >= 10) dragged = true;
     }
     btn.addEventListener("pointerup", function (e) { end(e, false); });
     btn.addEventListener("pointercancel", function (e) { end(e, true); });
-    btn.addEventListener("click", function (e) { if (e.detail === 0) onTap(); });
+    btn.addEventListener("click", function (e) { if (!dragged) onTap(); dragged = false; });
+btn.addEventListener("mousedown", function (e) { e.preventDefault(); });
   }
 
   window.MyChatPanic = {
