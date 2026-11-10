@@ -630,15 +630,94 @@
     var m = mk("div", "position:fixed;top:64px;right:12px;z-index:250;background:#fff;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,.25);overflow:hidden");
     m.id = "chatMenu";
     var it = mk("button", "display:block;width:100%;border:none;background:none;padding:13px 20px;font-size:15px;color:#1f5a36;cursor:pointer;text-align:left;white-space:nowrap", "Special alert");
-    it.onclick = function () { m.remove(); openSpecial(); };
+        it.onclick = function () { m.remove(); openSpecial(); };
     m.appendChild(it);
+    var hl = mk("button", "display:block;width:100%;border:none;background:none;padding:13px 20px;font-size:15px;color:#1f5a36;cursor:pointer;text-align:left;white-space:nowrap;border-top:1px solid #edf1ed", "Hide and lock");
+    hl.onclick = function () { m.remove(); hideAndLock(); };
+    m.appendChild(hl);
     document.body.appendChild(m);
   };
   document.addEventListener("click", function () {
     var o = document.getElementById("chatMenu");
     if (o) o.remove();
   });
+  /* ---------- Hide and lock this chat ---------- */
+  async function lockApi(method, url, body) {
+    var res = await fetch(url, { method: method, headers: hdr(), body: body ? JSON.stringify(body) : undefined });
+    if (res.status === 401) {
+      localStorage.removeItem("mychat_token");
+      localStorage.removeItem("mychat_user");
+      location.href = "login.html";
+      throw new Error("Please login again");
+    }
+    var d = {};
+    try { d = await res.json(); } catch (e) {}
+    if (!res.ok) throw new Error(d.error || "Something went wrong");
+    return d;
+  }
 
+  function leaveChat() {
+    try {
+      if (window.parent !== window && window.parent.closeRight) {
+        window.parent.loadChats();
+        window.parent.closeRight();
+        return;
+      }
+    } catch (e) {}
+    location.href = "index.html";
+  }
+
+  async function doLock() {
+    try {
+      await lockApi("POST", "/api/chats/" + chatId + "/lock");
+      leaveChat();
+    } catch (e) { alert(e.message || "Could not lock this chat"); }
+  }
+
+  // Box to create the secret code (first time only)
+  function askNewCode(onDone) {
+    var ov = mk("div", "position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:300;display:flex;align-items:center;justify-content:center;padding:16px");
+    var box = mk("div", "background:#fff;border-radius:14px;width:100%;max-width:340px;padding:16px;display:flex;flex-direction:column;gap:10px;font-size:15px");
+    var fs = "padding:10px;border:1px solid #d5ded5;border-radius:10px;font-size:15px;width:100%;box-sizing:border-box";
+    box.innerHTML = '<b style="color:#1f5a36">Create your secret code</b>' +
+      '<div style="font-size:13px;color:#6b7b71">Type this code in the home search bar to open your hidden chats. 4 to 30 characters.</div>';
+    var c1 = mk("input", fs); c1.type = "password"; c1.placeholder = "Secret code"; c1.maxLength = 30; c1.autocomplete = "off";
+    var c2 = mk("input", fs); c2.type = "password"; c2.placeholder = "Type it again"; c2.maxLength = 30; c2.autocomplete = "off";
+    var msg = mk("div", "font-size:13px;color:#b3402f;min-height:16px");
+    var go = mk("button", "padding:11px;border:none;border-radius:20px;background:#4caf7a;color:#fff;font-weight:600;font-size:14px;cursor:pointer", "Save and lock chat");
+    var cancel = mk("button", "padding:11px;border:none;border-radius:20px;background:#eaf7ee;color:#1f5a36;font-weight:600;font-size:14px;cursor:pointer", "Cancel");
+    [c1, c2, msg, go, cancel].forEach(function (e) { box.appendChild(e); });
+    ov.appendChild(box);
+    document.body.appendChild(ov);
+    cancel.onclick = function () { ov.remove(); };
+    ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
+    go.onclick = async function () {
+      msg.textContent = "";
+      var a = c1.value.trim(), b = c2.value.trim();
+      if (a.length < 4) { msg.textContent = "Use at least 4 characters"; return; }
+      if (a !== b) { msg.textContent = "The two codes do not match"; return; }
+      go.disabled = true;
+      try {
+        await lockApi("POST", "/api/chats/lock/set", { code: a });
+        ov.remove();
+        onDone();
+      } catch (e) {
+        msg.textContent = e.message || "Failed";
+        go.disabled = false;
+      }
+    };
+  }
+
+  async function hideAndLock() {
+    try {
+      var st = await lockApi("GET", "/api/chats/lock/status");
+      if (st.hasCode) {
+        if (confirm("Hide and lock this chat? It will move to your locked page.")) doLock();
+      } else {
+        askNewCode(doLock);
+      }
+    } catch (e) { alert(e.message || "Something went wrong"); }
+  }
   function openSpecial() {
     var ov = mk("div", "position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:300;display:flex;align-items:center;justify-content:center;padding:16px");
     var box = mk("div", "background:#fff;border-radius:14px;width:100%;max-width:340px;padding:16px;display:flex;flex-direction:column;gap:10px;font-size:15px");
