@@ -6,36 +6,37 @@
 <title>MyChat</title>
 <script src="lock.js"></script>
 <link rel="stylesheet" href="style.css">
+<script src="appearance.js"></script>
 <style>
   html, body { height: 100%; }
-  .shell { display: flex; width: 100%; height: 100%; background: #fff; }
-  .leftpane { position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; min-width: 0; background: #fff; }
-  .rightpane { display: none; flex: 1; position: relative; min-width: 0; background: #f1f5f1; }
+  .shell { display: flex; width: 100%; height: 100%; background: var(--inb); }
+  .leftpane { position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; min-width: 0; background: var(--inb); }
+  .rightpane { display: none; flex: 1; position: relative; min-width: 0; background: var(--bg); }
   @media (min-width: 900px) {
-    .leftpane { width: 380px; flex: none; border-right: 2px solid #9fc7ab; }
+    .leftpane { width: 380px; flex: none; border-right: 2px solid var(--bd); }
     .rightpane { display: block; }
   }
-  .placeholder { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; color: #5f6f65; padding: 20px; }
-  .placeholder h2 { color: #1f5a36; font-size: 26px; margin-bottom: 8px; }
-  #chatFrame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: none; background: #f1f5f1; }
-  .leftpane .topbar { height: 72px; box-sizing: border-box; flex: none; border-bottom: 1px solid #cfe3d4; }
-  .empty { padding: 30px 16px; text-align: center; color: #6b7b71; font-size: 14px; }
-  .last.bold { color: #1c2a21; font-weight: 600; }
-  .last.typingtxt { color: #1f8a4c; font-weight: 600; }
+  .placeholder { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; color: var(--sub); padding: 20px; }
+  .placeholder h2 { color: var(--txt); font-size: 26px; margin-bottom: 8px; }
+  #chatFrame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: none; background: var(--bg); }
+  .leftpane .topbar { height: 72px; box-sizing: border-box; flex: none; border-bottom: 1px solid var(--bd); }
+  .empty { padding: 30px 16px; text-align: center; color: var(--sub); font-size: 14px; }
+  .last.bold { color: var(--txt); font-weight: 600; }
+  .last.typingtxt { color: var(--accent); font-weight: 600; }
   .avatar { position: relative; }
   .avatar.img { background-size: cover; background-position: center; color: transparent; }
-  .chk { position: absolute; right: -2px; bottom: -2px; width: 20px; height: 20px; border-radius: 50%; background: #4caf7a; color: #fff; border: 2px solid #fff; font-size: 11px; display: flex; align-items: center; justify-content: center; }
+  .chk { position: absolute; right: -2px; bottom: -2px; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: #fff; border: 2px solid var(--inb); font-size: 11px; display: flex; align-items: center; justify-content: center; }
   .row { cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; touch-action: pan-y; }
   .row * { -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
-  .row.active { background: #eaf7ee; }
-  .row.sel { background: #e3f4e8; }
+  .row.active { background: rgba(128, 128, 128, 0.15); }
+  .row.sel { background: rgba(128, 128, 128, 0.25); }
   .tick { display: inline-block; vertical-align: -1px; margin-right: 4px; color: #667781; }
   .tick.seen { color: #34b7f1; }
   .badge.muted { background: #a9b5ad; }
   .icons { font-size: 12px; display: flex; gap: 4px; align-items: center; }
   .errtext { cursor: default; }
-  .tbtn { border: none; background: none; color: #1f5a36; font-size: 14px; font-weight: 600; cursor: pointer; padding: 6px 8px; }
-  .tbtn.main { background: #4caf7a; color: #fff; border-radius: 16px; padding: 6px 12px; }
+  .tbtn { border: none; background: none; color: var(--txt); font-size: 14px; font-weight: 600; cursor: pointer; padding: 6px 8px; }
+  .tbtn.main { background: var(--accent); color: #fff; border-radius: 16px; padding: 6px 12px; }
 </style>
 </head>
 <body>
