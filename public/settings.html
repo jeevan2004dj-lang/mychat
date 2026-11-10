@@ -1379,8 +1379,8 @@ function pagePanic(b) {
 
   var info = mk("div", "pinfo");
   info.innerHTML =
-    '<div class="pil">' + svg("send", 16) + '<span>In a chat: drag the send button up or down</span></div>' +
-    '<div class="pil">' + svg("search", 16) + '<span>On the home page: drag the round search button up or down</span></div>' +
+    '<div class="pil">' + svg("send", 16) + '<span>In a chat: drag the send button up or left</span></div>' +
+    '<div class="pil">' + svg("search", 16) + '<span>On the home page: drag the round search button up or left</span></div>' +
     '<div class="pis">A normal tap works as usual.</div>';
   b.appendChild(info);
 
@@ -1470,7 +1470,7 @@ function pagePanic(b) {
     b.appendChild(s);
   }
   dropdown("When I drag up", "up");
-  dropdown("When I drag down", "down");
+  dropdown("When I drag left", "down");
   b.appendChild(mk("div", "note", "Your choices stay saved, even if you turn the switch off and on."));
 
   /* How it works */
@@ -1519,13 +1519,13 @@ function panGuide(b) {
     clear();
     var kind = dir === "up" ? c.up : c.down;
     var ic = (kind === "lock" || kind === "both") ? "lock" : kind === "logout" ? "logout" : "globe";
-    cap.textContent = "Drag " + dir + ": " + PAN_RES[kind];
+    cap.textContent = "Drag " + (dir === "up" ? "up" : "left") + ": " + PAN_RES[kind];
     at(60, function () { minis.forEach(function (m) { m.querySelector(".pfinger").style.opacity = "1"; }); });
     at(260, function () {
       minis.forEach(function (m) {
         var f = m.querySelector(".pfinger");
         f.style.transition = "transform .7s ease";
-        f.style.transform = "translateY(" + (dir === "up" ? -36 : 36) + "px)";
+        f.style.transform = (dir === "up" ? "translateY(-36px)" : "translateX(-36px)");
       });
     });
     at(1050, function () {
@@ -1546,7 +1546,7 @@ function panGuide(b) {
   bu.onclick = function () { play("up"); };
   var bd = mk("button");
   bd.type = "button";
-  bd.innerHTML = svg("down", 16) + " Play drag down";
+  bd.innerHTML = svg("down", 16) + " Play drag left";
   bd.onclick = function () { play("down"); };
   rowEl.appendChild(bu);
   rowEl.appendChild(bd);
