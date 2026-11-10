@@ -247,6 +247,28 @@ async function sendReply(me, chatId, text) {
 }
 app.set("sendReply", sendReply);
 
+// The phone got the notification: mark the message as delivered and tell the sender
+async function markDelivered(me, messageId) {
+  me = Number(me);
+  messageId = Number(messageId);
+  if (!messageId) return;
+  const [rows] = await db.query(
+    "SELECT id, chat_id, sender_id FROM messages WHERE id = ?",
+    [messageId]
+  );
+  if (!rows.length) return;
+  const m = rows[0];
+  const chat = await getChat(Number(m.chat_id));
+  if (!chat || !isMember(chat, me)) return;
+  if (Number(m.sender_id) === me) return;
+  await db.query("UPDATE messages SET delivered = 1 WHERE id = ?", [messageId]);
+  io.to("user:" + Number(m.sender_id)).emit("message_delivered", {
+    chat_id: Number(m.chat_id),
+    id: messageId
+  });
+}
+app.set("markDelivered", markDelivered);
+
 // When a user comes online, all messages waiting for him become "delivered"
 async function markPendingDelivered(me) {
   const [rows] = await db.query(
