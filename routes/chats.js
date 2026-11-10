@@ -1,7 +1,7 @@
 const express = require("express");
 const jwt = require("jsonwebtoken");
 const db = require("../db");
-
+const bcrypt = require("bcryptjs");
 const router = express.Router();
 
 function auth(req, res, next) {
@@ -30,7 +30,7 @@ async function memberChat(me, chatId) {
 }
 
 // My chats list (unread, last message, ticks info, pin, mute)
-router.get("/", async (req, res) => {
+async function sendChatList(req, res, locked) {
   try {
     const me = req.user.id;
     const [mp] = await db.query("SELECT priv_receipts FROM users WHERE id = ?", [me]);
@@ -63,8 +63,9 @@ router.get("/", async (req, res) => {
        ) lmx ON lmx.chat_id = c.id
        LEFT JOIN messages lm ON lm.id = lmx.mid
        WHERE (c.user1_id = ? OR c.user2_id = ?)
-         AND (COALESCE(p.cleared_upto, 0) = 0 OR (lm.id IS NOT NULL AND lm.id > p.cleared_upto))`,
-      [me, me, me, me, me, me]
+                 AND (COALESCE(p.cleared_upto, 0) = 0 OR (lm.id IS NOT NULL AND lm.id > p.cleared_upto))
+         AND COALESCE(p.locked, 0) = ?`,
+      [me, me, me, me, me, me, locked]
     );
 
     // Privacy: hide the other person's photo, and hide blue ticks if either side turned receipts off
@@ -82,7 +83,132 @@ router.get("/", async (req, res) => {
       if (Number(b.pinned) !== Number(a.pinned)) return Number(b.pinned) - Number(a.pinned);
       return new Date(b.last_time || b.created_at) - new Date(a.last_time || a.created_at);
     });
-    res.json({ chats: rows });
+        res.json({ ok: true, chats: rows });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+}
+
+// Normal list: locked chats are never shown here
+router.get("/", function (req, res) {
+  return sendChatList(req, res, 0);
+});
+
+/* ---------- Hide and lock ---------- */
+
+// Does the code match one of my chat names? (not allowed, it would clash with search)
+async function codeClashes(me, code) {
+  const [rows] = await db.query(
+    `SELECT u.username, p.nickname FROM chats c
+     JOIN users u ON u.id = IF(c.user1_id = ?, c.user2_id, c.user1_id)
+     LEFT JOIN chat_prefs p ON p.chat_id = c.id AND p.user_id = ?
+     WHERE c.user1_id = ? OR c.user2_id = ?`,
+    [me, me, me, me]
+  );
+  const low = code.toLowerCase();
+  return rows.some(function (r) {
+    return String(r.username).toLowerCase() === low ||
+      String(r.nickname || "").toLowerCase() === low;
+  });
+}
+
+// Is this the right secret code for this user?
+async function codeIsRight(me, code) {
+  if (!code) return false;
+  const [rows] = await db.query("SELECT code_hash FROM chat_lock_codes WHERE user_id = ?", [me]);
+  if (rows.length === 0) return false;
+  return bcrypt.compare(code, rows[0].code_hash);
+}
+
+// Has the user created a secret code yet?
+router.get("/lock/status", async (req, res) => {
+  try {
+    const [rows] = await db.query("SELECT 1 FROM chat_lock_codes WHERE user_id = ?", [req.user.id]);
+    res.json({ hasCode: rows.length > 0 });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// Create the secret code, or change it (changing needs the old code)
+router.post("/lock/set", async (req, res) => {
+  try {
+    const me = req.user.id;
+    const code = String((req.body && req.body.code) || "").trim();
+    const oldCode = String((req.body && req.body.oldCode) || "").trim();
+    if (code.length < 4 || code.length > 30) {
+      return res.status(400).json({ error: "Secret code must be 4 to 30 characters" });
+    }
+    const [have] = await db.query("SELECT 1 FROM chat_lock_codes WHERE user_id = ?", [me]);
+    if (have.length > 0 && !(await codeIsRight(me, oldCode))) {
+      return res.status(400).json({ error: "Old secret code is wrong" });
+    }
+    if (await codeClashes(me, code)) {
+      return res.status(400).json({ error: "Choose a code that is not one of your chat names" });
+    }
+    const hash = await bcrypt.hash(code, 10);
+    await db.query(
+      "INSERT INTO chat_lock_codes (user_id, code_hash) VALUES (?, ?) " +
+      "ON DUPLICATE KEY UPDATE code_hash = VALUES(code_hash)",
+      [me, hash]
+    );
+    res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// Open the locked page: right code gives the locked chats, wrong code gives { ok: false }
+// (no error and no blocking, so it looks like a normal search)
+router.post("/lock/open", async (req, res) => {
+  try {
+    const code = String((req.body && req.body.code) || "").trim();
+    if (!(await codeIsRight(req.user.id, code))) return res.json({ ok: false });
+    return sendChatList(req, res, 1);
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// Unlock one or many chats (from the locked page)
+router.post("/lock/unlock", async (req, res) => {
+  try {
+    const me = req.user.id;
+    const code = String((req.body && req.body.code) || "").trim();
+    if (!(await codeIsRight(me, code))) return res.status(403).json({ error: "Not allowed" });
+    const ids = (Array.isArray(req.body.ids) ? req.body.ids : [])
+      .map(Number).filter(function (x) { return x > 0; }).slice(0, 200);
+    if (ids.length === 0) return res.status(400).json({ error: "Nothing selected" });
+    await db.query(
+      "UPDATE chat_prefs SET locked = 0 WHERE user_id = ? AND chat_id IN (?)",
+      [me, ids]
+    );
+    res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// Hide and lock one chat (from the 3 dots menu inside the chat)
+router.post("/:id/lock", async (req, res) => {
+  try {
+    const me = req.user.id;
+    const chatId = Number(req.params.id);
+    const chat = await memberChat(me, chatId);
+    if (!chat) return res.status(404).json({ error: "Chat not found" });
+    const [have] = await db.query("SELECT 1 FROM chat_lock_codes WHERE user_id = ?", [me]);
+    if (have.length === 0) return res.status(400).json({ error: "Create a secret code first" });
+    await db.query("INSERT IGNORE INTO chat_prefs (chat_id, user_id) VALUES (?, ?)", [chatId, me]);
+    await db.query(
+      "UPDATE chat_prefs SET locked = 1, pinned = 0 WHERE chat_id = ? AND user_id = ?",
+      [chatId, me]
+    );
+    res.json({ ok: true });
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: "Server error" });
