@@ -1553,6 +1553,24 @@ function connectSocket() {
     render("keep");
   });
 
+    socket.on("name_update", function (d) {
+    if (Number(d.user_id) !== otherId) return;
+    fetch("/api/chats", { headers: { Authorization: "Bearer " + token } })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        var list = data.chats || [];
+        for (var i = 0; i < list.length; i++) {
+          if (Number(list[i].id) === chatId) {
+            otherName = list[i].other_name;
+            $("nm").textContent = otherName;
+            document.title = otherName + " - MyChat";
+            if (!otherAvatar) setAv($("av"), null, otherName);
+            break;
+          }
+        }
+      }).catch(function () {});
+  });
+
   socket.on("presence", function (p) {
        if (p.user_id === otherId) showPresence(p);
   });
