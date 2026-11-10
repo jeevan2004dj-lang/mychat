@@ -604,10 +604,19 @@ function connectSocket() {
   socket.on("connect_error", function (e) {
     if (e && e.message === "Please login again") logout();
   });
-
   // Reload the list after reconnecting, so nothing is missed
   socket.on("connect", function () {
+    // Save login for the notification Reply button
+    try {
+      if (window.caches) caches.open("mychat-cfg").then(function (c) { return c.put("/tok", new Response(token)); });
+    } catch (x) {}
+    // On wide screens a chat can be open on the right side
+    socket.emit("chat_open", { chatId: openChatId || 0 });
+    socket.emit("app_visible", { visible: document.visibilityState === "visible" });
     loadChats();
+  });
+  document.addEventListener("visibilitychange", function () {
+    socket.emit("app_visible", { visible: document.visibilityState === "visible" });
   });
 
   socket.on("new_message", function (m) {
