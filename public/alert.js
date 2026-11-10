@@ -282,7 +282,7 @@
     var SOFT = "padding:12px;border:none;border-radius:22px;background:#eaf7ee;color:#1f5a36;font-size:15px;font-weight:600;cursor:pointer";
 
     /* clock button with a count badge, placed after the calendar button */
-    var btn = mk("button", "position:relative;color:#1f5a36");
+    var btn = mk("button", "position:relative;color:var(--txt)");
     btn.className = "iconbtn";
     btn.type = "button";
     btn.setAttribute("aria-label", "Scheduled messages");
@@ -591,7 +591,7 @@
     if (lg) {
       if (who) who.style.marginLeft = "auto";
       lg.style.display = "none";
-      var dots = mk("button", "border:none;background:none;font-size:24px;cursor:pointer;color:#1f5a36;padding:4px 8px;line-height:1;flex:none", "&#8942;");
+      var dots = mk("button", "border:none;background:none;font-size:24px;cursor:pointer;color:var(--txt);padding:4px 8px;line-height:1;flex:none", "&#8942;");
       dots.type = "button";
       dots.setAttribute("aria-label", "Settings");
       lg.parentNode.insertBefore(dots, lg);
@@ -618,7 +618,7 @@
   dots.className = "iconbtn";
   dots.type = "button";
   dots.setAttribute("aria-label", "Menu");
-  dots.style.cssText = "font-size:24px;line-height:1;color:#1f5a36";
+  dots.style.cssText = "font-size:24px;line-height:1;color:var(--txt)";
   dots.innerHTML = "&#8942;";
   var anchor = clockBtn || calBtn;
   anchor.parentNode.insertBefore(dots, anchor.nextSibling);
