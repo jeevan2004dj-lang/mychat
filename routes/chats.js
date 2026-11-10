@@ -555,6 +555,93 @@ router.post("/me/privacy", async (req, res) => {
   }
 });
 
+// ---------- Appearance (theme, font, size) ----------
+const AP_THEMES = ["light", "dark", "midnight", "ocean", "sunset", "lavender", "rose", "coffee"];
+const AP_FONTS = ["default", "Arial", "Verdana", "Georgia", "Times New Roman", "Courier New"];
+
+function cleanAppearance(a) {
+  a = a && typeof a === "object" ? a : {};
+  const out = {};
+  if (AP_THEMES.indexOf(a.theme) >= 0) out.theme = a.theme;
+  if (AP_FONTS.indexOf(a.font) >= 0) out.font = a.font;
+  const s = Number(a.size);
+  if (s >= 12 && s <= 24) out.size = Math.round(s);
+  if (a.mode === "all" || a.mode === "contacts") out.mode = a.mode;
+  return out;
+}
+
+function readAppearance(v) {
+  try { return v ? cleanAppearance(JSON.parse(v)) : null; } catch (e) { return null; }
+}
+
+// My "all chats" look
+router.get("/me/appearance", async (req, res) => {
+  try {
+    const [r] = await db.query("SELECT appearance FROM users WHERE id = ?", [req.user.id]);
+    res.json({ appearance: r.length ? readAppearance(r[0].appearance) : null });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.post("/me/appearance", async (req, res) => {
+  try {
+    const a = cleanAppearance(req.body && req.body.appearance);
+    await db.query("UPDATE users SET appearance = ? WHERE id = ?", [JSON.stringify(a), req.user.id]);
+    res.json({ ok: true, appearance: a });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// Look for one contact (never for locked chats)
+router.get("/:id/appearance", async (req, res) => {
+  try {
+    const me = req.user.id;
+    const chatId = Number(req.params.id);
+    const chat = await memberChat(me, chatId);
+    if (!chat) return res.status(404).json({ error: "Chat not found" });
+    const [r] = await db.query(
+      "SELECT appearance, locked FROM chat_prefs WHERE chat_id = ? AND user_id = ?",
+      [chatId, me]
+    );
+    if (!r.length || Number(r[0].locked) === 1) return res.json({ appearance: null });
+    res.json({ appearance: readAppearance(r[0].appearance) });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.post("/:id/appearance", async (req, res) => {
+  try {
+    const me = req.user.id;
+    const chatId = Number(req.params.id);
+    const chat = await memberChat(me, chatId);
+    if (!chat) return res.status(404).json({ error: "Chat not found" });
+    await db.query("INSERT IGNORE INTO chat_prefs (chat_id, user_id) VALUES (?, ?)", [chatId, me]);
+    const [r] = await db.query(
+      "SELECT locked FROM chat_prefs WHERE chat_id = ? AND user_id = ?",
+      [chatId, me]
+    );
+    if (r.length && Number(r[0].locked) === 1) {
+      return res.status(404).json({ error: "Chat not found" });
+    }
+    const a = cleanAppearance(req.body && req.body.appearance);
+    const val = Object.keys(a).length ? JSON.stringify(a) : null;
+    await db.query(
+      "UPDATE chat_prefs SET appearance = ? WHERE chat_id = ? AND user_id = ?",
+      [val, chatId, me]
+    );
+    res.json({ ok: true, appearance: val ? a : null });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
 // ---------- Import a WhatsApp chat (text, photos, videos, voice, files) ----------
 const importMobileRegex = /^[6-9][0-9]{9}$/;
 const CLOUD_PREFIX = "https://res.cloudinary.com/t2npjdqf/";
