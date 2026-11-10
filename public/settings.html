@@ -1363,6 +1363,54 @@ $("photoFile").onchange = async function () {
   }
 };
 
+/* ---------- Change my name ---------- */
+function changeName() {
+  var ov = mk("div", "ov");
+  var dg = mk("div", "dg");
+  dg.appendChild(mk("div", "tt", "Change your name"));
+  dg.appendChild(mk("div", "ss", "Others see this name. Use 2 to 30 letters, numbers, underscore or space."));
+  var inp = mk("input", "field");
+  inp.type = "text";
+  inp.maxLength = 30;
+  inp.value = myName;
+  inp.style.width = "100%";
+  inp.style.margin = "0 0 6px";
+  dg.appendChild(inp);
+  var msg = mk("div", "msgline");
+  msg.style.margin = "0 0 8px";
+  dg.appendChild(msg);
+  var r = mk("div", "row");
+  var no = mk("button", "btn soft", "Cancel");
+  var yes = mk("button", "btn", "Save");
+  no.type = yes.type = "button";
+  no.onclick = function () { ov.remove(); };
+  ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
+  yes.onclick = async function () {
+    var v = inp.value.trim().replace(/\s+/g, " ");
+    if (v === myName) { ov.remove(); return; }
+    yes.classList.add("off");
+    try {
+      var d = await api("POST", "/api/chats/me/name", { name: v });
+      myName = d.name;
+      localStorage.setItem("mychat_user", d.name);
+      tell("name_changed");
+      ov.remove();
+      render();
+      toast("Name saved");
+    } catch (e) {
+      msg.style.color = "#b3402f";
+      msg.textContent = e.message || "Could not save";
+    }
+    yes.classList.remove("off");
+  };
+  r.appendChild(no);
+  r.appendChild(yes);
+  dg.appendChild(r);
+  ov.appendChild(dg);
+  document.body.appendChild(ov);
+  inp.focus();
+}
+
 /* ---------- Drawing the page ---------- */
 function renderMenu() {
   var m = $("menu");
