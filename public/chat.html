@@ -679,12 +679,14 @@ function render(mode) {
     msgs.appendChild(e);
   }
 
-  var lastDay = "";
+    var lastDay = "";
+  var prevM = null;
   messages.forEach(function (m) {
     var d = new Date(m.created_at);
     var key = d.toDateString();
     if (key !== lastDay) {
       lastDay = key;
+      prevM = null;
       var dl = document.createElement("div");
       dl.className = "dayline";
       var sp = document.createElement("span");
@@ -692,7 +694,12 @@ function render(mode) {
       dl.appendChild(sp);
       msgs.appendChild(dl);
     }
-    msgs.appendChild(buildRow(m));
+    var rowEl = buildRow(m);
+    var newGroup = !prevM || prevM.sender_id !== m.sender_id;
+    rowEl.style.paddingTop = newGroup ? "10px" : "1px";
+    rowEl.style.paddingBottom = "1px";
+    prevM = m;
+    msgs.appendChild(rowEl);
   });
 
     highlightAll();
