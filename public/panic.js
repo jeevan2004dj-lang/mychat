@@ -186,12 +186,18 @@
       try { btn.setPointerCapture(pid); } catch (x) {}
       btn.style.transition = "none";
     });
-    btn.addEventListener("pointermove", function (e) {
+        btn.addEventListener("pointermove", function (e) {
       if (e.pointerId !== pid || !on) return;
       var dx = e.clientX - sx, dy = e.clientY - sy;
-      btn.style.transform = "translateY(" + Math.max(-60, Math.min(60, dy)) + "px)";
-      var a = Math.abs(dy) >= TH && Math.abs(dy) >= Math.abs(dx);
-      sign = dy < 0 ? -1 : 1;
+      var up = -dy >= TH && -dy >= Math.abs(dx);
+      var left = -dx >= TH && -dx >= Math.abs(dy);
+      var a = up || left;
+      sign = up ? -1 : 1;
+      if (Math.abs(dx) > Math.abs(dy)) {
+        btn.style.transform = "translateX(" + Math.max(-60, Math.min(0, dx)) + "px)";
+      } else {
+        btn.style.transform = "translateY(" + Math.max(-60, Math.min(0, dy)) + "px)";
+      }
       if (a !== armed) {
         armed = a;
         btn.style.boxShadow = a ? RING : keepShadow;
