@@ -5,115 +5,121 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Settings - MyChat</title>
 <script src="lock.js"></script>
+<script src="appearance.js"></script>
 <style>
+  :root {
+    --bg: #f1f5f1; --bar: #dff3e4; --txt: #1c2a21; --sub: #3f7a57;
+    --inb: #ffffff; --bd: #e2e9e2; --out: #dff3e4; --accent: #4caf7a;
+    --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --msg-size: 15px;
+  }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; }
   body {
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    font-size: 14px; background: #e9eee9; color: #1c2a21;
+    font-family: var(--font);
+    font-size: 14px; background: var(--bg); color: var(--txt);
   }
   button, input, select { font-family: inherit; }
 
   /* ---------- Layout: one page on phone, menu + page on computer ---------- */
-  .shell { display: flex; height: 100vh; height: 100dvh; max-width: 980px; margin: 0 auto; background: #f1f5f1; }
-  .menu { width: 100%; display: flex; flex-direction: column; overflow-y: auto; background: #f1f5f1; }
-  .detail { display: none; width: 100%; flex-direction: column; overflow-y: auto; background: #f1f5f1; }
+  .shell { display: flex; height: 100vh; height: 100dvh; max-width: 980px; margin: 0 auto; background: var(--bg); }
+  .menu { width: 100%; display: flex; flex-direction: column; overflow-y: auto; background: var(--bg); }
+  .detail { display: none; width: 100%; flex-direction: column; overflow-y: auto; background: var(--bg); }
   .shell.showdetail .menu { display: none; }
   .shell.showdetail .detail { display: flex; }
   @media (min-width: 900px) {
     .shell { height: 96vh; margin: 2vh auto; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 24px rgba(0,0,0,0.15); }
-    .shell .menu { display: flex; width: 320px; flex: none; border-right: 1px solid #cfe3d4; }
+    .shell .menu { display: flex; width: 320px; flex: none; border-right: 1px solid var(--bd); }
     .shell .detail { display: flex; flex: 1; min-width: 0; }
     .detail .backbtn { display: none; }
   }
 
   .hd {
     display: flex; align-items: center; gap: 8px; padding: 12px; flex: none;
-    background: #dff3e4; color: #1f5a36; font-size: 16px; font-weight: 600; min-height: 52px;
+    background: var(--bar); color: var(--txt); font-size: 16px; font-weight: 600; min-height: 52px;
   }
-  .hd button { border: none; background: none; color: #1f5a36; cursor: pointer; display: flex; padding: 4px; }
+  .hd button { border: none; background: none; color: var(--txt); cursor: pointer; display: flex; padding: 4px; }
   .hd svg { display: block; }
 
-  .card { background: #fff; border-radius: 10px; margin: 10px; padding: 0 12px; }
-  .it { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #edf1ed; cursor: pointer; }
+  .card { background: var(--inb); border-radius: 10px; margin: 10px; padding: 0 12px; }
+  .it { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--bd); cursor: pointer; }
   .it:last-child { border-bottom: none; }
-  .it.act { background: #eaf7ee; margin: 0 -12px; padding-left: 12px; padding-right: 12px; }
+  .it.act { background: rgba(128,128,128,0.15); margin: 0 -12px; padding-left: 12px; padding-right: 12px; }
   .ic {
-    width: 32px; height: 32px; border-radius: 8px; background: #eaf7ee; color: #1f5a36;
+    width: 32px; height: 32px; border-radius: 8px; background: var(--bar); color: var(--txt);
     display: flex; align-items: center; justify-content: center; flex: none;
   }
   .ic svg { display: block; }
   .grow { flex: 1; min-width: 0; }
-  .tt { font-size: 14px; font-weight: 500; color: #1c2a21; }
-  .ss { font-size: 12px; color: #6b7b71; margin-top: 1px; line-height: 1.35; }
-  .ch { color: #9aa89f; display: flex; }
-  .note { margin: 10px 14px 0; font-size: 12px; color: #5f6f65; line-height: 1.5; }
-  .sec { font-size: 12px; color: #6b7b71; margin: 14px 14px 0; }
+  .tt { font-size: 14px; font-weight: 500; color: var(--txt); }
+  .ss { font-size: 12px; color: var(--sub); margin-top: 1px; line-height: 1.35; }
+  .ch { color: var(--sub); display: flex; }
+  .note { margin: 10px 14px 0; font-size: 12px; color: var(--sub); line-height: 1.5; }
+  .sec { font-size: 12px; color: var(--sub); margin: 14px 14px 0; }
   .hint { margin: 10px; padding: 10px 12px; background: #fff8e6; border-radius: 10px; font-size: 12px; color: #6b5210; line-height: 1.5; }
-  .hint.ok { background: #eaf7ee; color: #1f5a36; }
-  .placeholder { margin: auto; padding: 20px; text-align: center; font-size: 14px; color: #6b7b71; }
+  .hint.ok { background: var(--bar); color: var(--txt); }
+  .placeholder { margin: auto; padding: 20px; text-align: center; font-size: 14px; color: var(--sub); }
 
-  .sw { margin-left: auto; width: 40px; height: 23px; border-radius: 12px; background: #b8c7bc; position: relative; cursor: pointer; flex: none; transition: background .15s; }
-  .sw.on { background: #4caf7a; }
+  .sw { margin-left: auto; width: 40px; height: 23px; border-radius: 12px; background: rgba(128,128,128,0.5); position: relative; cursor: pointer; flex: none; transition: background .15s; }
+  .sw.on { background: var(--accent); }
   .sw div { position: absolute; top: 3px; left: 3px; width: 17px; height: 17px; border-radius: 50%; background: #fff; transition: left .15s; }
   .sw.on div { left: 20px; }
-  .rd { margin-left: auto; width: 16px; height: 16px; border-radius: 50%; border: 2px solid #9aa89f; flex: none; }
-  .rd.on { border-color: #4caf7a; background: radial-gradient(#4caf7a 45%, #fff 50%); }
+  .rd { margin-left: auto; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--sub); flex: none; }
+  .rd.on { border-color: var(--accent); background: radial-gradient(var(--accent) 45%, var(--inb) 50%); }
 
   /* ---------- Privacy page ---------- */
   .ph {
     display: flex; align-items: center; gap: 10px; margin: 16px 10px 6px; padding: 9px 12px;
-    background: #dff3e4; color: #1f5a36; font-size: 18px; font-weight: 500;
-    border: 1px solid #b3bdb6; border-radius: 12px;
+    background: var(--bar); color: var(--txt); font-size: 18px; font-weight: 500;
+    border: 1px solid var(--bd); border-radius: 12px;
   }
-  .ph .pi { width: 30px; height: 30px; border-radius: 50%; background: #4caf7a; color: #fff; display: flex; align-items: center; justify-content: center; flex: none; }
+  .ph .pi { width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; flex: none; }
   .ph svg { display: block; }
-  .pc { background: #fff; border-radius: 12px; margin: 0 10px; padding: 0 12px; }
+  .pc { background: var(--inb); border-radius: 12px; margin: 0 10px; padding: 0 12px; }
   .pr { display: flex; align-items: center; gap: 10px; padding: 10px 0; }
   .pb {
-    display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #1f5a36;
-    margin: 0 0 10px; padding: 7px 14px; background: #fff; border: 1px solid #9fc7ab;
+    display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--txt);
+    margin: 0 0 10px; padding: 7px 14px; background: var(--inb); border: 1px solid var(--bd);
     border-radius: 18px; cursor: pointer;
   }
   .pb svg { display: block; }
-  .pm { margin: 0 0 12px; border: 1px dashed #9fc7ab; border-radius: 12px; overflow: hidden; }
-  .pmh { display: flex; align-items: center; gap: 8px; background: #eaf7ee; padding: 8px 10px; }
-  .pmh .ss { min-height: 15px; color: #1f8a4c; }
-  .pmc { background: #f4f8f4; padding: 10px; display: flex; flex-direction: column; gap: 6px; min-height: 70px; }
+  .pm { margin: 0 0 12px; border: 1px dashed var(--bd); border-radius: 12px; overflow: hidden; }
+  .pmh { display: flex; align-items: center; gap: 8px; background: var(--bar); padding: 8px 10px; }
+  .pmh .ss { min-height: 15px; color: var(--sub); }
+  .pmc { background: var(--bg); padding: 10px; display: flex; flex-direction: column; gap: 6px; min-height: 70px; }
   .pbl { max-width: 78%; padding: 6px 10px; border-radius: 12px; font-size: 13px; }
-  .pin { background: #fff; border: 1px solid #e1e8e2; align-self: flex-start; color: #1c2a21; }
-  .pout { background: #dff3e4; color: #1f4a30; align-self: flex-end; }
-  .pmt { font-size: 11px; color: #5f6f65; display: flex; justify-content: flex-end; align-items: center; gap: 4px; }
+  .pin { background: var(--inb); border: 1px solid var(--bd); align-self: flex-start; color: var(--txt); }
+  .pout { background: var(--out); color: var(--txt); align-self: flex-end; }
+  .pmt { font-size: 11px; color: var(--sub); display: flex; justify-content: flex-end; align-items: center; gap: 4px; }
   .pdots span { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #8a978e; margin: 0 1px; animation: pdot 1s infinite; }
   .pdots span:nth-child(2) { animation-delay: .15s; }
   .pdots span:nth-child(3) { animation-delay: .3s; }
   @keyframes pdot { 0%, 60%, 100% { opacity: .3; } 30% { opacity: 1; } }
-  .pcap { font-size: 12px; color: #4a5a50; padding: 8px 10px; background: #fff; line-height: 1.45; }
+  .pcap { font-size: 12px; color: var(--txt); padding: 8px 10px; background: var(--inb); line-height: 1.45; }
 
   .av {
-    width: 32px; height: 32px; border-radius: 50%; background: #4caf7a; color: #fff; font-size: 12px; font-weight: 600;
+    width: 32px; height: 32px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 12px; font-weight: 600;
     display: flex; align-items: center; justify-content: center; position: relative; flex: none;
     background-size: cover; background-position: center;
   }
   .av.grey { background-color: #9aa89f; }
-  .av .dot { position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%; background: #2fbf6b; border: 2px solid #eaf7ee; }
+  .av .dot { position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%; background: #2fbf6b; border: 2px solid var(--bar); }
 
   .btn {
-    display: block; margin: 10px; padding: 10px; border-radius: 20px; background: #4caf7a; color: #fff;
+    display: block; margin: 10px; padding: 10px; border-radius: 20px; background: var(--accent); color: #fff;
     font-size: 14px; font-weight: 600; text-align: center; cursor: pointer; border: none; width: calc(100% - 20px);
   }
-  .btn.soft { background: #eaf7ee; color: #1f5a36; }
+  .btn.soft { background: var(--bar); color: var(--txt); }
   .btn.off { opacity: .5; cursor: default; }
-  .field { display: block; width: calc(100% - 28px); margin: 6px 14px 0; padding: 9px 10px; border: 1px solid #d5ded5; border-radius: 8px; font-size: 14px; background: #fff; }
+  .field { display: block; width: calc(100% - 28px); margin: 6px 14px 0; padding: 9px 10px; border: 1px solid var(--bd); border-radius: 8px; font-size: 14px; background: var(--inb); color: var(--txt); }
   .msgline { margin: 8px 14px 0; font-size: 12px; min-height: 16px; }
-  .bar { margin: 10px 14px 0; height: 8px; border-radius: 4px; background: #d5ded5; overflow: hidden; display: none; }
-  .bar div { height: 100%; width: 0; background: #4caf7a; transition: width .2s; }
+  .bar { margin: 10px 14px 0; height: 8px; border-radius: 4px; background: rgba(128,128,128,0.35); overflow: hidden; display: none; }
+  .bar div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
 
   .profile { display: flex; align-items: center; gap: 12px; padding: 12px; cursor: pointer; }
   .profile .av { width: 48px; height: 48px; font-size: 16px; }
 
   .ov { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
-  .dg { background: #fff; border-radius: 12px; padding: 16px; width: 100%; max-width: 300px; }
+  .dg { background: var(--inb); color: var(--txt); border-radius: 12px; padding: 16px; width: 100%; max-width: 300px; }
   .dg .tt { font-size: 15px; }
   .dg .ss { font-size: 13px; margin: 6px 0 14px; white-space: pre-line; }
   .dg .row { display: flex; gap: 8px; }
@@ -123,6 +129,26 @@
     position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: rgba(30,40,35,.92); color: #fff;
     font-size: 13px; padding: 8px 14px; border-radius: 16px; z-index: 60; display: none; max-width: 90%; text-align: center;
   }
+
+  /* ---------- Appearance page ---------- */
+  .lkgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 8px 14px 0; }
+  .lksw {
+    border: 2px solid transparent; background: none; color: var(--txt); font-size: 11px;
+    display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 2px;
+    border-radius: 10px; cursor: pointer;
+  }
+  .lksw.on { border-color: var(--accent); }
+  .lksw .lkc { width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(128,128,128,0.4); }
+  .lkprev { margin: 10px; border-radius: 12px; overflow: hidden; border: 1px solid var(--bd); background: var(--bg); color: var(--txt); font-family: var(--font); }
+  .lkbar { background: var(--bar); padding: 10px 12px; font-weight: 600; }
+  .lkmsgs { padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+  .lkm { max-width: 78%; padding: 7px 11px; border-radius: 12px; font-size: var(--msg-size); line-height: 1.35; }
+  .lkin { align-self: flex-start; background: var(--inb); border: 1px solid var(--bd); }
+  .lkout { align-self: flex-end; background: var(--out); }
+  .lkstep { display: flex; align-items: center; gap: 8px; margin: 8px 14px 0; }
+  .lkb { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--bd); background: var(--inb); color: var(--txt); font-size: 20px; cursor: pointer; }
+  .lknum { width: 64px; height: 38px; text-align: center; border: 1px solid var(--bd); border-radius: 8px; font-size: 16px; background: var(--inb); color: var(--txt); }
+  .lksel { height: 38px; border: 1px solid var(--bd); border-radius: 8px; background: var(--inb); color: var(--txt); padding: 0 6px; }
 </style>
 </head>
 <body>
@@ -304,7 +330,7 @@ var NAV = [
   ["privacy", "eye", "Privacy", "Choose what others can see"],
   ["lock", "lock", "App lock", "Keep your chats private"],   ["secret", "eyeoff", "Secret code", "Change or reset your hidden chats code"],
   ["import", "upload", "Import chat", "Bring an old WhatsApp chat here"],
-  ["look", "type", "Appearance", "Fonts and looks. Coming soon"]
+  ["look", "type", "Appearance", "Themes, font and size"]
 ];
 var TITLES = { alerts: "Alerts", privacy: "Privacy", lock: "App lock", secret: "Secret code", import: "Import chat", look: "Appearance" };
 
@@ -755,6 +781,236 @@ function pageSecret(b) {
 
   draw();
 }
+/* ---------- Appearance (theme, font, size) ---------- */
+var LK = { loaded: false, err: "", all: { mode: "all", theme: "light", font: "default", size: 15 }, chats: [], pick: 0, cd: null, timer: null };
+var LK_SIZES = [12, 13, 14, 15, 16, 17, 18, 20, 22, 24];
+
+async function loadLook() {
+  try {
+    var d = await api("GET", "/api/chats/me/appearance");
+    var a = d.appearance || {};
+    LK.all = { mode: a.mode === "contacts" ? "contacts" : "all", theme: a.theme || "light", font: a.font || "default", size: a.size || 15 };
+    var c = await api("GET", "/api/chats");
+    LK.chats = c.chats || [];
+    LK.loaded = true;
+    LK.err = "";
+  } catch (e) {
+    LK.err = "Cannot load. Check your connection and try again.";
+  }
+  if (S.page === "look") render();
+}
+
+function lookTarget() {
+  return (LK.all.mode === "contacts" && LK.pick > 0 && LK.cd) ? LK.cd : LK.all;
+}
+
+async function saveLook() {
+  var K = window.MyChatLook;
+  try {
+    if (LK.all.mode === "contacts" && LK.pick > 0 && LK.cd) {
+      var t = LK.cd;
+      await api("POST", "/api/chats/" + LK.pick + "/appearance", { appearance: { theme: t.theme, font: t.font, size: t.size } });
+      t.own = true;
+    } else {
+      if (K) K.setAll(LK.all);
+      await api("POST", "/api/chats/me/appearance", { appearance: LK.all });
+    }
+  } catch (e) {
+    toast(e.message || "Could not save. Try again");
+  }
+}
+
+function setLookMode(m) {
+  LK.all.mode = m;
+  LK.pick = 0;
+  saveLook();
+  render();
+}
+
+async function pickLookChat(id) {
+  try {
+    var d = await api("GET", "/api/chats/" + id + "/appearance");
+    var a = d.appearance || {};
+    LK.cd = { theme: a.theme || LK.all.theme, font: a.font || LK.all.font, size: a.size || LK.all.size, own: !!d.appearance };
+    LK.pick = id;
+    render();
+  } catch (e) {
+    toast(e.message || "Could not open");
+  }
+}
+
+function lookChatName(id) {
+  for (var i = 0; i < LK.chats.length; i++) if (LK.chats[i].id === id) return LK.chats[i].other_name;
+  return "Contact";
+}
+
+function pageLook(b) {
+  var K = window.MyChatLook;
+  if (!K) { b.appendChild(mk("div", "hint", "Appearance is not available on this page.")); return; }
+  if (!LK.loaded) {
+    b.appendChild(mk("div", "hint", LK.err || "Loading..."));
+    if (LK.err) {
+      var rt = mk("button", "btn soft", "Try again");
+      rt.type = "button";
+      rt.onclick = function () { LK.err = ""; render(); loadLook(); };
+      b.appendChild(rt);
+    }
+    return;
+  }
+  var contacts = LK.all.mode === "contacts";
+
+  b.appendChild(mk("div", "sec", "Apply to"));
+  b.appendChild(card([
+    radioRow("All chats", "Same look everywhere", !contacts, function () { setLookMode("all"); }),
+    radioRow("Specific contacts", "Give some contacts their own look", contacts, function () { setLookMode("contacts"); })
+  ]));
+
+  /* Contacts mode, nothing picked yet: show the list */
+  if (contacts && LK.pick === 0) {
+    b.appendChild(mk("div", "sec", "Choose"));
+    var rows = [row({ icon: "user", title: "All other chats", sub: "The default look", chev: true, onclick: function () { LK.pick = -1; render(); } })];
+    LK.chats.forEach(function (c) {
+      var av = mk("div", "av", String(c.other_name).slice(0, 2).toUpperCase());
+      if (c.other_avatar) {
+        av.style.backgroundImage = 'url("' + c.other_avatar.replace("/upload/", "/upload/w_100,h_100,c_fill,g_face/") + '")';
+        av.style.color = "transparent";
+      }
+      var r = row({ title: c.other_name, chev: true, onclick: function () { pickLookChat(c.id); } });
+      r.insertBefore(av, r.firstChild);
+      rows.push(r);
+    });
+    b.appendChild(card(rows));
+    b.appendChild(mk("div", "note", "Hidden and locked chats are not listed. They use the default look."));
+    return;
+  }
+
+  var t = lookTarget();
+  var nm = "Preview";
+  if (contacts) {
+    nm = LK.pick > 0 ? lookChatName(LK.pick) : "All other chats";
+    var bk = mk("button", "pb");
+    bk.type = "button";
+    bk.innerHTML = svg("back", 15) + "All contacts";
+    bk.onclick = function () { LK.pick = 0; render(); };
+    var bw = mk("div");
+    bw.style.margin = "10px 14px 0";
+    bw.appendChild(bk);
+    b.appendChild(bw);
+    b.appendChild(mk("div", "sec", "Look for: " + nm));
+  }
+
+  /* Live preview */
+  var pv = mk("div", "lkprev");
+  pv.innerHTML = '<div class="lkbar">' + esc(nm) + '</div><div class="lkmsgs">' +
+    '<div class="lkm lkin">Hi! How are you?</div><div class="lkm lkout">I am fine. Thank you!</div><div class="lkm lkin">See you soon</div></div>';
+  function paint() {
+    var v = K.vars(t);
+    for (var k in v) pv.style.setProperty(k, v[k]);
+  }
+  paint();
+  b.appendChild(pv);
+
+  /* Themes */
+  b.appendChild(mk("div", "sec", "Theme"));
+  var grid = mk("div", "lkgrid");
+  K.THEME_NAMES.forEach(function (n) {
+    var th = K.THEMES[n];
+    var s = mk("button", "lksw" + (t.theme === n ? " on" : ""));
+    s.type = "button";
+    s.innerHTML = '<span class="lkc" style="background:linear-gradient(135deg,' + th.bg + ' 40%,' + th.bar + ' 40%,' + th.bar + ' 70%,' + th.accent + ' 70%)"></span><span>' + esc(K.LABELS[n]) + '</span>';
+    s.onclick = function () { t.theme = n; saveLook(); render(); };
+    grid.appendChild(s);
+  });
+  b.appendChild(grid);
+
+  /* Font family */
+  b.appendChild(mk("div", "sec", "Font"));
+  var fs = mk("select", "field");
+  K.FONTS.forEach(function (f) {
+    var o = document.createElement("option");
+    o.value = f;
+    o.textContent = f === "default" ? "Default" : f;
+    o.style.fontFamily = K.fontCss(f);
+    fs.appendChild(o);
+  });
+  fs.value = t.font;
+  fs.onchange = function () { t.font = fs.value; paint(); saveLook(); };
+  b.appendChild(fs);
+
+  /* Font size */
+  b.appendChild(mk("div", "sec", "Font size (message text)"));
+  var sr = mk("div", "lkstep");
+  var mi = mk("button", "lkb", "-");
+  var pl = mk("button", "lkb", "+");
+  mi.type = "button";
+  pl.type = "button";
+  var ni = mk("input", "lknum");
+  ni.type = "text";
+  ni.inputMode = "numeric";
+  ni.maxLength = 2;
+  var sl = mk("select", "lksel");
+  sr.appendChild(mi);
+  sr.appendChild(ni);
+  sr.appendChild(pl);
+  sr.appendChild(sl);
+  b.appendChild(sr);
+  var sm = mk("div", "msgline");
+  b.appendChild(sm);
+
+  function showSize() {
+    ni.value = String(t.size);
+    var list = LK_SIZES.slice();
+    if (list.indexOf(t.size) < 0) { list.push(t.size); list.sort(function (x, y) { return x - y; }); }
+    sl.innerHTML = "";
+    list.forEach(function (n) {
+      var o = document.createElement("option");
+      o.value = String(n);
+      o.textContent = String(n);
+      sl.appendChild(o);
+    });
+    sl.value = String(t.size);
+    paint();
+  }
+  function setSize(raw) {
+    var n = parseInt(raw, 10);
+    sm.textContent = "";
+    if (isNaN(n)) { showSize(); return; }
+    if (n < 12) { n = 12; sm.style.color = "#b3402f"; sm.textContent = "Smallest size is 12"; }
+    else if (n > 24) { n = 24; sm.style.color = "#b3402f"; sm.textContent = "Biggest size is 24"; }
+    t.size = n;
+    showSize();
+    clearTimeout(LK.timer);
+    LK.timer = setTimeout(saveLook, 400);
+  }
+  mi.onclick = function () { setSize(t.size - 1); };
+  pl.onclick = function () { setSize(t.size + 1); };
+  sl.onchange = function () { setSize(sl.value); };
+  ni.onchange = function () { setSize(ni.value); };
+  ni.onkeydown = function (e) {
+    var cur = parseInt(ni.value, 10) || t.size;
+    if (e.key === "ArrowUp") { e.preventDefault(); setSize(cur + 1); }
+    else if (e.key === "ArrowDown") { e.preventDefault(); setSize(cur - 1); }
+    else if (e.key === "Enter") { e.preventDefault(); setSize(ni.value); }
+  };
+  showSize();
+
+  /* Reset one contact */
+  if (contacts && LK.pick > 0 && t.own) {
+    var rs = mk("button", "btn soft", "Use the default look for this contact");
+    rs.type = "button";
+    rs.onclick = async function () {
+      try {
+        await api("POST", "/api/chats/" + LK.pick + "/appearance", { appearance: {} });
+        LK.cd = { theme: LK.all.theme, font: LK.all.font, size: LK.all.size, own: false };
+        render();
+        toast("Reset");
+      } catch (e) { toast(e.message || "Could not reset"); }
+    };
+    b.appendChild(rs);
+  }
+  b.appendChild(mk("div", "note", "Saved on your account. Applies on all your devices."));
+}
+
 /* ---------- Import WhatsApp chat ---------- */
 function impKind(name) {
   var e = String(name).split(".").pop().toLowerCase();
@@ -1113,7 +1369,7 @@ function renderDetail() {
     else if (S.page === "lock") pageLock(body);
   else if (S.page === "secret") pageSecret(body);
   else if (S.page === "import") pageImport(body);
-  else body.appendChild(mk("div", "hint ok", "Fonts and looks are coming soon."));
+   else if (S.page === "look") pageLook(body);
   d.appendChild(body);
   d.scrollTop = keep;
 }
@@ -1149,6 +1405,7 @@ function myIdFromToken() {
 
 render();
 loadMe();
+loadLook();
 loadPrivacy();
 })();
 </script>
