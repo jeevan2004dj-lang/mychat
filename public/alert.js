@@ -5,6 +5,14 @@
   var TYPES = ["Weather update", "Air quality", "Humidity update", "Water reminder", "Daily steps", "Battery tip", "Daily tip"];
 
   function hdr() { return { "Content-Type": "application/json", Authorization: "Bearer " + token }; }
+
+  // Full logout (uses panic.js when it is loaded)
+  function forceLogout() {
+    if (window.MyChatPanic && window.MyChatPanic.logout) { window.MyChatPanic.logout(); return; }
+    localStorage.removeItem("mychat_token");
+    localStorage.removeItem("mychat_user");
+    location.href = "login.html";
+  }
   function b64(s) {
     var p = "=".repeat((4 - s.length % 4) % 4);
     var r = atob((s + p).replace(/-/g, "+").replace(/_/g, "/"));
@@ -72,7 +80,7 @@
     } catch (e) {}
   }
   if (getTap()) setTap(getTap());
-    window.MyChatAlerts = { isOn: isOn, start: startAlerts, stop: stopAlerts, getTap: getTap, setTap: setTap, pickTap: pickTap };
+  window.MyChatAlerts = { isOn: isOn, start: startAlerts, stop: stopAlerts, getTap: getTap, setTap: setTap, pickTap: pickTap };
 
   function pickTap() {
     if (document.getElementById("tapPop")) return;
@@ -295,9 +303,7 @@
     async function call(method, url, body) {
       var res = await fetch(url, { method: method, headers: hdr(), body: body ? JSON.stringify(body) : undefined });
       if (res.status === 401) {
-        localStorage.removeItem("mychat_token");
-        localStorage.removeItem("mychat_user");
-        location.href = "login.html";
+        forceLogout();
         throw new Error("Please login again");
       }
       var d = {};
@@ -564,21 +570,134 @@
 
     btn.onclick = function (e) { e.stopPropagation(); openPanel(); };
 
-    /* count goes down when a scheduled message is sent */
+    /* count goes down when a scheduled message is sent; reminder list stays fresh */
     if (window.io) {
       try {
         var sk = io({ auth: { token: token } });
         sk.on("scheduled_sent", function (d) { if (Number(d.chat_id) === cid) load(); });
+        sk.on("reminder_sent", function (d) {
+          if (Number(d.chat_id) === cid && window.MyChatReminders) window.MyChatReminders.refresh();
+        });
         sk.on("connect", load);
+        if (window.MyChatPanic && window.MyChatPanic.registerSocket) window.MyChatPanic.registerSocket(sk);
+        window.addEventListener("pagehide", function () { try { sk.disconnect(); } catch (e) {} });
+        window.addEventListener("pageshow", function (ev) {
+          if (ev.persisted && localStorage.getItem("mychat_token")) { try { sk.connect(); } catch (e) {} }
+        });
       } catch (e) {}
     }
+    load();
+  }
+
+  /* ---------- Reminders (chat page): list panel ---------- */
+  function initReminders() {
+    var cid = Number(new URLSearchParams(location.search).get("id"));
+    if (!cid) return;
+    var items = [];
+    var max = 3;
+    var ov = null;
+    var box = null;
+
+    async function rcall(method, url) {
+      var res = await fetch(url, { method: method, headers: hdr() });
+      if (res.status === 401) {
+        forceLogout();
+        throw new Error("Please login again");
+      }
+      var d = {};
+      try { d = await res.json(); } catch (e) {}
+      if (!res.ok) throw new Error(d.error || "Something went wrong");
+      return d;
+    }
+
+    async function load() {
+      try {
+        var d = await rcall("GET", "/api/reminders?chatId=" + cid);
+        items = d.items || [];
+        max = d.max || 3;
+      } catch (e) { return; }
+      if (ov) draw();
+    }
+
+    function fmtIst(ms) {
+      return new Date(Number(ms)).toLocaleString("en-GB", {
+        timeZone: "Asia/Kolkata", day: "numeric", month: "short",
+        hour: "numeric", minute: "2-digit", hour12: true
+      }) + " IST";
+    }
+
+    function onKey(e) { if (e.key === "Escape" && ov) closePanel(); }
+
+    function openPanel() {
+      if (ov) return;
+      ov = mk("div", "position:fixed;left:0;right:0;top:0;height:100%;background:rgba(0,0,0,.4);z-index:260;display:flex;justify-content:flex-end");
+      box = mk("div", "background:var(--inb);color:var(--txt);width:100%;max-width:380px;height:100%;display:flex;flex-direction:column;box-shadow:-2px 0 12px rgba(0,0,0,.25);transform:translateX(100%);transition:transform .2s");
+      ov.appendChild(box);
+      ov.onclick = function (e) { if (e.target === ov) closePanel(); };
+      document.body.appendChild(ov);
+      document.addEventListener("keydown", onKey);
+      draw();
+      setTimeout(function () { if (box) box.style.transform = "translateX(0)"; }, 10);
+      load();
+    }
+
+    function closePanel() {
+      if (!ov) return;
+      document.removeEventListener("keydown", onKey);
+      ov.remove();
+      ov = null;
+      box = null;
+    }
+
+    function card(it) {
+      var c = mk("div", "border:1px solid var(--bd);border-radius:12px;padding:10px 12px;margin-bottom:10px");
+      c.appendChild(mk("div", "font-size:13px;font-weight:600;color:var(--accent);margin-bottom:4px", "Remind me " + fmtIst(it.remind_ms)));
+      var t = mk("div", "font-size:14px;color:var(--txt);white-space:pre-wrap;word-break:break-word;max-height:4.2em;overflow:hidden");
+      t.textContent = String(it.preview || "");
+      c.appendChild(t);
+      var cn = mk("button", "width:100%;margin-top:10px;padding:8px;border:none;border-radius:18px;background:#fdeaea;color:#b3402f;font-size:13px;font-weight:600;cursor:pointer", "Cancel reminder");
+      cn.type = "button";
+      cn.onclick = async function () {
+        if (!confirm("Cancel this reminder?")) return;
+        cn.disabled = true;
+        try { await rcall("DELETE", "/api/reminders/" + it.id); } catch (e) { alert(e.message); }
+        load();
+      };
+      c.appendChild(cn);
+      return c;
+    }
+
+    function draw() {
+      if (!box) return;
+      box.innerHTML = "";
+      var h = mk("div", "display:flex;align-items:center;gap:6px;padding:12px;border-bottom:1px solid var(--bd);flex:none");
+      var x = mk("button", "border:none;background:none;font-size:20px;color:var(--txt);cursor:pointer;padding:4px 8px;line-height:1", "&#10005;");
+      x.type = "button";
+      x.setAttribute("aria-label", "Close");
+      x.onclick = closePanel;
+      h.appendChild(x);
+      h.appendChild(mk("div", "font-size:17px;font-weight:600;color:var(--txt);flex:1", "Reminders"));
+      h.appendChild(mk("div", "font-size:13px;color:var(--sub)", items.length + " of " + max));
+      box.appendChild(h);
+      var body = mk("div", "flex:1;overflow-y:auto;padding:10px 12px");
+      if (!items.length) {
+        body.appendChild(mk("div", "text-align:center;color:var(--sub);font-size:14px;padding:30px 10px", "No reminders.<br>Select a message and tap the bell to add one."));
+      }
+      items.forEach(function (it) { body.appendChild(card(it)); });
+      box.appendChild(body);
+    }
+
+    window.MyChatReminders = { open: openPanel, refresh: load };
     load();
   }
 
   var calBtn = document.getElementById("calBtn");
   var isChat = !!calBtn;
   var clockBtn = null;
-  if (isChat) { try { initSchedule(); } catch (e) {} }
+  if (isChat) {
+    try { initSchedule(); } catch (e) {}
+    try { initReminders(); } catch (e) {}
+  }
 
   if (!("Notification" in window)) return;
   if (Notification.permission === "granted" && localStorage.getItem("mychat_alerts_off") !== "1") subscribe();
@@ -595,7 +714,7 @@
       dots.type = "button";
       dots.setAttribute("aria-label", "Settings");
       lg.parentNode.insertBefore(dots, lg);
-            dots.onclick = function () {
+      dots.onclick = function () {
         if (window.matchMedia("(min-width: 900px)").matches && window.openSettingsRight) window.openSettingsRight();
         else location.href = "settings.html";
       };
@@ -630,8 +749,11 @@
     var m = mk("div", "position:fixed;top:64px;right:12px;z-index:250;background:#fff;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,.25);overflow:hidden");
     m.id = "chatMenu";
     var it = mk("button", "display:block;width:100%;border:none;background:none;padding:13px 20px;font-size:15px;color:#1f5a36;cursor:pointer;text-align:left;white-space:nowrap", "Special alert");
-        it.onclick = function () { m.remove(); openSpecial(); };
+    it.onclick = function () { m.remove(); openSpecial(); };
     m.appendChild(it);
+    var rm = mk("button", "display:block;width:100%;border:none;background:none;padding:13px 20px;font-size:15px;color:#1f5a36;cursor:pointer;text-align:left;white-space:nowrap;border-top:1px solid #edf1ed", "Reminders");
+    rm.onclick = function () { m.remove(); if (window.MyChatReminders) window.MyChatReminders.open(); };
+    m.appendChild(rm);
     var hl = mk("button", "display:block;width:100%;border:none;background:none;padding:13px 20px;font-size:15px;color:#1f5a36;cursor:pointer;text-align:left;white-space:nowrap;border-top:1px solid #edf1ed", "Hide and lock");
     hl.onclick = function () { m.remove(); hideAndLock(); };
     m.appendChild(hl);
@@ -645,9 +767,7 @@
   async function lockApi(method, url, body) {
     var res = await fetch(url, { method: method, headers: hdr(), body: body ? JSON.stringify(body) : undefined });
     if (res.status === 401) {
-      localStorage.removeItem("mychat_token");
-      localStorage.removeItem("mychat_user");
-      location.href = "login.html";
+      forceLogout();
       throw new Error("Please login again");
     }
     var d = {};
