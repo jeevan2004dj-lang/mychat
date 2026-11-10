@@ -144,7 +144,7 @@
     try { L = getTop().MyChatLock; } catch (e) {}
     if (!L) L = window.MyChatLock;
     if (!L || !L.count || L.count() === 0 || !L.lockNow) {
-      showMsg("Set up App lock first (Settings > Hidden lock)");
+      showMsg("Set up App lock first (Settings > App lock)");
       return false;
     }
     return L.lockNow() !== false;
