@@ -423,7 +423,13 @@
       save(c);
       markUnlocked();
     },
-    count: function () { return load().spots.length; },
+        count: function () { return load().spots.length; },
+    lockNow: function () {
+      if (load().spots.length === 0) return false;
+      try { sessionStorage.removeItem(UNL); localStorage.removeItem(UNL); } catch (e) {}
+      showLock();
+      return true;
+    },
     clear: function () {
       try {
         localStorage.removeItem(cfgKey());
