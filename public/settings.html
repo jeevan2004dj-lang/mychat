@@ -397,6 +397,43 @@ async function toggleAlerts(v) {
   render();
 }
 
+/* ---------- Message notifications (saved on your account) ---------- */
+// Save login for the notification Reply button
+try {
+  if (window.caches) caches.open("mychat-cfg").then(function (c) { return c.put("/tok", new Response(token)); });
+} catch (e) {}
+
+var MSGN = { mode: 1 };
+async function loadMsgN() {
+  try {
+    var d = await api("GET", API_PUSH + "/msgsetting");
+    MSGN.mode = Number(d.mode) || 1;
+  } catch (e) {}
+  if (S.page === "alerts") render();
+}
+async function saveMsgN(m) {
+  var old = MSGN.mode;
+  MSGN.mode = m;
+  render();
+  try {
+    await api("POST", API_PUSH + "/msgsetting", { mode: m });
+  } catch (e) {
+    MSGN.mode = old;
+    render();
+    toast(e.message || "Could not save. Try again");
+  }
+}
+function msgNotifCard(b) {
+  b.appendChild(mk("div", "sec", "Message notifications"));
+  b.appendChild(card([
+    radioRow("Name and message", "Shows who sent it and the text", MSGN.mode === 1, function () { saveMsgN(1); }),
+    radioRow("Name only", "Shows who sent it, not the text", MSGN.mode === 2, function () { saveMsgN(2); }),
+    radioRow("No name, no message", "Only says New message", MSGN.mode === 3, function () { saveMsgN(3); })
+  ]));
+  b.appendChild(mk("div", "note", "Saved on your account. Locked chats always show New message only."));
+}
+loadMsgN();
+
 function pageAlerts(b) {
   var supported = "Notification" in window;
   var denied = supported && Notification.permission === "denied";
@@ -420,6 +457,7 @@ function pageAlerts(b) {
       : "Alerts are off. Turn them on to choose what opens when you tap one."));
   }
   b.appendChild(mk("div", "note", "Saved on this device only. Other devices have their own setting."));
+  msgNotifCard(b);
 }
 
 /* ---------- Privacy (saved on your account) ---------- */
