@@ -6,6 +6,7 @@
 <title>MyChat</title>
    <link rel="manifest" href="/manifest.json">
    <script src="lock.js"></script>
+   <script src="panic.js"></script>
 <link rel="stylesheet" href="style.css">
 <script src="appearance.js"></script>
   <style>
@@ -33,6 +34,7 @@
 
    .who { font-size: 13px; color: var(--sub); }
   .leftpane .topbar { height: 72px; box-sizing: border-box; flex: none; border-bottom: 1px solid var(--bd); }
+  .leftpane .list { padding-bottom: 84px; }
   .logout {
     padding: 6px 12px; border: 1px solid var(--accent); border-radius: 16px;
     background: var(--inb); color: var(--txt); font-size: 13px; cursor: pointer;
@@ -76,12 +78,49 @@
   .badge.muted { background: #a9b5ad; }
   .icons { font-size: 12px; display: flex; gap: 4px; align-items: center; }
   .downbtn {
-    position: absolute; right: 16px; bottom: 18px; width: 44px; height: 44px;
+    position: absolute; right: 20px; bottom: 82px; width: 44px; height: 44px;
     border-radius: 50%; background: var(--inb); border: 1px solid var(--bd);
     box-shadow: 0 2px 6px rgba(0,0,0,0.2); display: none;
     align-items: center; justify-content: center; cursor: pointer;
     color: var(--txt); font-size: 20px;
   }
+  /* round search button (bottom right). Dragging it up or down = panic */
+  .fab {
+    position: absolute; right: 16px; bottom: 18px; width: 52px; height: 52px;
+    border-radius: 50%; background: var(--bar); border: 1px solid rgba(76,175,122,0.4);
+    color: var(--sub); display: flex; align-items: center; justify-content: center;
+    padding: 0; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.15); z-index: 5;
+    touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  }
+  .fab svg { display: block; }
+
+  /* Busy mode banner */
+  .busybar {
+    display: none; align-items: center; gap: 10px; margin: 8px 12px 0; padding: 10px 12px;
+    border-radius: 12px; background: #fdf0f0; border: 1px solid #f3cccc; flex: none;
+  }
+  .busybar .bdot {
+    width: 12px; height: 12px; border-radius: 50%; background: #d23b3b; flex: none;
+    position: relative;
+  }
+  .busybar .bdot::after {
+    content: ""; position: absolute; left: 3px; top: 5px; width: 6px; height: 2px; background: #fff; border-radius: 1px;
+  }
+  .busybar .bt { min-width: 0; flex: 1; }
+  .busybar .bt1 { font-size: 14px; font-weight: 600; color: #8a1f22; }
+  .busybar .bt2 { font-size: 12px; color: #a94447; margin-top: 1px; }
+  .busybar .bt3 { font-size: 11px; color: #8a8a8a; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .busybar .bbtn {
+    flex: none; padding: 6px 12px; border: 1px solid #f3cccc; border-radius: 16px;
+    background: #ffffff; color: #8a1f22; font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .busybar .bbtn:disabled { opacity: 0.6; cursor: default; }
+  .busybar.dark { background: rgba(210,59,59,0.16); border-color: rgba(210,59,59,0.4); }
+  .busybar.dark .bt1 { color: #ffb4b0; }
+  .busybar.dark .bt2 { color: #f0a09b; }
+  .busybar.dark .bt3 { color: var(--sub); }
+  .busybar.dark .bbtn { background: var(--inb); color: var(--txt); border-color: rgba(210,59,59,0.4); }
+
     .errtext { cursor: default; }
    .avatar.img { background-size: cover; background-position: center; color: transparent; }
   .avview { position: fixed; inset: 0; background: rgba(0,0,0,0.92); display: none; flex-direction: column; align-items: center; justify-content: center; gap: 18px; z-index: 200; }
@@ -118,6 +157,8 @@ if (!localStorage.getItem("mychat_token")) {
       <button class="iconbtn" id="selDel" type="button" aria-label="Delete"></button>
     </header>
 
+    <div class="busybar" id="busyBar"></div>
+
     <div class="newbar">
       <input id="searchInp" type="text" placeholder="Search chats or type a username" autocomplete="off">
     </div>
@@ -126,6 +167,9 @@ if (!localStorage.getItem("mychat_token")) {
     <main id="list" class="list"></main>
 
     <button class="downbtn" id="downBtn" type="button" aria-label="Go to bottom">&#8595;</button>
+    <button class="fab" id="fabBtn" type="button" aria-label="Search">
+      <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+    </button>
   </section>
 
   <section class="rightpane" id="rightpane">
@@ -162,6 +206,10 @@ try {
 var socket = null;
 
 function logout() {
+  if (window.MyChatPanic && window.MyChatPanic.logout) {
+    window.MyChatPanic.logout();
+    return;
+  }
   localStorage.removeItem("mychat_token");
   localStorage.removeItem("mychat_user");
   window.location.href = "login.html";
@@ -353,6 +401,109 @@ list.addEventListener("scroll", updateDown);
 downBtn.onclick = function () {
   list.scrollTo({ top: list.scrollHeight, behavior: "smooth" });
 };
+
+/* ---------- Round search button (tap = search, drag up/down = panic) ---------- */
+(function () {
+  var fab = document.getElementById("fabBtn");
+  function focusSearch() { searchInp.focus(); }
+  if (window.MyChatPanic && window.MyChatPanic.attachDrag) {
+    window.MyChatPanic.attachDrag(fab, focusSearch);
+  } else {
+    fab.onclick = focusSearch;
+  }
+})();
+
+/* ---------- Busy mode banner ---------- */
+var busyBar = document.getElementById("busyBar");
+
+function isDarkTheme() {
+  try {
+    var v = getComputedStyle(document.body).getPropertyValue("--inb").trim();
+    var m = /^#([0-9a-f]{6})$/i.exec(v);
+    if (!m) return false;
+    var n = parseInt(m[1], 16);
+    var lum = 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
+    return lum < 128;
+  } catch (e) {
+    return false;
+  }
+}
+
+function fmtUntil(ms) {
+  if (!ms) return "";
+  return new Date(Number(ms)).toLocaleTimeString("en-US", {
+    timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true
+  });
+}
+
+function drawBusy(b) {
+  if (!b || !b.active) {
+    busyBar.style.display = "none";
+    busyBar.innerHTML = "";
+    return;
+  }
+  busyBar.innerHTML = "";
+  busyBar.className = "busybar" + (isDarkTheme() ? " dark" : "");
+
+  var dot = document.createElement("span");
+  dot.className = "bdot";
+
+  var bt = document.createElement("div");
+  bt.className = "bt";
+  var t1 = document.createElement("div");
+  t1.className = "bt1";
+  t1.textContent = "Busy mode is on";
+  var t2 = document.createElement("div");
+  t2.className = "bt2";
+  var until = fmtUntil(b.until);
+  t2.textContent = until ? "Auto-replying until " + until : "Auto-replying";
+  bt.appendChild(t1);
+  bt.appendChild(t2);
+  var msg = String(b.message || "").replace(/\s+/g, " ").trim();
+  if (msg) {
+    var t3 = document.createElement("div");
+    t3.className = "bt3";
+    t3.textContent = "(" + msg + ")";
+    bt.appendChild(t3);
+  }
+
+  var btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "bbtn";
+  btn.textContent = "Turn off";
+  btn.onclick = async function () {
+    btn.disabled = true;
+    try {
+      var r = await fetch("/api/busy/stop", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        body: "{}"
+      });
+      if (r.status === 401) { logout(); return; }
+      if (r.ok) { drawBusy(await r.json()); return; }
+    } catch (e) {}
+    btn.disabled = false;
+    showErr("Could not turn off Busy mode");
+  };
+
+  busyBar.appendChild(dot);
+  busyBar.appendChild(bt);
+  busyBar.appendChild(btn);
+  busyBar.style.display = "flex";
+}
+
+async function loadBusy() {
+  try {
+    var r = await fetch("/api/busy", { headers: { Authorization: "Bearer " + token } });
+    if (r.status === 401) { logout(); return; }
+    if (!r.ok) return;
+    drawBusy(await r.json());
+  } catch (e) {}
+}
+
+document.addEventListener("visibilitychange", function () {
+  if (document.visibilityState === "visible") loadBusy();
+});
 
 /* ---------- Draw the list ---------- */
 function validUsername(q) {
@@ -600,6 +751,17 @@ function fetchPresence() {
 
 function connectSocket() {
   socket = io({ auth: { token: token } });
+  if (window.MyChatPanic && window.MyChatPanic.registerSocket) window.MyChatPanic.registerSocket(socket);
+
+  // Closing the page or tab: disconnect, so the other phone does not see me online
+  window.addEventListener("pagehide", function () {
+    try { socket.disconnect(); } catch (x) {}
+  });
+  window.addEventListener("pageshow", function (ev) {
+    if (ev.persisted && localStorage.getItem("mychat_token")) {
+      try { socket.connect(); } catch (x) {}
+    }
+  });
 
   socket.on("connect_error", function (e) {
     if (e && e.message === "Please login again") logout();
@@ -614,10 +776,14 @@ function connectSocket() {
     socket.emit("chat_open", { chatId: openChatId || 0 });
     socket.emit("app_visible", { visible: document.visibilityState === "visible" });
     loadChats();
+    loadBusy();
   });
   document.addEventListener("visibilitychange", function () {
     socket.emit("app_visible", { visible: document.visibilityState === "visible" });
   });
+
+  // Busy mode started, ended or changed
+  socket.on("busy_update", function () { loadBusy(); });
 
   socket.on("new_message", function (m) {
     typingMap[m.chat_id] = false;
@@ -1230,7 +1396,7 @@ window.MyChatImport = openImport;
 
 // When coming back with the Back button, refresh the list
 window.addEventListener("pageshow", function (ev) {
-  if (ev.persisted) loadChats();
+  if (ev.persisted) { loadChats(); loadBusy(); }
 });
 
 connectSocket();
