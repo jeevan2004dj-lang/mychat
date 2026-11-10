@@ -213,6 +213,20 @@ router.post("/reply", auth, async function (req, res) {
   }
 });
 
+// The phone got the notification: mark the message as delivered (2 grey ticks)
+router.post("/delivered", auth, async function (req, res) {
+  try {
+    const messageId = Number(req.body && req.body.messageId);
+    if (!messageId) return res.json({ ok: true });
+    const fn = req.app.get("markDelivered");
+    if (fn) await fn(req.user.id, messageId);
+    res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
 function previewOf(msg) {
   const t = String(msg.text || "").trim();
   if (t) return t.length > 120 ? t.slice(0, 120) + "..." : t;
@@ -268,7 +282,8 @@ async function notifyMessage(toId, msg) {
       body: body,
       tag: "chat-" + chatId,
       chatId: locked ? 0 : chatId,
-      canReply: !locked
+      canReply: !locked,
+      msgId: Number(msg.id)
     });
 
     for (const s of subs) {
