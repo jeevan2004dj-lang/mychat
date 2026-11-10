@@ -370,6 +370,11 @@ io.on("connection", function (socket) {
     }
   });
 
+    // I changed my name: tell everyone to refresh the name
+  socket.on("name_changed", function () {
+    io.emit("name_update", { user_id: me });
+  });
+
   // I changed my privacy settings: refresh the saved copy and tell everyone to refresh
   socket.on("privacy_changed", async function () {
     try {
