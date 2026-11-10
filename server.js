@@ -10,9 +10,11 @@ const app = express();
 app.use(express.json());
 app.use(express.static(path.join(__dirname, "public")));
 
+const pushRoutes = require("./routes/push");
+
 app.use("/api/auth", require("./routes/auth"));
 app.use("/api/chats", require("./routes/chats"));
-app.use("/api/push", require("./routes/push"));
+app.use("/api/push", pushRoutes);
 
 app.get("/api/health", async (req, res) => {
   try {
@@ -91,6 +93,20 @@ async function ensureHideTables() {
     console.error("Could not set up hide and lock tables", e);
   }
 }
+// Message notifications setting: 1 = name and message, 2 = name only, 3 = nothing (only the first time)
+async function ensureNotifColumn() {
+  try {
+    const [cols] = await db.query(
+      "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'msg_notif'"
+    );
+    if (cols.length === 0) {
+      await db.query("ALTER TABLE users ADD COLUMN msg_notif TINYINT NOT NULL DEFAULT 1");
+      console.log("Added column users.msg_notif");
+    }
+  } catch (e) {
+    console.error("Could not set up notification column", e);
+  }
+}
 async function getPriv(uid) {
   uid = Number(uid);
   if (privCache[uid]) return privCache[uid];
@@ -160,6 +176,77 @@ function cleanIds(list) {
     .slice(0, 100);
 }
 
+/* ---------- Notifications for normal messages ---------- */
+// Is this user looking at this exact chat right now (app visible + chat open)?
+function isViewing(uid, chatId) {
+  uid = Number(uid);
+  chatId = Number(chatId);
+  let yes = false;
+  io.sockets.sockets.forEach(function (s) {
+    if (s.user && Number(s.user.id) === uid && s.visible && s.openChat === chatId) yes = true;
+  });
+  return yes;
+}
+
+// Send a notification for a new message (unless he is looking at the same chat)
+async function notifyNew(msg, chat) {
+  try {
+    const to = otherOf(chat, Number(msg.sender_id));
+    if (isViewing(to, msg.chat_id)) return;
+    await pushRoutes.notifyMessage(to, msg);
+  } catch (e) {
+    console.error("Notify failed", e);
+  }
+}
+
+// Reply typed on a notification: sends a normal text message
+async function sendReply(me, chatId, text) {
+  me = Number(me);
+  chatId = Number(chatId);
+  text = String(text || "").trim();
+  if (!chatId || !text || text.length > 2000) return { error: "Invalid message", status: 400 };
+
+  const chat = await getChat(chatId);
+  if (!chat) return { error: "Chat not found", status: 404 };
+  if (!isMember(chat, me)) return { error: "Not allowed", status: 403 };
+
+  const [lk] = await db.query(
+    "SELECT locked FROM chat_prefs WHERE chat_id = ? AND user_id = ? AND locked = 1",
+    [chatId, me]
+  );
+  if (lk.length) return { error: "Not allowed", status: 403 };
+
+  const [result] = await db.query(
+    "INSERT INTO messages (chat_id, sender_id, text, reply_to, forwarded, image_url) VALUES (?, ?, ?, ?, ?, ?)",
+    [chatId, me, text, null, 0, null]
+  );
+
+  const msg = {
+    id: result.insertId,
+    chat_id: chatId,
+    sender_id: me,
+    text: text,
+    image_url: null,
+    seen: 0,
+    delivered: false,
+    edited: 0,
+    deleted: 0,
+    forwarded: 0,
+    reply_to: null,
+    reply_text: null,
+    reply_sender: null,
+    reply_deleted: 0,
+    reactions: [],
+    created_at: new Date().toISOString()
+  };
+
+  io.to("user:" + otherOf(chat, me)).emit("new_message", msg);
+  io.to("user:" + me).emit("new_message", msg);
+  notifyNew(msg, chat);
+  return { ok: true };
+}
+app.set("sendReply", sendReply);
+
 // When a user comes online, all messages waiting for him become "delivered"
 async function markPendingDelivered(me) {
   const [rows] = await db.query(
@@ -200,6 +287,10 @@ io.use(function (socket, next) {
 io.on("connection", function (socket) {
   const me = socket.user.id;
 
+  // What this screen is doing (used to decide about notifications)
+  socket.visible = true;
+  socket.openChat = null;
+
   // Private room for this user
   socket.join("user:" + me);
 
@@ -229,6 +320,17 @@ io.on("connection", function (socket) {
         console.error(e);
       });
     }
+  });
+
+  // This screen opened (or closed) a chat
+  socket.on("chat_open", function (data) {
+    const id = Number(data && data.chatId);
+    socket.openChat = id > 0 ? id : null;
+  });
+
+  // This screen is visible or hidden (app in background)
+  socket.on("app_visible", function (data) {
+    socket.visible = !!(data && data.visible);
   });
 
   // Ask: is this user online? last seen?
@@ -360,6 +462,8 @@ io.on("connection", function (socket) {
 
       io.to("user:" + otherId).emit("new_message", msg);
       io.to("user:" + me).emit("new_message", msg);
+
+      notifyNew(msg, chat);
 
       if (ack) ack({ ok: true });
     } catch (e) {
@@ -626,6 +730,8 @@ async function deliverDueScheduled() {
           chat_id: Number(s.chat_id),
           id: Number(s.id)
         });
+
+        notifyNew(msg, chat);
       } catch (e) {
         console.error("Scheduled send failed", s.id, e);
       }
@@ -637,7 +743,7 @@ async function deliverDueScheduled() {
 }
 
 const PORT = process.env.PORT || 3000;
-ensurePrivacyColumns().then(ensureHideTables).then(function () {
+ensurePrivacyColumns().then(ensureHideTables).then(ensureNotifColumn).then(function () {
   server.listen(PORT, () => {
     console.log("MyChat running on http://localhost:" + PORT);
     setInterval(deliverDueScheduled, 15 * 1000);
