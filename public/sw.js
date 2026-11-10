@@ -38,8 +38,23 @@ self.addEventListener("push", function (event) {
   } catch (e) {}
 
   // Normal message
-  if (data.kind === "msg") {
-    event.waitUntil(showMessage(data));
+    if (data.kind === "msg") {
+    var gotIt = Promise.resolve();
+    if (data.msgId) {
+      gotIt = caches.open("mychat-cfg")
+        .then(function (c) { return c.match("/tok"); })
+        .then(function (r) { return r ? r.text() : ""; })
+        .then(function (tok) {
+          if (!tok) return;
+          return fetch("/api/push/delivered", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
+            body: JSON.stringify({ messageId: data.msgId })
+          });
+        })
+        .catch(function () {});
+    }
+    event.waitUntil(Promise.all([showMessage(data), gotIt]));
     return;
   }
 
