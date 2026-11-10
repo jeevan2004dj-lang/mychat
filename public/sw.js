@@ -31,14 +31,33 @@ function showMessage(data) {
   });
 }
 
+// Reminder: a normal notification, no Reply button
+function showReminder(data) {
+  return self.registration.showNotification(data.title || "Reminder", {
+    body: data.body || "",
+    icon: "/icon-192.png",
+    badge: "/badge-96.png",
+    tag: data.tag || ("reminder-" + Date.now()),
+    renotify: true,
+    vibrate: [200, 100, 200],
+    data: { kind: "reminder", chatId: Number(data.chatId) || 0 }
+  });
+}
+
 self.addEventListener("push", function (event) {
   var data = {};
   try {
     data = event.data ? event.data.json() : {};
   } catch (e) {}
 
+  // Reminder
+  if (data.kind === "reminder") {
+    event.waitUntil(showReminder(data));
+    return;
+  }
+
   // Normal message
-    if (data.kind === "msg") {
+  if (data.kind === "msg") {
     var gotIt = Promise.resolve();
     if (data.msgId) {
       gotIt = caches.open("mychat-cfg")
@@ -110,7 +129,18 @@ function sendReply(chatId, text) {
     });
 }
 
-// Tap = only close. The app does not open.
+// Open a page: reuse an open window if there is one
+function openUrl(url) {
+  return self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (list) {
+    if (list.length && list[0].navigate) {
+      return list[0].navigate(url).then(function (c) { return c && c.focus(); });
+    }
+    return self.clients.openWindow(url);
+  });
+}
+
+// Tap on a reminder (real chat) = open that chat.
+// Tap on anything else = follow the normal tap setting.
 // Reply button = send the typed text as a message.
 self.addEventListener("notificationclick", function (event) {
   event.notification.close();
@@ -123,6 +153,12 @@ self.addEventListener("notificationclick", function (event) {
     return;
   }
 
+  var d = event.notification.data || {};
+  if (d.kind === "reminder" && Number(d.chatId) > 0) {
+    event.waitUntil(openUrl("/chat.html?id=" + Number(d.chatId)).catch(function () {}));
+    return;
+  }
+
   event.waitUntil(
     caches.open("mychat-cfg")
       .then(function (c) { return c.match("/tapcfg"); })
@@ -130,12 +166,7 @@ self.addEventListener("notificationclick", function (event) {
       .then(function (v) {
         var url = v === "home" ? "/index.html" : v === "fake" ? "/index.html?lock=1" : v === "login" ? "/login.html?show=1" : "";
         if (!url) return;
-        return self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (list) {
-          if (list.length && list[0].navigate) {
-            return list[0].navigate(url).then(function (c) { return c && c.focus(); });
-          }
-          return self.clients.openWindow(url);
-        });
+        return openUrl(url);
       })
       .catch(function () {})
   );
