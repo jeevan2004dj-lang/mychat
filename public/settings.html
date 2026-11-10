@@ -881,6 +881,7 @@ function pageLook(b) {
     });
     b.appendChild(card(rows));
     b.appendChild(mk("div", "note", "Hidden and locked chats are not listed. They use the default look."));
+    lookReset(b);
     return;
   }
 
@@ -1008,7 +1009,33 @@ function pageLook(b) {
     };
     b.appendChild(rs);
   }
+   lookReset(b);
   b.appendChild(mk("div", "note", "Saved on your account. Applies on all your devices."));
+}
+
+function lookReset(b) {
+  b.appendChild(mk("div", "sec", "Reset"));
+  var rb = mk("button", "btn soft", "Reset all appearance to default");
+  rb.type = "button";
+  rb.onclick = async function () {
+    var ok = await ask("Reset appearance?",
+      "This will reset ALL appearance to default: theme colours, font and font size. It applies to all chats and to every contact's own look. This cannot be undone.",
+      "Reset", true);
+    if (!ok) return;
+    try {
+      await api("POST", "/api/chats/me/appearance/reset");
+      LK.all = { mode: "all", theme: "light", font: "default", size: 15 };
+      LK.pick = 0;
+      LK.cd = null;
+      if (window.MyChatLook) window.MyChatLook.setAll(LK.all);
+      render();
+      toast("Appearance reset to default");
+    } catch (e) {
+      toast(e.message || "Could not reset");
+    }
+  };
+  b.appendChild(rb);
+  b.appendChild(mk("div", "note", "This resets all colours, fonts and sizes, including every contact's own look."));
 }
 
 /* ---------- Import WhatsApp chat ---------- */
