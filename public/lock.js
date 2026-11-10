@@ -470,18 +470,24 @@
       if (!unlocked()) showLock();
     }, 3000);
 
+        var leaveTimer = null;
     document.addEventListener("visibilitychange", function () {
       if (document.hidden) {
         var c = load();
         if (c.spots.length && c.mode === "leave") {
-          // leaving the app (Home, back, switching apps): lock it now
-          try { sessionStorage.removeItem(UNL); localStorage.removeItem(UNL); } catch (e) {}
-          showLock();
+          clearTimeout(leaveTimer);
+          leaveTimer = setTimeout(function () {
+            if (document.hidden) {
+              try { sessionStorage.removeItem(UNL); localStorage.removeItem(UNL); } catch (e) {}
+              showLock();
+            }
+          }, 400);
         } else {
           touch();
         }
         return;
       }
+      clearTimeout(leaveTimer);
       if (!unlocked()) showLock(); else touch();
     });
     window.addEventListener("pageshow", function (ev) {
