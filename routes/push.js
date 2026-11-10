@@ -194,6 +194,55 @@ router.post("/msgsetting", auth, async function (req, res) {
   }
 });
 
+/* ---------- Panic button settings ---------- */
+
+const PANIC_KINDS = ["url", "lock", "both", "logout"];
+
+// Clean the panic settings (5 URLs, no dynIdx)
+function cleanPanic(c) {
+  c = c && typeof c === "object" ? c : {};
+  const urls = [];
+  const raw = Array.isArray(c.urls) ? c.urls : [];
+  for (let i = 0; i < 5; i++) {
+    urls.push(String(raw[i] || "").trim().slice(0, 500));
+  }
+  let staticIdx = Math.floor(Number(c.staticIdx));
+  if (!(staticIdx >= 0 && staticIdx <= 4)) staticIdx = 0;
+  return {
+    on: c.on === true,
+    urls: urls,
+    mode: c.mode === "dynamic" ? "dynamic" : "static",
+    staticIdx: staticIdx,
+    up: PANIC_KINDS.indexOf(c.up) >= 0 ? c.up : "url",
+    down: PANIC_KINDS.indexOf(c.down) >= 0 ? c.down : "lock"
+  };
+}
+
+router.get("/panic", auth, async function (req, res) {
+  try {
+    const [rows] = await db.query("SELECT panic_cfg FROM users WHERE id = ?", [req.user.id]);
+    let cfg = null;
+    if (rows.length && rows[0].panic_cfg) {
+      try { cfg = cleanPanic(JSON.parse(rows[0].panic_cfg)); } catch (e) { cfg = null; }
+    }
+    res.json({ cfg: cfg });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.post("/panic", auth, async function (req, res) {
+  try {
+    const cfg = cleanPanic(req.body && req.body.cfg);
+    await db.query("UPDATE users SET panic_cfg = ? WHERE id = ?", [JSON.stringify(cfg), req.user.id]);
+    res.json({ ok: true, cfg: cfg });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
 // Reply typed on a notification
 router.post("/reply", auth, async function (req, res) {
   try {
@@ -307,5 +356,38 @@ async function notifyMessage(toId, msg) {
 }
 
 router.notifyMessage = notifyMessage;
+
+// Called by server.js when a reminder is due.
+// payload = { kind: "reminder", title, body, tag, chatId }
+async function notifyReminder(toId, payload) {
+  try {
+    const [subs] = await db.query(
+      "SELECT id, endpoint, p256dh, auth FROM push_subs WHERE user_id = ?",
+      [toId]
+    );
+    if (subs.length === 0) return;
+
+    const data = JSON.stringify(payload || {});
+    for (const s of subs) {
+      try {
+        await webpush.sendNotification(
+          { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+          data,
+          { TTL: 3600, urgency: "high" }
+        );
+      } catch (e) {
+        if (e.statusCode === 404 || e.statusCode === 410) {
+          await db.query("DELETE FROM push_subs WHERE id = ?", [s.id]);
+        } else {
+          console.error("Push error", e.statusCode, e.body || e.message);
+        }
+      }
+    }
+  } catch (e) {
+    console.error("notifyReminder failed", e);
+  }
+}
+
+router.notifyReminder = notifyReminder;
 
 module.exports = router;
