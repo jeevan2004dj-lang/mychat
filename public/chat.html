@@ -213,7 +213,13 @@
   #sInp { flex: 1; min-width: 0; border: none; outline: none; background: transparent; color: var(--txt); font-family: inherit; font-size: 16px; padding: 0 6px; }
   #sCnt { font-size: 12px; color: var(--sub); white-space: nowrap; }
   .chatbar .who { display: flex; flex-direction: column; justify-content: center; gap: 6px; }
-  .chatbar .who p { margin: 0 !important; padding: 0 !important; line-height: 1.25 !important; min-height: 0 !important; height: auto !important; }
+ .chatbar .who p { margin: 0 !important; padding: 0 !important; line-height: 1.25 !important; min-height: 0 !important; height: auto !important; }
+  .chatbar { gap: 2px; padding: 10px 6px 10px 8px; }
+  .chatbar .avatar { margin-right: 6px; }
+  .chatbar .who { gap: 2px; }
+  .chatbar .who p.name, .chatbar .who p.status { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .chatbar .iconbtn { padding: 6px 5px !important; flex: none; min-width: 0; font-size: 20px !important; }
+  .chatbar .iconbtn svg { width: 19px; height: 19px; }
 </style>
 </head>
 <body>
