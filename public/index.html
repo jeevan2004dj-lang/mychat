@@ -405,7 +405,10 @@ downBtn.onclick = function () {
 /* ---------- Round search button (tap = search, drag up/down = panic) ---------- */
 (function () {
   var fab = document.getElementById("fabBtn");
-  function focusSearch() { searchInp.focus(); }
+  function focusSearch() {
+  if (document.activeElement === searchInp) searchInp.blur();
+  else searchInp.focus();
+}
   if (window.MyChatPanic && window.MyChatPanic.attachDrag) {
     window.MyChatPanic.attachDrag(fab, focusSearch);
   } else {
