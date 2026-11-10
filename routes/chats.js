@@ -642,6 +642,18 @@ router.post("/:id/appearance", async (req, res) => {
   }
 });
 
+// Reset all my looks to default (the "all chats" look and every contact look)
+router.post("/me/appearance/reset", async (req, res) => {
+  try {
+    await db.query("UPDATE users SET appearance = NULL WHERE id = ?", [req.user.id]);
+    await db.query("UPDATE chat_prefs SET appearance = NULL WHERE user_id = ?", [req.user.id]);
+    res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
 // ---------- Import a WhatsApp chat (text, photos, videos, voice, files) ----------
 const importMobileRegex = /^[6-9][0-9]{9}$/;
 const CLOUD_PREFIX = "https://res.cloudinary.com/t2npjdqf/";
