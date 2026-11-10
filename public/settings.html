@@ -302,11 +302,11 @@ var S = {
 var NAV = [
   ["alerts", "bell", "Alerts", "Get a notification for new messages"],
   ["privacy", "eye", "Privacy", "Choose what others can see"],
-  ["lock", "lock", "App lock", "Keep your chats private"],
+  ["lock", "lock", "App lock", "Keep your chats private"],   ["secret", "eyeoff", "Secret code", "Change or reset your hidden chats code"],
   ["import", "upload", "Import chat", "Bring an old WhatsApp chat here"],
   ["look", "type", "Appearance", "Fonts and looks. Coming soon"]
 ];
-var TITLES = { alerts: "Alerts", privacy: "Privacy", lock: "App lock", import: "Import chat", look: "Appearance" };
+var TITLES = { alerts: "Alerts", privacy: "Privacy", lock: "App lock", secret: "Secret code", import: "Import chat", look: "Appearance" };
 
 /* ---------- Alerts (saved on this device) ---------- */
 function b64(s) {
@@ -581,7 +581,180 @@ setInterval(function () {
     if (S.page === "lock") render();
   }
 }, 700);
+/* ---------- Secret code (hidden chats): change, or forgot with email OTP ---------- */
+var SEC = { has: null, view: "menu", step: 1, mobile: "", email: "", otp: "" };
 
+function pageSecret(b) {
+  var box = mk("div");
+  b.appendChild(box);
+  var msg = null;
+
+  function say(t, ok) {
+    if (!msg) return;
+    msg.style.color = ok ? "#1f8a4c" : "#b3402f";
+    msg.textContent = t;
+  }
+  function input(ph, type, max) {
+    var i = mk("input", "field");
+    i.type = type;
+    i.placeholder = ph;
+    i.maxLength = max;
+    i.autocomplete = "off";
+    return i;
+  }
+  function button(text, soft) {
+    var x = mk("button", "btn" + (soft ? " soft" : ""), text);
+    x.type = "button";
+    return x;
+  }
+  function run(btn, fn) {
+    return async function () {
+      if (btn.busy) return;
+      btn.busy = true;
+      btn.classList.add("off");
+      try { await fn(); } catch (e) { say(e.message || "Something went wrong"); }
+      btn.busy = false;
+      btn.classList.remove("off");
+    };
+  }
+  function go(view, step) {
+    SEC.view = view;
+    SEC.step = step || 1;
+    if (view === "menu") SEC.otp = "";
+    draw();
+  }
+
+  function drawMenu() {
+    if (!SEC.has) {
+      box.appendChild(mk("div", "hint", "You have no secret code yet. Open any chat, tap the 3 dots, then Hide and lock to create one."));
+      return;
+    }
+    box.appendChild(mk("div", "note", "Type your secret code in the home search bar and press Enter to open your hidden chats."));
+    box.appendChild(card([
+      row({ icon: "lock", title: "Change secret code", sub: "You need your old code", chev: true, onclick: function () { go("change"); } }),
+      row({ icon: "user", title: "Forgot secret code", sub: "Reset it with your mobile number and email", chev: true, onclick: function () { go("forgot", 1); } })
+    ]));
+  }
+
+  function drawChange() {
+    box.appendChild(mk("div", "note", "Enter your old code, then choose a new one (4 to 30 characters)."));
+    var o = input("Old secret code", "password", 30);
+    var n1 = input("New secret code", "password", 30);
+    var n2 = input("Type the new code again", "password", 30);
+    box.appendChild(o);
+    box.appendChild(n1);
+    box.appendChild(n2);
+    msg = mk("div", "msgline");
+    box.appendChild(msg);
+    var save = button("Save new code", false);
+    save.onclick = run(save, async function () {
+      var a = o.value.trim(), c = n1.value.trim(), d = n2.value.trim();
+      if (!a) { say("Enter your old code"); return; }
+      if (c.length < 4) { say("New code must be at least 4 characters"); return; }
+      if (c !== d) { say("The two new codes do not match"); return; }
+      await api("POST", "/api/chats/lock/set", { oldCode: a, code: c });
+      toast("Secret code changed");
+      go("menu");
+    });
+    var back = button("Cancel", true);
+    back.onclick = function () { go("menu"); };
+    box.appendChild(save);
+    box.appendChild(back);
+  }
+
+  function drawForgot() {
+    var back = button("Cancel", true);
+    back.onclick = function () { go("menu"); };
+
+    if (SEC.step === 1) {
+      box.appendChild(mk("div", "note", "Step 1 of 3. Enter your mobile number and the email on your account."));
+      var mob = input("10-digit mobile number", "tel", 10);
+      mob.inputMode = "numeric";
+      var em = input("Email on your account", "email", 100);
+      box.appendChild(mob);
+      box.appendChild(em);
+      msg = mk("div", "msgline");
+      box.appendChild(msg);
+      var send = button("Send code to my email", false);
+      send.onclick = run(send, async function () {
+        var m = mob.value.trim(), e = em.value.trim().toLowerCase();
+        if (!/^[6-9][0-9]{9}$/.test(m)) { say("Enter a valid 10-digit mobile number"); return; }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) { say("Enter a valid email"); return; }
+        await api("POST", "/api/auth/lock-forgot", { mobile: m, email: e });
+        SEC.mobile = m;
+        SEC.email = e;
+        toast("Code sent to your email");
+        go("forgot", 2);
+      });
+      box.appendChild(send);
+      box.appendChild(back);
+    } else if (SEC.step === 2) {
+      box.appendChild(mk("div", "note", "Step 2 of 3. Enter the 6-digit code we emailed you. It is valid for 2 minutes."));
+      var otp = input("6-digit code", "tel", 6);
+      otp.inputMode = "numeric";
+      box.appendChild(otp);
+      msg = mk("div", "msgline");
+      box.appendChild(msg);
+      var ver = button("Verify code", false);
+      ver.onclick = run(ver, async function () {
+        var c = otp.value.trim();
+        if (!/^[0-9]{6}$/.test(c)) { say("Enter the 6-digit code"); return; }
+        await api("POST", "/api/auth/lock-verify", { code: c });
+        SEC.otp = c;
+        go("forgot", 3);
+      });
+      var re = button("Send the code again", true);
+      re.onclick = run(re, async function () {
+        await api("POST", "/api/auth/lock-forgot", { mobile: SEC.mobile, email: SEC.email });
+        say("A new code was sent", true);
+      });
+      box.appendChild(ver);
+      box.appendChild(re);
+      box.appendChild(back);
+    } else {
+      box.appendChild(mk("div", "note", "Step 3 of 3. Create your new secret code (4 to 30 characters)."));
+      var p1 = input("New secret code", "password", 30);
+      var p2 = input("Type it again", "password", 30);
+      box.appendChild(p1);
+      box.appendChild(p2);
+      msg = mk("div", "msgline");
+      box.appendChild(msg);
+      var fin = button("Save new secret code", false);
+      fin.onclick = run(fin, async function () {
+        var a = p1.value.trim(), c = p2.value.trim();
+        if (a.length < 4) { say("Use at least 4 characters"); return; }
+        if (a !== c) { say("The two codes do not match"); return; }
+        await api("POST", "/api/auth/lock-reset", { code: SEC.otp, newCode: a });
+        SEC.has = true;
+        toast("New secret code saved");
+        go("menu");
+      });
+      box.appendChild(fin);
+      box.appendChild(back);
+    }
+  }
+
+  function draw() {
+    box.innerHTML = "";
+    msg = null;
+    if (SEC.has === null) {
+      box.appendChild(mk("div", "hint", "Loading..."));
+      api("GET", "/api/chats/lock/status").then(function (d) {
+        SEC.has = !!d.hasCode;
+        draw();
+      }).catch(function () {
+        box.innerHTML = "";
+        box.appendChild(mk("div", "hint", "Cannot load. Check your connection and open this page again."));
+      });
+      return;
+    }
+    if (SEC.view === "change") drawChange();
+    else if (SEC.view === "forgot") drawForgot();
+    else drawMenu();
+  }
+
+  draw();
+}
 /* ---------- Import WhatsApp chat ---------- */
 function impKind(name) {
   var e = String(name).split(".").pop().toLowerCase();
@@ -937,7 +1110,8 @@ function renderDetail() {
   var body = mk("div");
   if (S.page === "alerts") pageAlerts(body);
   else if (S.page === "privacy") pagePrivacy(body);
-  else if (S.page === "lock") pageLock(body);
+    else if (S.page === "lock") pageLock(body);
+  else if (S.page === "secret") pageSecret(body);
   else if (S.page === "import") pageImport(body);
   else body.appendChild(mk("div", "hint ok", "Fonts and looks are coming soon."));
   d.appendChild(body);
