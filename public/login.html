@@ -8,7 +8,7 @@
 <script>if (localStorage.getItem("mychat_token") && location.search.indexOf("show=1") < 0) location.replace("index.html");</script>
 <style>
   *{box-sizing:border-box}
-  body{margin:0;font-family:Arial,sans-serif;background:#e9f5ee;min-height:100vh;display:flex;align-items:center;justify-content:center}
+  body{margin:0;font-family:Arial,sans-serif;background:#e9f5ee;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:16px 0 40vh}
   .box{background:#fff;width:92%;max-width:380px;padding:24px;border-radius:14px;box-shadow:0 4px 18px rgba(0,0,0,.12)}
   h2{margin:0 0 4px;color:#128c7e;text-align:center}
   .sub{text-align:center;color:#666;font-size:14px;margin-bottom:16px}
@@ -422,6 +422,22 @@ document.querySelectorAll('input[type=password]').forEach(function (inp) {
   };
   wrap.appendChild(b);
 });
+
+ document.querySelectorAll("input").forEach(function (i) {
+  i.addEventListener("focus", function () {
+    setTimeout(function () {
+      i.scrollIntoView({ block: "center", behavior: "smooth" });
+    }, 300);
+  });
+});
+if (window.visualViewport) {
+  visualViewport.addEventListener("resize", function () {
+    var a = document.activeElement;
+    if (a && a.tagName === "INPUT") {
+      a.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+  });
+}
 </script>
 </body>
 </html>
