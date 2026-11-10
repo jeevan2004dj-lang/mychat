@@ -6,12 +6,44 @@ self.addEventListener("activate", function (event) {
   event.waitUntil(self.clients.claim());
 });
 
+// Normal message: one notification per chat, new lines are added to it
+function showMessage(data) {
+  var tag = data.tag || "msg";
+  return self.registration.getNotifications({ tag: tag }).then(function (list) {
+    var lines = [];
+    if (list.length && list[0].data && list[0].data.lines) lines = list[0].data.lines.slice();
+    if (data.body) lines.push(String(data.body));
+    if (lines.length > 5) lines = lines.slice(-5);
+
+    var opts = {
+      body: lines.join("\n"),
+      icon: "/icon-192.png",
+      badge: "/badge-96.png",
+      tag: tag,
+      renotify: true,
+      vibrate: [200, 100, 200],
+      data: { chatId: data.chatId || 0, lines: lines }
+    };
+    if (data.canReply && data.chatId) {
+      opts.actions = [{ action: "reply", type: "text", title: "Reply", placeholder: "Type a reply" }];
+    }
+    return self.registration.showNotification(data.title || "New message", opts);
+  });
+}
+
 self.addEventListener("push", function (event) {
   var data = {};
   try {
     data = event.data ? event.data.json() : {};
   } catch (e) {}
 
+  // Normal message
+  if (data.kind === "msg") {
+    event.waitUntil(showMessage(data));
+    return;
+  }
+
+  // Secret alert (same as before, but each alert has its own tag)
   var title = data.title || "Update";
   var body = data.body || "";
   var times = Number(data.vibrate) || 1;
@@ -20,12 +52,13 @@ self.addEventListener("push", function (event) {
 
   // Ring style: each "time" = 3 buzzes, one every 1.2 seconds
   var count = times * 3;
+  var alertTag = "alert-" + Date.now() + "-" + Math.floor(Math.random() * 100000);
 
   function ring(n) {
     return self.registration.showNotification(title, {
       body: body,
       vibrate: [2000],
-      tag: "update",
+      tag: alertTag,
       renotify: true
     }).then(function () {
       if (n < count) {
@@ -37,9 +70,44 @@ self.addEventListener("push", function (event) {
   event.waitUntil(ring(1));
 });
 
+// Send the reply typed on a notification
+function sendReply(chatId, text) {
+  return caches.open("mychat-cfg")
+    .then(function (c) { return c.match("/tok"); })
+    .then(function (r) { return r ? r.text() : ""; })
+    .then(function (tok) {
+      if (!tok) throw new Error("no token");
+      return fetch("/api/push/reply", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
+        body: JSON.stringify({ chatId: chatId, text: text })
+      }).then(function (res) {
+        if (!res.ok) throw new Error("failed");
+      });
+    })
+    .catch(function () {
+      return self.registration.showNotification("Reply not sent", {
+        body: "Open MyChat and try again.",
+        icon: "/icon-192.png",
+        badge: "/badge-96.png",
+        tag: "reply-failed"
+      });
+    });
+}
+
 // Tap = only close. The app does not open.
+// Reply button = send the typed text as a message.
 self.addEventListener("notificationclick", function (event) {
   event.notification.close();
+
+  if (event.action === "reply") {
+    var text = String(event.reply || "").trim();
+    var cid = event.notification.data && event.notification.data.chatId;
+    if (!text || !cid) return;
+    event.waitUntil(sendReply(cid, text));
+    return;
+  }
+
   event.waitUntil(
     caches.open("mychat-cfg")
       .then(function (c) { return c.match("/tapcfg"); })
