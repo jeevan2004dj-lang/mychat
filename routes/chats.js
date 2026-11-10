@@ -488,6 +488,29 @@ router.get("/me", async (req, res) => {
   }
 });
 
+// Change my own name
+router.post("/me/name", async (req, res) => {
+  try {
+    const name = String((req.body && req.body.name) || "").trim().replace(/\s+/g, " ");
+    if (name.length < 2 || name.length > 30) {
+      return res.status(400).json({ error: "Name must be 2 to 30 characters" });
+    }
+    if (!/^[A-Za-z0-9_ ]+$/.test(name)) {
+      return res.status(400).json({ error: "Use only letters, numbers, underscore and space" });
+    }
+    if (/^[6-9][0-9]{9}$/.test(name.replace(/ /g, ""))) {
+      return res.status(400).json({ error: "Name cannot look like a mobile number" });
+    }
+    const [dup] = await db.query("SELECT id FROM users WHERE username = ? AND id <> ?", [name, req.user.id]);
+    if (dup.length > 0) return res.status(400).json({ error: "This name is already taken" });
+    await db.query("UPDATE users SET username = ? WHERE id = ?", [name, req.user.id]);
+    res.json({ ok: true, name: name });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
 router.post("/me/avatar", async (req, res) => {
   try {
     const url = String((req.body && req.body.url) || "").trim();
