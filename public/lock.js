@@ -2,7 +2,7 @@
   var KEY = "mychat_lock_cfg";
   var ACT = "mychat_last_active";
   var UNL = "mychat_unl";
-  var FIVE = 300000;
+  var IDLE_OPTIONS = [1, 2, 5, 10, 30];
   var PAGES = ["Site can\u2019t be reached", "No internet", "502 Bad Gateway"];
 
   var SAD = '<svg width="72" height="72" viewBox="0 0 72 72" fill="none" stroke="#9aa0a6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="12" y="8" width="48" height="56" rx="6"/><circle cx="29" cy="30" r="2" fill="#9aa0a6"/><circle cx="43" cy="30" r="2" fill="#9aa0a6"/><path d="M27 48c5-6 13-6 18 0"/></svg>';
@@ -24,19 +24,23 @@
   function tok() {
     try { return localStorage.getItem("mychat_token") || ""; } catch (e) { return ""; }
   }
-    function who() {
+  function who() {
     try { return localStorage.getItem("mychat_user") || ""; } catch (e) { return ""; }
   }
   function cfgKey() { return KEY + "_" + who(); }
   function load() {
     try {
-           var raw = localStorage.getItem(cfgKey());
+      var raw = localStorage.getItem(cfgKey());
       if (!raw && who()) {
         var old = localStorage.getItem(KEY);
         if (old) { localStorage.setItem(cfgKey(), old); localStorage.removeItem(KEY); raw = old; }
       }
       var c = JSON.parse(raw || "null");
-      if (c && c.spots) return c;
+      if (c && c.spots) {
+        // old option "After 5 minutes away" becomes "After no activity" (5 minutes)
+        if (c.mode === "five") { c.mode = "idle"; if (!c.idleMin) c.idleMin = 5; }
+        return c;
+      }
     } catch (e) {}
     return { page: 1, mode: "close", spots: [] };
   }
@@ -48,15 +52,20 @@
     if (!n || n === "all") return c.spots.length;
     return Math.max(1, Math.min(Number(n), c.spots.length));
   }
+  function idleMin(c) {
+    var m = Number(c.idleMin);
+    return IDLE_OPTIONS.indexOf(m) >= 0 ? m : 5;
+  }
+
   /* ---------- is the app unlocked right now? ---------- */
   function unlocked() {
     var t = tok();
     var c = load();
     if (!t || c.spots.length === 0) return true;
     try {
-      if (c.mode === "close") return sessionStorage.getItem(UNL) === t;
+      if (c.mode === "close" || c.mode === "leave") return sessionStorage.getItem(UNL) === t;
       if (localStorage.getItem(UNL) !== t) return false;
-      if (c.mode === "five") return Date.now() - Number(localStorage.getItem(ACT) || 0) < FIVE;
+      if (c.mode === "idle") return Date.now() - Number(localStorage.getItem(ACT) || 0) < idleMin(c) * 60000;
       return true;
     } catch (e) { return true; }
   }
@@ -222,12 +231,12 @@
     var c = load();
     var sel = null, m = "tap", num = 1, note = "", root = null;
 
-        var ov = overlay("mcsetup", 2147483100, false);
+    var ov = overlay("mcsetup", 2147483100, false);
     var wide = window.matchMedia("(min-width: 700px)").matches;
     ov.style.overflow = "hidden";
     ov.style.display = "flex";
     ov.style.flexDirection = wide ? "row" : "column";
-        var panel = el("div", "box-sizing:border-box;flex:none;overflow:auto;background:#fff;padding:14px 16px;font:15px Arial,sans-serif;color:#1c2a21;display:flex;flex-direction:column;gap:14px;" +
+    var panel = el("div", "box-sizing:border-box;flex:none;overflow:auto;background:#fff;padding:14px 16px;font:15px Arial,sans-serif;color:#1c2a21;display:flex;flex-direction:column;gap:14px;" +
       (wide ? "width:50%;height:100%;" : "width:100%;height:50%;"));
     var bar = el("div", "flex:none;background:#9fc7ab;position:relative;touch-action:none;" +
       (wide ? "cursor:col-resize;width:10px;height:100%;" : "cursor:row-resize;height:10px;width:100%;"));
@@ -295,7 +304,7 @@
     }
 
     function drawPanel() {
-           panel.innerHTML = "";
+      panel.innerHTML = "";
       if (m === "hold" && num > 5) num = 5;
 
       var hd = el("div", "display:flex;align-items:center;gap:10px;margin-bottom:10px;");
@@ -407,8 +416,15 @@
       save(c);
       markUnlocked();
     },
+    getIdle: function () { return idleMin(load()); },
+    setIdle: function (v) {
+      var c = load();
+      c.idleMin = Number(v);
+      save(c);
+      markUnlocked();
+    },
     count: function () { return load().spots.length; },
-        clear: function () {
+    clear: function () {
       try {
         localStorage.removeItem(cfgKey());
         localStorage.removeItem(UNL);
@@ -434,10 +450,38 @@
   }
   if (!unlocked()) showLock();
 
+  /* ---------- watching your activity (counts the idle time) ---------- */
+  var lastAct = 0;
+  function onActivity() {
+    var now = Date.now();
+    if (now - lastAct < 1000) return;
+    lastAct = now;
+    if (!tok()) return;
+    if (unlocked()) touch(); else showLock();
+  }
+  ["pointerdown", "touchstart", "keydown", "scroll", "wheel", "mousemove"].forEach(function (name) {
+    window.addEventListener(name, onActivity, { capture: true, passive: true });
+  });
+
   if (window.self === window.top) {
-    setInterval(function () { if (!document.hidden) touch(); }, 5000);
+    // every few seconds: lock if the idle time is over
+    setInterval(function () {
+      if (document.hidden) return;
+      if (!unlocked()) showLock();
+    }, 3000);
+
     document.addEventListener("visibilitychange", function () {
-            if (document.hidden) { touch(); return; }
+      if (document.hidden) {
+        var c = load();
+        if (c.spots.length && c.mode === "leave") {
+          // leaving the app (Home, back, switching apps): lock it now
+          try { sessionStorage.removeItem(UNL); localStorage.removeItem(UNL); } catch (e) {}
+          showLock();
+        } else {
+          touch();
+        }
+        return;
+      }
       if (!unlocked()) showLock(); else touch();
     });
     window.addEventListener("pageshow", function (ev) {
