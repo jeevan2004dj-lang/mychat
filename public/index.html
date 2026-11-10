@@ -470,7 +470,8 @@ function render() {
     a.addEventListener("touchcancel", pressEnd);
     a.addEventListener("contextmenu", function (ev) {
       ev.preventDefault();
-      if (selectedIds().length === 0) {
+            if (selectedIds().length === 0) {
+        clearTimeout(pressTimer);
         ignoreClickUntil = Date.now() + 400;
         toggleSelect(c.id);
       }
