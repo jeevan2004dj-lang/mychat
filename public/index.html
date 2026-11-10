@@ -4,58 +4,60 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MyChat</title>
-  <script src="lock.js"></script>
+   <script src="lock.js"></script>
 <link rel="stylesheet" href="style.css">
+<script src="appearance.js"></script>
   <style>
   html, body { height: 100%; }
-  .shell { display: flex; width: 100%; height: 100%; background: #ffffff; }
+  .shell { display: flex; width: 100%; height: 100%; background: var(--inb); }
   .leftpane {
     position: relative; display: flex; flex-direction: column;
-    width: 100%; height: 100%; min-width: 0; background: #ffffff;
+    width: 100%; height: 100%; min-width: 0; background: var(--inb);
   }
-  .rightpane { display: none; flex: 1; position: relative; min-width: 0; background: #f1f5f1; }
+  .rightpane { display: none; flex: 1; position: relative; min-width: 0; background: var(--bg); }
   @media (min-width: 900px) {
-    .leftpane { width: 380px; flex: none; border-right: 2px solid #9fc7ab; }
+    .leftpane { width: 380px; flex: none; border-right: 2px solid var(--bd); }
     .rightpane { display: block; }
   }
   .placeholder {
     position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-    text-align: center; color: #5f6f65; padding: 20px;
+    text-align: center; color: var(--sub); padding: 20px;
   }
-  .placeholder h2 { color: #1f5a36; font-size: 26px; margin-bottom: 8px; }
+  .placeholder h2 { color: var(--txt); font-size: 26px; margin-bottom: 8px; }
   .placeholder p { font-size: 15px; }
   #chatFrame {
     position: absolute; inset: 0; width: 100%; height: 100%;
-    border: 0; display: none; background: #f1f5f1;
+    border: 0; display: none; background: var(--bg);
   }
 
-   .who { font-size: 13px; color: #3f7a57; }
-  .leftpane .topbar { height: 72px; box-sizing: border-box; flex: none; border-bottom: 1px solid #cfe3d4; }
+   .who { font-size: 13px; color: var(--sub); }
+  .leftpane .topbar { height: 72px; box-sizing: border-box; flex: none; border-bottom: 1px solid var(--bd); }
   .logout {
-    padding: 6px 12px; border: 1px solid #4caf7a; border-radius: 16px;
-    background: #ffffff; color: #1f5a36; font-size: 13px; cursor: pointer;
+    padding: 6px 12px; border: 1px solid var(--accent); border-radius: 16px;
+    background: var(--inb); color: var(--txt); font-size: 13px; cursor: pointer;
   }
   .newbar {
     display: flex; gap: 8px; padding: 10px 12px;
-    border-bottom: 1px solid #edf1ed; background: #ffffff;
+    border-bottom: 1px solid var(--bd); background: var(--inb);
   }
   .newbar input {
-    flex: 1; min-width: 0; padding: 10px 14px; border: 1px solid #d5ded5;
+    flex: 1; min-width: 0; padding: 10px 14px; border: 1px solid var(--bd);
     border-radius: 22px; font-size: 14px; outline: none;
+    background: var(--inb); color: var(--txt); font-family: inherit;
   }
-  .newbar input:focus { border-color: #4caf7a; }
-  .empty { padding: 30px 16px; text-align: center; color: #6b7b71; font-size: 14px; }
-  .last.bold { color: #1c2a21; font-weight: 600; }
-  .last.typingtxt { color: #1f8a4c; font-weight: 600; }
+  .newbar input:focus { border-color: var(--accent); }
+  .empty { padding: 30px 16px; text-align: center; color: var(--sub); font-size: 14px; }
+  .last.bold { color: var(--txt); font-weight: 600; }
+  .last.typingtxt { color: var(--accent); font-weight: 600; }
   .draftlabel { color: #d23b3b; font-weight: 600; }
   .avatar { position: relative; }
   .dot {
     position: absolute; right: 0; bottom: 0; width: 12px; height: 12px;
-    border-radius: 50%; background: #2fbf6b; border: 2px solid #ffffff;
+    border-radius: 50%; background: #2fbf6b; border: 2px solid var(--inb);
   }
   .chk {
     position: absolute; right: -2px; bottom: -2px; width: 20px; height: 20px;
-    border-radius: 50%; background: #4caf7a; color: #ffffff; border: 2px solid #ffffff;
+    border-radius: 50%; background: var(--accent); color: #ffffff; border: 2px solid var(--inb);
     font-size: 11px; display: flex; align-items: center; justify-content: center;
   }
   .row {
@@ -64,9 +66,9 @@
   }
    .row { touch-action: pan-y; }
   .row * { -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
-  .row.active { background: #eaf7ee; }
-  .row.sel { background: #e3f4e8; }
-  .startrow .avatar { background: #4caf7a; color: #ffffff; font-size: 24px; font-weight: 400; }
+  .row.active { background: rgba(128, 128, 128, 0.15); }
+  .row.sel { background: rgba(128, 128, 128, 0.25); }
+  .startrow .avatar { background: var(--accent); color: #ffffff; font-size: 24px; font-weight: 400; }
   .tick { display: inline-block; vertical-align: -1px; margin-right: 4px; color: #667781; }
   .tick.seen { color: #34b7f1; }
   .tick svg { display: inline-block; }
@@ -74,18 +76,18 @@
   .icons { font-size: 12px; display: flex; gap: 4px; align-items: center; }
   .downbtn {
     position: absolute; right: 16px; bottom: 18px; width: 44px; height: 44px;
-    border-radius: 50%; background: #ffffff; border: 1px solid #d5ded5;
+    border-radius: 50%; background: var(--inb); border: 1px solid var(--bd);
     box-shadow: 0 2px 6px rgba(0,0,0,0.2); display: none;
     align-items: center; justify-content: center; cursor: pointer;
-    color: #1f5a36; font-size: 20px;
+    color: var(--txt); font-size: 20px;
   }
     .errtext { cursor: default; }
    .avatar.img { background-size: cover; background-position: center; color: transparent; }
   .avview { position: fixed; inset: 0; background: rgba(0,0,0,0.92); display: none; flex-direction: column; align-items: center; justify-content: center; gap: 18px; z-index: 200; }
   .avview .x { position: absolute; top: 14px; right: 14px; width: 40px; height: 40px; border-radius: 50%; border: none; background: rgba(255,255,255,0.25); color: #fff; font-size: 20px; cursor: pointer; }
   .avview .avname { position: absolute; top: 24px; left: 20px; right: 70px; color: #fff; font-size: 18px; font-weight: 600; }
-  .avbig { width: min(94vw, 700px); height: min(78vh, 700px); border-radius: 12px; background: #4caf7a center/contain no-repeat; color: #fff; font-size: 80px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
-  .avchange { padding: 10px 22px; border: none; border-radius: 22px; background: #4caf7a; color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; }
+  .avbig { width: min(94vw, 700px); height: min(78vh, 700px); border-radius: 12px; background: var(--accent) center/contain no-repeat; color: #fff; font-size: 80px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+  .avchange { padding: 10px 22px; border: none; border-radius: 22px; background: var(--accent); color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -195,7 +197,7 @@ function makeTick(read, delivered) {
   s.innerHTML = (read || delivered) ? TWO_TICKS : ONE_TICK;
   return s;
 }
-var IC = '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1f5a36" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">';
+var IC = '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">';
 var PIN_PATHS = '<path d="M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4"/><path d="M9 15l-4.5 4.5"/><path d="M14.5 4l5.5 5.5"/>';
 var BELL_PATHS = '<path d="M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6"/><path d="M9 17v1a3 3 0 0 0 6 0v-1"/>';
 var SLASH = '<path d="M3 3l18 18"/>';
@@ -1069,18 +1071,18 @@ function openImport() {
   ov.id = "impPop";
   ov.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:300;display:flex;align-items:center;justify-content:center;padding:16px";
   var box = document.createElement("div");
-  box.style.cssText = "background:#fff;border-radius:16px;width:100%;max-width:340px;max-height:90%;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px;font-size:15px";
-  var inp = "padding:10px;border:1px solid #d5ded5;border-radius:10px;font-size:15px;width:100%;box-sizing:border-box";
+  box.style.cssText = "background:var(--inb);color:var(--txt);border-radius:16px;width:100%;max-width:340px;max-height:90%;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px;font-size:15px";
+  var inp = "padding:10px;border:1px solid var(--bd);background:var(--inb);color:var(--txt);border-radius:10px;font-size:15px;width:100%;box-sizing:border-box";
   box.innerHTML =
-    '<b style="color:#1f5a36;font-size:17px">Import WhatsApp chat</b>' +
+    '<b style="color:var(--txt);font-size:17px">Import WhatsApp chat</b>' +
     '<div style="font-size:13px;color:#6b7b71">In WhatsApp: open the chat, 3 dots, More, Export chat, Include media. Choose the .zip file here. A .txt file imports text only.</div>' +
     '<input type="file" id="impFile" accept=".zip,.txt,text/plain,application/zip">' +
     '<div id="impMeLbl" style="display:none;font-size:13px;color:#6b7b71">Which name is you?</div>' +
     '<select id="impMe" style="display:none;' + inp + '"></select>' +
     '<input id="impNum" type="tel" inputmode="numeric" maxlength="10" placeholder="Their mobile number (10 digits)" style="' + inp + '">' +
     '<div id="impMsg" style="font-size:13px;min-height:16px"></div>' +
-    '<button id="impGo" type="button" style="padding:11px;border:none;border-radius:20px;background:#4caf7a;color:#fff;font-weight:600;font-size:14px;cursor:pointer">Check and import</button>' +
-    '<button id="impCancel" type="button" style="padding:11px;border:none;border-radius:20px;background:#eaf7ee;color:#1f5a36;font-weight:600;font-size:14px;cursor:pointer">Close</button>';
+    '<button id="impGo" type="button" style="padding:11px;border:none;border-radius:20px;background:var(--accent);color:#fff;font-weight:600;font-size:14px;cursor:pointer">Check and import</button>' +
+    '<button id="impCancel" type="button" style="padding:11px;border:none;border-radius:20px;background:var(--bar);color:var(--txt);font-weight:600;font-size:14px;cursor:pointer">Close</button>';
   ov.appendChild(box);
   document.body.appendChild(ov);
 
