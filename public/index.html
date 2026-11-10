@@ -412,19 +412,6 @@ downBtn.onclick = function () {
     fab.onclick = focusSearch;
   }
 
-  // Fix: tap always opens the keyboard
-  var sx = 0, sy = 0, moved = false;
-  fab.addEventListener("touchstart", function (e) {
-    var t = e.touches[0]; sx = t.clientX; sy = t.clientY; moved = false;
-  }, { passive: true });
-  fab.addEventListener("touchmove", function (e) {
-    var t = e.touches[0];
-    if (Math.abs(t.clientX - sx) > 10 || Math.abs(t.clientY - sy) > 10) moved = true;
-  }, { passive: true });
-  fab.addEventListener("touchend", function () {
-    if (!moved) focusSearch();
-  }, { passive: true });
-
   // Fix: icon moves above the keyboard
   if (window.visualViewport) {
     function moveFab() {
