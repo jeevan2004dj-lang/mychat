@@ -164,4 +164,133 @@ router.post("/send", auth, async function (req, res) {
   }
 });
 
+/* ---------- Normal message notifications ---------- */
+
+// Read my "Message notifications" setting (1, 2 or 3)
+router.get("/msgsetting", auth, async function (req, res) {
+  try {
+    const [rows] = await db.query("SELECT msg_notif FROM users WHERE id = ?", [req.user.id]);
+    let mode = rows.length ? Number(rows[0].msg_notif) : 1;
+    if (mode !== 1 && mode !== 2 && mode !== 3) mode = 1;
+    res.json({ mode: mode });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// Save my "Message notifications" setting
+router.post("/msgsetting", auth, async function (req, res) {
+  try {
+    const mode = Number(req.body && req.body.mode);
+    if (mode !== 1 && mode !== 2 && mode !== 3) {
+      return res.status(400).json({ error: "Invalid choice" });
+    }
+    await db.query("UPDATE users SET msg_notif = ? WHERE id = ?", [mode, req.user.id]);
+    res.json({ ok: true, mode: mode });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// Reply typed on a notification
+router.post("/reply", auth, async function (req, res) {
+  try {
+    const chatId = Number(req.body && req.body.chatId);
+    const text = String((req.body && req.body.text) || "").trim();
+    if (!chatId || !text || text.length > 2000) {
+      return res.status(400).json({ error: "Invalid message" });
+    }
+    const fn = req.app.get("sendReply");
+    if (!fn) return res.status(500).json({ error: "Server error" });
+    const r = await fn(req.user.id, chatId, text);
+    if (r && r.error) return res.status(r.status || 400).json({ error: r.error });
+    res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+function previewOf(msg) {
+  const t = String(msg.text || "").trim();
+  if (t) return t.length > 120 ? t.slice(0, 120) + "..." : t;
+  if (msg.image_url) return "Photo";
+  if (msg.media_type === "video") return "Video";
+  if (msg.media_type === "audio") return "Voice message";
+  if (msg.media_url) return "File";
+  return "New message";
+}
+
+// Called by server.js when a new message is created.
+// toId = the person who receives the message.
+async function notifyMessage(toId, msg) {
+  try {
+    const chatId = Number(msg.chat_id);
+
+    // No subscription = his alerts are off
+    const [subs] = await db.query(
+      "SELECT id, endpoint, p256dh, auth FROM push_subs WHERE user_id = ?",
+      [toId]
+    );
+    if (subs.length === 0) return;
+
+    // Muted or locked chat
+    const [prefs] = await db.query(
+      "SELECT muted, locked, nickname FROM chat_prefs WHERE chat_id = ? AND user_id = ?",
+      [chatId, toId]
+    );
+    const pr = prefs.length ? prefs[0] : {};
+    if (Number(pr.muted) === 1) return;
+    const locked = Number(pr.locked) === 1;
+
+    // His notification choice
+    const [us] = await db.query("SELECT msg_notif FROM users WHERE id = ?", [toId]);
+    let mode = us.length ? Number(us[0].msg_notif) : 1;
+    if (mode !== 1 && mode !== 2 && mode !== 3) mode = 1;
+
+    let title = "New message";
+    let body = "";
+    if (!locked && mode !== 3) {
+      let name = String(pr.nickname || "").trim();
+      if (!name) {
+        const [su] = await db.query("SELECT username FROM users WHERE id = ?", [Number(msg.sender_id)]);
+        name = su.length ? String(su[0].username) : "New message";
+      }
+      title = name;
+      body = mode === 1 ? previewOf(msg) : "New message";
+    }
+
+    const payload = JSON.stringify({
+      kind: "msg",
+      title: title,
+      body: body,
+      tag: "chat-" + chatId,
+      chatId: locked ? 0 : chatId,
+      canReply: !locked
+    });
+
+    for (const s of subs) {
+      try {
+        await webpush.sendNotification(
+          { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+          payload,
+          { TTL: 3600, urgency: "high" }
+        );
+      } catch (e) {
+        if (e.statusCode === 404 || e.statusCode === 410) {
+          await db.query("DELETE FROM push_subs WHERE id = ?", [s.id]);
+        } else {
+          console.error("Push error", e.statusCode, e.body || e.message);
+        }
+      }
+    }
+  } catch (e) {
+    console.error("notifyMessage failed", e);
+  }
+}
+
+router.notifyMessage = notifyMessage;
+
 module.exports = router;
