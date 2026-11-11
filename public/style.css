@@ -151,7 +151,13 @@ a { color: inherit; text-decoration: none; }
   flex: 1;
   overflow-y: auto;
   padding: 14px 12px;
-  background: var(--bg);
+  background-color: var(--inb);
+  background-image:
+    linear-gradient(rgba(0, 0, 0, var(--wp-dim, 0)), rgba(0, 0, 0, var(--wp-dim, 0))),
+    var(--wp-img, none),
+    var(--bg);
+  background-size: auto, var(--wp-size, auto), auto;
+  background-position: 0 0, center, 0 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -177,7 +183,12 @@ a { color: inherit; text-decoration: none; }
 .msg.out {
   align-self: flex-end;
   background: var(--out);
-  color: var(--txt);
+  color: var(--otx, var(--txt));
+}
+
+.msg.out .meta {
+  color: var(--otx, var(--txt));
+  opacity: 0.75;
 }
 
 .msg .mtime {
