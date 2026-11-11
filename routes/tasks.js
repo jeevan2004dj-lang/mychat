@@ -30,6 +30,52 @@ function auth(req, res, next) {
     res.status(401).json({ error: "Please login again" });
   }
 }
+// Buttons on the notification (no login header, uses a signed key)
+router.post("/notif-action", wrap(async function (req, res) {
+  let p;
+  try {
+    p = jwt.verify(String((req.body && req.body.key) || ""), process.env.JWT_SECRET + ":tasknotif");
+  } catch (e) {
+    return bad(res, "Key expired", 401);
+  }
+  const id = Number(p.t);
+  const me = Number(p.u);
+  const action = String((req.body && req.body.action) || "");
+  if (action !== "done" && action !== "snooze") return bad(res, "Invalid action");
+
+  const [r] = await db.query(
+    "SELECT id, list_id, title, status FROM tasks WHERE id = ? AND assigned_to = ?",
+    [id, me]
+  );
+  if (!r.length) return bad(res, "Task not found", 404);
+  const t = r[0];
+  const now = Date.now();
+  const actor = await nameOf(me);
+  let text = "";
+  let toast = "";
+
+  if (action === "done") {
+    await db.query(
+      "UPDATE tasks SET status = 'done', done_at = ?, cant_reason = NULL, snooze_until = NULL WHERE id = ?",
+      [now, id]
+    );
+    text = actor + " finished " + q(t.title);
+    toast = text;
+  } else {
+    if (t.status === "done") return bad(res, "This task is already done");
+    await db.query(
+      "UPDATE tasks SET status = 'snoozed', snooze_until = ?, cant_reason = NULL WHERE id = ?",
+      [now + 3600000, id]
+    );
+    text = actor + " snoozed " + q(t.title) + " for 1 hour";
+    toast = actor + " snoozed " + q(t.title);
+  }
+
+  await db.query("UPDATE task_reminders SET answered = 1 WHERE task_id = ? AND fired = 1", [id]);
+  await logAct(t.list_id, id, me, me, text);
+  emitList(t.list_id, { by: me, text: toast });
+  res.json({ ok: true });
+}));
 router.use(auth);
 
 function wrap(fn) {
@@ -396,7 +442,10 @@ async function pushTasks(uid, rows, listName) {
       body: body,
       tag: rows.length === 1 ? "task-" + rows[0].id : "tasks-" + uid,
       chatId: 0,
-      url: "/tasks.html"
+         url: "/tasks.html",
+      key: rows.length === 1
+        ? jwt.sign({ t: Number(rows[0].id), u: Number(uid) }, process.env.JWT_SECRET + ":tasknotif", { expiresIn: "24h" })
+        : ""
     });
   } catch (e) {
     console.error("Task push failed", e);
