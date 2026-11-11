@@ -761,6 +761,7 @@
       var emb = window.self !== window.top ? "&embed=1" : "";
       location.href = "settings.html?chat=" + chatId + "&name=" + encodeURIComponent(nm) + emb;
     };
+        m.appendChild(ap);
     var hl = mk("button", "display:block;width:100%;border:none;background:none;padding:13px 20px;font-size:15px;color:#1f5a36;cursor:pointer;text-align:left;white-space:nowrap;border-top:1px solid #edf1ed", "Hide and lock");
     hl.onclick = function () { m.remove(); hideAndLock(); };
     m.appendChild(hl);
