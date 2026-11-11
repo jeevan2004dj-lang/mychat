@@ -747,7 +747,7 @@ function render(mode) {
       msgs.appendChild(dl);
     }
     var rowEl = buildRow(m);
-    var newGroup = !prevM || prevM.sender_id !== m.sender_id;
+    var newGroup = !prevM || prevM.sender_id !== m.sender_id || m.auto_reply || prevM.auto_reply;
     rowEl.style.paddingTop = newGroup ? "10px" : "1px";
     rowEl.style.paddingBottom = "1px";
     prevM = m;
