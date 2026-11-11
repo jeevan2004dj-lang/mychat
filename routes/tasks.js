@@ -117,6 +117,8 @@ router.ensureTables = async function () {
       "INDEX (list_id, id), " +
       "INDEX (for_user))"
     );
+        try { await db.query("ALTER TABLE tasks ADD COLUMN repeat_type VARCHAR(10) NOT NULL DEFAULT 'once'"); } catch (e) {}
+    try { await db.query("ALTER TABLE tasks ADD COLUMN repeat_days VARCHAR(20) NULL"); } catch (e) {}
   } catch (e) {
     console.error("Could not set up task tables", e);
   }
@@ -278,7 +280,7 @@ async function ensureDefault(uid) {
 
 const TASK_COLS =
   "t.id, t.list_id, t.title, t.assigned_to, u.username AS assigned_name, t.due_date, t.due_time, " +
-  "t.due_ms, t.note, t.status, t.cant_reason, t.snooze_until, t.done_at, t.created_by, " +
+    "t.due_ms, t.note, t.status, t.cant_reason, t.snooze_until, t.done_at, t.created_by, t.repeat_type, t.repeat_days, " +
   "(t.status = 'pending' AND t.due_ms IS NOT NULL AND t.due_ms < ?) AS late, " +
   "EXISTS (SELECT 1 FROM task_reminders r WHERE r.task_id = t.id AND r.fired = 1 AND r.answered = 0) AS card";
 
@@ -292,6 +294,8 @@ function shape(r) {
     assigned_name: String(r.assigned_name || ""),
     due_date: String(r.due_date || ""),
     due_time: String(r.due_time || ""),
+        repeat_type: String(r.repeat_type || "once"),
+    repeat_days: String(r.repeat_days || ""),
     has_note: !!String(r.note || "").trim(),
     note: String(r.note || ""),
     status: status,
@@ -307,7 +311,74 @@ function shape(r) {
 
 const ORDER_TASKS =
   " ORDER BY t.due_date ASC, (t.due_time IS NULL) ASC, t.due_time ASC, t.id ASC";
+/* ---------- Repeating tasks ---------- */
+function addDaysStr(s, n) {
+  const p = s.split("-");
+  return new Date(Date.UTC(Number(p[0]), Number(p[1]) - 1, Number(p[2]) + n)).toISOString().slice(0, 10);
+}
 
+// Days are numbers: Sun=0, Mon=1 ... Sat=6
+function readRepeat(b) {
+  const type = ["once", "daily", "days"].indexOf(b.repeat_type) >= 0 ? b.repeat_type : "once";
+  let days = "";
+  if (type === "days") {
+    const set = {};
+    (Array.isArray(b.repeat_days) ? b.repeat_days : []).forEach(function (x) {
+      const n = Number(x);
+      if (n >= 0 && n <= 6 && Math.floor(n) === n) set[n] = true;
+    });
+    days = Object.keys(set).sort().join(",");
+    if (!days) return { error: "Pick at least one day" };
+  }
+  return { type: type, days: days };
+}
+
+function nextRepeatDate(type, days, from) {
+  if (type !== "days") return from;
+  const set = String(days || "").split(",").map(Number);
+  let d = from;
+  for (let i = 0; i < 8; i++) {
+    const wd = new Date(d + "T00:00:00Z").getUTCDay();
+    if (set.indexOf(wd) >= 0) return d;
+    d = addDaysStr(d, 1);
+  }
+  return from;
+}
+
+// A new day: repeating tasks finished on an earlier day come back as Pending
+let lastRoll = 0;
+async function rollRepeats() {
+  if (Date.now() - lastRoll < 10000) return;
+  lastRoll = Date.now();
+  const today = todayIST();
+  const startToday = dueMs(today, "00:00");
+  const [rows] = await db.query(
+    "SELECT id, repeat_type, repeat_days, due_time FROM tasks " +
+    "WHERE repeat_type <> 'once' AND status = 'done' AND done_at IS NOT NULL AND done_at < ? LIMIT 200",
+    [startToday]
+  );
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    try {
+      const next = nextRepeatDate(r.repeat_type, r.repeat_days, today);
+      await db.query(
+        "UPDATE tasks SET status = 'pending', done_at = NULL, cant_reason = NULL, snooze_until = NULL, " +
+        "due_date = ?, due_ms = ? WHERE id = ? AND status = 'done'",
+        [next, dueMs(next, r.due_time), r.id]
+      );
+      await db.query("UPDATE task_reminders SET answered = 1 WHERE task_id = ? AND fired = 1", [r.id]);
+    } catch (e) {
+      console.error("Repeat roll failed", e);
+    }
+  }
+}
+
+router.use(function (req, res, next) {
+  rollRepeats().then(function () { next(); }).catch(function (e) {
+    console.error("Repeat roll failed", e);
+    next();
+  });
+});
 /* ---------- Reminders: sending ---------- */
 async function pushTasks(uid, rows, listName) {
   try {
@@ -787,7 +858,11 @@ router.post("/lists/:id/tasks", wrap(async function (req, res) {
   );
   if (!mm.length) return bad(res, "Pick a person from this list");
 
-  const date = String(b.due_date || "").trim() || todayIST();
+    const rp = readRepeat(b);
+  if (rp.error) return bad(res, rp.error);
+  const date = rp.type === "once"
+    ? (String(b.due_date || "").trim() || todayIST())
+    : nextRepeatDate(rp.type, rp.days, todayIST());
   if (!validDate(date)) return bad(res, "Pick a valid day");
   const time = String(b.due_time || "").trim();
   if (time && !validTime(time)) return bad(res, "Pick a valid time");
@@ -804,9 +879,9 @@ router.post("/lists/:id/tasks", wrap(async function (req, res) {
 
   const now = Date.now();
   const [ins] = await db.query(
-    "INSERT INTO tasks (list_id, title, assigned_to, due_date, due_time, due_ms, note, status, created_by, created_at) " +
-    "VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)",
-    [lid, title, assigned, date, time || null, dueMs(date, time), note || null, me, now]
+        "INSERT INTO tasks (list_id, title, assigned_to, due_date, due_time, due_ms, note, status, created_by, created_at, repeat_type, repeat_days) " +
+    "VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)",
+    [lid, title, assigned, date, time || null, dueMs(date, time), note || null, me, now, rp.type, rp.days || null]
   );
   const tid = Number(ins.insertId);
   const t = { id: tid, title: title, assigned_to: assigned, due_date: date, due_time: time };
@@ -853,11 +928,26 @@ router.put("/tasks/:id", wrap(async function (req, res) {
     }
   }
 
+    let rpNew = null;
+  let repChanged = false;
+  if (b.repeat_type !== undefined) {
+    rpNew = readRepeat(b);
+    if (rpNew.error) return bad(res, rpNew.error);
+    repChanged = rpNew.type !== String(t.repeat_type || "once") || rpNew.days !== String(t.repeat_days || "");
+    if (repChanged) {
+      sets.push("repeat_type = ?", "repeat_days = ?");
+      vals.push(rpNew.type, rpNew.days || null);
+      acts.push(actor + " changed the repeat of " + q(t.title));
+    }
+  }
+  const effType = rpNew ? rpNew.type : String(t.repeat_type || "once");
+  const effDays = rpNew ? rpNew.days : String(t.repeat_days || "");
+
   let newDate = String(t.due_date);
   let newTime = String(t.due_time || "");
   let dueChanged = false;
-  if (b.due_date !== undefined) {
-    const d = String(b.due_date).trim();
+   if ((b.due_date !== undefined && effType === "once") || (repChanged && effType !== "once")) {
+    const d = effType !== "once" ? nextRepeatDate(effType, effDays, todayIST()) : String(b.due_date).trim();
     if (!validDate(d)) return bad(res, "Pick a valid day");
     if (d !== newDate) { newDate = d; dueChanged = true; }
   }
