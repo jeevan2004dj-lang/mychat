@@ -412,7 +412,25 @@ async function rollRepeats() {
         "due_date = ?, due_ms = ? WHERE id = ? AND status = 'done'",
         [next, dueMs(next, r.due_time), r.id]
       );
-      await db.query("UPDATE task_reminders SET answered = 1 WHERE task_id = ? AND fired = 1", [r.id]);
+     await db.query("UPDATE task_reminders SET answered = 1 WHERE task_id = ? AND fired = 1", [r.id]);
+if (r.due_time) {
+  const newDue = dueMs(next, r.due_time);
+  const [ks] = await db.query(
+    "SELECT DISTINCT kind FROM task_reminders WHERE task_id = ? AND kind IN ('1h', 'at') AND fired = 1",
+    [r.id]
+  );
+  for (let j = 0; j < ks.length; j++) {
+    const kind = ks[j].kind;
+    const fire = kind === "1h" ? newDue - 3600000 : newDue;
+    if (fire <= Date.now()) continue;
+    await db.query("DELETE FROM task_reminders WHERE task_id = ? AND kind = ?", [r.id, kind]);
+    await db.query(
+      "INSERT INTO task_reminders (task_id, kind, fire_ms, fired, answered, created_by, created_at) " +
+      "VALUES (?, ?, ?, 0, 0, ?, ?)",
+      [r.id, kind, fire, 0, Date.now()]
+    );
+  }
+}
     } catch (e) {
       console.error("Repeat roll failed", e);
     }
@@ -466,6 +484,7 @@ function reminderFire(date, time, kind) {
 // Make a reminder for one task. t needs: id, assigned_to, due_date, due_time, title
 async function makeReminder(t, kind, byUid, listName) {
   const now = Date.now();
+
   if (kind === "now") {
     await db.query(
       "INSERT INTO task_reminders (task_id, kind, fire_ms, fired, answered, fired_at, created_by, created_at) " +
@@ -522,8 +541,9 @@ let remBusy = false;
 router.runReminders = async function () {
   if (remBusy) return;
   remBusy = true;
-  try {
+    try {
     const now = Date.now();
+    await rollRepeats();
 
     // 1. Snoozed tasks whose hour is over come back as a reminder
     const [sn] = await db.query(
