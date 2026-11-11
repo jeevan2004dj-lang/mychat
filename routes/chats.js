@@ -577,10 +577,12 @@ router.post("/me/privacy", async (req, res) => {
     res.status(500).json({ error: "Server error" });
   }
 });
-
-// ---------- Appearance (theme, font, size) ----------
-const AP_THEMES = ["light", "dark", "midnight", "ocean", "sunset", "lavender", "rose", "coffee"];
+// ---------- Appearance (theme, font, size, bubbles, wallpaper) ----------
+const AP_THEMES = ["light", "dark", "midnight", "ocean", "sunset", "lavender", "rose", "coffee", "aurora", "sunrise", "lagoon", "forest"];
 const AP_FONTS = ["default", "Arial", "Verdana", "Georgia", "Times New Roman", "Courier New"];
+const AP_WALLS = ["None", "Dots", "Lines", "Waves", "custom"];
+const AP_PAGES = ["home", "chats", "lock", "locked"];
+const AP_CLOUD = "https://res.cloudinary.com/t2npjdqf/";
 
 function cleanAppearance(a) {
   a = a && typeof a === "object" ? a : {};
@@ -590,6 +592,17 @@ function cleanAppearance(a) {
   const s = Number(a.size);
   if (s >= 12 && s <= 24) out.size = Math.round(s);
   if (a.mode === "all" || a.mode === "contacts") out.mode = a.mode;
+  const b = Number(a.bub);
+  if (b >= 1 && b <= 8) out.bub = Math.round(b);
+  if (AP_WALLS.indexOf(a.wp) >= 0) out.wp = a.wp;
+  const c = typeof a.custom === "string" ? a.custom.trim() : "";
+  if (c && c.length <= 500 && c.indexOf(AP_CLOUD) === 0) out.custom = c;
+  if (out.wp === "custom" && !out.custom) delete out.wp;
+  const d = Number(a.dim);
+  if (a.dim !== undefined && a.dim !== null && d >= 0 && d <= 60) out.dim = Math.round(d);
+  if (Array.isArray(a.pages)) {
+    out.pages = AP_PAGES.filter(function (p) { return a.pages.indexOf(p) >= 0; });
+  }
   return out;
 }
 
@@ -608,6 +621,20 @@ router.get("/me/appearance", async (req, res) => {
   }
 });
 
+router.post("/me/appearance", async (req, res) => {
+  try {
+    const a = cleanAppearance(req.body && req.body.appearance);
+    await db.query("UPDATE users SET appearance = ? WHERE id = ?", [JSON.stringify(a), req.user.id]);
+    // "Also change chats with their own look": remove every chat's own look
+    if (req.body && req.body.overrideOwn === true) {
+      await db.query("UPDATE chat_prefs SET appearance = NULL WHERE user_id = ?", [req.user.id]);
+    }
+    res.json({ ok: true, appearance: a });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
 router.post("/me/appearance", async (req, res) => {
   try {
     const a = cleanAppearance(req.body && req.body.appearance);
