@@ -221,7 +221,7 @@
   .chatbar .who p.name, .chatbar .who p.status { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .chatbar .iconbtn { padding: 6px 5px !important; flex: none; min-width: 0; font-size: 20px !important; }
   .chatbar .iconbtn svg { width: 19px; height: 19px; }
-   .mcol:has(.msg.autoreply) { width: 100%; max-width: 100%; }
+   .mcol:has(.msg.autoreply) { width: 100%; max-width: 480px; }
   .mcol .msg.autoreply { width: 100%; background: rgba(143,95,224,0.16); border: 1px solid rgba(143,95,224,0.35); border-left: 4px solid #8f5fe0; border-radius: 16px; color: var(--txt); min-width: 190px; padding: 8px 10px 6px 12px; }
   .arlabel { display: flex; width: fit-content; align-items: center; gap: 5px; background: rgba(143,95,224,0.28); color: var(--txt); border-radius: 12px; padding: 3px 10px 3px 8px; font-size: 12px; font-weight: 600; margin-bottom: 6px; }
   .arlabel svg { display: block; }
@@ -236,7 +236,7 @@
   .mcol .msg.autoreply.haspic .mtext { font-size: 18px; font-weight: 500; max-width: 58%; }
   .mcol .msg.autoreply.haspic .meta { float: none; clear: none; align-self: flex-end; margin: auto 0 0 0; background: rgba(0,0,0,0.4); color: #fff; border-radius: 10px; padding: 3px 7px; }
   .mcol .msg.autoreply.haspic .meta .tick:not(.seen) { color: #fff; }
-    .mcol .msg.autoreply.haspic { aspect-ratio: 3 / 2; min-height: 0; padding: 14px 16px 10px 16px; border: 3px solid #a07af0; border-radius: 24px; background-position: center; }
+    .mcol .msg.autoreply.haspic { aspect-ratio: auto; min-height: 170px; max-height: 260px; padding: 14px 16px 10px 16px; border: 3px solid #a07af0; border-radius: 24px; background-size: cover; background-position: right bottom; }
   .mcol .msg.autoreply.haspic::before { display: none; }
   .mcol .msg.autoreply.haspic .arlabel { font-size: 20px; font-weight: 700; padding: 8px 18px 8px 12px; border-radius: 22px; background: rgba(190,160,250,0.6); color: #1a1033; gap: 8px; margin-bottom: 14px; }
   .mcol .msg.autoreply.haspic .arlabel svg { width: 24px; height: 24px; color: #6d28d9; }
