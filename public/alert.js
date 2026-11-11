@@ -753,7 +753,15 @@
     m.appendChild(it);
     var rm = mk("button", "display:block;width:100%;border:none;background:none;padding:13px 20px;font-size:15px;color:#1f5a36;cursor:pointer;text-align:left;white-space:nowrap;border-top:1px solid #edf1ed", "Reminders");
     rm.onclick = function () { m.remove(); if (window.MyChatReminders) window.MyChatReminders.open(); };
-    m.appendChild(rm);
+        m.appendChild(rm);
+    var ap = mk("button", "display:block;width:100%;border:none;background:none;padding:13px 20px;font-size:15px;color:#1f5a36;cursor:pointer;text-align:left;white-space:nowrap;border-top:1px solid #edf1ed", "Appearance");
+    ap.onclick = function () {
+      m.remove();
+      var emb = new URLSearchParams(location.search).get("embed") === "1" || window.self !== window.top;
+      var nm = (document.getElementById("nm") || {}).textContent || "Chat";
+      location.href = "settings.html?chat=" + chatId + "&name=" + encodeURIComponent(nm) + (emb ? "&embed=1" : "");
+    };
+    m.appendChild(ap);
     var hl = mk("button", "display:block;width:100%;border:none;background:none;padding:13px 20px;font-size:15px;color:#1f5a36;cursor:pointer;text-align:left;white-space:nowrap;border-top:1px solid #edf1ed", "Hide and lock");
     hl.onclick = function () { m.remove(); hideAndLock(); };
     m.appendChild(hl);
