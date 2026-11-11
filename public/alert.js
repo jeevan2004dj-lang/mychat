@@ -753,7 +753,15 @@
     m.appendChild(it);
     var rm = mk("button", "display:block;width:100%;border:none;background:none;padding:13px 20px;font-size:15px;color:#1f5a36;cursor:pointer;text-align:left;white-space:nowrap;border-top:1px solid #edf1ed", "Reminders");
     rm.onclick = function () { m.remove(); if (window.MyChatReminders) window.MyChatReminders.open(); };
-        m.appendChild(rm);
+            m.appendChild(rm);
+    var ap = mk("button", "display:block;width:100%;border:none;background:none;padding:13px 20px;font-size:15px;color:#1f5a36;cursor:pointer;text-align:left;white-space:nowrap;border-top:1px solid #edf1ed", "Appearance");
+    ap.onclick = function () {
+      m.remove();
+      var nm = (document.getElementById("nm") || {}).textContent || "Chat";
+      var emb = window.self !== window.top ? "&embed=1" : "";
+      location.href = "settings.html?chat=" + chatId + "&name=" + encodeURIComponent(nm) + emb;
+    };
+    m.appendChild(ap);
     var ap = mk("button", "display:block;width:100%;border:none;background:none;padding:13px 20px;font-size:15px;color:#1f5a36;cursor:pointer;text-align:left;white-space:nowrap;border-top:1px solid #edf1ed", "Appearance");
     ap.onclick = function () {
       m.remove();
