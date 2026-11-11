@@ -28,6 +28,9 @@
   .tkpb { height: 8px; border-radius: 4px; background: var(--bd); overflow: hidden; margin-top: 8px; }
   .tkpf { height: 100%; background: var(--accent); border-radius: 4px; }
   .tkpf.red { background: #d23b3b; }
+  .tkcard.slim .tkbig { font-size: 12px; font-weight: 500; color: var(--sub); }
+.tkcard.slim .tkpb { height: 4px; border-radius: 2px; margin-top: 6px; }
+.tkcard.slim .tkpf { background: linear-gradient(90deg, #1fa37a, #3b82e6, #7c6fe0); border-radius: 2px; }
   .tksec { font-size: 14px; font-weight: 600; margin: 16px 4px 6px; color: var(--sub); }
   .tksec.red { color: #d23b3b; }
   .tkempty { padding: 16px 8px; text-align: center; color: var(--sub); font-size: 14px; }
@@ -748,7 +751,7 @@ async function paintToday(my) {
   var d = both[1];
   var f = document.createDocumentFragment();
 
-  var top = el("div", "tkcard");
+ var top = el("div", "tkcard slim");
   top.appendChild(el("div", "tkbig", d.done + " of " + d.total + " done"));
   top.appendChild(bar(d.done, d.total));
   f.appendChild(top);
@@ -996,7 +999,7 @@ async function paintList(my) {
   var f = document.createDocumentFragment();
 
   // Progress
-  var hc = el("div", "tkcard");
+ var hc = el("div", "tkcard slim");
   var head = el("div", "tkhead");
   head.appendChild(el("div", "tkbig", d.done + " of " + d.total + " done"));
   head.appendChild(labelChip(L.label));
