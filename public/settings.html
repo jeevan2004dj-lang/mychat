@@ -195,6 +195,17 @@
   .dialface { position: relative; width: 260px; height: 260px; margin: 0 auto; border-radius: 50%; background: var(--bg); }
   .dialnum { position: absolute; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 15px; cursor: pointer; user-select: none; }
   .dialnum.on { background: var(--accent); color: #fff; }
+  .dialbtns { display: flex; gap: 8px; margin: 8px 14px 0; }
+  .dialbtn { flex: 1; padding: 12px; border: 1px solid var(--bd); border-radius: 12px; background: var(--inb); color: var(--txt); font-size: 18px; font-weight: 600; cursor: pointer; text-align: center; }
+  .dialov { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 70; }
+  .dialbox { background: var(--inb); color: var(--txt); border-radius: 16px; padding: 16px; width: 100%; max-width: 320px; }
+  .dialtop { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 34px; font-weight: 600; margin: 8px 0; }
+  .dialtop span { padding: 2px 8px; border-radius: 8px; cursor: pointer; }
+  .dialtop span.on { background: var(--accent); color: #fff; }
+  .dialap { display: flex; flex-direction: column; gap: 4px; margin-left: 10px; }
+  .dialface { position: relative; width: 260px; height: 260px; margin: 0 auto; border-radius: 50%; background: var(--bg); }
+  .dialnum { position: absolute; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 15px; cursor: pointer; user-select: none; }
+  .dialnum.on { background: var(--accent); color: #fff; } 
 </style>
 </head>
 <body>
@@ -1547,6 +1558,137 @@ function fmtDay(s) {
 }
 
 function openDial(title, hm, done) {
+  var p = String(hm || "09:00").split(":");
+  var h24 = Number(p[0]) || 0;
+  var m = Number(p[1]) || 0;
+  var ap = h24 >= 12 ? "PM" : "AM";
+  var h = h24 % 12 || 12;
+  var mode = "h";
+  var drag = false;
+
+  var ov = mk("div", "dialov");
+  var bx = mk("div", "dialbox");
+  ov.appendChild(bx);
+  bx.appendChild(mk("div", "tt", title));
+
+  var top = mk("div", "dtop");
+  var hb = mk("input", "dtb");
+  var mb = mk("input", "dtb");
+  hb.type = "text";
+  mb.type = "text";
+  hb.inputMode = "numeric";
+  mb.inputMode = "numeric";
+  hb.maxLength = 2;
+  mb.maxLength = 2;
+  hb.setAttribute("aria-label", "Hour");
+  mb.setAttribute("aria-label", "Minute");
+  var apw = mk("div", "dap");
+  var amb = mk("button", "chip", "AM");
+  var pmb = mk("button", "chip", "PM");
+  amb.type = "button";
+  pmb.type = "button";
+  apw.appendChild(amb);
+  apw.appendChild(pmb);
+  top.appendChild(hb);
+  top.appendChild(mk("span", "dcol", ":"));
+  top.appendChild(mb);
+  top.appendChild(apw);
+  bx.appendChild(top);
+
+  var hint = mk("div", "note");
+  hint.style.textAlign = "center";
+  bx.appendChild(hint);
+
+  var face = mk("div");
+  face.innerHTML = '<svg class="dsvg" viewBox="0 0 240 240"><circle cx="120" cy="120" r="116" style="fill:var(--bg)"/><g class="dg"></g></svg>';
+  bx.appendChild(face);
+  var sv = face.querySelector("svg");
+  var g = face.querySelector(".dg");
+
+  var btns = mk("div");
+  btns.style.cssText = "display:flex;gap:8px;margin-top:14px";
+  var no = mk("button", "btn soft", "Cancel");
+  var ok = mk("button", "btn", "OK");
+  no.type = ok.type = "button";
+  no.style.cssText = ok.style.cssText = "margin:0;flex:1;width:auto";
+  no.onclick = function () { ov.remove(); };
+  ok.onclick = function () {
+    var out = (h % 12) + (ap === "PM" ? 12 : 0);
+    ov.remove();
+    done(pad2(out) + ":" + pad2(m));
+  };
+  btns.appendChild(no);
+  btns.appendChild(ok);
+  bx.appendChild(btns);
+  ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
+
+  function pt(a, r) {
+    var t = (a - 90) * Math.PI / 180;
+    return [120 + r * Math.cos(t), 120 + r * Math.sin(t)];
+  }
+  function draw() {
+    var s = "";
+    for (var i = 0; i < 12; i++) {
+      var val = mode === "h" ? (i === 0 ? 12 : i) : i * 5;
+      var sel = mode === "h" ? val === h : val === m;
+      if (sel) continue;
+      var q = pt(i * 30, 92);
+      s += '<text x="' + q[0] + '" y="' + (q[1] + 5) + '" text-anchor="middle" font-size="15" style="fill:var(--txt)">' + (mode === "h" ? val : pad2(val)) + '</text>';
+    }
+    var ha = mode === "h" ? (h % 12) * 30 : m * 6;
+    var tip = pt(ha, 92);
+    s = '<line x1="120" y1="120" x2="' + tip[0] + '" y2="' + tip[1] + '" style="stroke:var(--accent);stroke-width:2"/>' +
+      '<circle cx="120" cy="120" r="4" style="fill:var(--accent)"/>' +
+      '<circle cx="' + tip[0] + '" cy="' + tip[1] + '" r="19" style="fill:var(--accent)"/>' +
+      '<text x="' + tip[0] + '" y="' + (tip[1] + 5) + '" text-anchor="middle" font-size="15" font-weight="600" style="fill:#fff">' + (mode === "h" ? h : pad2(m)) + '</text>' + s;
+    g.innerHTML = s;
+    if (document.activeElement !== hb) hb.value = String(h);
+    if (document.activeElement !== mb) mb.value = pad2(m);
+    hb.className = "dtb" + (mode === "h" ? " on" : "");
+    mb.className = "dtb" + (mode === "m" ? " on" : "");
+    amb.className = "chip" + (ap === "AM" ? " on" : "");
+    pmb.className = "chip" + (ap === "PM" ? " on" : "");
+    hint.textContent = mode === "h" ? "Drag the hand to set the hour, or type it" : "Drag the hand to set the exact minute, or type it";
+  }
+  function setFrom(e) {
+    var r = sv.getBoundingClientRect();
+    var x = e.clientX - (r.left + r.width / 2);
+    var y = e.clientY - (r.top + r.height / 2);
+    var a = Math.atan2(y, x) * 180 / Math.PI + 90;
+    if (a < 0) a += 360;
+    if (mode === "h") { var v = Math.round(a / 30) % 12; h = v === 0 ? 12 : v; }
+    else { m = Math.round(a / 6) % 60; }
+    draw();
+  }
+  sv.addEventListener("pointerdown", function (e) { drag = true; try { sv.setPointerCapture(e.pointerId); } catch (x) {} setFrom(e); });
+  sv.addEventListener("pointermove", function (e) { if (drag) setFrom(e); });
+  sv.addEventListener("pointerup", function () {
+    if (!drag) return;
+    drag = false;
+    if (mode === "h") { mode = "m"; draw(); mb.focus(); } else { draw(); }
+  });
+  hb.addEventListener("focus", function () { mode = "h"; draw(); });
+  mb.addEventListener("focus", function () { mode = "m"; draw(); });
+  hb.addEventListener("input", function () {
+    hb.value = hb.value.replace(/\D/g, "").slice(0, 2);
+    var n = parseInt(hb.value, 10);
+    if (n >= 1 && n <= 12) { h = n; draw(); if (hb.value.length === 2) mb.focus(); }
+  });
+  mb.addEventListener("input", function () {
+    mb.value = mb.value.replace(/\D/g, "").slice(0, 2);
+    var n = parseInt(mb.value, 10);
+    if (n >= 0 && n <= 59) { m = n; draw(); }
+  });
+  hb.addEventListener("blur", function () { hb.value = String(h); });
+  mb.addEventListener("blur", function () { mb.value = pad2(m); });
+  amb.onclick = function () { ap = "AM"; draw(); };
+  pmb.onclick = function () { ap = "PM"; draw(); };
+
+  draw();
+  document.body.appendChild(ov);
+}
+
+function openDialOld(title, hm, done) {
   var p = String(hm || "09:00").split(":");
   var h24 = Number(p[0]) || 0;
   var mi = Number(p[1]) || 0;
