@@ -221,6 +221,17 @@
   .chatbar .who p.name, .chatbar .who p.status { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .chatbar .iconbtn { padding: 6px 5px !important; flex: none; min-width: 0; font-size: 20px !important; }
   .chatbar .iconbtn svg { width: 19px; height: 19px; }
+  .mcol .msg.autoreply { background: #f1e9ff; background-image: linear-gradient(160deg, #f6f0ff, #e4d6fb); border: 1px solid #d3c1f5; border-left: 4px solid #8f5fe0; border-radius: 16px; color: #2b1f45; min-width: 190px; padding: 8px 10px 6px 12px; }
+  .arlabel { display: flex; width: fit-content; align-items: center; gap: 5px; background: #e1d3fa; color: #4a2c8f; border-radius: 12px; padding: 3px 10px 3px 8px; font-size: 12px; font-weight: 600; margin-bottom: 6px; }
+  .arlabel svg { display: block; }
+  .arpic { float: right; width: 44%; max-width: 150px; height: auto; border-radius: 10px; margin: 2px 0 4px 8px; }
+  .mcol .msg.autoreply .meta { clear: right; color: #5b4a86; }
+  .mcol .msg.autoreply .mtext { color: #2b1f45; }
+  #send { touch-action: none; }
+  .remprev { margin: 0 16px 8px; padding: 6px 10px; border-left: 3px solid var(--accent); background: rgba(128,128,128,0.12); border-radius: 6px; font-size: 13px; color: var(--txt); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .remnote { margin: 0 16px 8px; font-size: 12px; color: var(--sub); }
+  .remerr { margin: 0 16px 6px; font-size: 13px; color: #b3402f; min-height: 16px; }
+  .reminp { margin: 0 10px 6px; padding: 10px; border: 1px solid var(--bd); border-radius: 10px; font-size: 16px; background: var(--inb); color: var(--txt); font-family: inherit; width: calc(100% - 20px); }
 </style>
 </head>
 <body>
@@ -267,7 +278,7 @@
     <button class="iconbtn" id="selEdit" type="button" aria-label="Edit"></button>
         <button class="iconbtn" id="selCopy" type="button" aria-label="Copy"></button>
     <button class="iconbtn" id="selDown" type="button" aria-label="Download"></button>
-   <button class="iconbtn" id="selFwd" type="button" aria-label="Forward"></button>
+    <button class="iconbtn" id="selFwd" type="button" aria-label="Forward"></button>
     <button class="iconbtn" id="selRemind" type="button" aria-label="Remind me" style="display:none"></button>
     <button class="iconbtn" id="selDel" type="button" aria-label="Delete"></button>
   </header>
@@ -645,6 +656,7 @@ function norm(m) {
   m.reply_to = m.reply_to ? Number(m.reply_to) : null;
   m.reply_deleted = !!Number(m.reply_deleted);
   m.reactions = m.reactions || [];
+  m.auto_reply = !!Number(m.auto_reply);
   return m;
 }
 
@@ -739,7 +751,21 @@ function buildRow(m) {
   col.className = "mcol";
 
   var b = document.createElement("div");
-  b.className = "msg " + (mine ? "out" : "in") + (m.deleted ? " deleted" : "");
+ b.className = "msg " + (mine ? "out" : "in") + (m.deleted ? " deleted" : "") + (mine && m.auto_reply && !m.deleted ? " autoreply" : "");
+  if (mine && m.auto_reply && !m.deleted) {
+    var arl = document.createElement("div");
+    arl.className = "arlabel";
+    arl.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span>Currently Busy</span>';
+    b.appendChild(arl);
+    if (busyPic > 0) {
+      var arp = document.createElement("img");
+      arp.className = "arpic";
+      arp.src = "busy" + busyPic + ".png";
+      arp.alt = "";
+      arp.onerror = function () { arp.remove(); };
+      b.appendChild(arp);
+    }
+  }
 
   if (!m.deleted && m.forwarded) {
     var fw = document.createElement("div");
@@ -1221,6 +1247,156 @@ $("selDown").onclick = function () {
   clearSelection();
 };
 
+/* ---------- Busy picture, Remind me, logout and panic ---------- */
+var busyPic = 0;
+function loadBusyPic() {
+  fetch("/api/busy", { headers: { Authorization: "Bearer " + token } })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      var n = Number(d && d.pic) || 0;
+      if (n !== busyPic) {
+        busyPic = n;
+        if (messages.some(function (x) { return x.auto_reply; })) render("keep");
+      }
+    }).catch(function () {});
+}
+loadBusyPic();
+
+$("selRemind").innerHTML = icon('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
+var IST_OFF = 330 * 60000;
+function istMs(y, mo, d, h, mi) { return Date.UTC(y, mo, d, h, mi) - IST_OFF; }
+function fmtIst(ms) {
+  return new Date(ms).toLocaleString("en-GB", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
+}
+function alertsOn() {
+  return !(window.MyChatAlerts && window.MyChatAlerts.isOn && !window.MyChatAlerts.isOn());
+}
+
+function openRemind(m) {
+  var ov = document.createElement("div");
+  ov.className = "overlay";
+  ov.style.display = "flex";
+  var box = document.createElement("div");
+  box.className = "box";
+  box.style.overflowY = "auto";
+  ov.appendChild(box);
+  app.appendChild(ov);
+  function close() { ov.remove(); }
+  ov.onclick = function (e) { if (e.target === ov) close(); };
+
+  function btn(text, cls, fn) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.textContent = text;
+    if (cls) b.className = cls;
+    b.onclick = fn;
+    return b;
+  }
+  function title(t) { var h = document.createElement("h3"); h.textContent = t; return h; }
+  function line(cls, t) { var x = document.createElement("div"); x.className = cls; x.textContent = t; return x; }
+
+  function drawOff() {
+    box.innerHTML = "";
+    box.appendChild(title("Turn on alerts first"));
+    box.appendChild(line("remnote", "A reminder comes as a notification, so alerts must be on."));
+    var err = line("remerr", "");
+    box.appendChild(err);
+    var bt = document.createElement("div");
+    bt.className = "btns";
+    bt.appendChild(btn("Turn on alerts", "main", async function () {
+      try { if (window.MyChatAlerts && window.MyChatAlerts.start) await window.MyChatAlerts.start(); } catch (e) {}
+      if (alertsOn()) drawPick();
+      else err.textContent = "Alerts are blocked. Allow them in your browser settings.";
+    }));
+    bt.appendChild(btn("Cancel", "", close));
+    box.appendChild(bt);
+  }
+
+  function drawPick() {
+    box.innerHTML = "";
+    box.appendChild(title("Remind me"));
+    box.appendChild(line("remprev", snippet(m)));
+    var err = line("remerr", "");
+    var bt = document.createElement("div");
+    bt.className = "btns";
+    var now = Date.now();
+    var ist = new Date(now + IST_OFF);
+    var y = ist.getUTCFullYear(), mo = ist.getUTCMonth(), dd = ist.getUTCDate();
+    var opts = [["In 1 hour", now + 3600000], ["In 3 hours", now + 3 * 3600000]];
+    var tonight = istMs(y, mo, dd, 20, 0);
+    if (tonight > now + 600000) opts.push(["Tonight, 8:00 PM", tonight]);
+    opts.push(["Tomorrow, 9:00 AM", istMs(y, mo, dd + 1, 9, 0)]);
+    opts.forEach(function (o) { bt.appendChild(btn(o[0], "", function () { save(o[1]); })); });
+    box.appendChild(bt);
+    box.appendChild(line("remnote", "Or pick a date and time (India time)"));
+    var inp2 = document.createElement("input");
+    inp2.type = "datetime-local";
+    inp2.className = "reminp";
+    box.appendChild(inp2);
+    box.appendChild(err);
+    var bt2 = document.createElement("div");
+    bt2.className = "btns";
+    bt2.appendChild(btn("Set reminder", "main", function () {
+      var p = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(inp2.value);
+      if (!p) { err.textContent = "Pick a date and time"; return; }
+      save(istMs(+p[1], +p[2] - 1, +p[3], +p[4], +p[5]));
+    }));
+    bt2.appendChild(btn("Cancel", "", close));
+    box.appendChild(bt2);
+
+    async function save(ms) {
+      err.textContent = "";
+      if (ms < Date.now() + 60000) { err.textContent = "Pick a time in the future"; return; }
+      try {
+        var res = await fetch("/api/reminders", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+          body: JSON.stringify({ chatId: chatId, messageId: m.id, remindAt: new Date(ms).toISOString() })
+        });
+        if (res.status === 401) { logout(); return; }
+        var d2 = await res.json().catch(function () { return {}; });
+        if (!res.ok) {
+          if (d2.code === "alerts_off") { drawOff(); return; }
+          err.textContent = d2.error || "Could not set the reminder";
+          return;
+        }
+        close();
+        clearSelection();
+        toast("Reminder set for " + fmtIst(ms));
+      } catch (e) {
+        err.textContent = "Cannot reach the server";
+      }
+    }
+  }
+
+  if (alertsOn()) drawPick(); else drawOff();
+}
+
+$("selRemind").onclick = function () {
+  var ids = selectedIds();
+  if (ids.length !== 1) return;
+  var m = byId[ids[0]];
+  if (!m || m.deleted) return;
+  openRemind(m);
+};
+
+logout = function () {
+  try { if (socket) socket.disconnect(); } catch (e) {}
+  if (window.MyChatPanic && window.MyChatPanic.logout) { window.MyChatPanic.logout(); return; }
+  try {
+    localStorage.removeItem("mychat_token");
+    localStorage.removeItem("mychat_user");
+  } catch (e) {}
+  try { (window.top || window).location.href = "login.html"; } catch (e) { window.location.href = "login.html"; }
+};
+
+window.addEventListener("pagehide", function () {
+  try { if (socket) socket.disconnect(); } catch (e) {}
+});
+window.addEventListener("pageshow", function (e) {
+  if (e.persisted && socket) { try { socket.connect(); } catch (x) {} }
+});
+
 /* ---------- Delete ---------- */
 $("selDel").onclick = function () {
   var ids = selectedIds();
@@ -1419,7 +1595,7 @@ $("selRemind").onclick = function () {
   if (ids.length !== 1) return;
   var m = byId[ids[0]];
   if (!m || m.deleted) return;
-  openRemindPicker(m.id);
+   openRemind(m);
 };
 
 /* ---------- Emoji panel and reactions ---------- */
