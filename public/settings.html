@@ -1147,7 +1147,7 @@ function lookReset(b) {
 var BUSY = {
   loaded: false, err: "", saving: false, dirty: false, msg: "",
   enabled: false, active: false, paused: false, until: null,
-  form: { message: "", start: "09:00", end: "18:00", repeat: "daily", days: [1, 2, 3, 4, 5] }
+  form: { message: "", start: "09:00", end: "18:00", repeat: "daily", days: [1, 2, 3, 4, 5], gender: "" }
 };
 var DAY_CHIPS = [[1, "Mon"], [2, "Tue"], [3, "Wed"], [4, "Thu"], [5, "Fri"], [6, "Sat"], [0, "Sun"]];
 
@@ -1174,7 +1174,8 @@ function applyBusy(d, full) {
       start: d.start || "09:00",
       end: d.end || "18:00",
       repeat: d.repeat || "daily",
-      days: (d.days || []).slice()
+         days: (d.days || []).slice(),
+      gender: d.gender || ""
     };
     BUSY.dirty = false;
   }
@@ -1193,11 +1194,12 @@ async function loadBusy() {
 async function busySave(enabled) {
   if (BUSY.saving) return;
   BUSY.saving = true;
-  BUSY.msg = "";
+   BUSY.msg = "";
   var f = BUSY.form;
+  if (enabled && !f.gender) { BUSY.msg = "Select the gender first"; BUSY.saving = false; render(); return; }
   try {
     var d = await api("POST", "/api/busy", {
-      enabled: enabled, message: f.message, start: f.start, end: f.end, repeat: f.repeat, days: f.days
+            enabled: enabled, message: f.message, start: f.start, end: f.end, repeat: f.repeat, days: f.days, gender: f.gender
     });
     applyBusy(d, true);
     toast(enabled ? "Busy mode saved" : "Busy mode is off");
@@ -1225,6 +1227,15 @@ function pageBusy(b) {
     : "Off";
   b.appendChild(card([toggleRow("Busy mode", sub, BUSY.enabled, function (v) { busySave(v); })]));
 
+  b.appendChild(mk("div", "sec", "Gender (required)"));
+  var gw = mk("div", "chips");
+  [["girl", "Girl"], ["boy", "Boy"]].forEach(function (g) {
+    var gb = mk("button", "chip" + (f.gender === g[0] ? " on" : ""), g[1]);
+    gb.type = "button";
+    gb.onclick = function () { f.gender = g[0]; BUSY.msg = ""; busySave(BUSY.enabled); };
+    gw.appendChild(gb);
+  });
+  b.appendChild(gw);
   b.appendChild(mk("div", "sec", "Auto-reply message"));
   var ta = mk("textarea", "field");
   ta.maxLength = 500;
