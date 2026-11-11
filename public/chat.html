@@ -227,7 +227,15 @@
   .arlabel svg { display: block; }
   .arpic { float: right; width: 44%; max-width: 150px; height: auto; border-radius: 10px; margin: 2px 0 4px 8px; }
     .mcol .msg.autoreply .meta { clear: right; color: var(--sub); }
-  .mcol .msg.autoreply .mtext { color: var(--txt); }
+   .mcol .msg.autoreply .mtext { color: var(--txt); }
+  .mcol .msg.autoreply .arlabel { font-size: 14px; padding: 5px 12px 5px 10px; }
+  .mcol .msg.autoreply.haspic { display: flex; flex-direction: column; min-height: 190px; overflow: hidden; background-size: cover; background-position: right center; background-repeat: no-repeat; }
+  .mcol .msg.autoreply.haspic::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, var(--inb) 0%, var(--inb) 25%, transparent 70%); opacity: 0.6; pointer-events: none; }
+  .mcol .msg.autoreply.haspic::after { display: none; }
+  .mcol .msg.autoreply.haspic > * { position: relative; z-index: 1; }
+  .mcol .msg.autoreply.haspic .mtext { font-size: 18px; font-weight: 500; max-width: 58%; }
+  .mcol .msg.autoreply.haspic .meta { float: none; clear: none; align-self: flex-end; margin: auto 0 0 0; background: rgba(0,0,0,0.4); color: #fff; border-radius: 10px; padding: 3px 7px; }
+  .mcol .msg.autoreply.haspic .meta .tick:not(.seen) { color: #fff; }
   #send { touch-action: none; }
   .remprev { margin: 0 16px 8px; padding: 6px 10px; border-left: 3px solid var(--accent); background: rgba(128,128,128,0.12); border-radius: 6px; font-size: 13px; color: var(--txt); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .remnote { margin: 0 16px 8px; font-size: 12px; color: var(--sub); }
