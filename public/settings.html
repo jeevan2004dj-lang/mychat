@@ -1080,42 +1080,462 @@ function pageLook(b) {
   function setSize(raw) {
     var n = parseInt(raw, 10);
     sm.textContent = "";
+/* ---------- Appearance (themes, bubbles, wallpaper, font, size) ---------- */
+var LKQ = new URLSearchParams(window.location.search);
+var LKCHAT = Number(LKQ.get("chat")) || 0;
+var LKNAME = LKQ.get("name") || "this chat";
+var LK = { loaded: false, err: "", all: null, cd: null, ovr: false, timer: null, pgOpen: false };
+var LK_SIZES = [12, 13, 14, 15, 16, 17, 18, 20, 22, 24];
+
+(function () {
+  var css =
+    ".lqwrap{display:block}" +
+    ".lqwrap.side{display:flex;gap:6px;align-items:flex-start}" +
+    ".lqpv{position:sticky;top:0;z-index:5;padding:8px 10px 6px;background:var(--bg)}" +
+    ".lqwrap.side .lqpv{width:42%;flex:none}" +
+    ".lqset{min-width:0}" +
+    ".lqwrap.side .lqset{flex:1}" +
+    ".lqpill{display:inline-block;margin:0 0 6px 2px;padding:3px 10px;border-radius:12px;background:var(--bar);color:var(--txt);font-size:12px}" +
+    ".lqprev{border-radius:12px;overflow:hidden;border:1px solid var(--bd);background:var(--bg);color:var(--txt);font-family:var(--font)}" +
+    ".lqbar{background:var(--bar);padding:9px 12px;font-weight:600;font-size:14px}" +
+    ".lqchat{position:relative}" +
+    ".lqwp{position:absolute;inset:0;background-image:var(--wp-img);background-size:var(--wp-size);background-position:center}" +
+    ".lqdim{position:absolute;inset:0;background:#000;opacity:var(--wp-dim)}" +
+    ".lqmsgs{position:relative;padding:10px;display:flex;flex-direction:column;gap:6px}" +
+    ".lqm{max-width:78%;padding:6px 10px;border-radius:12px;font-size:var(--msg-size);line-height:1.35}" +
+    ".lqin{align-self:flex-start;background:var(--inb);border:1px solid var(--bd);color:var(--txt)}" +
+    ".lqout{align-self:flex-end;background:var(--out);color:var(--otx)}" +
+    ".lqpop{animation:lqpop .35s ease}" +
+    "@keyframes lqpop{0%{transform:scale(.92)}60%{transform:scale(1.05)}100%{transform:scale(1)}}" +
+    ".lqban{margin:6px 10px 0;padding:9px 11px;border-radius:10px;background:var(--bar);color:var(--txt);font-size:12px;line-height:1.45}" +
+    ".lqdot{width:32px;height:32px;border-radius:50%;border:3px solid var(--inb);box-shadow:0 0 0 1px var(--bd);cursor:pointer;padding:0}" +
+    ".lqdot.on{box-shadow:0 0 0 2px var(--accent)}" +
+    ".lqsel{display:flex;align-items:center;justify-content:space-between;text-align:left;cursor:pointer}" +
+    ".lqpgl{margin:6px 14px 0;border:1px solid var(--bd);border-radius:8px;background:var(--inb);overflow:hidden}" +
+    ".lqpr{display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer;font-size:14px;color:var(--txt);border-bottom:1px solid var(--bd)}" +
+    ".lqpr:last-child{border-bottom:none}" +
+    ".lqck{width:18px;height:18px;border-radius:4px;border:2px solid var(--sub);display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff;flex:none}" +
+    ".lqpr.on .lqck{background:var(--accent);border-color:var(--accent)}" +
+    ".btn.soft.on{background:var(--accent);color:#fff}";
+  if (LKCHAT) {
+    css += ".menu{display:none!important}" +
+      ".shell{height:100vh!important;height:100dvh!important;margin:0!important;max-width:none!important;border-radius:0!important;box-shadow:none!important}" +
+      ".detail .backbtn{display:flex!important}";
+  }
+  var st = document.createElement("style");
+  st.textContent = css;
+  document.head.appendChild(st);
+})();
+
+function lkNorm(a) {
+  a = a || {};
+  var o = { mode: "all", theme: a.theme || "light", font: a.font || "default", size: a.size || 15 };
+  if (a.bub) o.bub = a.bub;
+  if (a.wp) o.wp = a.wp;
+  if (a.custom) o.custom = a.custom;
+  if (a.dim) o.dim = a.dim;
+  if (Array.isArray(a.pages)) o.pages = a.pages.slice();
+  return o;
+}
+function lkClone(o) { return JSON.parse(JSON.stringify(o)); }
+LK.all = lkNorm(null);
+
+function lkBack() {
+  window.location.href = "chat.html?id=" + LKCHAT + "&name=" + encodeURIComponent(LKNAME) + (EMBED ? "&embed=1" : "");
+}
+
+function lkFit() {
+  var w = document.querySelector(".lqwrap");
+  var d = $("detail");
+  if (w && d) w.classList.toggle("side", d.clientWidth >= 600);
+}
+window.addEventListener("resize", lkFit);
+
+async function loadLook() {
+  try {
+    var d = await api("GET", "/api/chats/me/appearance");
+    LK.all = lkNorm(d.appearance);
+    if (LKCHAT) {
+      var c = await api("GET", "/api/chats/" + LKCHAT + "/appearance");
+      var a = c.appearance;
+      var m = lkClone(LK.all);
+      delete m.pages;
+      delete m.mode;
+      if (a) {
+        for (var k in a) { if (k !== "mode" && k !== "pages") m[k] = a[k]; }
+      }
+      m.own = !!a;
+      LK.cd = m;
+    }
+    LK.loaded = true;
+    LK.err = "";
+  } catch (e) {
+    LK.err = "Cannot load. Check your connection and try again.";
+  }
+  if (S.page === "look") render();
+}
+
+async function lkSave(over) {
+  clearTimeout(LK.timer);
+  try {
+    if (LKCHAT) {
+      var t = LK.cd;
+      var a = {};
+      ["theme", "font", "size", "bub", "wp", "custom", "dim"].forEach(function (k) {
+        if (t[k] !== undefined && t[k] !== null) a[k] = t[k];
+      });
+      await api("POST", "/api/chats/" + LKCHAT + "/appearance", { appearance: a });
+      t.own = true;
+    } else {
+      await api("POST", "/api/chats/me/appearance", { appearance: LK.all, overrideOwn: !!(over === true || LK.ovr) });
+    }
+  } catch (e) {
+    toast(e.message || "Could not save. Try again");
+  }
+}
+function lkSaveSoon() {
+  clearTimeout(LK.timer);
+  LK.timer = setTimeout(function () { lkSave(); }, 400);
+}
+
+function pageLook(b) {
+  var K = window.MyChatLook;
+  if (!K) { b.appendChild(mk("div", "hint", "Appearance is not available on this page.")); return; }
+  if (!LK.loaded) {
+    b.appendChild(mk("div", "hint", LK.err || "Loading..."));
+    if (LK.err) {
+      var rt = mk("button", "btn soft", "Try again");
+      rt.type = "button";
+      rt.onclick = function () { LK.err = ""; render(); loadLook(); };
+      b.appendChild(rt);
+    }
+    return;
+  }
+  var chat = LKCHAT > 0;
+  if (chat) {
+    var bk = document.querySelector("#detail .backbtn");
+    if (bk) bk.onclick = lkBack;
+  }
+  function target() { return chat ? LK.cd : LK.all; }
+
+  var wrap = mk("div", "lqwrap");
+  var pv = mk("div", "lqpv");
+  var set = mk("div", "lqset");
+  wrap.appendChild(pv);
+  wrap.appendChild(set);
+  wrap.classList.toggle("side", $("detail").clientWidth >= 600);
+  b.appendChild(wrap);
+
+  /* ----- Fixed preview ----- */
+  var pill = mk("div", "lqpill");
+  pv.appendChild(pill);
+  var prev = mk("div", "lqprev");
+  prev.innerHTML =
+    '<div class="lqbar">' + esc(chat ? LKNAME : "Preview") + '</div>' +
+    '<div class="lqchat"><div class="lqwp"></div><div class="lqdim"></div><div class="lqmsgs">' +
+    '<div class="lqm lqin">Hi! How are you?</div>' +
+    '<div class="lqm lqout">I am fine. Thank you!</div>' +
+    '<div class="lqm lqin">See you soon</div>' +
+    '<div class="lqm lqin pdots"><span></span><span></span><span></span></div>' +
+    '</div></div>';
+  pv.appendChild(prev);
+
+  function paint(anim) {
+    var v = K.vars(target());
+    for (var k in v) prev.style.setProperty(k, v[k]);
+    if (anim) {
+      var bs = prev.querySelectorAll(".lqm");
+      for (var i = 0; i < bs.length; i++) {
+        bs[i].classList.remove("lqpop");
+        void bs[i].offsetWidth;
+        bs[i].classList.add("lqpop");
+      }
+    }
+  }
+
+  function edit(fn, quiet) {
+    var t = target();
+    fn(t);
+    if (chat) t.own = true; else K.setAll(LK.all);
+    lkSaveSoon();
+    sync(!quiet);
+  }
+
+  /* ----- Banner ----- */
+  var ban = mk("div", "lqban");
+  ban.innerHTML = chat
+    ? 'Opened from the chat menu. Changes apply only to <b>' + esc(LKNAME) + '</b>.'
+    : 'Opened from Home. Changes apply to all chats.';
+  set.appendChild(ban);
+
+  /* ----- Theme ----- */
+  set.appendChild(mk("div", "sec", "Theme"));
+  var grid = mk("div", "lkgrid");
+  var swBtns = {};
+  K.THEME_NAMES.forEach(function (n) {
+    var th = K.THEMES[n];
+    var s = mk("button", "lksw");
+    s.type = "button";
+    s.innerHTML = '<span class="lkc" style="background:' + K.grad(th.bg) + ';position:relative"><b style="position:absolute;right:4px;bottom:6px;width:15px;height:9px;border-radius:5px;background:' + K.grad(th.out) + '"></b></span><span>' + esc(K.LABELS[n]) + '</span>';
+    s.onclick = function () { edit(function (t) { t.theme = n; }); };
+    grid.appendChild(s);
+    swBtns[n] = s;
+  });
+  set.appendChild(grid);
+
+  /* ----- Bubble colour ----- */
+  set.appendChild(mk("div", "sec", "Your bubble colour"));
+  var bc = mk("div", "chips");
+  var auto = mk("button", "chip", "Auto");
+  auto.type = "button";
+  auto.onclick = function () { edit(function (t) { delete t.bub; }); };
+  bc.appendChild(auto);
+  var dots = [];
+  K.BUBBLES.forEach(function (g, i) {
+    var d = mk("button", "lqdot");
+    d.type = "button";
+    d.setAttribute("aria-label", "Bubble colour " + (i + 1));
+    d.style.background = K.grad(g);
+    d.onclick = function () { edit(function (t) { t.bub = i + 1; }); };
+    bc.appendChild(d);
+    dots.push(d);
+  });
+  set.appendChild(bc);
+
+  /* ----- Font ----- */
+  set.appendChild(mk("div", "sec", "Font"));
+  var fs = mk("select", "field");
+  K.FONTS.forEach(function (f) {
+    var o = document.createElement("option");
+    o.value = f;
+    o.textContent = f === "default" ? "Default" : f;
+    o.style.fontFamily = K.fontCss(f);
+    fs.appendChild(o);
+  });
+  fs.onchange = function () { edit(function (t) { t.font = fs.value; }, true); };
+  set.appendChild(fs);
+
+  /* ----- Font size ----- */
+  set.appendChild(mk("div", "sec", "Font size (message text)"));
+  var sr = mk("div", "lkstep");
+  var mi = mk("button", "lkb", "-");
+  var pl = mk("button", "lkb", "+");
+  mi.type = "button";
+  pl.type = "button";
+  var ni = mk("input", "lknum");
+  ni.type = "text";
+  ni.inputMode = "numeric";
+  ni.maxLength = 2;
+  var sl = mk("select", "lksel");
+  sr.appendChild(mi);
+  sr.appendChild(ni);
+  sr.appendChild(pl);
+  sr.appendChild(sl);
+  set.appendChild(sr);
+  var sm = mk("div", "msgline");
+  set.appendChild(sm);
+
+  function showSize() {
+    var size = target().size;
+    ni.value = String(size);
+    var list = LK_SIZES.slice();
+    if (list.indexOf(size) < 0) { list.push(size); list.sort(function (x, y) { return x - y; }); }
+    sl.innerHTML = "";
+    list.forEach(function (n) {
+      var o = document.createElement("option");
+      o.value = String(n);
+      o.textContent = String(n);
+      sl.appendChild(o);
+    });
+    sl.value = String(size);
+  }
+  function setSize(raw) {
+    var n = parseInt(raw, 10);
+    sm.textContent = "";
     if (isNaN(n)) { showSize(); return; }
     if (n < 12) { n = 12; sm.style.color = "#b3402f"; sm.textContent = "Smallest size is 12"; }
     else if (n > 24) { n = 24; sm.style.color = "#b3402f"; sm.textContent = "Biggest size is 24"; }
-    t.size = n;
-    showSize();
-    clearTimeout(LK.timer);
-    LK.timer = setTimeout(saveLook, 400);
+    edit(function (t) { t.size = n; });
   }
-  mi.onclick = function () { setSize(t.size - 1); };
-  pl.onclick = function () { setSize(t.size + 1); };
+  mi.onclick = function () { setSize(target().size - 1); };
+  pl.onclick = function () { setSize(target().size + 1); };
   sl.onchange = function () { setSize(sl.value); };
   ni.onchange = function () { setSize(ni.value); };
   ni.onkeydown = function (e) {
-    var cur = parseInt(ni.value, 10) || t.size;
+    var cur = parseInt(ni.value, 10) || target().size;
     if (e.key === "ArrowUp") { e.preventDefault(); setSize(cur + 1); }
     else if (e.key === "ArrowDown") { e.preventDefault(); setSize(cur - 1); }
     else if (e.key === "Enter") { e.preventDefault(); setSize(ni.value); }
   };
-  showSize();
 
-  /* Reset one contact */
-  if (contacts && LK.pick > 0 && t.own) {
-    var rs = mk("button", "btn soft", "Use the default look for this contact");
+  /* ----- Wallpaper ----- */
+  set.appendChild(mk("div", "sec", "Chat wallpaper"));
+  var wc = mk("div", "chips");
+  var wchips = {};
+  K.WALL_NAMES.forEach(function (w) {
+    var c = mk("button", "chip", w);
+    c.type = "button";
+    c.onclick = function () { edit(function (t) { t.wp = w; }); };
+    wc.appendChild(c);
+    wchips[w] = c;
+  });
+  set.appendChild(wc);
+
+  var gal = mk("button", "btn soft", "Choose from gallery");
+  gal.type = "button";
+  var gf = document.createElement("input");
+  gf.type = "file";
+  gf.accept = "image/*";
+  gf.hidden = true;
+  gal.onclick = function () { gf.click(); };
+  gf.onchange = async function () {
+    var f = gf.files[0];
+    gf.value = "";
+    if (!f) return;
+    if (!/^image\//.test(f.type) || f.size > 5 * 1024 * 1024) { toast("Choose a photo under 5 MB"); return; }
+    toast("Uploading wallpaper...");
+    try {
+      var fd = new FormData();
+      fd.append("file", f);
+      fd.append("upload_preset", PRESET);
+      var res = await fetch("https://api.cloudinary.com/v1_1/" + CLOUD + "/image/upload", { method: "POST", body: fd });
+      var d = await res.json();
+      if (!res.ok || !d.secure_url) { toast("Upload failed"); return; }
+      edit(function (t) { t.wp = "custom"; t.custom = d.secure_url; });
+      toast("Wallpaper added");
+    } catch (e) {
+      toast("Upload failed");
+    }
+  };
+  set.appendChild(gal);
+  set.appendChild(gf);
+
+  var dr = mk("div");
+  dr.appendChild(mk("div", "sec", "Wallpaper dimming"));
+  var dv = document.createElement("input");
+  dv.type = "range";
+  dv.min = "0";
+  dv.max = "60";
+  dv.step = "1";
+  dv.style.cssText = "display:block;width:calc(100% - 28px);margin:8px 14px 0;accent-color:var(--accent)";
+  dv.oninput = function () { var n = Number(dv.value); edit(function (t) { t.dim = n; }, true); };
+  dr.appendChild(dv);
+  set.appendChild(dr);
+
+  /* ----- Home only: pages and chats with their own look ----- */
+  var pgt = null, prs = {};
+  if (!chat) {
+    set.appendChild(mk("div", "sec", "Apply on pages"));
+    var pgb = mk("button", "field lqsel");
+    pgb.type = "button";
+    pgt = mk("span");
+    var pgi = mk("span");
+    pgi.innerHTML = svg("down", 16);
+    pgb.appendChild(pgt);
+    pgb.appendChild(pgi);
+    var pgl = mk("div", "lqpgl");
+    pgl.style.display = LK.pgOpen ? "block" : "none";
+    pgb.onclick = function () {
+      LK.pgOpen = !LK.pgOpen;
+      pgl.style.display = LK.pgOpen ? "block" : "none";
+    };
+    K.PAGES.forEach(function (p) {
+      var r = mk("div", "lqpr");
+      r.innerHTML = '<span class="lqck"></span><span>' + esc(K.PAGE_LABELS[p]) + '</span>';
+      r.onclick = function () {
+        edit(function (t) {
+          var cur = t.pages ? t.pages.slice() : K.PAGES.slice();
+          var i = cur.indexOf(p);
+          if (i >= 0) cur.splice(i, 1); else cur.push(p);
+          if (cur.length === K.PAGES.length) delete t.pages; else t.pages = cur;
+        }, true);
+      };
+      pgl.appendChild(r);
+      prs[p] = r;
+    });
+    set.appendChild(pgb);
+    set.appendChild(pgl);
+    set.appendChild(mk("div", "note", "Pages that are not ticked use the default look."));
+
+    set.appendChild(mk("div", "sec", "Chats with their own look"));
+    set.appendChild(card([toggleRow(
+      "Also change them",
+      LK.ovr ? "Every chat's own look is removed" : "Chats with their own look keep it",
+      LK.ovr,
+      async function (v) {
+        if (v) {
+          var ok = await ask("Change chats with their own look?",
+            "Every chat's own look will be removed. All chats will use this look. This cannot be undone.",
+            "Change them", true);
+          if (!ok) return;
+          LK.ovr = true;
+          await lkSave(true);
+          render();
+          toast("All chats now use this look");
+        } else {
+          LK.ovr = false;
+          render();
+        }
+      }
+    )]));
+  }
+
+  /* ----- Chat only: go back to the default look ----- */
+  var rs = null;
+  if (chat) {
+    rs = mk("button", "btn soft", "Use default look for this chat");
     rs.type = "button";
     rs.onclick = async function () {
+      clearTimeout(LK.timer);
       try {
-        await api("POST", "/api/chats/" + LK.pick + "/appearance", { appearance: {} });
-        LK.cd = { theme: LK.all.theme, font: LK.all.font, size: LK.all.size, own: false };
-        render();
-        toast("Reset");
-      } catch (e) { toast(e.message || "Could not reset"); }
+        await api("POST", "/api/chats/" + LKCHAT + "/appearance", { appearance: {} });
+        var c = lkClone(LK.all);
+        delete c.pages;
+        delete c.mode;
+        c.own = false;
+        LK.cd = c;
+        sync(true);
+        toast("This chat now uses the default look");
+      } catch (e) {
+        toast(e.message || "Could not reset");
+      }
     };
-    b.appendChild(rs);
+    set.appendChild(rs);
+  } else {
+    lookReset(set);
   }
-  lookReset(b);
-  b.appendChild(mk("div", "note", "Saved on your account. Applies on all your devices."));
+  set.appendChild(mk("div", "note", "Saved on your account. Applies on all your devices."));
+
+  /* ----- Keep every control in step with the look ----- */
+  function sync(anim) {
+    var t = target();
+    for (var n in swBtns) swBtns[n].classList.toggle("on", n === t.theme);
+    auto.classList.toggle("on", !t.bub);
+    dots.forEach(function (d, i) { d.classList.toggle("on", t.bub === i + 1); });
+    for (var w in wchips) wchips[w].classList.toggle("on", (t.wp || "None") === w);
+    gal.classList.toggle("on", t.wp === "custom");
+    dr.style.display = (t.wp && t.wp !== "None") ? "block" : "none";
+    dv.value = String(t.dim || 0);
+    fs.value = t.font;
+    showSize();
+    pill.textContent = chat
+      ? LKNAME + " only" + (t.own ? " (own look)" : " (using default)")
+      : "All chats";
+    if (!chat) {
+      var cur = t.pages || K.PAGES;
+      K.PAGES.forEach(function (p) {
+        var on = cur.indexOf(p) >= 0;
+        prs[p].classList.toggle("on", on);
+        prs[p].querySelector(".lqck").textContent = on ? "\u2713" : "";
+      });
+      pgt.textContent = cur.length === K.PAGES.length ? "All pages"
+        : cur.length ? cur.map(function (p) { return K.PAGE_LABELS[p]; }).join(", ")
+        : "No page selected";
+    }
+    if (rs) rs.style.display = t.own ? "block" : "none";
+    paint(anim);
+  }
+  sync(false);
 }
 
 function lookReset(b) {
@@ -1124,14 +1544,14 @@ function lookReset(b) {
   rb.type = "button";
   rb.onclick = async function () {
     var ok = await ask("Reset appearance?",
-      "This will reset ALL appearance to default: theme colours, font and font size. It applies to all chats and to every contact's own look. This cannot be undone.",
+      "This will reset ALL appearance to default: theme colours, bubbles, wallpaper, font and font size. It applies to all chats and to every chat's own look. This cannot be undone.",
       "Reset", true);
     if (!ok) return;
     try {
+      clearTimeout(LK.timer);
       await api("POST", "/api/chats/me/appearance/reset");
-      LK.all = { mode: "all", theme: "light", font: "default", size: 15 };
-      LK.pick = 0;
-      LK.cd = null;
+      LK.all = lkNorm(null);
+      LK.ovr = false;
       if (window.MyChatLook) window.MyChatLook.setAll(LK.all);
       render();
       toast("Appearance reset to default");
@@ -1140,9 +1560,11 @@ function lookReset(b) {
     }
   };
   b.appendChild(rb);
-  b.appendChild(mk("div", "note", "This resets all colours, fonts and sizes, including every contact's own look."));
+  b.appendChild(mk("div", "note", "This resets all colours, bubbles, wallpapers, fonts and sizes, including every chat's own look."));
 }
 
+// Opened from a chat menu: show only this page, for that chat
+if (LKCHAT) S.page = "look";
 /* ---------- Busy mode (auto-reply, saved on your account) ---------- */
 var BUSY = {
   loaded: false, err: "", saving: false, dirty: false, msg: "",
