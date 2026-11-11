@@ -658,6 +658,7 @@ function norm(m) {
   m.reply_deleted = !!Number(m.reply_deleted);
   m.reactions = m.reactions || [];
   m.auto_reply = !!Number(m.auto_reply);
+  m.busy_pic = Number(m.busy_pic) || 0;
   return m;
 }
 
@@ -752,16 +753,16 @@ function buildRow(m) {
   col.className = "mcol";
 
   var b = document.createElement("div");
- b.className = "msg " + (mine ? "out" : "in") + (m.deleted ? " deleted" : "") + (mine && m.auto_reply && !m.deleted ? " autoreply" : "");
-  if (mine && m.auto_reply && !m.deleted) {
+ b.className = "msg " + (mine ? "out" : "in") + (m.deleted ? " deleted" : "") + (m.auto_reply && !m.deleted ? " autoreply" : "");
+  if (m.auto_reply && !m.deleted) {
     var arl = document.createElement("div");
     arl.className = "arlabel";
     arl.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span>Currently Busy</span>';
     b.appendChild(arl);
-    if (busyPic > 0) {
+       if (m.busy_pic > 0) {
       var arp = document.createElement("img");
       arp.className = "arpic";
-      arp.src = "busy" + busyPic + ".png";
+          arp.src = "busy" + m.busy_pic + ".png";
       arp.alt = "";
       arp.onerror = function () { arp.remove(); };
       b.appendChild(arp);
