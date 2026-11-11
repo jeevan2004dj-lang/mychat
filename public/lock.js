@@ -3,10 +3,27 @@
   var ACT = "mychat_last_active";
   var UNL = "mychat_unl";
   var IDLE_OPTIONS = [1, 2, 5, 10, 30];
-  var PAGES = ["Site can\u2019t be reached", "No internet", "502 Bad Gateway"];
+  var PAGES = [
+    "Site can\u2019t be reached",
+    "No internet",
+    "502 Bad Gateway",
+    "Deceptive site ahead",
+    "Connection not private",
+    "May charge you money"
+  ];
+  var TIMER_SECONDS = 10;
 
   var SAD = '<svg width="72" height="72" viewBox="0 0 72 72" fill="none" stroke="#9aa0a6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="12" y="8" width="48" height="56" rx="6"/><circle cx="29" cy="30" r="2" fill="#9aa0a6"/><circle cx="43" cy="30" r="2" fill="#9aa0a6"/><path d="M27 48c5-6 13-6 18 0"/></svg>';
   var WIFI = '<svg width="72" height="72" viewBox="0 0 24 24" fill="none" stroke="#9aa0a6" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.8a15 15 0 0 1 20 0"/><path d="M5 12.4a10 10 0 0 1 14 0"/><path d="M8.5 16a5 5 0 0 1 7 0"/><path d="M12 19.5h.01"/><path d="M3 3l18 18"/></svg>';
+  var TRI_RED = '<svg width="72" height="72" viewBox="0 0 24 24"><path d="M12 3.5 2.6 19.8h18.8L12 3.5z" fill="#d93025" stroke="#d93025" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 9.5v4.5" stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none"/><path d="M12 17h.01" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>';
+  var TRI_WHITE = '<svg width="72" height="72" viewBox="0 0 24 24"><path d="M12 3.5 2.6 19.8h18.8L12 3.5z" fill="#fff" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 9.5v4.5" stroke="#d93025" stroke-width="2.2" stroke-linecap="round" fill="none"/><path d="M12 17h.01" stroke="#d93025" stroke-width="2.4" stroke-linecap="round"/></svg>';
+
+  function bulb(color) {
+    return '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/></svg>';
+  }
+  function bgOf(no) {
+    return no === 4 ? "#d93025" : "#fff";
+  }
 
   function el(tag, css, html) {
     var e = document.createElement(tag);
@@ -86,14 +103,17 @@
     var n = 0;
     var wrap = el("div", "");
 
-    function W(parent, text) {
+    function W(parent, text, css) {
       text.split(" ").forEach(function (w, i) {
         if (i) parent.appendChild(document.createTextNode(" "));
-        var s = T("span", "", w);
+        var s = T("span", css || "", w);
         s.setAttribute("data-k", "w" + (n++));
         s.setAttribute("data-l", w);
         parent.appendChild(s);
       });
+    }
+    function SP(parent) {
+      parent.appendChild(document.createTextNode(" "));
     }
     function icon(svg) {
       var s = el("span", "display:block;width:72px;height:72px;margin-bottom:20px;line-height:0;", svg);
@@ -115,6 +135,98 @@
         ul.appendChild(li);
       });
       wrap.appendChild(ul);
+    }
+
+    /* ----- page 4: Deceptive site ahead (red) ----- */
+    if (no === 4) {
+      wrap.style.cssText = "font-family:Roboto,Arial,sans-serif;color:#fff;background:#d93025;min-height:100vh;box-sizing:border-box;padding:72px max(20px,calc((100% - 560px)/2)) 56px;";
+      icon(TRI_WHITE);
+      P("h1", "font-size:26px;font-weight:400;margin:0 0 16px;line-height:1.25;", "Deceptive site ahead");
+      var p4 = el("p", "font-size:15px;line-height:1.55;margin:0;");
+      W(p4, "Attackers on");
+      SP(p4);
+      W(p4, location.hostname, "font-weight:bold;");
+      SP(p4);
+      W(p4, "may trick you into doing something dangerous like installing software or revealing your personal information (for example, passwords, phone numbers, or credit cards).");
+      SP(p4);
+      W(p4, "Learn more", "text-decoration:underline;");
+      wrap.appendChild(p4);
+      var bx4 = el("div", "display:flex;gap:14px;align-items:center;background:rgba(0,0,0,0.18);border-radius:2px;padding:16px;margin:28px 0 0;font-size:15px;line-height:1.5;");
+      bx4.appendChild(el("span", "flex:none;line-height:0;", bulb("#fff")));
+      var tx4 = el("span", "");
+      W(tx4, "To get Chrome\u2019s highest level of security,");
+      SP(tx4);
+      W(tx4, "turn on enhanced protection", "text-decoration:underline;");
+      bx4.appendChild(tx4);
+      wrap.appendChild(bx4);
+      var bb4 = el("div", "background:#fff;color:#c5221f;text-align:center;border-radius:4px;padding:16px 8px;font-size:15px;margin:110px 0 0;");
+      W(bb4, "Back to safety");
+      wrap.appendChild(bb4);
+      var dt4 = el("div", "text-align:center;font-size:15px;font-weight:500;margin:24px 0 0;");
+      W(dt4, "Details");
+      wrap.appendChild(dt4);
+      return wrap;
+    }
+
+    /* ----- page 5: Your connection is not private (white) ----- */
+    if (no === 5) {
+      wrap.style.cssText = "font-family:Roboto,Arial,sans-serif;color:#202124;padding:64px 20px 40px;max-width:600px;margin:0 auto;box-sizing:border-box;";
+      icon(TRI_RED);
+      P("h1", "font-size:26px;font-weight:400;margin:0 0 16px;line-height:1.25;", "Your connection is not private");
+      var p5 = el("p", "font-size:15px;line-height:1.55;color:#5f6368;margin:0;");
+      W(p5, "Attackers might be trying to steal your information from");
+      SP(p5);
+      W(p5, location.hostname, "font-weight:bold;");
+      SP(p5);
+      W(p5, "(for example, passwords, messages, or credit cards).");
+      SP(p5);
+      W(p5, "Learn more", "color:#1a73e8;text-decoration:underline;");
+      wrap.appendChild(p5);
+      P("p", "font-size:12px;color:#5f6368;margin:16px 0 0;", "NET::ERR_CERT_AUTHORITY_INVALID");
+      var bx5 = el("div", "display:flex;gap:12px;align-items:center;border:1px solid #dadce0;border-radius:4px;padding:14px 16px;margin:28px 0 0;font-size:14px;line-height:1.5;color:#5f6368;");
+      bx5.appendChild(el("span", "flex:none;line-height:0;", bulb("#5f6368")));
+      var tx5 = el("span", "");
+      W(tx5, "To get Chrome\u2019s highest level of security,");
+      SP(tx5);
+      W(tx5, "turn on enhanced protection", "color:#1a73e8;text-decoration:underline;");
+      bx5.appendChild(tx5);
+      wrap.appendChild(bx5);
+      var row5 = el("div", "display:flex;justify-content:space-between;gap:12px;margin-top:48px;");
+      var adv = el("div", "border:1px solid #dadce0;color:#5f6368;border-radius:4px;padding:10px 16px;font-size:14px;");
+      W(adv, "Advanced");
+      var bk5 = el("div", "background:#1a73e8;color:#fff;border-radius:4px;padding:10px 16px;font-size:14px;");
+      W(bk5, "Back to safety");
+      row5.appendChild(adv);
+      row5.appendChild(bk5);
+      wrap.appendChild(row5);
+      return wrap;
+    }
+
+    /* ----- page 6: The page ahead may try to charge you money (white) ----- */
+    if (no === 6) {
+      wrap.style.cssText = "font-family:Roboto,Arial,sans-serif;color:#202124;padding:64px 20px 40px;max-width:600px;margin:0 auto;box-sizing:border-box;";
+      icon(TRI_RED);
+      P("h1", "font-size:26px;font-weight:400;margin:0 0 20px;line-height:1.25;", "The page ahead may try to charge you money");
+      P("p", "font-size:15px;line-height:1.6;color:#5f6368;margin:0;", "These charges could be one-time or recurring and may not be obvious. If you don\u2019t want this, go back.");
+      var cb6 = el("div", "display:flex;gap:10px;align-items:flex-start;margin:28px 0 0;font-size:14px;line-height:1.6;color:#5f6368;");
+      cb6.appendChild(el("span", "flex:none;width:14px;height:14px;border:2px solid #5f6368;border-radius:2px;margin-top:3px;"));
+      var tx6 = el("span", "");
+      W(tx6, "Automatically send some");
+      SP(tx6);
+      W(tx6, "system information and page content", "text-decoration:underline;");
+      SP(tx6);
+      W(tx6, "to Google to help detect dangerous apps and sites.");
+      SP(tx6);
+      W(tx6, "Privacy policy", "text-decoration:underline;");
+      cb6.appendChild(tx6);
+      wrap.appendChild(cb6);
+      var go6 = el("div", "background:#4285f4;color:#fff;text-align:center;border-radius:2px;padding:16px 8px;font-size:14px;letter-spacing:0.5px;margin:80px 0 0;");
+      W(go6, "GO BACK");
+      wrap.appendChild(go6);
+      var pr6 = el("div", "text-align:center;color:#5f6368;font-size:14px;letter-spacing:0.5px;margin:24px 0 0;");
+      W(pr6, "PROCEED");
+      wrap.appendChild(pr6);
+      return wrap;
     }
 
     if (no === 3) {
@@ -210,16 +322,56 @@
     };
   }
 
+  /* ---------- the 10 second timer (real lock only) ---------- */
+  function leaveApp() {
+    var standalone = false;
+    try {
+      standalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    } catch (e) {}
+    if (standalone) {
+      // installed app: try to close it, if that fails show a blank page
+      try { window.close(); } catch (e) {}
+      setTimeout(function () {
+        try { location.replace("about:blank"); } catch (e) {}
+      }, 400);
+    } else {
+      // opened in the browser: go to Google
+      try { location.replace("https://www.google.com"); } catch (e) {}
+    }
+  }
+  function startTimer(ov, page) {
+    var color = page === 4 ? "rgba(255,255,255,0.85)" : "#5f6368";
+    var tm = T("div", "position:fixed;left:0;right:0;bottom:12px;text-align:center;font:12px Roboto,Arial,sans-serif;pointer-events:none;color:" + color + ";", "Closing in " + TIMER_SECONDS + " sec");
+    ov.appendChild(tm);
+    var left = TIMER_SECONDS;
+    var iv = setInterval(function () {
+      if (document.hidden) return;
+      left--;
+      if (left > 0) {
+        tm.textContent = "Closing in " + left + " sec";
+        return;
+      }
+      clearInterval(iv);
+      tm.textContent = "Closing...";
+      leaveApp();
+    }, 1000);
+    return function stop() { clearInterval(iv); };
+  }
+
   /* ---------- the real lock ---------- */
   function showLock() {
     if (document.getElementById("mclock")) return;
     var c = load();
     if (!c.spots.length) return;
     var ov = overlay("mclock", 2147483000, true);
+    ov.style.background = bgOf(c.page);
     ov.appendChild(build(c.page));
     document.documentElement.appendChild(ov);
+    var stopTimer = null;
+    if (c.page >= 4 && window.self === window.top) stopTimer = startTimer(ov, c.page);
     var detach = attach(ov, c.spots, needOf(c), null, function () {
       detach();
+      if (stopTimer) stopTimer();
       markUnlocked();
       ov.remove();
     });
@@ -291,6 +443,7 @@
     }
     function drawPage() {
       holder.innerHTML = "";
+      holder.style.background = bgOf(c.page);
       root = build(c.page);
       holder.appendChild(root);
       root.addEventListener("click", function (e) {
@@ -384,6 +537,7 @@
     function testLock() {
       if (!c.spots.length) { note = "Add a spot first"; drawPanel(); return; }
       var t = overlay("mctest", 2147483300, true);
+      t.style.background = bgOf(c.page);
       t.appendChild(build(c.page));
       var bar = el("div", "position:fixed;left:0;right:0;bottom:0;background:#1f5a36;color:#fff;padding:10px 12px;font:13px Arial,sans-serif;display:flex;gap:10px;align-items:center;z-index:2147483400;");
       var status = T("span", "flex:1;", "Test: 0/" + needOf(c) + " done");
@@ -423,7 +577,7 @@
       save(c);
       markUnlocked();
     },
-        count: function () { return load().spots.length; },
+    count: function () { return load().spots.length; },
     lockNow: function () {
       if (load().spots.length === 0) return false;
       try { sessionStorage.removeItem(UNL); localStorage.removeItem(UNL); } catch (e) {}
@@ -476,7 +630,7 @@
       if (!unlocked()) showLock();
     }, 3000);
 
-        var leaveTimer = null;
+    var leaveTimer = null;
     document.addEventListener("visibilitychange", function () {
       if (document.hidden) {
         var c = load();
