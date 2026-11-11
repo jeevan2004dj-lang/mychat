@@ -136,7 +136,14 @@ async function ensureFeatureTables() {
     );
     if (mcols.length === 0) {
       await db.query("ALTER TABLE messages ADD COLUMN auto_reply TINYINT NOT NULL DEFAULT 0");
-      console.log("Added column messages.auto_reply");
+         console.log("Added column messages.auto_reply");
+    }
+    const [pcols] = await db.query(
+      "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'messages' AND COLUMN_NAME = 'busy_pic'"
+    );
+    if (pcols.length === 0) {
+      await db.query("ALTER TABLE messages ADD COLUMN busy_pic TINYINT NULL");
+      console.log("Added column messages.busy_pic");
     }
 
     // Reminders (remind_ms = time in UTC milliseconds)
@@ -388,10 +395,16 @@ async function maybeAutoReply(msg, chat) {
     );
     if (!ins.affectedRows) return;
 
-    const chatId = Number(msg.chat_id);
+        const chatId = Number(msg.chat_id);
+    const [pc] = await db.query(
+      "SELECT COUNT(*) AS n FROM messages WHERE sender_id = ? AND auto_reply = 1",
+      [busyId]
+    );
+    const pn = Number(pc[0].n) % 6;
+    const pic = cfg.gender === "boy" ? 7 + pn : 1 + pn;
     const [result] = await db.query(
-      "INSERT INTO messages (chat_id, sender_id, text, reply_to, forwarded, image_url, auto_reply) VALUES (?, ?, ?, ?, ?, ?, ?)",
-      [chatId, busyId, text, null, 0, null, 1]
+      "INSERT INTO messages (chat_id, sender_id, text, reply_to, forwarded, image_url, auto_reply, busy_pic) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      [chatId, busyId, text, null, 0, null, 1, pic]
     );
     const base = {
       id: result.insertId,
@@ -412,8 +425,8 @@ async function maybeAutoReply(msg, chat) {
       created_at: new Date().toISOString()
     };
     // The busy person sees the label, the other person sees a normal message
-    io.to("user:" + sender).emit("new_message", Object.assign({}, base, { auto_reply: 0 }));
-    io.to("user:" + busyId).emit("new_message", Object.assign({}, base, { auto_reply: 1 }));
+       io.to("user:" + sender).emit("new_message", Object.assign({}, base, { auto_reply: 1, busy_pic: pic }));
+    io.to("user:" + busyId).emit("new_message", Object.assign({}, base, { auto_reply: 1, busy_pic: pic }));
     notifyNew(Object.assign({}, base, { auto_reply: 0 }), chat);
   } catch (e) {
     console.error("Auto-reply failed", e);
