@@ -236,6 +236,11 @@
   .mcol .msg.autoreply.haspic .mtext { font-size: 18px; font-weight: 500; max-width: 58%; }
   .mcol .msg.autoreply.haspic .meta { float: none; clear: none; align-self: flex-end; margin: auto 0 0 0; background: rgba(0,0,0,0.4); color: #fff; border-radius: 10px; padding: 3px 7px; }
   .mcol .msg.autoreply.haspic .meta .tick:not(.seen) { color: #fff; }
+    .mcol .msg.autoreply.haspic { aspect-ratio: 3 / 2; min-height: 0; padding: 14px 16px 10px 16px; border: 3px solid #a07af0; border-radius: 24px; background-position: center; }
+  .mcol .msg.autoreply.haspic::before { display: none; }
+  .mcol .msg.autoreply.haspic .arlabel { font-size: 20px; font-weight: 700; padding: 8px 18px 8px 12px; border-radius: 22px; background: rgba(190,160,250,0.6); color: #1a1033; gap: 8px; margin-bottom: 14px; }
+  .mcol .msg.autoreply.haspic .arlabel svg { width: 24px; height: 24px; color: #6d28d9; }
+  .mcol .msg.autoreply.haspic .mtext { font-size: clamp(17px, 5.2vw, 24px); font-weight: 500; line-height: 1.25; max-width: 58%; color: #1a1033; }
   #send { touch-action: none; }
   .remprev { margin: 0 16px 8px; padding: 6px 10px; border-left: 3px solid var(--accent); background: rgba(128,128,128,0.12); border-radius: 6px; font-size: 13px; color: var(--txt); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .remnote { margin: 0 16px 8px; font-size: 12px; color: var(--sub); }
