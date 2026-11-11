@@ -136,7 +136,7 @@ async function ensureFeatureTables() {
     );
     if (mcols.length === 0) {
       await db.query("ALTER TABLE messages ADD COLUMN auto_reply TINYINT NOT NULL DEFAULT 0");
-         console.log("Added column messages.auto_reply");
+      console.log("Added column messages.auto_reply");
     }
     const [pcols] = await db.query(
       "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'messages' AND COLUMN_NAME = 'busy_pic'"
@@ -275,7 +275,8 @@ const BUSY_DEFAULT = {
   repeat: "daily",
   days: [1, 2, 3, 4, 5],
   once_start: 0,
-   stopped: "",
+  date: "",
+  stopped: "",
   gender: ""
 };
 // userId -> key of the busy period that is active now (or null). Used to tell the phone when it starts or ends.
@@ -297,6 +298,30 @@ function parseHM(s) {
 
 function busyFull(cfg) {
   return Object.assign({}, BUSY_DEFAULT, cfg || {});
+}
+
+// "2026-11-12" -> how many days from today (IST): 0 = today, 1 = tomorrow ... 30.
+// Returns null if the text is not a real date, or is not within today..30 days ahead.
+function dayOffsetIST(s, nowMs) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || ""));
+  if (!m) return null;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  const mid = Date.UTC(y, mo - 1, d);
+  const chk = new Date(mid);
+  if (chk.getUTCFullYear() !== y || chk.getUTCMonth() !== mo - 1 || chk.getUTCDate() !== d) return null;
+  const ist = new Date(nowMs + IST_MS);
+  const today = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate());
+  const diff = Math.round((mid - today) / 86400000);
+  return diff >= 0 && diff <= 30 ? diff : null;
+}
+
+// "Only once" with a chosen day: the start moment (UTC ms) of that day + start time (IST)
+function onceStartFromDate(dateStr, startHM) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || ""));
+  if (!m) return 0;
+  return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) + parseHM(startHM) * 60000 - IST_MS;
 }
 
 // The busy period (start key + end time) that covers "now" by schedule only
@@ -333,7 +358,7 @@ function busyActive(c, nowMs) {
   return w;
 }
 
-// For "Only once": the start of the busy period that is running now, or the next one
+// For "Only once" (no day chosen): the start of the busy period that is running now, or the next one
 function nextOnceStart(c, nowMs) {
   const sm = parseHM(c.start);
   const em = parseHM(c.end);
@@ -359,7 +384,8 @@ function busyView(cfg, nowMs) {
     start: c.start,
     end: c.end,
     repeat: c.repeat,
-        days: c.days,
+    days: c.days,
+    date: c.date || "",
     gender: c.gender || "",
     active: !!w,
     until: w ? w.end : null,
@@ -395,7 +421,7 @@ async function maybeAutoReply(msg, chat) {
     );
     if (!ins.affectedRows) return;
 
-        const chatId = Number(msg.chat_id);
+    const chatId = Number(msg.chat_id);
     const [pc] = await db.query(
       "SELECT COUNT(*) AS n FROM messages WHERE sender_id = ? AND auto_reply = 1",
       [busyId]
@@ -425,7 +451,7 @@ async function maybeAutoReply(msg, chat) {
       created_at: new Date().toISOString()
     };
     // The busy person sees the label, the other person sees a normal message
-       io.to("user:" + sender).emit("new_message", Object.assign({}, base, { auto_reply: 1, busy_pic: pic }));
+    io.to("user:" + sender).emit("new_message", Object.assign({}, base, { auto_reply: 1, busy_pic: pic }));
     io.to("user:" + busyId).emit("new_message", Object.assign({}, base, { auto_reply: 1, busy_pic: pic }));
     notifyNew(Object.assign({}, base, { auto_reply: 0 }), chat);
   } catch (e) {
@@ -568,7 +594,7 @@ io.on("connection", function (socket) {
     console.error(e);
   });
 
-    socket.on("disconnect", function () {
+  socket.on("disconnect", function () {
     setTimeout(async function () {
       online[me] = (online[me] || 1) - 1;
       if (online[me] <= 0) {
@@ -967,18 +993,22 @@ app.post("/api/busy", apiAuth, async function (req, res) {
     const message = String(b.message || "").trim().slice(0, 500);
     const start = String(b.start || "09:00");
     const end = String(b.end || "18:00");
-      const repeat = ["once", "daily", "days"].indexOf(b.repeat) >= 0 ? b.repeat : "daily";
+    const repeat = ["once", "daily", "days"].indexOf(b.repeat) >= 0 ? b.repeat : "daily";
     const gender = (b.gender === "girl" || b.gender === "boy") ? b.gender : "";
     let days = (Array.isArray(b.days) ? b.days : []).map(Number).filter(function (n) {
       return n >= 0 && n <= 6 && Math.floor(n) === n;
     });
     days = Array.from(new Set(days)).sort(function (a, c) { return a - c; });
 
+    // The chosen day (only used for "Only once"), like 2026-11-12
+    const dateRaw = String(b.date || "").trim();
+    const dateVal = (repeat === "once" && /^\d{4}-\d{2}-\d{2}$/.test(dateRaw)) ? dateRaw : "";
+
     if (parseHM(start) < 0 || parseHM(end) < 0) {
       return res.status(400).json({ error: "Pick a valid start and end time" });
     }
     if (enabled) {
-         if (!gender) return res.status(400).json({ error: "Select the gender first" });
+      if (!gender) return res.status(400).json({ error: "Select the gender first" });
       if (!message) return res.status(400).json({ error: "Type your auto-reply message" });
       if (start === end || parseHM(start) === parseHM(end)) {
         return res.status(400).json({ error: "Start and end time cannot be the same" });
@@ -986,11 +1016,15 @@ app.post("/api/busy", apiAuth, async function (req, res) {
       if (repeat === "days" && days.length === 0) {
         return res.status(400).json({ error: "Pick at least one day" });
       }
+      if (repeat === "once" && dateVal && dayOffsetIST(dateVal, Date.now()) === null) {
+        return res.status(400).json({ error: "Pick a day from today up to 30 days ahead" });
+      }
     }
 
     const prev = busyFull(await loadBusyCfg(me));
     const same = prev.enabled && enabled && prev.start === start && prev.end === end &&
-      prev.repeat === repeat && JSON.stringify(prev.days) === JSON.stringify(days);
+      prev.repeat === repeat && JSON.stringify(prev.days) === JSON.stringify(days) &&
+      String(prev.date || "") === dateVal;
 
     const c = {
       enabled: enabled,
@@ -1000,11 +1034,22 @@ app.post("/api/busy", apiAuth, async function (req, res) {
       repeat: repeat,
       days: days,
       once_start: same ? prev.once_start : 0,
-            stopped: same ? prev.stopped : "",
+      date: dateVal,
+      stopped: same ? prev.stopped : "",
       gender: gender
     };
     if (enabled && repeat === "once" && !c.once_start) {
-      c.once_start = nextOnceStart(c, Date.now());
+      if (dateVal) {
+        c.once_start = onceStartFromDate(dateVal, start);
+        const sm = parseHM(start);
+        const em = parseHM(end);
+        const dur = (em > sm ? em - sm : em + 1440 - sm) * 60000;
+        if (c.once_start + dur <= Date.now()) {
+          return res.status(400).json({ error: "That time has already passed. Pick a later time or day" });
+        }
+      } else {
+        c.once_start = nextOnceStart(c, Date.now());
+      }
     }
 
     await db.query("UPDATE users SET busy_cfg = ?, busy_on = ? WHERE id = ?", [
