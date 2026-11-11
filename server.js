@@ -268,7 +268,8 @@ const BUSY_DEFAULT = {
   repeat: "daily",
   days: [1, 2, 3, 4, 5],
   once_start: 0,
-  stopped: ""
+   stopped: "",
+  gender: ""
 };
 // userId -> key of the busy period that is active now (or null). Used to tell the phone when it starts or ends.
 const busyState = {};
@@ -351,7 +352,8 @@ function busyView(cfg, nowMs) {
     start: c.start,
     end: c.end,
     repeat: c.repeat,
-    days: c.days,
+        days: c.days,
+    gender: c.gender || "",
     active: !!w,
     until: w ? w.end : null,
     paused: !!(raw && !w && String(c.message || "").trim())
@@ -950,7 +952,8 @@ app.post("/api/busy", apiAuth, async function (req, res) {
     const message = String(b.message || "").trim().slice(0, 500);
     const start = String(b.start || "09:00");
     const end = String(b.end || "18:00");
-    const repeat = ["once", "daily", "days"].indexOf(b.repeat) >= 0 ? b.repeat : "daily";
+      const repeat = ["once", "daily", "days"].indexOf(b.repeat) >= 0 ? b.repeat : "daily";
+    const gender = (b.gender === "girl" || b.gender === "boy") ? b.gender : "";
     let days = (Array.isArray(b.days) ? b.days : []).map(Number).filter(function (n) {
       return n >= 0 && n <= 6 && Math.floor(n) === n;
     });
@@ -960,6 +963,7 @@ app.post("/api/busy", apiAuth, async function (req, res) {
       return res.status(400).json({ error: "Pick a valid start and end time" });
     }
     if (enabled) {
+         if (!gender) return res.status(400).json({ error: "Select the gender first" });
       if (!message) return res.status(400).json({ error: "Type your auto-reply message" });
       if (start === end || parseHM(start) === parseHM(end)) {
         return res.status(400).json({ error: "Start and end time cannot be the same" });
@@ -981,7 +985,8 @@ app.post("/api/busy", apiAuth, async function (req, res) {
       repeat: repeat,
       days: days,
       once_start: same ? prev.once_start : 0,
-      stopped: same ? prev.stopped : ""
+            stopped: same ? prev.stopped : "",
+      gender: gender
     };
     if (enabled && repeat === "once" && !c.once_start) {
       c.once_start = nextOnceStart(c, Date.now());
