@@ -79,7 +79,18 @@
     color: var(--txt); font-size: 13px; cursor: pointer; font-family: inherit;
   }
   .tkchip.on { background: var(--accent); color: #ffffff; border-color: var(--accent); }
-
+  .tkrep { display: flex; gap: 6px; }
+  .tkrep button {
+    flex: 1; padding: 10px 4px; border-radius: 12px; border: 1px solid var(--bd); background: var(--inb);
+    color: var(--txt); font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit;
+  }
+  .tkrep button.on { background: var(--accent); color: #ffffff; border-color: var(--accent); }
+  .tkdays { display: flex; justify-content: space-between; gap: 4px; margin-top: 10px; }
+  .tkdays button {
+    width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--bd); background: var(--inb);
+    color: var(--txt); font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; padding: 0;
+  }
+  .tkdays button.on { background: var(--accent); color: #ffffff; border-color: var(--accent); }
   .tkpro { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
   .tkpro .tkpn { width: 34%; min-width: 0; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tkpro .tkpb { flex: 1; margin-top: 0; }
@@ -277,6 +288,17 @@ function dueText(t) {
   return s;
 }
 
+/* ---------- Repeat ---------- */
+var DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+function repeatText(t) {
+  if (t.repeat_type === "daily") return "Daily";
+  if (t.repeat_type === "days") {
+    return String(t.repeat_days || "").split(",").filter(function (x) { return x !== ""; })
+      .map(function (x) { return DAYS[Number(x)]; }).join(", ");
+  }
+  return "";
+}
 /* ---------- Small building blocks ---------- */
 function bar(done, total, red) {
   var pb = el("div", "tkpb");
@@ -475,6 +497,12 @@ function openTask(t) {
   l1.appendChild(document.createTextNode("Due: "));
   l1.appendChild(el("b", "", dueText(t)));
   s.appendChild(l1);
+    if (t.repeat_type !== "once") {
+    var lr = el("div", "tkline");
+    lr.appendChild(document.createTextNode("Repeats: "));
+    lr.appendChild(el("b", "", repeatText(t)));
+    s.appendChild(lr);
+  }
   if (t.list_name) {
     var l2 = el("div", "tkline");
     l2.appendChild(document.createTextNode("List: "));
@@ -555,11 +583,45 @@ function taskForm(o) {
     field(s, "Give to", who);
   }
 
+   var repType = task ? task.repeat_type : "once";
+  var repDays = {};
+  if (task && task.repeat_days) {
+    task.repeat_days.split(",").forEach(function (x) { if (x !== "") repDays[x] = true; });
+  }
+
+  s.appendChild(el("div", "tklbl", "Repeat"));
+  var repBox = el("div", "tkrep");
+  var repBtns = {};
+  var daysBox = el("div", "tkdays");
+  var dayWrap = el("div", "");
   var day = el("input", "tkinp");
   day.type = "date";
   day.value = task ? task.due_date : todayStr();
-  field(s, "Day", day);
+  dayWrap.appendChild(el("div", "tklbl", "Day"));
+  dayWrap.appendChild(day);
 
+  function showRep() {
+    ["once", "daily", "days"].forEach(function (k) {
+      repBtns[k].className = k === repType ? "on" : "";
+    });
+    daysBox.style.display = repType === "days" ? "flex" : "none";
+    dayWrap.style.display = repType === "once" ? "block" : "none";
+  }
+  [["once", "Today only"], ["daily", "Daily"], ["days", "Specific days"]].forEach(function (p) {
+    repBtns[p[0]] = btn(p[1], "", function () { repType = p[0]; showRep(); });
+    repBox.appendChild(repBtns[p[0]]);
+  });
+  [["M", 1], ["T", 2], ["W", 3], ["T", 4], ["F", 5], ["S", 6], ["S", 0]].forEach(function (p) {
+    var b = btn(p[0], repDays[p[1]] ? "on" : "", function () {
+      if (repDays[p[1]]) { delete repDays[p[1]]; b.className = ""; }
+      else { repDays[p[1]] = true; b.className = "on"; }
+    });
+    daysBox.appendChild(b);
+  });
+  s.appendChild(repBox);
+  s.appendChild(daysBox);
+  s.appendChild(dayWrap);
+  showRep();
   var tm = el("input", "tkinp");
   tm.type = "time";
   tm.value = task ? task.due_time : "";
@@ -591,13 +653,18 @@ function taskForm(o) {
     err.textContent = "";
     var tt = title.value.trim();
     if (!tt) { err.textContent = "Type the task name"; return; }
-    if (!day.value) { err.textContent = "Pick a day"; return; }
+        if (repType === "once" && !day.value) { err.textContent = "Pick a day"; return; }
+    var dayList = Object.keys(repDays).map(Number);
+    if (repType === "days" && !dayList.length) { err.textContent = "Pick at least one day"; return; }
     var remind = rem ? rem.value : "none";
     if ((remind === "1h" || remind === "at") && !tm.value) {
       err.textContent = "Add a time to use this reminder";
       return;
     }
-    var body = { title: tt, due_date: day.value, due_time: tm.value, note: note.value };
+     var body = {
+      title: tt, due_date: day.value || todayStr(), due_time: tm.value, note: note.value,
+      repeat_type: repType, repeat_days: dayList
+    };
     if (who) body.assigned_to = Number(who.value);
     if (!task) body.remind = remind;
     save.disabled = true;
@@ -651,6 +718,7 @@ function taskRow(t, opt) {
   if (t.status === "snoozed") meta.appendChild(el("span", "tktag amber", "Snoozed"));
   if (t.status === "cant") meta.appendChild(el("span", "tktag red", "Can't do: " + t.cant_reason));
   if (t.has_note) meta.appendChild(el("span", "tktag note", "Note"));
+    if (t.repeat_type !== "once") meta.appendChild(el("span", "tktag", repeatText(t)));
   body.appendChild(meta);
   row.appendChild(chk);
   row.appendChild(body);
