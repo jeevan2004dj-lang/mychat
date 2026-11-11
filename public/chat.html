@@ -767,13 +767,9 @@ function buildRow(m) {
     arl.className = "arlabel";
     arl.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span>Currently Busy</span>';
     b.appendChild(arl);
-       if (m.busy_pic > 0) {
-      var arp = document.createElement("img");
-      arp.className = "arpic";
-          arp.src = "busy" + m.busy_pic + ".png";
-      arp.alt = "";
-      arp.onerror = function () { arp.remove(); };
-      b.appendChild(arp);
+          if (m.busy_pic > 0) {
+      b.classList.add("haspic");
+      b.style.backgroundImage = 'url("busy' + m.busy_pic + '.png")';
     }
   }
 
