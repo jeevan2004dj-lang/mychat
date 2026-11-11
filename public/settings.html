@@ -184,6 +184,17 @@
   .chip { padding: 7px 12px; border-radius: 16px; border: 1px solid var(--bd); background: var(--inb); color: var(--txt); font-size: 13px; cursor: pointer; }
   .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
   textarea.field { min-height: 90px; resize: vertical; }
+    .dialbtns { display: flex; gap: 8px; margin: 8px 14px 0; }
+  .dialbtn { flex: 1; padding: 12px; border: 1px solid var(--bd); border-radius: 12px; background: var(--inb); color: var(--txt); font-size: 18px; font-weight: 600; cursor: pointer; text-align: center; }
+  .dialov { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 70; }
+  .dialbox { background: var(--inb); color: var(--txt); border-radius: 16px; padding: 16px; width: 100%; max-width: 320px; }
+  .dialtop { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 34px; font-weight: 600; margin: 8px 0; }
+  .dialtop span { padding: 2px 8px; border-radius: 8px; cursor: pointer; }
+  .dialtop span.on { background: var(--accent); color: #fff; }
+  .dialap { display: flex; flex-direction: column; gap: 4px; margin-left: 10px; }
+  .dialface { position: relative; width: 260px; height: 260px; margin: 0 auto; border-radius: 50%; background: var(--bg); }
+  .dialnum { position: absolute; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 15px; cursor: pointer; user-select: none; }
+  .dialnum.on { background: var(--accent); color: #fff; }
 </style>
 </head>
 <body>
@@ -1523,6 +1534,235 @@ function pageBusy(b) {
   b.appendChild(mk("div", "note", "Times are India time (IST). Your message is sent once to each person who writes to you while Busy mode is on. Nothing else is added to it. To stop it early, tap Turn off on the home page."));
 }
 
+/* ---------- Busy mode: clock dial + day (newer versions, these replace the old ones above) ---------- */
+function pad2(n) { return n < 10 ? "0" + n : "" + n; }
+function istDate(offset) {
+  var d = new Date(Date.now() + 330 * 60000 + offset * 86400000);
+  return d.getUTCFullYear() + "-" + pad2(d.getUTCMonth() + 1) + "-" + pad2(d.getUTCDate());
+}
+function fmtDay(s) {
+  var p = String(s || "").split("-");
+  if (p.length !== 3) return "";
+  return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])).toLocaleDateString("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" });
+}
+
+function openDial(title, hm, done) {
+  var p = String(hm || "09:00").split(":");
+  var h24 = Number(p[0]) || 0;
+  var mi = Number(p[1]) || 0;
+  var ap = h24 >= 12 ? "PM" : "AM";
+  var h = h24 % 12 || 12;
+  var step = "h";
+  var ov = mk("div", "dialov");
+  var bx = mk("div", "dialbox");
+  ov.appendChild(bx);
+  bx.appendChild(mk("div", "tt", title));
+  var tp = mk("div", "dialtop");
+  bx.appendChild(tp);
+  var face = mk("div", "dialface");
+  bx.appendChild(face);
+  var btns = mk("div");
+  btns.style.cssText = "display:flex;gap:8px;margin-top:14px";
+  var no = mk("button", "btn soft", "Cancel");
+  var ok = mk("button", "btn", "OK");
+  no.type = ok.type = "button";
+  no.style.cssText = ok.style.cssText = "margin:0;flex:1;width:auto";
+  no.onclick = function () { ov.remove(); };
+  ok.onclick = function () {
+    var out = ((h % 12) + (ap === "PM" ? 12 : 0));
+    ov.remove();
+    done(pad2(out) + ":" + pad2(mi));
+  };
+  btns.appendChild(no);
+  btns.appendChild(ok);
+  bx.appendChild(btns);
+  ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
+
+  function draw() {
+    tp.innerHTML = "";
+    var hs = mk("span", step === "h" ? "on" : "", String(h));
+    var ms = mk("span", step === "m" ? "on" : "", pad2(mi));
+    hs.onclick = function () { step = "h"; draw(); };
+    ms.onclick = function () { step = "m"; draw(); };
+    tp.appendChild(hs);
+    tp.appendChild(mk("span", "", ":"));
+    tp.appendChild(ms);
+    var apw = mk("div", "dialap");
+    ["AM", "PM"].forEach(function (a) {
+      var bt = mk("button", "chip" + (ap === a ? " on" : ""), a);
+      bt.type = "button";
+      bt.onclick = function () { ap = a; draw(); };
+      apw.appendChild(bt);
+    });
+    tp.appendChild(apw);
+
+    face.innerHTML = "";
+    for (var i = 0; i < 12; i++) {
+      var val = step === "h" ? (i === 0 ? 12 : i) : i * 5;
+      var ang = (i * 30 - 90) * Math.PI / 180;
+      var n = mk("div", "dialnum" + (val === (step === "h" ? h : mi) ? " on" : ""), step === "h" ? String(val) : pad2(val));
+      n.style.left = (130 + 105 * Math.cos(ang)) + "px";
+      n.style.top = (130 + 105 * Math.sin(ang)) + "px";
+      (function (v) {
+        n.onclick = function () {
+          if (step === "h") { h = v; step = "m"; } else { mi = v; }
+          draw();
+        };
+      })(val);
+      face.appendChild(n);
+    }
+  }
+  draw();
+  document.body.appendChild(ov);
+}
+
+function applyBusy(d, full) {
+  BUSY.enabled = !!d.enabled;
+  BUSY.active = !!d.active;
+  BUSY.paused = !!d.paused;
+  BUSY.until = d.until || null;
+  if (full || !BUSY.dirty) {
+    BUSY.form = {
+      message: d.message || "",
+      start: d.start || "09:00",
+      end: d.end || "18:00",
+      repeat: d.repeat || "daily",
+      days: (d.days || []).slice(),
+      date: d.date || "",
+      gender: d.gender || ""
+    };
+    BUSY.dirty = false;
+  }
+  BUSY.loaded = true;
+  BUSY.err = "";
+}
+
+async function busySave(enabled) {
+  if (BUSY.saving) return;
+  BUSY.saving = true;
+  BUSY.msg = "";
+  var f = BUSY.form;
+  if (enabled && !f.gender) { BUSY.msg = "Select the gender first"; BUSY.saving = false; render(); return; }
+  try {
+    var d = await api("POST", "/api/busy", {
+      enabled: enabled, message: f.message, start: f.start, end: f.end, repeat: f.repeat, days: f.days, gender: f.gender,
+      date: f.repeat === "once" ? (f.date || istDate(0)) : ""
+    });
+    applyBusy(d, true);
+    toast(enabled ? "Busy mode saved" : "Busy mode is off");
+  } catch (e) {
+    BUSY.msg = e.message || "Could not save";
+  }
+  BUSY.saving = false;
+  render();
+}
+
+function pageBusy(b) {
+  if (!BUSY.loaded) {
+    b.appendChild(mk("div", "hint", BUSY.err || "Loading..."));
+    if (BUSY.err) {
+      var rt = mk("button", "btn soft", "Try again");
+      rt.type = "button";
+      rt.onclick = function () { BUSY.err = ""; render(); loadBusy(); };
+      b.appendChild(rt);
+    }
+    return;
+  }
+  var f = BUSY.form;
+  if (f.repeat === "once" && !f.date) f.date = istDate(0);
+  var sub = BUSY.active ? "On now. Auto-replying until " + untilText(BUSY.until)
+    : BUSY.enabled ? (BUSY.paused ? "Turned off for now. Comes back at the next start time" : "On. Waits for the start time")
+    : "Off";
+  b.appendChild(card([toggleRow("Busy mode", sub, BUSY.enabled, function (v) { busySave(v); })]));
+
+  b.appendChild(mk("div", "sec", "Gender (required)"));
+  var gw = mk("div", "chips");
+  [["girl", "Girl"], ["boy", "Boy"]].forEach(function (g) {
+    var gb = mk("button", "chip" + (f.gender === g[0] ? " on" : ""), g[1]);
+    gb.type = "button";
+    gb.onclick = function () { f.gender = g[0]; BUSY.msg = ""; busySave(BUSY.enabled); };
+    gw.appendChild(gb);
+  });
+  b.appendChild(gw);
+
+  b.appendChild(mk("div", "sec", "Auto-reply message"));
+  var ta = mk("textarea", "field");
+  ta.maxLength = 500;
+  ta.placeholder = "Example: I am busy right now. I will reply later.";
+  ta.value = f.message;
+  ta.oninput = function () { f.message = ta.value; BUSY.dirty = true; };
+  b.appendChild(ta);
+
+  function timeBtn(label, key) {
+    b.appendChild(mk("div", "sec", label));
+    var w = mk("div", "dialbtns");
+    var x = mk("button", "dialbtn", fmt12(f[key]));
+    x.type = "button";
+    x.onclick = function () {
+      openDial(label, f[key], function (v) { f[key] = v; BUSY.dirty = true; render(); });
+    };
+    w.appendChild(x);
+    b.appendChild(w);
+  }
+  timeBtn("Start time", "start");
+  timeBtn("End time", "end");
+
+  b.appendChild(mk("div", "sec", "Repeat"));
+  function setRepeat(v) { f.repeat = v; BUSY.dirty = true; render(); }
+  b.appendChild(card([
+    radioRow("Only once", "Runs one time, then turns itself off", f.repeat === "once", function () { setRepeat("once"); }),
+    radioRow("Every day", "Starts and ends at these times each day", f.repeat === "daily", function () { setRepeat("daily"); }),
+    radioRow("Pick days", "Only on the days you choose", f.repeat === "days", function () { setRepeat("days"); })
+  ]));
+
+  if (f.repeat === "once") {
+    b.appendChild(mk("div", "sec", "Day"));
+    var dc = mk("div", "chips");
+    [[0, "Today"], [1, "Tomorrow"]].forEach(function (o) {
+      var c = mk("button", "chip" + (f.date === istDate(o[0]) ? " on" : ""), o[1]);
+      c.type = "button";
+      c.onclick = function () { f.date = istDate(o[0]); BUSY.dirty = true; render(); };
+      dc.appendChild(c);
+    });
+    b.appendChild(dc);
+    var di = mk("input", "field");
+    di.type = "date";
+    di.min = istDate(0);
+    di.max = istDate(30);
+    di.value = f.date;
+    di.onchange = function () { if (di.value) { f.date = di.value; BUSY.dirty = true; render(); } };
+    b.appendChild(di);
+    b.appendChild(mk("div", "note", "Runs on " + fmtDay(f.date) + ". You can pick up to 30 days ahead."));
+  }
+
+  if (f.repeat === "days") {
+    var chips = mk("div", "chips");
+    DAY_CHIPS.forEach(function (d) {
+      var on = f.days.indexOf(d[0]) >= 0;
+      var c = mk("button", "chip" + (on ? " on" : ""), d[1]);
+      c.type = "button";
+      c.onclick = function () {
+        var i = f.days.indexOf(d[0]);
+        if (i >= 0) f.days.splice(i, 1); else f.days.push(d[0]);
+        BUSY.dirty = true;
+        render();
+      };
+      chips.appendChild(c);
+    });
+    b.appendChild(chips);
+  }
+
+  var line = mk("div", "msgline", BUSY.msg);
+  line.style.color = "#b3402f";
+  b.appendChild(line);
+
+  var save = mk("button", "btn" + (BUSY.saving ? " off" : ""), "Save");
+  save.type = "button";
+  save.onclick = function () { busySave(BUSY.enabled); };
+  b.appendChild(save);
+
+  b.appendChild(mk("div", "note", "Times are India time (IST). Your message is sent once to each person who writes to you while Busy mode is on. Nothing else is added to it. To stop it early, tap Turn off on the home page."));
+}
 /* ---------- Panic button (saved on your account, with a copy on this phone) ---------- */
 var PAN_OPTS = [
   ["url", "Open the URL"],
