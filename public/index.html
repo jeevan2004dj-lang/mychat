@@ -195,7 +195,7 @@ if (!localStorage.getItem("mychat_token")) {
     <main id="list" class="list"></main>
 
    <button class="downbtn" id="downBtn" type="button" aria-label="Go to bottom">&#8595;</button>
-    <button class="searchfab" id="searchFab" type="button" aria-label="Search"><svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg></button>
+    
     <button class="fab" id="fabBtn" type="button" aria-label="Search">
       <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
     </button>
@@ -1489,12 +1489,6 @@ setInterval(function () {
   if (busyData && busyData.active && Date.now() >= Number(busyData.until)) loadBusy();
 }, 30000);
 loadBusy();
-
-var searchFab = document.getElementById("searchFab");
-function fabTap() { searchInp.focus(); }
-if (window.MyChatPanic && window.MyChatPanic.attachDrag) window.MyChatPanic.attachDrag(searchFab, fabTap);
-else searchFab.onclick = fabTap;
-
 window.addEventListener("pagehide", function () {
   try { if (socket) socket.disconnect(); } catch (e) {}
 });
