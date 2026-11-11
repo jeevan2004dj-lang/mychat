@@ -1382,18 +1382,27 @@ function openRemind(m) {
     opts.push(["Tomorrow, 9:00 AM", istMs(y, mo, dd + 1, 9, 0)]);
     opts.forEach(function (o) { bt.appendChild(btn(o[0], "", function () { save(o[1]); })); });
     box.appendChild(bt);
-    box.appendChild(line("remnote", "Or pick a date and time (India time)"));
-    var inp2 = document.createElement("input");
-    inp2.type = "datetime-local";
-    inp2.className = "reminp";
-    box.appendChild(inp2);
+       box.appendChild(line("remnote", "Or pick a day and time (India time)"));
+    box.appendChild(line("remnote", "Day"));
+    var dayInp = document.createElement("input");
+    dayInp.type = "date";
+    dayInp.className = "reminp";
+    dayInp.value = ist.toISOString().slice(0, 10);
+    box.appendChild(dayInp);
+    box.appendChild(line("remnote", "Time"));
+    var timeInp = document.createElement("input");
+    timeInp.type = "time";
+    timeInp.className = "reminp";
+    box.appendChild(timeInp);
     box.appendChild(err);
     var bt2 = document.createElement("div");
     bt2.className = "btns";
     bt2.appendChild(btn("Set reminder", "main", function () {
-      var p = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(inp2.value);
-      if (!p) { err.textContent = "Pick a date and time"; return; }
-      save(istMs(+p[1], +p[2] - 1, +p[3], +p[4], +p[5]));
+      var dp = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dayInp.value);
+      var tp = /^(\d{2}):(\d{2})$/.exec(timeInp.value);
+      if (!dp) { err.textContent = "Pick a day"; return; }
+      if (!tp) { err.textContent = "Pick a time"; return; }
+      save(istMs(+dp[1], +dp[2] - 1, +dp[3], +tp[1], +tp[2]));
     }));
     bt2.appendChild(btn("Cancel", "", close));
     box.appendChild(bt2);
