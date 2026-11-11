@@ -11,10 +11,12 @@ app.use(express.json());
 app.use(express.static(path.join(__dirname, "public")));
 
 const pushRoutes = require("./routes/push");
+const tasksRoutes = require("./routes/tasks");
 
 app.use("/api/auth", require("./routes/auth"));
 app.use("/api/chats", require("./routes/chats"));
 app.use("/api/push", pushRoutes);
+app.use("/api/tasks", tasksRoutes);
 
 app.get("/api/health", async (req, res) => {
   try {
@@ -32,6 +34,7 @@ const io = new Server(server, {
   pingInterval: 5000,
   pingTimeout: 5000
 });
+tasksRoutes.setIo(io);
 
 // userId -> number of open connections (phone + laptop = 2)
 const online = {};
@@ -1415,11 +1418,12 @@ async function checkBusy() {
 }
 
 const PORT = process.env.PORT || 3000;
-ensurePrivacyColumns().then(ensureHideTables).then(ensureNotifColumn).then(ensureFeatureTables).then(function () {
+ensurePrivacyColumns().then(ensureHideTables).then(ensureNotifColumn).then(ensureFeatureTables).then(tasksRoutes.ensureTables).then(function () {
   server.listen(PORT, () => {
     console.log("MyChat running on http://localhost:" + PORT);
     setInterval(deliverDueScheduled, 15 * 1000);
     setInterval(deliverDueReminders, 15 * 1000);
     setInterval(checkBusy, 15 * 1000);
+        setInterval(tasksRoutes.runReminders, 15 * 1000);
   });
 });
