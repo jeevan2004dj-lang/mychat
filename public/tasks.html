@@ -137,6 +137,21 @@
   }
   .tkprow.on .tkck { background: var(--accent); border-color: var(--accent); }
   .tkprow .tkpn { flex: 1; min-width: 0; font-size: 15px; }
+    .tktimebtn { text-align: left; cursor: pointer; }
+  .tkclkwrap { position: fixed; inset: 0; background: rgba(0,0,0,0.45); display: flex; align-items: center; justify-content: center; z-index: 60; }
+  .tkclk { box-sizing: border-box; background: var(--inb); color: var(--txt); border-radius: 18px; padding: 16px; width: 316px; max-width: 94vw; }
+  .tkclkhdr { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 6px; font-size: 34px; }
+  .tkclkbox { width: 78px; height: 64px; border-radius: 12px; border: 1px solid var(--bd); background: var(--inb); color: var(--txt); font-size: 36px; font-family: inherit; cursor: pointer; padding: 0; }
+  .tkclkbox.on { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+  .tkclkap { display: flex; flex-direction: column; gap: 4px; margin-left: 8px; }
+  .tkclkap button { width: 48px; height: 30px; border-radius: 8px; border: 1px solid var(--bd); background: var(--inb); color: var(--txt); font-size: 13px; font-family: inherit; cursor: pointer; padding: 0; }
+  .tkclkap button.on { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+  .tkclkdial { position: relative; width: 260px; height: 260px; margin: 16px auto 10px; border-radius: 50%; background: var(--bar); touch-action: none; user-select: none; }
+  .tkclkdial line { stroke: var(--accent); stroke-width: 2; }
+  .tkclkdial circle { fill: var(--accent); }
+  .tkclkn { position: absolute; width: 36px; height: 36px; margin: -18px 0 0 -18px; display: flex; align-items: center; justify-content: center; font-size: 15px; border-radius: 50%; pointer-events: none; color: var(--txt); }
+  .tkclkn.sel { color: #ffffff; }
+   .tkclkact { display: flex; justify-content: flex-end; gap: 8px; }
   .tktoast {
     position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); background: rgba(30,40,35,0.94); color: #ffffff;
     font-size: 13px; padding: 9px 14px; border-radius: 16px; z-index: 70; display: none; max-width: 90%; text-align: center;
@@ -563,6 +578,102 @@ function field(s, label, node) {
   s.appendChild(node);
 }
 
+function pad2(x) { return (x < 10 ? "0" : "") + x; }
+
+function openClock(initial, onOk) {
+  var h24 = initial ? Number(initial.slice(0, 2)) : 8;
+  var m = initial ? Number(initial.slice(3, 5)) : 0;
+  var pm = h24 >= 12;
+  var h = (h24 % 12) || 12;
+  var mode = "h", S = 260, C = 130, R = 100, nums = [], down = false;
+
+  var wrap = el("div", "tkclkwrap");
+  var card = el("div", "tkclk");
+  card.appendChild(el("div", "tklbl", "Select time"));
+
+  var hdr = el("div", "tkclkhdr");
+  var bh = btn("", "tkclkbox", function () { mode = "h"; draw(); });
+  var bm = btn("", "tkclkbox", function () { mode = "m"; draw(); });
+  var ap = el("div", "tkclkap");
+  var bam = btn("AM", "", function () { pm = false; draw(); });
+  var bpm = btn("PM", "", function () { pm = true; draw(); });
+  ap.appendChild(bam); ap.appendChild(bpm);
+  hdr.appendChild(bh); hdr.appendChild(el("div", "", ":")); hdr.appendChild(bm); hdr.appendChild(ap);
+  card.appendChild(hdr);
+
+  var dial = el("div", "tkclkdial");
+  var NS = "http://www.w3.org/2000/svg";
+  var svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("width", S); svg.setAttribute("height", S);
+  svg.style.cssText = "position:absolute;left:0;top:0;pointer-events:none";
+  function mk(tag, attrs) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    svg.appendChild(e);
+    return e;
+  }
+  var hand = mk("line", { x1: C, y1: C, x2: C, y2: C });
+  mk("circle", { cx: C, cy: C, r: 4 });
+  var knob = mk("circle", { cx: C, cy: C, r: 18 });
+  dial.appendChild(svg);
+  card.appendChild(dial);
+
+  function draw() {
+    nums.forEach(function (n) { dial.removeChild(n); });
+    nums = [];
+    var val = mode === "h" ? h : m;
+    var off = mode === "m" && m % 5 !== 0;
+    for (var i = 1; i <= 12; i++) {
+      var v = mode === "h" ? i : (i % 12) * 5;
+      var a = i / 12 * 2 * Math.PI - Math.PI / 2;
+      var n = el("div", "tkclkn" + (v === val && !off ? " sel" : ""), mode === "h" ? String(i) : pad2(v));
+      n.style.left = (C + R * Math.cos(a)) + "px";
+      n.style.top = (C + R * Math.sin(a)) + "px";
+      dial.appendChild(n);
+      nums.push(n);
+    }
+    var ang = (mode === "h" ? (h % 12) / 12 : m / 60) * 2 * Math.PI - Math.PI / 2;
+    var x = C + R * Math.cos(ang), y = C + R * Math.sin(ang);
+    hand.setAttribute("x2", x); hand.setAttribute("y2", y);
+    knob.setAttribute("cx", x); knob.setAttribute("cy", y);
+    knob.setAttribute("r", off ? 6 : 18);
+    bh.textContent = pad2(h); bm.textContent = pad2(m);
+    bh.className = "tkclkbox" + (mode === "h" ? " on" : "");
+    bm.className = "tkclkbox" + (mode === "m" ? " on" : "");
+    bam.className = pm ? "" : "on";
+    bpm.className = pm ? "on" : "";
+  }
+
+  function pick(e) {
+    var r = dial.getBoundingClientRect();
+    var a = Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) + Math.PI / 2;
+    if (a < 0) a += 2 * Math.PI;
+    var f = a / (2 * Math.PI);
+    if (mode === "h") { h = Math.round(f * 12) % 12; if (h === 0) h = 12; }
+    else { m = Math.round(f * 60) % 60; }
+    draw();
+  }
+  dial.addEventListener("pointerdown", function (e) { down = true; dial.setPointerCapture(e.pointerId); pick(e); });
+  dial.addEventListener("pointermove", function (e) { if (down) pick(e); });
+  dial.addEventListener("pointerup", function () {
+    if (!down) return;
+    down = false;
+    if (mode === "h") { mode = "m"; draw(); }
+  });
+
+  function close() { document.body.removeChild(wrap); }
+  var act = el("div", "tkclkact");
+  act.appendChild(btn("Cancel", "tkbtn", close));
+  act.appendChild(btn("OK", "tkbtn main", function () {
+    onOk(pad2((h % 12) + (pm ? 12 : 0)) + ":" + pad2(m));
+    close();
+  }));
+  card.appendChild(act);
+  wrap.appendChild(card);
+  wrap.onclick = function (e) { if (e.target === wrap) close(); };
+  document.body.appendChild(wrap);
+  draw();
+}
 function taskForm(o) {
   var task = o.task;
   var s = openSheet(task ? "Edit task" : "New task");
@@ -625,11 +736,14 @@ function taskForm(o) {
   s.appendChild(daysBox);
   s.appendChild(dayWrap);
   showRep();
-  var tm = el("input", "tkinp");
-  tm.type = "time";
+   var tm = el("button", "tkinp tktimebtn", "");
+  tm.type = "button";
   tm.value = task ? task.due_time : "";
+  function showTm() { tm.textContent = tm.value ? time12(tm.value) : "Tap to set time"; }
+  showTm();
+  tm.onclick = function () { openClock(tm.value, function (v) { tm.value = v; showTm(); }); };
   field(s, "Time (optional)", tm);
-  s.appendChild(btn("No time", "tkbtn small", function () { tm.value = ""; }));
+  s.appendChild(btn("No time", "tkbtn small", function () { tm.value = ""; showTm(); }));
   s.lastChild.style.marginTop = "6px";
 
   var rem = null;
