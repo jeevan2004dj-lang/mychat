@@ -407,7 +407,7 @@ router.get("/:id/messages", async (req, res) => {
     const [msgs] = await db.query(
       `SELECT * FROM (
          SELECT m.id, m.sender_id, m.text, m.seen, m.delivered, m.created_at,
-                              m.edited, m.deleted, m.forwarded, m.reply_to, m.image_url, m.media_url, m.media_type, m.media_name, m.auto_reply,
+                              m.edited, m.deleted, m.forwarded, m.reply_to, m.image_url, m.media_url, m.media_type, m.media_name, m.auto_reply, m.busy_pic,
              IF(r.image_url IS NOT NULL AND r.text = '', '📷 Photo', LEFT(r.text, 200)) AS reply_text,
                 r.sender_id AS reply_sender,
                 r.deleted AS reply_deleted
