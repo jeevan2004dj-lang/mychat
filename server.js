@@ -568,20 +568,22 @@ io.on("connection", function (socket) {
     console.error(e);
   });
 
-  socket.on("disconnect", async function () {
-    online[me] = (online[me] || 1) - 1;
-    if (online[me] <= 0) {
-      delete online[me];
-      const now = new Date();
-      try {
-        await db.query("UPDATE users SET last_seen = ? WHERE id = ?", [now, me]);
-      } catch (e) {
-        console.error(e);
+    socket.on("disconnect", function () {
+    setTimeout(async function () {
+      online[me] = (online[me] || 1) - 1;
+      if (online[me] <= 0) {
+        delete online[me];
+        const now = new Date();
+        try {
+          await db.query("UPDATE users SET last_seen = ? WHERE id = ?", [now, me]);
+        } catch (e) {
+          console.error(e);
+        }
+        emitPresence(me, false, now.toISOString()).catch(function (e) {
+          console.error(e);
+        });
       }
-      emitPresence(me, false, now.toISOString()).catch(function (e) {
-        console.error(e);
-      });
-    }
+    }, 4000);
   });
 
   // This screen opened (or closed) a chat
