@@ -229,7 +229,8 @@
     .mcol .msg.autoreply .meta { clear: right; color: var(--sub); }
    .mcol .msg.autoreply .mtext { color: var(--txt); }
   .mcol .msg.autoreply .arlabel { font-size: 14px; padding: 5px 12px 5px 10px; }
-    .mcol .msg.autoreply.haspic {
+      .mcol:has(.msg.autoreply) { width: 100%; max-width: min(420px, 78%); }
+  .mcol .msg.autoreply.haspic {
     display: flex; flex-direction: column; overflow: hidden;
     min-height: 170px; height: auto; padding: 14px 16px 10px 16px;
     border: 1px solid rgba(160,122,240,0.35); border-radius: 18px;
@@ -239,13 +240,30 @@
   }
   .mcol .msg.autoreply.haspic::before {
     content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 0;
-    background: linear-gradient(90deg, #efe4fb 0%, #efe4fb 38%, rgba(239,228,251,0) 68%);
+    background: linear-gradient(90deg, #efe4fb 0%, #efe4fb 42%, rgba(239,228,251,0) 70%);
   }
   .mcol .msg.autoreply.haspic::after { display: none; }
   .mcol .msg.autoreply.haspic > * { position: relative; z-index: 1; }
   .mcol .msg.autoreply.haspic .arlabel {
     font-size: 18px; font-weight: 700; padding: 6px 14px 6px 10px; border-radius: 20px;
     background: rgba(190,160,250,0.55); color: #1a1033; gap: 8px; margin-bottom: 16px;
+  }
+  .mcol .msg.autoreply.haspic .arlabel svg { width: 22px; height: 22px; color: #6d28d9; }
+  .mcol .msg.autoreply.haspic .mtext {
+    font-size: var(--msg-size); font-weight: 400; line-height: 1.35;
+    max-width: 55%; color: #1a1033; margin-bottom: 16px;
+  }
+  .mcol .msg.autoreply.haspic .meta {
+    float: none; clear: none; align-self: flex-end; margin: auto 0 0 0;
+    background: rgba(0,0,0,0.35); color: #fff; border-radius: 10px; padding: 3px 7px;
+  }
+  .mcol .msg.autoreply.haspic .meta .tick:not(.seen) { color: #fff; }
+  @media (max-width: 600px) {
+    .mcol .msg.autoreply.haspic { padding: 12px 12px 8px 14px; min-height: 150px; }
+    .mcol .msg.autoreply.haspic::before { background: linear-gradient(90deg, #efe4fb 0%, #efe4fb 38%, rgba(239,228,251,0) 68%); }
+    .mcol .msg.autoreply.haspic .arlabel { font-size: 15px; margin-bottom: 14px; }
+    .mcol .msg.autoreply.haspic .arlabel svg { width: 18px; height: 18px; }
+    .mcol .msg.autoreply.haspic .mtext { max-width: 56%; margin-bottom: 14px; }
   }
   .mcol .msg.autoreply.haspic .arlabel svg { width: 22px; height: 22px; color: #6d28d9; }
   .mcol .msg.autoreply.haspic .mtext {
