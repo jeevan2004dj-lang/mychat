@@ -896,7 +896,35 @@ async function loadLook() {
     var a = d.appearance || {};
     LK.all = { mode: a.mode === "contacts" ? "contacts" : "all", theme: a.theme || "light", font: a.font || "default", size: a.size || 15 };
     var c = await api("GET", "/api/chats");
-    LK.chats = c.chats || [];
+   All other chats", sub: "The default look", chev: true, onclick: function () { LK.pick = -1; render(); } })];
+    LK.chats.forEach(function (c) {
+      var av = mk("div", "av", String(c.other_name).slice(0, 2).toUpperCase());
+      if (c.other_avatar) {
+        av.style.backgroundImage = 'url("' + c.other_avatar.replace("/upload/", "/upload/w_100,h_100,c_fill,g_face/") + '")';
+        av.style.color = "transparent";
+      }
+      var r = row({ title: c.other_name, chev: true, onclick: function () { pickLookChat(c.id); } });
+      r.insertBefore(av, r.firstChild);
+      rows.push(r);
+    });
+    b.appendChild(card(rows));
+    b.appendChild(mk("div", "note", "Hidden and locked chats are not listed. They use the default look."));
+    lookReset(b);
+    return;
+  }
+
+  var t = lookTarget();
+  var nm = "Preview";
+  if (contacts) {
+    nm = LK.pick > 0 ? lookChatName(LK.pick) : "All other chats";
+    var bk = mk("button", "pb");
+    bk.type = "button";
+    bk.innerHTML = svg("back", 15) + "All contacts";
+    bk.onclick = function () { LK.pick = 0; render(); };
+    var bw = mk("div");
+    bw.style.margin = "10px 14px 0";
+    bw.appendChild(bk);
+    b.appendChild(bw); LK.chats = c.chats || [];
     LK.loaded = true;
     LK.err = "";
   } catch (e) {
@@ -973,35 +1001,7 @@ function pageLook(b) {
   /* Contacts mode, nothing picked yet: show the list */
   if (contacts && LK.pick === 0) {
     b.appendChild(mk("div", "sec", "Choose"));
-    var rows = [row({ icon: "user", title: "All other chats", sub: "The default look", chev: true, onclick: function () { LK.pick = -1; render(); } })];
-    LK.chats.forEach(function (c) {
-      var av = mk("div", "av", String(c.other_name).slice(0, 2).toUpperCase());
-      if (c.other_avatar) {
-        av.style.backgroundImage = 'url("' + c.other_avatar.replace("/upload/", "/upload/w_100,h_100,c_fill,g_face/") + '")';
-        av.style.color = "transparent";
-      }
-      var r = row({ title: c.other_name, chev: true, onclick: function () { pickLookChat(c.id); } });
-      r.insertBefore(av, r.firstChild);
-      rows.push(r);
-    });
-    b.appendChild(card(rows));
-    b.appendChild(mk("div", "note", "Hidden and locked chats are not listed. They use the default look."));
-    lookReset(b);
-    return;
-  }
-
-  var t = lookTarget();
-  var nm = "Preview";
-  if (contacts) {
-    nm = LK.pick > 0 ? lookChatName(LK.pick) : "All other chats";
-    var bk = mk("button", "pb");
-    bk.type = "button";
-    bk.innerHTML = svg("back", 15) + "All contacts";
-    bk.onclick = function () { LK.pick = 0; render(); };
-    var bw = mk("div");
-    bw.style.margin = "10px 14px 0";
-    bw.appendChild(bk);
-    b.appendChild(bw);
+    var rows = [row({ icon: "user", title: "
     b.appendChild(mk("div", "sec", "Look for: " + nm));
   }
 
@@ -1023,63 +1023,7 @@ function pageLook(b) {
     var th = K.THEMES[n];
     var s = mk("button", "lksw" + (t.theme === n ? " on" : ""));
     s.type = "button";
-    s.innerHTML = '<span class="lkc" style="background:linear-gradient(135deg,' + th.bg + ' 40%,' + th.bar + ' 40%,' + th.bar + ' 70%,' + th.accent + ' 70%)"></span><span>' + esc(K.LABELS[n]) + '</span>';
-    s.onclick = function () { t.theme = n; saveLook(); render(); };
-    grid.appendChild(s);
-  });
-  b.appendChild(grid);
 
-  /* Font family */
-  b.appendChild(mk("div", "sec", "Font"));
-  var fs = mk("select", "field");
-  K.FONTS.forEach(function (f) {
-    var o = document.createElement("option");
-    o.value = f;
-    o.textContent = f === "default" ? "Default" : f;
-    o.style.fontFamily = K.fontCss(f);
-    fs.appendChild(o);
-  });
-  fs.value = t.font;
-  fs.onchange = function () { t.font = fs.value; paint(); saveLook(); };
-  b.appendChild(fs);
-
-  /* Font size */
-  b.appendChild(mk("div", "sec", "Font size (message text)"));
-  var sr = mk("div", "lkstep");
-  var mi = mk("button", "lkb", "-");
-  var pl = mk("button", "lkb", "+");
-  mi.type = "button";
-  pl.type = "button";
-  var ni = mk("input", "lknum");
-  ni.type = "text";
-  ni.inputMode = "numeric";
-  ni.maxLength = 2;
-  var sl = mk("select", "lksel");
-  sr.appendChild(mi);
-  sr.appendChild(ni);
-  sr.appendChild(pl);
-  sr.appendChild(sl);
-  b.appendChild(sr);
-  var sm = mk("div", "msgline");
-  b.appendChild(sm);
-
-  function showSize() {
-    ni.value = String(t.size);
-    var list = LK_SIZES.slice();
-    if (list.indexOf(t.size) < 0) { list.push(t.size); list.sort(function (x, y) { return x - y; }); }
-    sl.innerHTML = "";
-    list.forEach(function (n) {
-      var o = document.createElement("option");
-      o.value = String(n);
-      o.textContent = String(n);
-      sl.appendChild(o);
-    });
-    sl.value = String(t.size);
-    paint();
-  }
-  function setSize(raw) {
-    var n = parseInt(raw, 10);
-    sm.textContent = "";
 /* ---------- Appearance (themes, bubbles, wallpaper, font, size) ---------- */
 var LKQ = new URLSearchParams(window.location.search);
 var LKCHAT = Number(LKQ.get("chat")) || 0;
