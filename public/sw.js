@@ -40,7 +40,11 @@ function showReminder(data) {
     tag: data.tag || ("reminder-" + Date.now()),
     renotify: true,
     vibrate: [200, 100, 200],
-    data: { kind: "reminder", chatId: Number(data.chatId) || 0, url: String(data.url || "") }
+      actions: data.key ? [
+      { action: "task-done", title: "Done" },
+      { action: "task-snooze", title: "Snooze 1 hr" }
+    ] : [],
+    data: { kind: "reminder", chatId: Number(data.chatId) || 0, url: String(data.url || ""), key: String(data.key || "") }
   });
 }
 
@@ -129,6 +133,23 @@ function sendReply(chatId, text) {
     });
 }
 
+// Done / Snooze from the notification
+function taskAction(key, action) {
+  return fetch("/api/tasks/notif-action", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ key: key, action: action })
+  }).then(function (res) {
+    if (!res.ok) throw new Error("failed");
+  }).catch(function () {
+    return self.registration.showNotification("Task not updated", {
+      body: "Open MyChat and try again.",
+      icon: "/icon-192.png",
+      badge: "/badge-96.png",
+      tag: "task-failed"
+    });
+  });
+}
 // Open a page: reuse an open window if there is one
 function openUrl(url) {
   return self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (list) {
@@ -145,6 +166,12 @@ function openUrl(url) {
 self.addEventListener("notificationclick", function (event) {
   event.notification.close();
 
+    if (event.action === "task-done" || event.action === "task-snooze") {
+    var k = event.notification.data && event.notification.data.key;
+    if (!k) return;
+    event.waitUntil(taskAction(k, event.action === "task-done" ? "done" : "snooze"));
+    return;
+  }
   if (event.action === "reply") {
     var text = String(event.reply || "").trim();
     var cid = event.notification.data && event.notification.data.chatId;
