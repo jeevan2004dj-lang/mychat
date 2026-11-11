@@ -40,7 +40,7 @@ function showReminder(data) {
     tag: data.tag || ("reminder-" + Date.now()),
     renotify: true,
     vibrate: [200, 100, 200],
-    data: { kind: "reminder", chatId: Number(data.chatId) || 0 }
+    data: { kind: "reminder", chatId: Number(data.chatId) || 0, url: String(data.url || "") }
   });
 }
 
@@ -154,6 +154,10 @@ self.addEventListener("notificationclick", function (event) {
   }
 
   var d = event.notification.data || {};
+    if (d.kind === "reminder" && d.url) {
+    event.waitUntil(openUrl(d.url).catch(function () {}));
+    return;
+  }
   if (d.kind === "reminder" && Number(d.chatId) > 0) {
     event.waitUntil(openUrl("/chat.html?id=" + Number(d.chatId)).catch(function () {}));
     return;
