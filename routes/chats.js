@@ -635,16 +635,6 @@ router.post("/me/appearance", async (req, res) => {
     res.status(500).json({ error: "Server error" });
   }
 });
-router.post("/me/appearance", async (req, res) => {
-  try {
-    const a = cleanAppearance(req.body && req.body.appearance);
-    await db.query("UPDATE users SET appearance = ? WHERE id = ?", [JSON.stringify(a), req.user.id]);
-    res.json({ ok: true, appearance: a });
-  } catch (e) {
-    console.error(e);
-    res.status(500).json({ error: "Server error" });
-  }
-});
 
 // Look for one contact (never for locked chats)
 router.get("/:id/appearance", async (req, res) => {
