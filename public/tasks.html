@@ -705,7 +705,11 @@ function taskRow(t, opt) {
   chk.type = "button";
   chk.onclick = function (ev) {
     ev.stopPropagation();
-    chk.disabled = true;
+        chk.disabled = true;
+    chk.className = "tkchk" + (done ? "" : " on");
+    chk.textContent = done ? "" : "\u2713";
+    var tt = row.querySelector(".tkttl");
+    if (tt) tt.className = "tkttl" + (done ? "" : " done");
     doStatus(t, done ? "undo" : "done");
   };
   var body = el("div", "tkbody");
@@ -740,8 +744,8 @@ function reminderCard(t) {
 
 /* ---------- TODAY ---------- */
 async function paintToday(my) {
-  await loadHome();
-  var d = await api("/today");
+   var both = await Promise.all([loadHome(), api("/today")]);
+  var d = both[1];
   var f = document.createDocumentFragment();
 
   var top = el("div", "tkcard");
