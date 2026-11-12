@@ -126,6 +126,7 @@ button,.tap{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .sr.tp{cursor:pointer}
 .sr .cr{width:18px;height:18px;font-size:11px;border-width:1.5px}
 .sr .sdn{color:var(--sub)}
+  .xp{margin-top:4px}
 </style>
 </head>
 <body>
@@ -176,6 +177,12 @@ return'<div class="mw"><button type="button" class="dd" onclick="event.stopPropa
 function mo(k){S.mo=S.mo==k?"":k;redo()}
 function mp(k,v,m){if(m){if(v==="")S[k]=[];else{var i=S[k].indexOf(v);if(i<0)S[k].push(v);else S[k].splice(i,1)}}else{S[k]=v;S.mo=""}redo()}
 document.addEventListener("click",function(){if(S.mo){S.mo="";redo()}});
+  var OPEN=0;
+function upd(){
+document.querySelectorAll(".xp").forEach(function(x){x.style.display=+x.dataset.id==OPEN?"block":"none"});
+document.querySelectorAll(".ar").forEach(function(x){x.textContent=+x.dataset.id==OPEN?"▴":"▾"})}
+function tg(id){OPEN=OPEN==id?0:id;upd()}
+document.addEventListener("click",function(){if(OPEN){OPEN=0;upd()}});
 function tools(f){return'<div class="tb">'+(f||"")+dd("sort","",[["time","⏱ Time"],["imp","⭐ Important"]])+dd("view","",[["list","☰ List"],["cal","📅 Calendar"]])+'</div>'}
 function sd(t){return(t.steps||[]).filter(function(s){return s.d}).length}
 function sc(t){var n=(t.steps||[]).length;return n?'<span class="chip'+(sd(t)==n?" ok":"")+'">☑ '+sd(t)+'/'+n+'</span>':""}
@@ -250,10 +257,9 @@ if(S.view=="cal")h+=calHTML(base,{who:1});
 else h+='<div class="sec">ASSIGNED TO YOU ('+m.length+')</div>'+(srt(m).map(function(t){return row(t)}).join("")||none||'<div class="empty">Nothing for you</div>')+'<div class="sec">OTHER TASKS - VIEW ONLY</div>'+(srt(o).map(function(t){return row(t,{who:1})}).join("")||none||'<div class="empty">None</div>')}
 box.innerHTML=h}
 /* rows */
-function row(t,o){o=o||{};TM[t.id]=t;var mine=t.assigned_to==myId,dn=t.status=="done";
-var bt=dn?'<div class="bs2"><button class="vb" onclick="event.stopPropagation();openT('+t.id+')">View</button>'+((t.role=="admin"||mine)?'<button class="rb" onclick="event.stopPropagation();doSt('+t.id+',\'undo\')">Reopen</button>':"")+'</div>':"";
-return`<div class="c tap${dn?" tdn":""}" onclick="openT(${t.id})"><div class="fx">${mine?`<button class="chk${dn?" on":""}" onclick="event.stopPropagation();doSt(${t.id},'${dn?"undo":"done"}')">✓</button>`:""}<div class="bd"><div class="ttl${dn?" dn":""}">${t.important?"⭐ ":""}${esc(t.title)}</div><div class="meta"><span class="chip${t.late?" red":""}">📅 ${dueT(t)}</span><span class="chip ${t.priority}">${PRN[t.priority]}</span>${sc(t)}${o.grp?`<span class="chip pr">${esc(t.list_name)}</span>`:""}${o.who?`<span class="chip${mine?" me":""}">${mine?"You":esc(t.assigned_name)}</span>`:""}${t.late?'<span class="chip h">Late</span>':""}${t.status=="snoozed"?'<span class="chip amb">Snoozed</span>':""}${t.status=="cant"?`<span class="chip red">${esc(t.cant_reason)}</span>`:""}${t.repeat_type!="once"?`<span class="chip">🔁 ${rpT(t)}</span>`:""}${t.reminders.length?'<span class="chip">🔔</span>':""}</div>${stpH(t,mine)}</div></div>${bt}</div>`}
-function rcard(t){TM[t.id]=t;return`<div class="rc"><div class="ttl" style="color:#3d3200">⏰ ${esc(t.title)}</div><div class="sub" style="color:#6b5a10">${dueT(t)}${t.is_default?"":" - "+esc(t.list_name)}</div><div class="fx" style="margin-top:10px;flex-wrap:wrap"><button class="btn main sm" onclick="doSt(${t.id},'done')">Done</button><button class="btn sm" onclick="doSt(${t.id},'ok')">OK</button><button class="btn sm" onclick="doSt(${t.id},'snooze')">Snooze 1 hr</button><button class="btn sm" onclick="cantS(${t.id})">Can't do</button></div></div>`}
+function row(t,o){o=o||{};TM[t.id]=t;var mine=t.assigned_to==myId,dn=t.status=="done",op=OPEN==t.id,ev="event.stopPropagation();";
+var bt='<div class="bs2"><button class="vb" onclick="'+ev+'openT('+t.id+')">View</button>'+(dn?((t.role=="admin"||mine)?'<button class="rb" onclick="'+ev+'doSt('+t.id+',\'undo\')">Reopen</button>':""):(mine?'<button class="rb" onclick="'+ev+'doSt('+t.id+',\'snooze\')">Snooze 1 hr</button><button class="rb" onclick="'+ev+'cantS('+t.id+')">Can\'t do</button>':""))+'</div>';
+return`<div class="c tap${dn?" tdn":""}" onclick="openT(${t.id})"><div class="fx">${mine?`<button class="chk${dn?" on":""}" onclick="event.stopPropagation();doSt(${t.id},'${dn?"undo":"done"}')">✓</button>`:""}<div class="bd"><div class="ttl${dn?" dn":""}">${t.important?"⭐ ":""}${esc(t.title)}</div><div class="meta"><span class="chip${t.late?" red":""}">📅 ${dueT(t)}</span><span class="chip ${t.priority}">${PRN[t.priority]}</span>${sc(t)}${o.grp?`<span class="chip pr">${esc(t.list_name)}</span>`:""}${o.who?`<span class="chip${mine?" me":""}">${mine?"You":esc(t.assigned_name)}</span>`:""}${t.late?'<span class="chip h">Late</span>':""}${t.status=="snoozed"?'<span class="chip amb">Snoozed</span>':""}${t.status=="cant"?`<span class="chip red">${esc(t.cant_reason)}</span>`:""}${t.repeat_type!="once"?`<span class="chip">🔁 ${rpT(t)}</span>`:""}${t.reminders.length?'<span class="chip">🔔</span>':""}</div></div><button type="button" class="mini ar" data-id="${t.id}" aria-label="Open card" onclick="event.stopPropagation();tg(${t.id})">${op?"▴":"▾"}</button></div><div class="xp" data-id="${t.id}" style="display:${op?"block":"none"}">${stpH(t,mine)}${bt}</div></div>`}function rcard(t){TM[t.id]=t;return`<div class="rc"><div class="ttl" style="color:#3d3200">⏰ ${esc(t.title)}</div><div class="sub" style="color:#6b5a10">${dueT(t)}${t.is_default?"":" - "+esc(t.list_name)}</div><div class="fx" style="margin-top:10px;flex-wrap:wrap"><button class="btn main sm" onclick="doSt(${t.id},'done')">Done</button><button class="btn sm" onclick="doSt(${t.id},'ok')">OK</button><button class="btn sm" onclick="doSt(${t.id},'snooze')">Snooze 1 hr</button><button class="btn sm" onclick="cantS(${t.id})">Can't do</button></div></div>`}
 /* MY TASKS */
 async function pMy(){$("title").textContent="My Tasks";var d=await api("/mine");
 return{h:`<div class="c"><b>${d.done} of ${d.total} done</b><div class="sub">Personal tasks and tasks given to you in groups</div>${bar(d.done,d.total)}</div><button class="btn main full" onclick="newP()">+ New personal task</button>${sbox()}<div id="tl"></div>`,lt:{mode:"my",tasks:d.tasks}}}
