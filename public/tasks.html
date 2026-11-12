@@ -9,1346 +9,230 @@
 <link rel="stylesheet" href="style.css">
 <script src="appearance.js"></script>
 <style>
-  html, body { position: fixed; inset: 0; width: 100%; overflow: hidden; }
-  .app { position: absolute; top: 0; left: 50%; transform: translateX(-50%); height: 100%; }
-
-  .tkmain { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 12px 28px; background: var(--bg); overscroll-behavior: contain; }
-  .tknav { flex: none; display: flex; border-top: 1px solid var(--bd); background: var(--inb); }
-  .tknav button {
-    flex: 1; padding: 13px 0; border: none; background: none; color: var(--sub);
-    font-size: 14px; font-weight: 600; cursor: pointer; border-top: 3px solid transparent; font-family: inherit;
-  }
-  .tknav button.on { color: var(--accent); border-top-color: var(--accent); }
-
-  .tkcard { background: var(--inb); border: 1px solid var(--bd); border-radius: 14px; padding: 12px; margin-bottom: 10px; }
-  .tkclick { cursor: pointer; }
-  .tkbig { font-size: 18px; font-weight: 600; color: var(--txt); overflow-wrap: anywhere; }
-  .tkhead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .tkhead .tkbig { flex: 1; min-width: 0; }
-  .tkpb { height: 8px; border-radius: 4px; background: var(--bd); overflow: hidden; margin-top: 8px; }
-  .tkpf { height: 100%; background: var(--accent); border-radius: 4px; }
-  .tkpf.red { background: #d23b3b; }
-  .tkcard.slim .tkbig { font-size: 12px; font-weight: 500; color: var(--sub); }
-.tkcard.slim .tkpb { height: 4px; border-radius: 2px; margin-top: 6px; }
-.tkcard.slim .tkpf { background: linear-gradient(90deg, #1fa37a, #3b82e6, #7c6fe0); border-radius: 2px; }
-  .tksec { font-size: 14px; font-weight: 600; margin: 16px 4px 6px; color: var(--sub); }
-  .tksec.red { color: #d23b3b; }
-  .tkempty { padding: 16px 8px; text-align: center; color: var(--sub); font-size: 14px; }
-  .tksmall { font-size: 12px; color: var(--sub); margin-top: 6px; }
-
-  .tkrow {
-    display: flex; gap: 10px; align-items: flex-start; background: var(--inb); border: 1px solid var(--bd);
-    border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; cursor: pointer;
-  }
-  .tkchk {
-    width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--accent); background: none; flex: none;
-    color: #ffffff; font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0;
-  }
-  .tkchk.on { background: var(--accent); }
-  .tkbody { flex: 1; min-width: 0; }
-  .tkttl { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; color: var(--txt); }
-  .tkttl.done { text-decoration: line-through; color: var(--sub); font-weight: 400; }
-  .tkmeta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; font-size: 12px; color: var(--sub); }
-  .tklate { color: #d23b3b; font-weight: 600; }
-  .tktag { border-radius: 10px; padding: 1px 8px; font-size: 11px; font-weight: 600; background: var(--bar); color: var(--txt); }
-  .tktag.red { background: #fdeaea; color: #b3402f; }
-  .tktag.amber { background: #fff2cc; color: #6b5200; }
-  .tktag.note { background: rgba(128,128,128,0.22); }
-  .tklab-personal { background: #dff3e4; color: #1f6b40; }
-  .tklab-work { background: #dbeafe; color: #1e40af; }
-  .tklab-trip { background: #ffedd5; color: #9a3412; }
-  .tklab-other { background: #e5e7eb; color: #374151; }
-
-  .tkbtn {
-    padding: 10px 14px; border: none; border-radius: 20px; background: var(--bar); color: var(--txt);
-    font-weight: 600; font-size: 14px; cursor: pointer; font-family: inherit;
-  }
-  .tkbtn.main { background: var(--accent); color: #ffffff; }
-  .tkbtn.danger { background: #fdeaea; color: #b3402f; }
-  .tkbtn.small { padding: 6px 12px; font-size: 13px; }
-  .tkbtn.full { display: block; width: 100%; margin-bottom: 8px; }
-  .tkbtn:disabled { opacity: 0.5; cursor: default; }
-  .tkbtns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-
-  .tkrcard { background: #fff6d6; border: 1px solid #f0dc8a; border-radius: 14px; padding: 12px; margin-bottom: 10px; color: #3d3200; }
-  .tkrcard .tkttl { color: #3d3200; }
-  .tkrcard .tkmeta { color: #6b5a10; }
-  .tkrcard .tkbtn { background: #ffffff; color: #3d3200; }
-  .tkrcard .tkbtn.main { background: var(--accent); color: #ffffff; }
-
-  .tkchips { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 10px; }
-  .tkchip {
-    padding: 6px 14px; border-radius: 16px; border: 1px solid var(--bd); background: var(--inb);
-    color: var(--txt); font-size: 13px; cursor: pointer; font-family: inherit;
-  }
-  .tkchip.on { background: var(--accent); color: #ffffff; border-color: var(--accent); }
-  .tkrep { display: flex; gap: 6px; }
-  .tkrep button {
-    flex: 1; padding: 10px 4px; border-radius: 12px; border: 1px solid var(--bd); background: var(--inb);
-    color: var(--txt); font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit;
-  }
-  .tkrep button.on { background: var(--accent); color: #ffffff; border-color: var(--accent); }
-  .tkdays { display: flex; justify-content: space-between; gap: 4px; margin-top: 10px; }
-  .tkdays button {
-    width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--bd); background: var(--inb);
-    color: var(--txt); font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; padding: 0;
-  }
-  .tkdays button.on { background: var(--accent); color: #ffffff; border-color: var(--accent); }
-  .tkpro { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
-  .tkpro .tkpn { width: 34%; min-width: 0; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .tkpro .tkpb { flex: 1; margin-top: 0; }
-  .tkpro .tkpc { font-size: 12px; color: var(--sub); white-space: nowrap; }
-  .tkpersonrow { margin-top: 12px; }
-  .tkpersonrow .tkpro { margin-top: 4px; }
-
-  .tktiles { display: flex; gap: 8px; margin-bottom: 10px; }
-  .tktile { flex: 1; background: var(--inb); border: 1px solid var(--bd); border-radius: 14px; padding: 12px 6px; text-align: center; }
-  .tktile b { display: block; font-size: 24px; color: var(--txt); }
-  .tktile span { font-size: 12px; color: var(--sub); }
-  .tktile.red b { color: #d23b3b; }
-  .tkact { padding: 8px 2px; border-bottom: 1px solid var(--bd); font-size: 14px; color: var(--txt); overflow-wrap: anywhere; }
-  .tkact small { display: block; color: var(--sub); font-size: 11px; margin-top: 2px; }
-
-  .tkover {
-    position: fixed; inset: 0; background: rgba(0,0,0,0.45); display: none;
-    align-items: flex-end; justify-content: center; z-index: 50;
-  }
-  .tksheet {
-    background: var(--inb); color: var(--txt); width: 100%; max-width: 520px; max-height: 88dvh; max-height: 88vh;
-    overflow-y: auto; border-radius: 18px 18px 0 0; padding: 16px 16px 20px;
-  }
-  .tksheet h3 { font-size: 17px; margin-bottom: 6px; }
-  .tklbl { font-size: 13px; color: var(--sub); margin: 12px 0 4px; }
-  .tkinp {
-    width: 100%; padding: 11px 12px; border: 1px solid var(--bd); border-radius: 10px; font-size: 16px;
-    background: var(--inb); color: var(--txt); font-family: inherit;
-  }
-  textarea.tkinp { min-height: 80px; resize: vertical; }
-  .tkerr { color: #b3402f; font-size: 13px; min-height: 18px; margin-top: 8px; }
-  .tknote { white-space: pre-wrap; overflow-wrap: anywhere; background: rgba(128,128,128,0.14); border-radius: 10px; padding: 10px; font-size: 14px; margin-top: 4px; }
-  .tkline { font-size: 14px; color: var(--sub); margin-top: 4px; }
-  .tkline b { color: var(--txt); }
-  .tkpick { max-height: 240px; overflow-y: auto; border: 1px solid var(--bd); border-radius: 10px; }
-  .tkprow { display: flex; align-items: center; gap: 10px; padding: 10px 12px; cursor: pointer; border-bottom: 1px solid var(--bd); }
-  .tkprow:last-child { border-bottom: none; }
-  .tkck {
-    width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--bd); flex: none; color: #ffffff;
-    display: flex; align-items: center; justify-content: center; font-size: 13px;
-  }
-  .tkprow.on .tkck { background: var(--accent); border-color: var(--accent); }
-  .tkprow .tkpn { flex: 1; min-width: 0; font-size: 15px; }
-    .tktimebtn { text-align: left; cursor: pointer; }
-  .tkclkwrap { position: fixed; inset: 0; background: rgba(0,0,0,0.45); display: flex; align-items: center; justify-content: center; z-index: 60; }
-  .tkclk { box-sizing: border-box; background: var(--inb); color: var(--txt); border-radius: 18px; padding: 16px; width: 316px; max-width: 94vw; }
-  .tkclkhdr { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 6px; font-size: 34px; }
-  .tkclkbox { width: 78px; height: 64px; border-radius: 12px; border: 1px solid var(--bd); background: var(--inb); color: var(--txt); font-size: 36px; font-family: inherit; cursor: pointer; padding: 0; }
-  .tkclkbox.on { background: var(--accent); border-color: var(--accent); color: #ffffff; }
-  .tkclkap { display: flex; flex-direction: column; gap: 4px; margin-left: 8px; }
-  .tkclkap button { width: 48px; height: 30px; border-radius: 8px; border: 1px solid var(--bd); background: var(--inb); color: var(--txt); font-size: 13px; font-family: inherit; cursor: pointer; padding: 0; }
-  .tkclkap button.on { background: var(--accent); border-color: var(--accent); color: #ffffff; }
-  .tkclkdial { position: relative; width: 260px; height: 260px; margin: 16px auto 10px; border-radius: 50%; background: var(--bar); touch-action: none; user-select: none; }
-  .tkclkdial line { stroke: var(--accent); stroke-width: 2; }
-  .tkclkdial circle { fill: var(--accent); }
-  .tkclkn { position: absolute; width: 36px; height: 36px; margin: -18px 0 0 -18px; display: flex; align-items: center; justify-content: center; font-size: 15px; border-radius: 50%; pointer-events: none; color: var(--txt); }
-  .tkclkn.sel { color: #ffffff; }
-   .tkclkact { display: flex; justify-content: flex-end; gap: 8px; }
-  .tktoast {
-    position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); background: rgba(30,40,35,0.94); color: #ffffff;
-    font-size: 13px; padding: 9px 14px; border-radius: 16px; z-index: 70; display: none; max-width: 90%; text-align: center;
-  }
+html,body{position:fixed;inset:0;width:100%;overflow:hidden}
+.app{position:absolute;top:0;left:50%;transform:translateX(-50%);height:100%}
+.tkmain{flex:1;min-height:0;overflow-y:auto;padding:12px 12px 28px;background:var(--bg);overscroll-behavior:contain}
+.tknav{flex:none;display:flex;border-top:1px solid var(--bd);background:var(--inb)}
+.tknav button{flex:1;padding:8px 0;border:0;background:none;color:var(--sub);font:600 11px inherit;cursor:pointer;border-top:3px solid transparent;position:relative}
+.tknav button b{display:block;font-size:18px}.tknav button.on{color:var(--accent);border-top-color:var(--accent)}
+.bdg{position:absolute;top:3px;left:55%;background:#d23b3b;color:#fff;font-size:10px;border-radius:9px;padding:1px 5px}
+.c{background:var(--inb);border:1px solid var(--bd);border-radius:14px;padding:12px;margin-bottom:10px;color:var(--txt)}.tap{cursor:pointer}
+.row{display:flex;gap:10px;align-items:center}.bd{flex:1;min-width:0}.ttl{font-weight:600;overflow-wrap:anywhere;color:var(--txt)}.ttl.dn{text-decoration:line-through;color:var(--sub);font-weight:400}
+.sub{color:var(--sub);font-size:12px}.sec{font-size:12px;font-weight:700;color:var(--sub);margin:14px 2px 6px}.sec.red{color:#d23b3b}.empty{text-align:center;color:var(--sub);padding:16px;font-size:14px}
+.meta{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+.chip{font-size:11px;font-weight:600;padding:2px 8px;border-radius:10px;background:var(--bar);color:var(--txt)}
+.chip.h,.chip.red{background:#fdeaea;color:#b3402f}.chip.m,.chip.amb{background:#fff2cc;color:#6b5200}.chip.l{background:#e1f2f6;color:#1d7787}.chip.ad{background:#eeebfb;color:#6a4fb0}.chip.me,.chip.ok{background:#dff3e4;color:#1f6b40}.chip.pr{background:#e6effc;color:#2c64b8}
+.chk{width:26px;height:26px;border-radius:50%;border:2px solid var(--accent);background:none;color:transparent;flex:none;cursor:pointer;padding:0}.chk.on{background:var(--accent);color:#fff}
+.pb{height:7px;border-radius:4px;background:var(--bd);overflow:hidden;margin-top:8px}.pf{height:100%;background:var(--accent)}.pf.red{background:#d23b3b}
+.btn{padding:10px 14px;border:0;border-radius:20px;background:var(--bar);color:var(--txt);font:600 14px inherit;cursor:pointer}
+.btn.main{background:var(--accent);color:#fff}.btn.pur{background:#7466d8;color:#fff}.btn.red{background:#fdeaea;color:#b3402f}.btn.sm{padding:6px 12px;font-size:12px}.btn.full{display:block;width:100%;margin-bottom:8px}.btn:disabled{opacity:.5}
+.fc{padding:6px 12px;border-radius:16px;border:1px solid var(--bd);background:var(--inb);color:var(--txt);font:600 12px inherit;cursor:pointer}.fc.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 8px;align-items:center}
+.rc{background:#fff6d6;border:1px solid #f0dc8a;border-radius:14px;padding:12px;margin-bottom:10px;color:#3d3200}.rc .btn{background:#fff;color:#3d3200}.rc .btn.main{background:var(--accent);color:#fff}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:50}
+.sheet{background:var(--inb);color:var(--txt);width:100%;max-width:520px;max-height:90vh;overflow-y:auto;border-radius:18px 18px 0 0;padding:16px}
+.sheet h3{font-size:17px;margin-bottom:6px}.lbl{font-size:12px;color:var(--sub);margin:12px 0 4px}
+.inp,.sheet select,.sheet textarea{width:100%;padding:10px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--inb);color:var(--txt);font:16px inherit;text-align:left}
+.sheet textarea{min-height:70px;resize:vertical}.err{color:#b3402f;font-size:13px;min-height:18px;margin:6px 0}
+.note{background:rgba(128,128,128,.14);border-radius:10px;padding:9px 12px;font-size:13px;margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.cr{width:24px;height:24px;border-radius:50%;border:2px solid var(--sub);flex:none;display:flex;align-items:center;justify-content:center;color:transparent;font-size:13px}
+.opt{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--bd);cursor:pointer;font-size:15px}.opt:last-child{border:0}
+.opt.on .cr{background:var(--accent);border-color:var(--accent);color:#fff}.opt.on{font-weight:600}
+.hz{display:flex;gap:6px}.hz .opt{flex:1;flex-direction:column;gap:6px;border:1px solid var(--bd);border-radius:12px;padding:9px 4px;font-size:13px}.hz .opt.on{border-color:var(--accent)}
+.days{display:none;justify-content:space-between;margin-top:8px}.days .opt{flex-direction:column;border:0;padding:0;gap:3px;font-size:12px}.days .cr{width:32px;height:32px;color:var(--txt)}.days .opt.on .cr{color:#fff}
+.pick{max-height:230px;overflow-y:auto;border:1px solid var(--bd);border-radius:10px;padding:0 10px}
+.pro{display:flex;align-items:center;gap:10px;margin-top:8px}.pro .pn{width:34%;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pro .pb{flex:1;margin:0}.pro .pc{font-size:12px;color:var(--sub)}
+.tiles{display:flex;gap:8px;margin-bottom:10px}.tile{flex:1;background:var(--inb);border:1px solid var(--bd);border-radius:14px;padding:12px 4px;text-align:center}.tile b{display:block;font-size:24px;color:var(--txt)}.tile span{font-size:12px;color:var(--sub)}
+.act{padding:8px 2px;border-bottom:1px solid var(--bd);font-size:14px;color:var(--txt);overflow-wrap:anywhere}.act small{display:block;color:var(--sub);font-size:11px;margin-top:2px}
+.al{display:flex;gap:10px;align-items:flex-start}.al.rd{opacity:.6}.ai{width:34px;height:34px;border-radius:10px;background:var(--bar);display:flex;align-items:center;justify-content:center;flex:none}.dot{width:9px;height:9px;border-radius:50%;background:#d23b3b;margin-top:6px;flex:none}
+.back{border:0;background:none;color:var(--accent);font:600 14px inherit;cursor:pointer;margin-bottom:8px;padding:0}
+#up{position:fixed;right:16px;bottom:78px;width:44px;height:44px;border-radius:50%;border:0;background:var(--accent);color:#fff;font-size:20px;display:none;z-index:40;box-shadow:0 4px 12px rgba(0,0,0,.25);cursor:pointer}
+.toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:rgba(30,40,35,.94);color:#fff;font-size:13px;padding:9px 14px;border-radius:16px;z-index:90;display:none;max-width:90%;text-align:center}
+.ckw{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:60}.ck{background:var(--inb);color:var(--txt);border-radius:18px;padding:16px;width:316px;max-width:94vw}
+.ckh{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:6px;font-size:34px}
+.ckb{width:76px;height:62px;border-radius:12px;border:1px solid var(--bd);background:var(--inb);color:var(--txt);font:36px inherit;cursor:pointer;padding:0}.ckb.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.ckap{display:flex;flex-direction:column;gap:4px;margin-left:8px}.ckap button{width:48px;height:30px;border-radius:8px;border:1px solid var(--bd);background:var(--inb);color:var(--txt);font:13px inherit;cursor:pointer;padding:0}.ckap button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.dial{position:relative;width:260px;height:260px;margin:16px auto 10px;border-radius:50%;background:var(--bar);touch-action:none;user-select:none}
+.cn{position:absolute;width:36px;height:36px;margin:-18px 0 0 -18px;display:flex;align-items:center;justify-content:center;font-size:15px;pointer-events:none;color:var(--txt)}.cn.sel{color:#fff}
 </style>
 </head>
 <body>
-<script>
-if (!localStorage.getItem("mychat_token")) { window.location.href = "login.html"; }
-</script>
-
+<script>if(!localStorage.getItem("mychat_token")){location.href="login.html"}</script>
 <div class="app" id="app">
-  <header class="topbar">
-    <button class="iconbtn" id="backBtn" type="button" aria-label="Back">&#8592;</button>
-    <h1 id="title">Today</h1>
-  </header>
+  <header class="topbar"><button class="iconbtn" id="backBtn" type="button" aria-label="Back">&#8592;</button><h1 id="title">My Tasks</h1></header>
   <main class="tkmain" id="main"></main>
-  <nav class="tknav" id="nav">
-    <button type="button" id="navToday">Today</button>
-    <button type="button" id="navLists">Lists</button>
-    <button type="button" id="navProgress">Progress</button>
-  </nav>
+  <nav class="tknav" id="nav"></nav>
 </div>
-
-<div class="tkover" id="sheetWrap"><div class="tksheet" id="sheet"></div></div>
-<div class="tktoast" id="toast"></div>
-
+<div class="ov" id="ov"><div class="sheet" id="sh"></div></div>
+<button id="up" type="button" aria-label="Back to top">&#8593;</button>
+<div class="toast" id="toast"></div>
 <script src="/socket.io/socket.io.js"></script>
 <script>
-(function () {
-var token = localStorage.getItem("mychat_token");
-if (!token) return;
-
-var myId = null;
-try {
-  myId = Number(JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).id);
-} catch (e) {}
-
-var IST = 330 * 60000;
-var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-var LABELS = ["Personal", "Work", "Trip", "Other"];
-var REASONS = ["Waiting on someone", "Need help", "Too busy"];
-
-var view = "today";
-var listId = 0;
-var filt = "all";
-var progList = 0;
-var seq = 0;
-var resetScroll = true;
-var homeData = null;
-var curList = null;
-var toastTimer = null;
-var socket = null;
-var refreshTimer = null;
-
-function $(id) { return document.getElementById(id); }
-
-function el(tag, cls, text) {
-  var e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text !== undefined && text !== null) e.textContent = text;
-  return e;
-}
-
-function btn(text, cls, fn) {
-  var b = el("button", cls, text);
-  b.type = "button";
-  b.onclick = fn;
-  return b;
-}
-
-function toast(t) {
-  var e = $("toast");
-  e.textContent = t;
-  e.style.display = "block";
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(function () { e.style.display = "none"; }, 2800);
-}
-
-function logout() {
-  try { if (socket) socket.disconnect(); } catch (e) {}
-  try {
-    localStorage.removeItem("mychat_token");
-    localStorage.removeItem("mychat_user");
-  } catch (e) {}
-  window.location.href = "login.html";
-}
-
-function fail(e) {
-  if (e && e.message && e.message !== "auth") toast(e.message);
-}
-
-/* ---------- Talking to the server ---------- */
-async function api(path, method, body) {
-  var r = await fetch("/api/tasks" + path, {
-    method: method || "GET",
-    headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-    body: body ? JSON.stringify(body) : undefined
-  });
-  if (r.status === 401) { logout(); throw new Error("auth"); }
-  var d = {};
-  try { d = await r.json(); } catch (e) {}
-  if (!r.ok) throw new Error(d.error || "Something went wrong");
-  return d;
-}
-
-async function loadHome() {
-  homeData = await api("/home");
-  return homeData;
-}
-
-async function getContacts() {
-  var r = await fetch("/api/chats", { headers: { Authorization: "Bearer " + token } });
-  if (r.status === 401) { logout(); return []; }
-  var d = await r.json();
-  return (d.chats || []).map(function (c) { return { id: Number(c.other_id), name: String(c.other_name) }; });
-}
-
-/* ---------- Dates (India time) ---------- */
-function todayStr() { return new Date(Date.now() + IST).toISOString().slice(0, 10); }
-
-function addDays(s, n) {
-  var p = s.split("-");
-  return new Date(Date.UTC(Number(p[0]), Number(p[1]) - 1, Number(p[2]) + n)).toISOString().slice(0, 10);
-}
-
-function dayLabel(s) {
-  var t = todayStr();
-  if (s === t) return "Today";
-  if (s === addDays(t, 1)) return "Tomorrow";
-  if (s === addDays(t, -1)) return "Yesterday";
-  var p = String(s).split("-");
-  if (p.length !== 3) return "";
-  return Number(p[2]) + " " + MONTHS[Number(p[1]) - 1];
-}
-
-function time12(hm) {
-  if (!hm) return "";
-  var h = Number(hm.slice(0, 2));
-  return ((h % 12) || 12) + ":" + hm.slice(3, 5) + " " + (h >= 12 ? "PM" : "AM");
-}
-
-function dt12(ms) {
-  return new Date(ms).toLocaleString("en-GB", {
-    timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true
-  });
-}
-
-function dueText(t) {
-  var s = dayLabel(t.due_date);
-  if (t.due_time) s += ", " + time12(t.due_time);
-  return s;
-}
-
-/* ---------- Repeat ---------- */
-var DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
-function repeatText(t) {
-  if (t.repeat_type === "daily") return "Daily";
-  if (t.repeat_type === "days") {
-    return String(t.repeat_days || "").split(",").filter(function (x) { return x !== ""; })
-      .map(function (x) { return DAYS[Number(x)]; }).join(", ");
-  }
-  return "";
-}
-/* ---------- Small building blocks ---------- */
-function bar(done, total, red) {
-  var pb = el("div", "tkpb");
-  var pf = el("div", "tkpf" + (red ? " red" : ""));
-  pf.style.width = (total > 0 ? Math.round(done / total * 100) : 0) + "%";
-  pb.appendChild(pf);
-  return pb;
-}
-
-function labelChip(label) {
-  return el("span", "tktag tklab-" + String(label).toLowerCase(), label);
-}
-
-function section(text, red) {
-  return el("div", "tksec" + (red ? " red" : ""), text);
-}
-
-function listInfo(id) {
-  if (curList && curList.id === id) return curList;
-  if (homeData) {
-    for (var i = 0; i < homeData.lists.length; i++) {
-      if (homeData.lists[i].id === id) return homeData.lists[i];
-    }
-  }
-  return null;
-}
-
-function defaultListId() {
-  if (homeData) {
-    for (var i = 0; i < homeData.lists.length; i++) {
-      if (homeData.lists[i].is_default) return homeData.lists[i].id;
-    }
-  }
-  return 0;
-}
-
-/* ---------- Bottom sheet ---------- */
-function openSheet(title) {
-  var s = $("sheet");
-  s.innerHTML = "";
-  if (title) s.appendChild(el("h3", "", title));
-  $("sheetWrap").style.display = "flex";
-  s.scrollTop = 0;
-  return s;
-}
-
-function closeSheet() {
-  $("sheetWrap").style.display = "none";
-  $("sheet").innerHTML = "";
-}
-
-$("sheetWrap").onclick = function (e) { if (e.target === this) closeSheet(); };
-
-function sheetCancel(s) {
-  s.appendChild(btn("Cancel", "tkbtn full", closeSheet));
-}
-
-/* ---------- Screens and navigation ---------- */
-function setMain(frag, my) {
-  if (my !== seq) return;
-  var m = $("main");
-  var st = resetScroll ? 0 : m.scrollTop;
-  resetScroll = false;
-  m.innerHTML = "";
-  m.appendChild(frag);
-  m.scrollTop = st;
-}
-
-function updateChrome() {
-  $("navToday").className = view === "today" ? "on" : "";
-  $("navLists").className = (view === "lists" || view === "list") ? "on" : "";
-  $("navProgress").className = view === "progress" ? "on" : "";
-  if (view === "today") $("title").textContent = "Today";
-  else if (view === "lists") $("title").textContent = "Lists";
-  else if (view === "progress") $("title").textContent = "Progress";
-}
-
-function go(v, id) {
-  view = v;
-  listId = id || 0;
-  filt = "all";
-  resetScroll = true;
-  closeSheet();
-  refresh();
-}
-
-function refresh() {
-  var my = ++seq;
-  updateChrome();
-  var p;
-  if (view === "today") p = paintToday(my);
-  else if (view === "lists") p = paintLists(my);
-  else if (view === "progress") p = paintProgress(my);
-  else p = paintList(my);
-  p.catch(function (e) {
-    if (my !== seq) return;
-    fail(e);
-    if (view === "list" && e && /not found/i.test(String(e.message))) go("lists");
-  });
-}
-
-function refreshSoon() {
-  clearTimeout(refreshTimer);
-  refreshTimer = setTimeout(refresh, 300);
-}
-
-$("navToday").onclick = function () { go("today"); };
-$("navLists").onclick = function () { go("lists"); };
-$("navProgress").onclick = function () { go("progress"); };
-$("backBtn").onclick = function () {
-  if (view === "list") go("lists");
-  else window.location.href = "index.html";
-};
-
-/* ---------- Task actions ---------- */
-function doStatus(t, action, reason) {
-  return api("/tasks/" + t.id + "/status", "POST", { action: action, reason: reason || "" })
-    .then(function () {
-      closeSheet();
-      if (action === "snooze") toast("Snoozed for 1 hour");
-      refresh();
-    })
-    .catch(function (e) { fail(e); refresh(); });
-}
-
-function cantSheet(t) {
-  var s = openSheet("Why can't you do it?");
-  REASONS.forEach(function (r) {
-    s.appendChild(btn(r, "tkbtn full", function () { doStatus(t, "cant", r); }));
-  });
-  sheetCancel(s);
-}
-
-function remindSheet(t, isDefault) {
-  var s = openSheet(isDefault ? "Remind me" : "Send a reminder");
-  s.appendChild(el("div", "tkline", t.title));
-  function send(mode) {
-    api("/tasks/" + t.id + "/remind", "POST", { mode: mode })
-      .then(function (d) {
-        closeSheet();
-        toast(d.sent ? "Reminder sent" : "Reminder set");
-        refresh();
-      })
-      .catch(fail);
-  }
-  var b1 = btn("Remind now", "tkbtn full main", function () { send("now"); });
-  var b2 = btn("1 hour before", "tkbtn full", function () { send("1h"); });
-  var b3 = btn("At the time", "tkbtn full", function () { send("at"); });
-  s.appendChild(el("div", "", ""));
-  s.lastChild.style.height = "10px";
-  s.appendChild(b1);
-  s.appendChild(b2);
-  s.appendChild(b3);
-  if (!t.due_time) {
-    b2.disabled = true;
-    b3.disabled = true;
-    s.appendChild(el("div", "tksmall", "Add a time to the task to use these two."));
-  }
-  sheetCancel(s);
-}
-
-function pickMemberSheet(members, current, title, cb) {
-  var s = openSheet(title);
-  members.forEach(function (m) {
-    var label = (m.user_id === myId ? "Me" : m.name) + (m.user_id === current ? " (now)" : "");
-    var b = btn(label, "tkbtn full", function () { closeSheet(); cb(m.user_id); });
-    if (m.user_id === current) b.disabled = true;
-    s.appendChild(b);
-  });
-  sheetCancel(s);
-}
-
-function reassign(t, members) {
-  pickMemberSheet(members, t.assigned_to, "Give this task to", function (uid) {
-    api("/tasks/" + t.id, "PUT", { assigned_to: uid })
-      .then(function () { toast("Task given"); refresh(); })
-      .catch(fail);
-  });
-}
-
-function deleteTask(t) {
-  if (!confirm("Delete this task?")) return;
-  api("/tasks/" + t.id, "DELETE")
-    .then(function () { closeSheet(); toast("Task deleted"); refresh(); })
-    .catch(fail);
-}
-
-function openTask(t) {
-  var info = listInfo(t.list_id) || { role: "member", is_default: false };
-  var admin = info.role === "admin";
-  var mine = t.assigned_to === myId;
-  var s = openSheet("");
-  s.appendChild(el("div", "tkbig", t.title));
-
-  var l1 = el("div", "tkline");
-  l1.appendChild(document.createTextNode("Due: "));
-  l1.appendChild(el("b", "", dueText(t)));
-  s.appendChild(l1);
-    if (t.repeat_type !== "once") {
-    var lr = el("div", "tkline");
-    lr.appendChild(document.createTextNode("Repeats: "));
-    lr.appendChild(el("b", "", repeatText(t)));
-    s.appendChild(lr);
-  }
-  if (t.list_name) {
-    var l2 = el("div", "tkline");
-    l2.appendChild(document.createTextNode("List: "));
-    l2.appendChild(el("b", "", t.list_name));
-    s.appendChild(l2);
-  }
-  if (admin && !info.is_default) {
-    var l3 = el("div", "tkline");
-    l3.appendChild(document.createTextNode("Given to: "));
-    l3.appendChild(el("b", "", mine ? "Me" : t.assigned_name));
-    s.appendChild(l3);
-  }
-  var st = "Pending";
-  if (t.status === "done") st = "Done";
-  else if (t.status === "snoozed") st = "Snoozed" + (t.snooze_until ? " until " + dt12(t.snooze_until) : "");
-  else if (t.status === "cant") st = "Can't do: " + t.cant_reason;
-  else if (t.late) st = "Late";
-  var l4 = el("div", "tkline");
-  l4.appendChild(document.createTextNode("Status: "));
-  l4.appendChild(el("b", t.late || t.status === "cant" ? "tklate" : "", st));
-  s.appendChild(l4);
-
-  if (t.has_note) {
-    s.appendChild(el("div", "tklbl", "Note"));
-    s.appendChild(el("div", "tknote", t.note));
-  }
-
-  s.appendChild(el("div", "tkbtns"));
-  var box = s.lastChild;
-  if (mine || admin) {
-    if (t.status === "done") {
-      box.appendChild(btn("Mark not done", "tkbtn", function () { doStatus(t, "undo"); }));
-    } else {
-      box.appendChild(btn("Done", "tkbtn main", function () { doStatus(t, "done"); }));
-      if (mine) {
-        box.appendChild(btn("Snooze 1 hr", "tkbtn", function () { doStatus(t, "snooze"); }));
-        box.appendChild(btn("Can't do", "tkbtn", function () { cantSheet(t); }));
-      }
-    }
-  }
-  if (admin) {
-    s.appendChild(el("div", "tkbtns"));
-    var box2 = s.lastChild;
-    if (t.status !== "done") box2.appendChild(btn(info.is_default ? "Remind me" : "Remind", "tkbtn", function () { remindSheet(t, !!info.is_default); }));
-    box2.appendChild(btn("Edit", "tkbtn", function () { editTask(t); }));
-    box2.appendChild(btn("Delete", "tkbtn danger", function () { deleteTask(t); }));
-  }
-  s.appendChild(el("div", "tkbtns"));
-  s.lastChild.appendChild(btn("Close", "tkbtn", closeSheet));
-}
-
-/* ---------- Task form (add and edit) ---------- */
-function field(s, label, node) {
-  s.appendChild(el("div", "tklbl", label));
-  s.appendChild(node);
-}
-
-function pad2(x) { return (x < 10 ? "0" : "") + x; }
-
-function openClock(initial, onOk) {
-  var h24 = initial ? Number(initial.slice(0, 2)) : 8;
-  var m = initial ? Number(initial.slice(3, 5)) : 0;
-  var pm = h24 >= 12;
-  var h = (h24 % 12) || 12;
-  var mode = "h", S = 260, C = 130, R = 100, nums = [], down = false;
-
-  var wrap = el("div", "tkclkwrap");
-  var card = el("div", "tkclk");
-  card.appendChild(el("div", "tklbl", "Select time"));
-
-  var hdr = el("div", "tkclkhdr");
-  var bh = btn("", "tkclkbox", function () { mode = "h"; draw(); });
-  var bm = btn("", "tkclkbox", function () { mode = "m"; draw(); });
-  var ap = el("div", "tkclkap");
-  var bam = btn("AM", "", function () { pm = false; draw(); });
-  var bpm = btn("PM", "", function () { pm = true; draw(); });
-  ap.appendChild(bam); ap.appendChild(bpm);
-  hdr.appendChild(bh); hdr.appendChild(el("div", "", ":")); hdr.appendChild(bm); hdr.appendChild(ap);
-  card.appendChild(hdr);
-
-  var dial = el("div", "tkclkdial");
-  var NS = "http://www.w3.org/2000/svg";
-  var svg = document.createElementNS(NS, "svg");
-  svg.setAttribute("width", S); svg.setAttribute("height", S);
-  svg.style.cssText = "position:absolute;left:0;top:0;pointer-events:none";
-  function mk(tag, attrs) {
-    var e = document.createElementNS(NS, tag);
-    for (var k in attrs) e.setAttribute(k, attrs[k]);
-    svg.appendChild(e);
-    return e;
-  }
-  var hand = mk("line", { x1: C, y1: C, x2: C, y2: C });
-  mk("circle", { cx: C, cy: C, r: 4 });
-  var knob = mk("circle", { cx: C, cy: C, r: 18 });
-  dial.appendChild(svg);
-  card.appendChild(dial);
-
-  function draw() {
-    nums.forEach(function (n) { dial.removeChild(n); });
-    nums = [];
-    var val = mode === "h" ? h : m;
-    var off = mode === "m" && m % 5 !== 0;
-    for (var i = 1; i <= 12; i++) {
-      var v = mode === "h" ? i : (i % 12) * 5;
-      var a = i / 12 * 2 * Math.PI - Math.PI / 2;
-      var n = el("div", "tkclkn" + (v === val && !off ? " sel" : ""), mode === "h" ? String(i) : pad2(v));
-      n.style.left = (C + R * Math.cos(a)) + "px";
-      n.style.top = (C + R * Math.sin(a)) + "px";
-      dial.appendChild(n);
-      nums.push(n);
-    }
-    var ang = (mode === "h" ? (h % 12) / 12 : m / 60) * 2 * Math.PI - Math.PI / 2;
-    var x = C + R * Math.cos(ang), y = C + R * Math.sin(ang);
-    hand.setAttribute("x2", x); hand.setAttribute("y2", y);
-    knob.setAttribute("cx", x); knob.setAttribute("cy", y);
-    knob.setAttribute("r", off ? 6 : 18);
-    bh.textContent = pad2(h); bm.textContent = pad2(m);
-    bh.className = "tkclkbox" + (mode === "h" ? " on" : "");
-    bm.className = "tkclkbox" + (mode === "m" ? " on" : "");
-    bam.className = pm ? "" : "on";
-    bpm.className = pm ? "on" : "";
-  }
-
-  function pick(e) {
-    var r = dial.getBoundingClientRect();
-    var a = Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) + Math.PI / 2;
-    if (a < 0) a += 2 * Math.PI;
-    var f = a / (2 * Math.PI);
-    if (mode === "h") { h = Math.round(f * 12) % 12; if (h === 0) h = 12; }
-    else { m = Math.round(f * 60) % 60; }
-    draw();
-  }
-  dial.addEventListener("pointerdown", function (e) { down = true; dial.setPointerCapture(e.pointerId); pick(e); });
-  dial.addEventListener("pointermove", function (e) { if (down) pick(e); });
-  dial.addEventListener("pointerup", function () {
-    if (!down) return;
-    down = false;
-    if (mode === "h") { mode = "m"; draw(); }
-  });
-
-  function close() { document.body.removeChild(wrap); }
-  var act = el("div", "tkclkact");
-  act.appendChild(btn("Cancel", "tkbtn", close));
-  act.appendChild(btn("OK", "tkbtn main", function () {
-    onOk(pad2((h % 12) + (pm ? 12 : 0)) + ":" + pad2(m));
-    close();
-  }));
-  card.appendChild(act);
-  wrap.appendChild(card);
-  wrap.onclick = function (e) { if (e.target === wrap) close(); };
-  document.body.appendChild(wrap);
-  draw();
-}
-function taskForm(o) {
-  var task = o.task;
-  var s = openSheet(task ? "Edit task" : "New task");
-
-  var title = el("input", "tkinp");
-  title.type = "text";
-  title.maxLength = 200;
-  title.placeholder = "Task name";
-  title.value = task ? task.title : "";
-  field(s, "Task", title);
-
-  var who = null;
-  if (!o.isDefault && o.members && o.members.length > 1) {
-    who = el("select", "tkinp");
-    o.members.forEach(function (m) {
-      var op = el("option", "", m.user_id === myId ? "Me" : m.name);
-      op.value = String(m.user_id);
-      who.appendChild(op);
-    });
-    who.value = String(task ? task.assigned_to : myId);
-    field(s, "Give to", who);
-  }
-
-   var repType = task ? task.repeat_type : "once";
-  var repDays = {};
-  if (task && task.repeat_days) {
-    task.repeat_days.split(",").forEach(function (x) { if (x !== "") repDays[x] = true; });
-  }
-
-  s.appendChild(el("div", "tklbl", "Repeat"));
-  var repBox = el("div", "tkrep");
-  var repBtns = {};
-  var daysBox = el("div", "tkdays");
-  var dayWrap = el("div", "");
-  var day = el("input", "tkinp");
-  day.type = "date";
-  day.value = task ? task.due_date : todayStr();
-  dayWrap.appendChild(el("div", "tklbl", "Day"));
-  dayWrap.appendChild(day);
-
-  function showRep() {
-    ["once", "daily", "days"].forEach(function (k) {
-      repBtns[k].className = k === repType ? "on" : "";
-    });
-    daysBox.style.display = repType === "days" ? "flex" : "none";
-    dayWrap.style.display = repType === "once" ? "block" : "none";
-  }
-  [["once", "Today only"], ["daily", "Daily"], ["days", "Specific days"]].forEach(function (p) {
-    repBtns[p[0]] = btn(p[1], "", function () { repType = p[0]; showRep(); });
-    repBox.appendChild(repBtns[p[0]]);
-  });
-  [["M", 1], ["T", 2], ["W", 3], ["T", 4], ["F", 5], ["S", 6], ["S", 0]].forEach(function (p) {
-    var b = btn(p[0], repDays[p[1]] ? "on" : "", function () {
-      if (repDays[p[1]]) { delete repDays[p[1]]; b.className = ""; }
-      else { repDays[p[1]] = true; b.className = "on"; }
-    });
-    daysBox.appendChild(b);
-  });
-  s.appendChild(repBox);
-  s.appendChild(daysBox);
-  s.appendChild(dayWrap);
-  showRep();
-   var tm = el("button", "tkinp tktimebtn", "");
-  tm.type = "button";
-  tm.value = task ? task.due_time : "";
-  function showTm() { tm.textContent = tm.value ? time12(tm.value) : "Tap to set time"; }
-  showTm();
-  tm.onclick = function () { openClock(tm.value, function (v) { tm.value = v; showTm(); }); };
-  field(s, "Time (optional)", tm);
-  s.appendChild(btn("No time", "tkbtn small", function () { tm.value = ""; showTm(); }));
-  s.lastChild.style.marginTop = "6px";
-
-  var rem = null;
-  if (!task) {
-    rem = el("select", "tkinp");
-    [["none", "No reminder"], ["now", "Remind now"], ["1h", "1 hour before"], ["at", "At the time"]].forEach(function (p) {
-      var op = el("option", "", p[1]);
-      op.value = p[0];
-      rem.appendChild(op);
-    });
-    field(s, o.isDefault ? "Remind me" : "Reminder", rem);
-  }
-
-  var note = el("textarea", "tkinp");
-  note.maxLength = 2000;
-  note.placeholder = "Hidden note (optional)";
-  note.value = task ? task.note : "";
-  field(s, "Note", note);
-
-  var err = el("div", "tkerr", "");
-  s.appendChild(err);
-
-  var save = btn(task ? "Save" : "Add task", "tkbtn main full", function () {
-    err.textContent = "";
-    var tt = title.value.trim();
-    if (!tt) { err.textContent = "Type the task name"; return; }
-        if (repType === "once" && !day.value) { err.textContent = "Pick a day"; return; }
-    var dayList = Object.keys(repDays).map(Number);
-    if (repType === "days" && !dayList.length) { err.textContent = "Pick at least one day"; return; }
-    var remind = rem ? rem.value : "none";
-    if ((remind === "1h" || remind === "at") && !tm.value) {
-      err.textContent = "Add a time to use this reminder";
-      return;
-    }
-     var body = {
-      title: tt, due_date: day.value || todayStr(), due_time: tm.value, note: note.value,
-      repeat_type: repType, repeat_days: dayList
-    };
-    if (who) body.assigned_to = Number(who.value);
-    if (!task) body.remind = remind;
-    save.disabled = true;
-    var p = task ? api("/tasks/" + task.id, "PUT", body) : api("/lists/" + o.listId + "/tasks", "POST", body);
-    p.then(function () {
-      closeSheet();
-      toast(task ? "Saved" : "Task added");
-      refresh();
-    }).catch(function (e) {
-      save.disabled = false;
-      err.textContent = e.message || "Something went wrong";
-    });
-  });
-  s.appendChild(el("div", "", ""));
-  s.lastChild.style.height = "12px";
-  s.appendChild(save);
-  sheetCancel(s);
-}
-
-async function editTask(t) {
-  var info = listInfo(t.list_id);
-  var members = [];
-  if (info && !info.is_default) {
-    try {
-      var d = await api("/lists/" + t.list_id);
-      members = d.members;
-    } catch (e) { fail(e); return; }
-  }
-  taskForm({ listId: t.list_id, members: members, isDefault: !!(info && info.is_default), task: t });
-}
-
-/* ---------- Task rows and cards ---------- */
-function taskRow(t, opt) {
-  opt = opt || {};
-  var row = el("div", "tkrow");
-  var done = t.status === "done";
-  var chk = el("button", "tkchk" + (done ? " on" : ""), done ? "\u2713" : "");
-  chk.type = "button";
-  chk.onclick = function (ev) {
-    ev.stopPropagation();
-        chk.disabled = true;
-    chk.className = "tkchk" + (done ? "" : " on");
-    chk.textContent = done ? "" : "\u2713";
-    var tt = row.querySelector(".tkttl");
-    if (tt) tt.className = "tkttl" + (done ? "" : " done");
-    doStatus(t, done ? "undo" : "done");
-  };
-  var body = el("div", "tkbody");
-  body.appendChild(el("div", "tkttl" + (done ? " done" : ""), t.title));
-  var meta = el("div", "tkmeta");
-  meta.appendChild(el("span", t.late ? "tklate" : "", dueText(t)));
-  if (opt.showList && t.list_name) meta.appendChild(el("span", "tktag", t.list_name));
-  if (opt.showWho && t.assigned_name) meta.appendChild(el("span", "", t.assigned_to === myId ? "Me" : t.assigned_name));
-  if (t.late) meta.appendChild(el("span", "tktag red", "Late"));
-  if (t.status === "snoozed") meta.appendChild(el("span", "tktag amber", "Snoozed"));
-  if (t.status === "cant") meta.appendChild(el("span", "tktag red", "Can't do: " + t.cant_reason));
-  if (t.has_note) meta.appendChild(el("span", "tktag note", "Note"));
-    if (t.repeat_type !== "once") meta.appendChild(el("span", "tktag", repeatText(t)));
-  body.appendChild(meta);
-  row.appendChild(chk);
-  row.appendChild(body);
-  row.onclick = function () { openTask(t); };
-  return row;
-}
-
-function reminderCard(t) {
-  var c = el("div", "tkrcard");
-  c.appendChild(el("div", "tkttl", t.title));
-  c.appendChild(el("div", "tkmeta", dueText(t) + (t.list_name ? " - " + t.list_name : "")));
-  var row = el("div", "tkbtns");
-  row.appendChild(btn("Done", "tkbtn main small", function () { doStatus(t, "done"); }));
-  row.appendChild(btn("Snooze 1 hr", "tkbtn small", function () { doStatus(t, "snooze"); }));
-  row.appendChild(btn("Can't do", "tkbtn small", function () { cantSheet(t); }));
-  c.appendChild(row);
-  return c;
-}
-
-/* ---------- TODAY ---------- */
-async function paintToday(my) {
-   var both = await Promise.all([loadHome(), api("/today")]);
-  var d = both[1];
-  var f = document.createDocumentFragment();
-
- var top = el("div", "tkcard slim");
-  top.appendChild(el("div", "tkbig", d.done + " of " + d.total + " done"));
-  top.appendChild(bar(d.done, d.total));
-  f.appendChild(top);
-
-  f.appendChild(btn("+ Add a task", "tkbtn main full", function () {
-    var id = defaultListId();
-    if (!id) return;
-    taskForm({ listId: id, members: [], isDefault: true, task: null });
-  }));
-
-  var cards = d.tasks.filter(function (t) { return t.card; });
-  var rest = d.tasks.filter(function (t) { return !t.card; });
-  if (cards.length) {
-    f.appendChild(section("Reminders"));
-    cards.forEach(function (t) { f.appendChild(reminderCard(t)); });
-  }
-  var late = rest.filter(function (t) { return t.late; });
-  var others = rest.filter(function (t) { return !t.late; });
-  if (late.length) {
-    f.appendChild(section("Late", true));
-    late.forEach(function (t) { f.appendChild(taskRow(t, { showList: true })); });
-  }
-  f.appendChild(section("Today"));
-  if (others.length) {
-    others.forEach(function (t) { f.appendChild(taskRow(t, { showList: true })); });
-  } else if (!late.length && !cards.length) {
-    f.appendChild(el("div", "tkempty", "Nothing for today. Tap Add a task."));
-  } else {
-    f.appendChild(el("div", "tkempty", "Nothing else for today."));
-  }
-  setMain(f, my);
-}
-
-/* ---------- LISTS ---------- */
-function chipPicker(current, onPick) {
-  var wrap = el("div", "tkchips");
-  var sel = current;
-  var chips = [];
-  LABELS.forEach(function (l) {
-    var c = btn(l, "tkchip" + (l === sel ? " on" : ""), function () {
-      sel = l;
-      chips.forEach(function (x) { x.className = "tkchip" + (x.textContent === sel ? " on" : ""); });
-      onPick(l);
-    });
-    chips.push(c);
-    wrap.appendChild(c);
-  });
-  return wrap;
-}
-
-function contactBox(cs, sel) {
-  var box = el("div", "tkpick");
-  if (!cs.length) {
-    box.appendChild(el("div", "tkempty", "No one to add. Start a chat with the person first."));
-    return box;
-  }
-  cs.forEach(function (c) {
-    var r = el("div", "tkprow");
-    var ck = el("span", "tkck", "");
-    r.appendChild(ck);
-    r.appendChild(el("span", "tkpn", c.name));
-    r.onclick = function () {
-      if (sel[c.id]) { delete sel[c.id]; r.classList.remove("on"); ck.textContent = ""; }
-      else { sel[c.id] = true; r.classList.add("on"); ck.textContent = "\u2713"; }
-    };
-    box.appendChild(r);
-  });
-  return box;
-}
-
-function newListSheet() {
-  var s = openSheet("New list");
-  var name = el("input", "tkinp");
-  name.type = "text";
-  name.maxLength = 40;
-  name.placeholder = "Example: Goa trip";
-  field(s, "List name", name);
-
-  var label = "Personal";
-  s.appendChild(el("div", "tklbl", "Label"));
-  s.appendChild(chipPicker(label, function (l) { label = l; }));
-
-  s.appendChild(el("div", "tklbl", "Add people from your chats (you are included)"));
-  var holder = el("div", "");
-  holder.appendChild(el("div", "tkempty", "Loading..."));
-  s.appendChild(holder);
-  var sel = {};
-  getContacts().then(function (cs) {
-    holder.innerHTML = "";
-    holder.appendChild(contactBox(cs, sel));
-  }).catch(function () {
-    holder.innerHTML = "";
-    holder.appendChild(el("div", "tkempty", "Could not load your chats"));
-  });
-
-  var err = el("div", "tkerr", "");
-  s.appendChild(err);
-  var create = btn("Create list", "tkbtn main full", function () {
-    err.textContent = "";
-    var n = name.value.trim();
-    if (!n) { err.textContent = "Type a list name"; return; }
-    create.disabled = true;
-    api("/lists", "POST", { name: n, label: label, members: Object.keys(sel).map(Number) })
-      .then(function (d) {
-        closeSheet();
-        toast("List created");
-        go("list", d.id);
-      })
-      .catch(function (e) {
-        create.disabled = false;
-        err.textContent = e.message || "Something went wrong";
-      });
-  });
-  s.appendChild(create);
-  sheetCancel(s);
-}
-
-async function paintLists(my) {
-  var d = await loadHome();
-  var f = document.createDocumentFragment();
-  f.appendChild(btn("+ New list", "tkbtn main full", newListSheet));
-  d.lists.forEach(function (l) {
-    var c = el("div", "tkcard tkclick");
-    var head = el("div", "tkhead");
-    head.appendChild(el("div", "tkbig", l.name));
-    head.appendChild(labelChip(l.label));
-    if (!l.is_default && l.member_count > 1) head.appendChild(el("span", "tktag", "Shared"));
-    c.appendChild(head);
-    if (!l.is_default && l.role !== "admin") c.appendChild(el("div", "tksmall", "Admin: " + l.admin_name));
-    c.appendChild(bar(l.done, l.total));
-    var line = el("div", "tkmeta");
-    line.appendChild(el("span", "", l.done + " of " + l.total + " done"));
-    if (l.late > 0) line.appendChild(el("span", "tktag red", l.late + " late"));
-    c.appendChild(line);
-    c.onclick = function () { go("list", l.id); };
-    f.appendChild(c);
-  });
-  setMain(f, my);
-}
-
-/* ---------- ONE LIST (admin page and member page) ---------- */
-function editListSheet(L) {
-  var s = openSheet("Edit list");
-  var name = el("input", "tkinp");
-  name.type = "text";
-  name.maxLength = 40;
-  name.value = L.name;
-  field(s, "List name", name);
-  var label = L.label;
-  s.appendChild(el("div", "tklbl", "Label"));
-  s.appendChild(chipPicker(label, function (l) { label = l; }));
-  var err = el("div", "tkerr", "");
-  s.appendChild(err);
-  var save = btn("Save", "tkbtn main full", function () {
-    var n = name.value.trim();
-    if (!n) { err.textContent = "Type a list name"; return; }
-    save.disabled = true;
-    api("/lists/" + L.id, "PUT", { name: n, label: label })
-      .then(function () { closeSheet(); toast("Saved"); refresh(); })
-      .catch(function (e) { save.disabled = false; err.textContent = e.message; });
-  });
-  s.appendChild(save);
-  sheetCancel(s);
-}
-
-function addPeopleSheet(L, members) {
-  var s = openSheet("Add people");
-  var holder = el("div", "");
-  holder.appendChild(el("div", "tkempty", "Loading..."));
-  s.appendChild(holder);
-  var sel = {};
-  var inList = {};
-  members.forEach(function (m) { inList[m.user_id] = true; });
-  getContacts().then(function (cs) {
-    holder.innerHTML = "";
-    holder.appendChild(contactBox(cs.filter(function (c) { return !inList[c.id]; }), sel));
-  }).catch(function () {
-    holder.innerHTML = "";
-    holder.appendChild(el("div", "tkempty", "Could not load your chats"));
-  });
-  var err = el("div", "tkerr", "");
-  s.appendChild(err);
-  var add = btn("Add", "tkbtn main full", function () {
-    var ids = Object.keys(sel).map(Number);
-    if (!ids.length) { err.textContent = "Pick at least one person"; return; }
-    add.disabled = true;
-    api("/lists/" + L.id + "/members", "POST", { userIds: ids })
-      .then(function () { closeSheet(); toast("People added"); refresh(); })
-      .catch(function (e) { add.disabled = false; err.textContent = e.message; });
-  });
-  s.appendChild(add);
-  sheetCancel(s);
-}
-
-function passes(t) {
-  if (filt === "all") return true;
-  if (filt === "today") return t.due_date === todayStr();
-  if (filt === "late") return t.late;
-  if (filt === "attention") return t.status !== "done" && (t.late || t.status === "cant" || t.status === "snoozed");
-  return true;
-}
-
-function filterChips() {
-  var wrap = el("div", "tkchips");
-  [["all", "All"], ["today", "Today"], ["late", "Late"], ["attention", "Attention"]].forEach(function (p) {
-    wrap.appendChild(btn(p[1], "tkchip" + (filt === p[0] ? " on" : ""), function () {
-      filt = p[0];
-      refresh();
-    }));
-  });
-  return wrap;
-}
-
-function attentionItem(t, members) {
-  var c = el("div", "tkcard");
-  var top = el("div", "tkclick");
-  top.appendChild(el("div", "tkttl", t.title));
-  var meta = el("div", "tkmeta");
-  meta.appendChild(el("span", "", (t.assigned_to === myId ? "Me" : t.assigned_name) + " - " + dueText(t)));
-  if (t.late) meta.appendChild(el("span", "tktag red", "Late"));
-  if (t.status === "snoozed") meta.appendChild(el("span", "tktag amber", "Snoozed"));
-  if (t.status === "cant") meta.appendChild(el("span", "tktag red", "Can't do: " + t.cant_reason));
-  top.appendChild(meta);
-  top.onclick = function () { openTask(t); };
-  c.appendChild(top);
-  var row = el("div", "tkbtns");
-  row.appendChild(btn("Remind", "tkbtn small", function () {
-    api("/tasks/" + t.id + "/remind", "POST", { mode: "now" })
-      .then(function () { toast("Reminder sent"); refresh(); })
-      .catch(fail);
-  }));
-  if (members.length > 1) row.appendChild(btn("Reassign", "tkbtn small", function () { reassign(t, members); }));
-  c.appendChild(row);
-  return c;
-}
-
-async function paintList(my) {
-  var d = await api("/lists/" + listId);
-  var L = d.list;
-  curList = L;
-  var admin = L.role === "admin";
-  var isDef = L.is_default;
-  var team = admin && !isDef;
-  $("title").textContent = L.name;
-  var f = document.createDocumentFragment();
-
-  // Progress
- var hc = el("div", "tkcard slim");
-  var head = el("div", "tkhead");
-  head.appendChild(el("div", "tkbig", d.done + " of " + d.total + " done"));
-  head.appendChild(labelChip(L.label));
-  hc.appendChild(head);
-  hc.appendChild(bar(d.done, d.total));
-  hc.appendChild(el("div", "tksmall", d.total > 0 ? Math.round(d.done / d.total * 100) + "% complete" : "No tasks yet"));
-  f.appendChild(hc);
-
-  // My reminder cards
-  var myCards = d.tasks.filter(function (t) { return t.card && t.assigned_to === myId; });
-  var cardIds = {};
-  myCards.forEach(function (t) { cardIds[t.id] = true; });
-  if (myCards.length) {
-    f.appendChild(section("Reminders"));
-    myCards.forEach(function (t) { f.appendChild(reminderCard(t)); });
-  }
-
-  // Needs attention (admin)
-  if (team) {
-    var att = d.tasks.filter(function (t) {
-      return t.status !== "done" && (t.late || t.status === "cant" || t.status === "snoozed") && !cardIds[t.id];
-    });
-    if (att.length) {
-      f.appendChild(section("Needs your attention (" + att.length + ")", true));
-      att.forEach(function (t) { f.appendChild(attentionItem(t, d.members)); });
-    }
-  }
-
-  // Buttons
-  if (admin) {
-    f.appendChild(btn("+ Add task", "tkbtn main full", function () {
-      taskForm({ listId: L.id, members: d.members, isDefault: isDef, task: null });
-    }));
-    var lateCount = d.tasks.filter(function (t) { return t.late; }).length;
-    if (team && lateCount > 0) {
-      f.appendChild(btn("Remind all late (" + lateCount + ")", "tkbtn full", function () {
-        api("/lists/" + L.id + "/remind-late", "POST")
-          .then(function () { toast("Reminders sent"); refresh(); })
-          .catch(fail);
-      }));
-    }
-  } else {
-    f.appendChild(el("div", "tksmall", "Members can reply and tick tasks. Only admin adds tasks."));
-  }
-
-  // Tasks
-  f.appendChild(filterChips());
-  var rows = d.tasks.filter(function (t) { return !cardIds[t.id] && passes(t); });
-  rows.sort(function (a, b) { return (a.status === "done" ? 1 : 0) - (b.status === "done" ? 1 : 0); });
-  if (rows.length) {
-    rows.forEach(function (t) { f.appendChild(taskRow(t, { showWho: team })); });
-  } else {
-    f.appendChild(el("div", "tkempty", filt === "all" ? (admin ? "No tasks yet. Tap Add task." : "You have no tasks here.") : "Nothing here."));
-  }
-
-  // Team progress and people (admin)
-  if (team) {
-    f.appendChild(section("Team progress"));
-    d.members.forEach(function (m) {
-      var box = el("div", "tkcard");
-      var pro = el("div", "tkpro");
-      pro.style.marginTop = "0";
-      pro.appendChild(el("div", "tkpn", m.user_id === myId ? "Me" : m.name));
-      pro.appendChild(bar(m.done, m.total, m.late > 0));
-      pro.appendChild(el("div", "tkpc", m.done + "/" + m.total));
-      box.appendChild(pro);
-      if (m.late > 0 || m.stuck > 0) {
-        var txt = [];
-        if (m.late > 0) txt.push(m.late + " late");
-        if (m.stuck > 0) txt.push(m.stuck + " stuck");
-        box.appendChild(el("div", "tksmall", txt.join(", ")));
-      }
-      if (m.user_id !== myId) {
-        var r = el("div", "tkbtns");
-        r.appendChild(btn("Remind", "tkbtn small", function () {
-          api("/lists/" + L.id + "/remind-user", "POST", { user_id: m.user_id })
-            .then(function () { toast("Reminder sent to " + m.name); refresh(); })
-            .catch(fail);
-        }));
-        box.appendChild(r);
-      }
-      f.appendChild(box);
-    });
-
-    f.appendChild(section("People"));
-    d.members.forEach(function (m) {
-      var box = el("div", "tkcard");
-      var line = el("div", "tkhead");
-      line.appendChild(el("div", "tkttl", m.user_id === myId ? "Me (admin)" : m.name));
-      if (m.role !== "admin") {
-        line.appendChild(btn("Remove", "tkbtn small danger", function () {
-          if (!confirm("Remove " + m.name + " from this list?")) return;
-          api("/lists/" + L.id + "/members/" + m.user_id, "DELETE")
-            .then(function () { toast("Removed"); refresh(); })
-            .catch(fail);
-        }));
-      }
-      box.appendChild(line);
-      f.appendChild(box);
-    });
-    f.appendChild(btn("+ Add people", "tkbtn full", function () { addPeopleSheet(L, d.members); }));
-
-    f.appendChild(el("div", "tkbtns"));
-    f.lastChild.appendChild(btn("Edit list", "tkbtn", function () { editListSheet(L); }));
-    f.lastChild.appendChild(btn("Delete list", "tkbtn danger", function () {
-      if (!confirm("Delete this list and all its tasks for everyone?")) return;
-      api("/lists/" + L.id, "DELETE")
-        .then(function () { toast("List deleted"); go("lists"); })
-        .catch(fail);
-    }));
-  } else if (!admin) {
-    f.appendChild(el("div", "tkbtns"));
-    f.lastChild.appendChild(btn("Leave list", "tkbtn danger", function () {
-      if (!confirm("Leave this list? Your open tasks go back to the admin.")) return;
-      api("/lists/" + L.id + "/leave", "POST")
-        .then(function () { toast("You left the list"); go("lists"); })
-        .catch(fail);
-    }));
-  }
-  setMain(f, my);
-}
-
-/* ---------- PROGRESS ---------- */
-async function paintProgress(my) {
-  var home = await loadHome();
-  var d = await api("/progress" + (progList ? "?list_id=" + progList : ""));
-  var f = document.createDocumentFragment();
-
-  var sel = el("select", "tkinp");
-  var o0 = el("option", "", "All my lists");
-  o0.value = "0";
-  sel.appendChild(o0);
-  home.lists.forEach(function (l) {
-    var o = el("option", "", l.name);
-    o.value = String(l.id);
-    sel.appendChild(o);
-  });
-  sel.value = String(progList);
-  sel.onchange = function () {
-    progList = Number(sel.value) || 0;
-    resetScroll = true;
-    refresh();
-  };
-  f.appendChild(sel);
-
-  f.appendChild(section("My tasks"));
-  var tiles = el("div", "tktiles");
-  [["Done", d.mine.done, ""], ["Not done", d.mine.notdone, ""], ["Late", d.mine.late, "red"]].forEach(function (p) {
-    var t = el("div", "tktile" + (p[2] ? " " + p[2] : ""));
-    t.appendChild(el("b", "", String(p[1])));
-    t.appendChild(el("span", "", p[0]));
-    tiles.appendChild(t);
-  });
-  f.appendChild(tiles);
-
-  var showPeople = d.people.some(function (p) { return p.id !== myId; });
-  if (showPeople) {
-    f.appendChild(section("Who did how much"));
-    var pc = el("div", "tkcard");
-    d.people.forEach(function (p, i) {
-      var pro = el("div", "tkpro");
-      if (i === 0) pro.style.marginTop = "0";
-      pro.appendChild(el("div", "tkpn", p.id === myId ? "Me" : p.name));
-      pro.appendChild(bar(p.done, p.total, p.late > 0));
-      pro.appendChild(el("div", "tkpc", p.done + "/" + p.total));
-      pc.appendChild(pro);
-    });
-    f.appendChild(pc);
-  }
-
-  if (!progList && d.by_list.length) {
-    f.appendChild(section("By list"));
-    var bc = el("div", "tkcard");
-    d.by_list.forEach(function (l, i) {
-      var pro = el("div", "tkpro");
-      if (i === 0) pro.style.marginTop = "0";
-      pro.appendChild(el("div", "tkpn", l.name));
-      pro.appendChild(bar(l.done, l.total));
-      pro.appendChild(el("div", "tkpc", l.done + "/" + l.total));
-      bc.appendChild(pro);
-    });
-    f.appendChild(bc);
-  }
-
-  f.appendChild(section("Activity"));
-  if (d.activity.length) {
-    var ac = el("div", "tkcard");
-    d.activity.forEach(function (a) {
-      var row = el("div", "tkact", a.text);
-      row.appendChild(el("small", "", dt12(a.at) + (progList ? "" : " - " + a.list)));
-      ac.appendChild(row);
-    });
-    f.appendChild(ac);
-  } else {
-    f.appendChild(el("div", "tkempty", "Nothing yet. Finished tasks and events show here."));
-  }
-  setMain(f, my);
-}
-
-/* ---------- Live updates ---------- */
-function connectSocket() {
-  if (typeof io === "undefined") return;
-  socket = io({ auth: { token: token } });
-  socket.on("connect_error", function (e) {
-    if (e && e.message === "Please login again") logout();
-  });
-  socket.on("connect", function () {
-    socket.emit("app_visible", { visible: document.visibilityState === "visible" });
-    refreshSoon();
-  });
-  socket.on("tasks_changed", function (d) {
-    if (d && d.text && Number(d.by) !== myId) toast(d.text);
-    refreshSoon();
-  });
-  document.addEventListener("visibilitychange", function () {
-    if (socket) socket.emit("app_visible", { visible: document.visibilityState === "visible" });
-    if (document.visibilityState === "visible") refreshSoon();
-  });
-}
-
-window.addEventListener("pagehide", function () {
-  try { if (socket) socket.disconnect(); } catch (e) {}
-});
-window.addEventListener("pageshow", function (ev) {
-  if (ev.persisted && socket) { try { socket.connect(); } catch (x) {} }
-});
-
-// Late tasks change with the clock: refresh every minute
-setInterval(function () {
-  if (document.visibilityState === "visible" && $("sheetWrap").style.display !== "flex") refresh();
-}, 60000);
-
-connectSocket();
+var token=localStorage.getItem("mychat_token"),myId=0;
+try{myId=+JSON.parse(atob(token.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))).id}catch(e){}
+var IST=330*6e4,MO="Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" "),DN=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+var PRN={h:"High",m:"Medium",l:"Low"},RS=["Waiting on someone","Need help","Too busy"],RM={now:"Remind now","1h":"1 hour before",at:"At the time"};
+var S={tab:"my",fl:"all",sort:"time",g:0,gf:"all",af:"all",all:0,pl:0},seq=0,TM={},FM={},CF=null,cur=null,un=0,socket=null,rt=null;
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function toast(t){var e=$("toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(function(){e.style.display="none"},2600)}
+function logout(){try{if(socket)socket.disconnect();localStorage.removeItem("mychat_token");localStorage.removeItem("mychat_user")}catch(e){}location.href="login.html"}
+function fail(e){if(e&&e.message&&e.message!="auth")toast(e.message)}
+async function api(p,m,b){var r=await fetch("/api/tasks"+p,{method:m||"GET",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:b?JSON.stringify(b):undefined});
+if(r.status==401){logout();throw new Error("auth")}var d={};try{d=await r.json()}catch(e){}if(!r.ok)throw new Error(d.error||"Something went wrong");return d}
+async function contacts(){var r=await fetch("/api/chats",{headers:{Authorization:"Bearer "+token}});if(r.status==401){logout();return[]}var d=await r.json();return(d.chats||[]).map(function(c){return{id:+c.other_id,name:String(c.other_name)}})}
+function today(){return new Date(Date.now()+IST).toISOString().slice(0,10)}
+function addD(s,n){var p=s.split("-");return new Date(Date.UTC(+p[0],p[1]-1,+p[2]+n)).toISOString().slice(0,10)}
+function dayL(s){var t=today();return s==t?"Today":s==addD(t,1)?"Tomorrow":s==addD(t,-1)?"Yesterday":+s.slice(8)+" "+MO[+s.slice(5,7)-1]}
+function t12(h){return h?((+h.slice(0,2)%12)||12)+":"+h.slice(3,5)+" "+(+h.slice(0,2)>=12?"PM":"AM"):""}
+function dueT(t){return dayL(t.due_date)+(t.due_time?", "+t12(t.due_time):"")}
+function dt12(ms){return new Date(ms).toLocaleString("en-GB",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"numeric",minute:"2-digit",hour12:true})}
+function ago(ms){var m=Math.floor((Date.now()-ms)/6e4);return m<1?"Just now":m<60?m+" min ago":m<1440?Math.floor(m/60)+" hr ago":Math.floor(m/1440)==1?"Yesterday":Math.floor(m/1440)+" days ago"}
+function rpT(t){return t.repeat_type=="daily"?"Daily":String(t.repeat_days||"").split(",").filter(Boolean).map(function(x){return DN[+x]}).join(", ")}
+function rank(t){return(t.important?10:0)+{h:3,m:2,l:1}[t.priority||"m"]}
+function srt(a){return a.slice().sort(function(x,y){var k=(x.due_date+(x.due_time||"99:99")).localeCompare(y.due_date+(y.due_time||"99:99"));return S.sort=="imp"?(rank(y)-rank(x)||k):k})}
+function bar(a,b,r){return'<div class="pb"><div class="pf'+(r?" red":"")+'" style="width:'+(b?Math.round(a/b*100):0)+'%"></div></div>'}
+function chipRow(k,arr){return'<div class="chips">'+arr.map(function(x){return'<button class="fc'+(S[k]==x[0]?" on":"")+'" onclick="S.'+k+'=\''+x[0]+'\';refresh()">'+x[1]+'</button>'}).join("")+'</div>'}
+function sortRow(){return'<div class="chips"><span class="sub">Sort:</span>'+[["time","⏱ Time"],["imp","⭐ Importance"]].map(function(x){return'<button class="fc'+(S.sort==x[0]?" on":"")+'" onclick="S.sort=\''+x[0]+'\';refresh()">'+x[1]+'</button>'}).join("")+'</div>'}
+/* sheets */
+function openS(h){$("sh").innerHTML=h;$("ov").style.display="flex";$("sh").scrollTop=0}
+function cm(){$("ov").style.display="none";$("sh").innerHTML=""}
+$("ov").onclick=function(e){if(e.target===this)cm()};
+function ask(msg,lb,fn){CF=fn;openS('<h3>'+msg+'</h3><div style="height:12px"></div><button class="btn red full" onclick="CF()">'+lb+'</button><button class="btn full" onclick="cm()">Cancel</button>')}
+/* navigation */
+function nav(){$("nav").innerHTML=[["my","✅","My Tasks"],["groups","👥","Groups"],["al","🔔","Alerts"],["pg","📊","Progress"]].map(function(x){return'<button class="'+(S.tab==x[0]?"on":"")+'" onclick="go(\''+x[0]+'\')"><b>'+x[1]+'</b>'+x[2]+(x[0]=="al"&&un?'<span class="bdg">'+un+'</span>':"")+'</button>'}).join("")}
+function go(t,g){S.tab=t;S.g=g||0;S.gf="all";cm();$("main").scrollTop=0;refresh()}
+$("backBtn").onclick=function(){if(S.g)go("groups");else location.href="index.html"};
+function refresh(){var my=++seq;nav();api("/alerts/count").then(function(d){if(un!=d.unread){un=d.unread;nav()}}).catch(function(){});
+var p=S.tab=="my"?pMy():S.tab=="groups"?(S.g?pGroup():pGroups()):S.tab=="al"?pAl():pProg();
+p.then(function(h){if(my!=seq)return;var m=$("main"),s=m.scrollTop;m.innerHTML=h;m.scrollTop=s}).catch(function(e){if(my!=seq)return;fail(e);if(S.g&&/not found/i.test(e.message))go("groups")})}
+function soon(){clearTimeout(rt);rt=setTimeout(refresh,300)}
+$("main").onscroll=function(){$("up").style.display=(S.tab=="pg"&&this.scrollTop>300)?"block":"none"};
+$("up").onclick=function(){$("main").scrollTo({top:0,behavior:"smooth"})};
+/* rows */
+function row(t,o){o=o||{};TM[t.id]=t;var mine=t.assigned_to==myId,dn=t.status=="done";
+return`<div class="c tap" onclick="openT(${t.id})"><div class="row">${mine?`<button class="chk${dn?" on":""}" onclick="event.stopPropagation();doSt(${t.id},'${dn?"undo":"done"}')">✓</button>`:""}<div class="bd"><div class="ttl${dn?" dn":""}">${t.important?"⭐ ":""}${esc(t.title)}</div><div class="meta"><span class="chip${t.late?" red":""}">📅 ${dueT(t)}</span><span class="chip ${t.priority}">${PRN[t.priority]}</span>${o.grp?`<span class="chip pr">${esc(t.list_name)}</span>`:""}${o.who?`<span class="chip${mine?" me":""}">${mine?"You":esc(t.assigned_name)}</span>`:""}${t.late?'<span class="chip h">Late</span>':""}${t.status=="snoozed"?'<span class="chip amb">Snoozed</span>':""}${t.status=="cant"?`<span class="chip red">${esc(t.cant_reason)}</span>`:""}${t.repeat_type!="once"?`<span class="chip">🔁 ${rpT(t)}</span>`:""}${t.reminders.length?'<span class="chip">🔔</span>':""}</div></div></div></div>`}
+function rcard(t){TM[t.id]=t;return`<div class="rc"><div class="ttl" style="color:#3d3200">⏰ ${esc(t.title)}</div><div class="sub" style="color:#6b5a10">${dueT(t)}${t.is_default?"":" - "+esc(t.list_name)}</div><div class="row" style="margin-top:10px;flex-wrap:wrap"><button class="btn main sm" onclick="doSt(${t.id},'done')">Done</button><button class="btn sm" onclick="doSt(${t.id},'snooze')">Snooze 1 hr</button><button class="btn sm" onclick="cantS(${t.id})">Can't do</button></div></div>`}
+/* MY TASKS */
+async function pMy(){$("title").textContent="My Tasks";var d=await api("/mine"),T=d.tasks,td=today();
+var f=T.filter(function(t){return S.fl=="all"||(S.fl=="per"?t.is_default:!t.is_default)}),op=f.filter(function(t){return t.status!="done"}),dn=f.filter(function(t){return t.status=="done"}),cd=op.filter(function(t){return t.card}),rs=op.filter(function(t){return!t.card});
+var lt=rs.filter(function(t){return t.late}),to=rs.filter(function(t){return!t.late&&t.due_date<=td}),up=rs.filter(function(t){return t.due_date>td});
+function sec(h,a,r){return a.length?'<div class="sec'+(r?" red":"")+'">'+h+" ("+a.length+")</div>"+srt(a).map(function(t){return row(t,{grp:1})}).join(""):""}
+return`<div class="c"><b>${d.done} of ${d.total} done</b><div class="sub">Personal tasks and tasks given to you in groups</div>${bar(d.done,d.total)}</div>
+<button class="btn main full" onclick="newP()">+ New personal task</button>${chipRow("fl",[["all","All"],["per","Personal"],["grp","From groups"]])}${sortRow()}
+${cd.length?'<div class="sec">REMINDERS</div>'+cd.map(rcard).join(""):""}${sec("LATE",lt,1)}${sec("TODAY",to)}${sec("UPCOMING",up)}${sec("DONE",dn)}${f.length?"":'<div class="empty">Nothing here yet</div>'}`}
+function newP(){api("/home").then(function(h){var l=h.lists.filter(function(x){return x.is_default})[0];form(l.id,true,[],null)}).catch(fail)}
+/* GROUPS */
+function gc(l){var a=l.role=="admin";return`<div class="c tap" onclick="go('groups',${l.id})"><div class="row"><div class="bd"><div class="row"><b class="bd" style="font-size:16px">${esc(l.name)}</b><span class="chip ${a?"ad":"me"}">${a?"👑 Admin":"Member"}</span></div><div class="sub">${esc(l.label)} · ${l.member_count} members · ${a?"You manage":"Admin: "+esc(l.admin_name)}${l.my_total-l.my_done>0?" · "+(l.my_total-l.my_done)+" for you":""}</div>${l.description?`<div class="sub">${esc(l.description)}</div>`:""}</div></div>${bar(l.done,l.total)}<div class="meta"><span class="chip">${l.total?Math.round(l.done/l.total*100):0}% complete</span>${l.late?`<span class="chip red">${l.late} late</span>`:""}</div></div>`}
+async function pGroups(){$("title").textContent="Groups";var d=await api("/home"),g=d.lists.filter(function(x){return!x.is_default});
+return`<button class="btn pur full" onclick="newG()">+ Create new group</button><div class="sec">GROUPS YOU MANAGE (ADMIN)</div>${g.filter(function(x){return x.role=="admin"}).map(gc).join("")||'<div class="empty">None yet</div>'}<div class="sec">GROUPS YOU ARE A MEMBER OF</div>${g.filter(function(x){return x.role!="admin"}).map(gc).join("")||'<div class="empty">None yet</div>'}`}
+function gpass(t){var td=today();return S.gf=="all"||(S.gf=="today"?t.due_date==td:S.gf=="late"?t.late:t.status!="done"&&(t.late||t.status=="cant"||t.status=="snoozed"))}
+async function pGroup(){var d=await api("/lists/"+S.g);cur=d;var L=d.list,ad=L.role=="admin",T=d.tasks,pc=d.total?Math.round(d.done/d.total*100):0;$("title").textContent=L.name;
+var hd=`<button class="back" onclick="go('groups')">‹ All groups</button><div class="c"><div class="row"><div class="bd"><b style="font-size:17px">${esc(L.name)}</b><div class="sub">${esc(L.description||"")}</div></div><span class="chip ${ad?"ad":"me"}">${ad?"👑 Admin":"Member"}</span><span class="chip">${esc(L.label)}</span></div><div style="font-size:13px;margin-top:10px"><b>${pc}%</b> of the whole group's tasks completed (${d.done}/${d.total})</div>${bar(d.done,d.total)}</div>`;
+if(!ad){var m=T.filter(function(t){return t.assigned_to==myId}),o=T.filter(function(t){return t.assigned_to!=myId});
+return hd+`<div class="note">Member access: you can complete, snooze or say "can't do" on your own tasks. Only ${esc(L.admin_name)} (admin) can add people or tasks.</div>${sortRow()}<div class="sec">ASSIGNED TO YOU (${m.length})</div>${srt(m).map(function(t){return row(t)}).join("")||'<div class="empty">Nothing for you</div>'}<div class="sec">OTHER TASKS - VIEW ONLY</div>${srt(o).map(function(t){return row(t,{who:1})}).join("")||'<div class="empty">None</div>'}<div class="sec">MEMBERS</div><div class="c">${d.members.map(function(x){return`<div class="row" style="padding:5px 0"><b class="bd">${x.user_id==myId?"You":esc(x.name)}</b>${x.role=="admin"?'<span class="chip ad">Admin</span>':""}</div>`}).join("")}</div><button class="btn red full" onclick="ask('Leave this group? Your open tasks go back to the admin.','Leave group',leave)">Leave group</button>`}
+var at=T.filter(function(t){return t.status!="done"&&(t.late||t.status=="cant"||t.status=="snoozed")});
+return hd+(at.length?`<div class="sec red">NEEDS YOUR ATTENTION (${at.length})</div>`+srt(at).map(function(t){return row(t,{who:1})}).join(""):"")+`<button class="btn pur full" onclick="addT()">+ Add task</button><button class="btn full" onclick="addP()">👥 Add people</button>
+<div class="sec">TASKS (${T.length})</div>${chipRow("gf",[["all","All"],["today","Today"],["late","Late"],["att","Attention"]])}${sortRow()}${srt(T.filter(gpass)).map(function(t){return row(t,{who:1})}).join("")||'<div class="empty">No tasks here. Tap + Add task.</div>'}
+<div class="sec">TEAM PROGRESS</div>${d.members.map(function(x){return`<div class="c"><div class="pro" style="margin:0"><div class="pn">${x.user_id==myId?"Me":esc(x.name)}</div>${bar(x.done,x.total,x.late>0)}<div class="pc">${x.done}/${x.total}</div></div>${x.late||x.stuck?`<div class="sub" style="margin-top:6px">${[x.late?x.late+" late":"",x.stuck?x.stuck+" stuck":""].filter(Boolean).join(", ")}</div>`:""}${x.user_id!=myId?`<div class="row" style="margin-top:8px"><button class="btn sm" onclick="remU(${x.user_id},'${esc(x.name).replace(/'/g,"")}')">🔔 Remind</button><button class="btn red sm" onclick="ask('Remove this person?','Remove',function(){rmM(${x.user_id})})">Remove</button></div>`:""}</div>`}).join("")}
+<div class="row" style="margin-top:6px"><button class="btn bd" onclick="newG(1)">Edit group</button><button class="btn red bd" onclick="ask('Delete this group and all its tasks for everyone?','Delete group',delG)">Delete group</button></div>`}
+function addT(){form(S.g,false,cur.members,null)}
+function remU(id,n){api("/lists/"+S.g+"/remind-user","POST",{user_id:id}).then(function(){toast("Reminder sent to "+n);refresh()}).catch(fail)}
+function rmM(id){api("/lists/"+S.g+"/members/"+id,"DELETE").then(function(){cm();toast("Removed");refresh()}).catch(fail)}
+function leave(){api("/lists/"+S.g+"/leave","POST").then(function(){cm();toast("You left the group");go("groups")}).catch(fail)}
+function delG(){api("/lists/"+S.g,"DELETE").then(function(){cm();toast("Group deleted");go("groups")}).catch(fail)}
+/* option circles */
+function opt(g,v,l){var m=FM[g],on=Array.isArray(m)?(v=="all"?FM.all.length>0&&m.length==FM.all.length:m.indexOf(v)>=0):m===v;return`<div class="opt${on?" on":""}" data-g="${g}" data-v="${v}" onclick="pk(this)"><span class="cr">✓</span>${l}</div>`}
+function sync(g){document.querySelectorAll('[data-g="'+g+'"]').forEach(function(x){var v=x.dataset.v,m=FM[g];x.classList.toggle("on",Array.isArray(m)?(v=="all"?FM.all.length>0&&m.length==FM.all.length:m.indexOf(v)>=0):m===v)})}
+function pk(e){var g=e.dataset.g,v=e.dataset.v,m=FM[g];
+if(!Array.isArray(m))FM[g]=v;else if(g=="ppl"&&FM.single)FM.ppl=[v];else if(v=="all")FM.ppl=m.length==FM.all.length?[]:FM.all.slice();else{var i=m.indexOf(v);i<0?m.push(v):m.splice(i,1)}
+if(g=="rp"){$("dys").style.display=v=="days"?"flex":"none";$("dw").style.display=v=="once"?"block":"none"}
+if(g=="lb")$("cl").style.display=v=="Other"?"block":"none";sync(g)}
+/* group create / edit */
+function newG(edit){var L=edit&&cur?cur.list:null,std=["Personal","Work","Trip","Other"],isStd=L&&std.indexOf(L.label)>=0;
+FM={ppl:[],all:[],lb:L?(isStd?L.label:"Other"):"Personal"};
+openS(`<h3>${L?"Edit group":"Create new group"}</h3>${L?"":'<div class="note">You become the admin. Add people from your chats, then add tasks one by one.</div>'}<div class="lbl">Group name</div><input class="inp" id="g1" maxlength="40" value="${L?esc(L.name):""}" placeholder="Example: Goa Trip"><div class="lbl">Description</div><textarea id="g2" maxlength="200" placeholder="What is this group for?">${L?esc(L.description||""):""}</textarea><div class="lbl">Label</div><div class="hz" style="flex-wrap:wrap">${std.map(function(x){return opt("lb",x,x)}).join("")}</div><div id="cl" style="display:${FM.lb=="Other"?"block":"none"}"><div class="lbl">Your own label (up to 10 letters)</div><input class="inp" id="g3" maxlength="10" value="${L&&!isStd?esc(L.label):""}" placeholder="Example: Birthday"></div>
+${L?"":'<div class="lbl">Add people from your chats</div><div class="pick" id="pp"><div class="empty">Loading...</div></div>'}<div class="err" id="er"></div><button class="btn pur full" onclick="saveG(${L?1:0})">${L?"Save":"Create group"}</button><button class="btn full" onclick="cm()">Cancel</button>`);
+if(!L)contacts().then(function(cs){FM.all=cs.map(function(c){return""+c.id});$("pp").innerHTML=cs.length?cs.map(function(c){return opt("ppl",""+c.id,esc(c.name))}).join(""):'<div class="empty">Start a chat with someone first.</div>'}).catch(function(){$("pp").innerHTML='<div class="empty">Could not load chats</div>'})}
+function saveG(edit){var n=$("g1").value.trim(),lb=FM.lb=="Other"?($("g3").value.trim()||"Other"):FM.lb,er=$("er");if(!n){er.textContent="Type a group name";return}
+var b={name:n,label:lb,description:$("g2").value.trim()};
+if(edit)api("/lists/"+S.g,"PUT",b).then(function(){cm();toast("Saved");refresh()}).catch(function(e){er.textContent=e.message});
+else{b.members=FM.ppl.map(Number);api("/lists","POST",b).then(function(d){cm();toast("Group created. Now add tasks");go("groups",d.id)}).catch(function(e){er.textContent=e.message})}}
+function addP(){var have={};cur.members.forEach(function(m){have[m.user_id]=1});FM={ppl:[],all:[]};
+openS('<h3>Add people</h3><div class="sub">From your chats</div><div class="pick" id="pp" style="margin-top:8px"><div class="empty">Loading...</div></div><div class="err" id="er"></div><button class="btn pur full" onclick="addDo()">Add</button><button class="btn full" onclick="cm()">Cancel</button>');
+contacts().then(function(cs){cs=cs.filter(function(c){return!have[c.id]});FM.all=cs.map(function(c){return""+c.id});$("pp").innerHTML=cs.length?cs.map(function(c){return opt("ppl",""+c.id,esc(c.name))}).join(""):'<div class="empty">Everyone from your chats is already in.</div>'})}
+function addDo(){if(!FM.ppl.length){$("er").textContent="Pick at least one person";return}api("/lists/"+S.g+"/members","POST",{userIds:FM.ppl.map(Number)}).then(function(){cm();toast("People added");refresh()}).catch(function(e){$("er").textContent=e.message})}
+/* task detail and actions */
+function openT(id){var t=TM[id];if(!t)return;var ad=t.role=="admin",mine=t.assigned_to==myId,st=t.status=="done"?"Done":t.status=="snoozed"?"Snoozed until "+dt12(t.snooze_until):t.status=="cant"?"Can't do: "+esc(t.cant_reason):t.late?"Late":"Pending";
+openS(`<div class="ttl" style="font-size:18px">${t.important?"⭐ ":""}${esc(t.title)}</div><div class="sub">${t.is_default?"Personal task":esc(t.list_name)}</div><div class="meta" style="margin:8px 0"><span class="chip${t.late?" red":""}">📅 ${dueT(t)}</span><span class="chip ${t.priority}">${PRN[t.priority]}</span>${t.repeat_type!="once"?`<span class="chip">🔁 ${rpT(t)}</span>`:""}${t.reminders.map(function(r){return`<span class="chip pr">🔔 ${RM[r]}</span>`}).join("")}</div>
+${t.has_note?`<div class="note">${esc(t.note)}</div>`:""}<div class="sub">Given to: <b>${mine?"Me":esc(t.assigned_name)}</b> · Status: <b>${st}</b></div>
+<div class="row" style="margin:14px 0;flex-wrap:wrap">${mine?(t.status=="done"?`<button class="btn" onclick="doSt(${id},'undo')">Mark not done</button>`:`<button class="btn main" onclick="doSt(${id},'done')">✓ Done</button><button class="btn" onclick="doSt(${id},'snooze')">Snooze 1 hr</button><button class="btn" onclick="cantS(${id})">Can't do</button>`):""}</div>
+${ad?`<div class="row" style="flex-wrap:wrap">${t.status!="done"?`<button class="btn" onclick="remS(${id})">🔔 ${t.is_default?"Remind me":"Remind"}</button>`:""}<button class="btn" onclick="editT(${id})">✏️ Edit</button><button class="btn red" onclick="ask('Delete this task?','Delete',function(){delT(${id})})">Delete</button></div>`:`<div class="note">${mine?"Only the admin can edit, reassign or delete this task.":"View only. This task belongs to someone else."}</div>`}<button class="btn full" style="margin-top:12px" onclick="cm()">Close</button>`)}
+function doSt(id,a,r){api("/tasks/"+id+"/status","POST",{action:a,reason:r||""}).then(function(){cm();if(a=="snooze")toast("Snoozed for 1 hour");refresh()}).catch(function(e){fail(e);refresh()})}
+function cantS(id){openS('<h3>Why can\'t you do it?</h3><div style="height:10px"></div>'+RS.map(function(r){return`<button class="btn full" onclick="doSt(${id},'cant','${r}')">${r}</button>`}).join("")+'<button class="btn full" onclick="cm()">Cancel</button>')}
+function remS(id){var t=TM[id];openS(`<h3>Send a reminder</h3><div class="sub">${esc(t.title)}</div><div style="height:10px"></div><button class="btn main full" onclick="remDo(${id},'now')">Remind now</button><button class="btn full" ${t.due_time?"":"disabled"} onclick="remDo(${id},'1h')">1 hour before</button><button class="btn full" ${t.due_time?"":"disabled"} onclick="remDo(${id},'at')">At the time</button>${t.due_time?"":'<div class="sub">Add a time to the task to use the last two.</div>'}<button class="btn full" onclick="cm()">Cancel</button>`)}
+function remDo(id,m){api("/tasks/"+id+"/remind","POST",{mode:m}).then(function(d){cm();toast(d.sent?"Reminder sent":"Reminder set");refresh()}).catch(fail)}
+function delT(id){api("/tasks/"+id,"DELETE").then(function(){cm();toast("Task deleted");refresh()}).catch(fail)}
+function editT(id){var t=TM[id];if(t.is_default)form(t.list_id,true,[],t);else api("/lists/"+t.list_id).then(function(d){form(t.list_id,false,d.members,t)}).catch(fail)}
+/* task form */
+function form(lid,def,mem,t){FM={lid:lid,t:t?t.id:0,def:def,single:!!t,all:mem.map(function(m){return""+m.user_id}),ppl:t?[""+t.assigned_to]:def?[""+myId]:[],rp:t?t.repeat_type:"once",rd:t?String(t.repeat_days||"").split(",").filter(Boolean):[],tm:t?t.due_time:"",pr:t?t.priority:"m",imp:t&&t.important?["1"]:[],rem:t?t.reminders.slice():[]};
+var who=!def&&mem.length>1;
+openS(`<h3>${t?"Edit task":def?"New personal task":"New group task"}</h3>${def?'<div class="sub">Only you will see this task.</div>':""}<div class="lbl">Task name</div><input class="inp" id="f1" maxlength="200" value="${t?esc(t.title):""}" placeholder="Example: Book flights"><div class="lbl">Description (optional)</div><textarea id="f2" maxlength="2000">${t?esc(t.note):""}</textarea>
+${who?`<div class="lbl">${t?"Given to":"Who is this for?"}</div><div class="pick">${t?"":opt("ppl","all","👥 Everyone")}${mem.map(function(m){return opt("ppl",""+m.user_id,m.user_id==myId?"Me":esc(m.name))}).join("")}</div>${t?"":'<div class="sub" style="margin-top:4px">Each person gets their own task and tick.</div>'}`:""}
+<div class="lbl">Repeat</div><div class="hz">${opt("rp","once","Once")}${opt("rp","daily","Daily")}${opt("rp","days","Specific days")}</div>
+<div class="days" id="dys" style="display:${FM.rp=="days"?"flex":"none"}">${[["M",1],["T",2],["W",3],["T",4],["F",5],["S",6],["S",0]].map(function(x){return opt("rd",""+x[1],x[0])}).join("")}</div>
+<div id="dw" style="display:${FM.rp=="once"?"block":"none"}"><div class="lbl">Date</div><input class="inp" type="date" id="f3" value="${t?t.due_date:today()}"></div>
+<div class="lbl">Time (optional)</div><div class="row"><button type="button" class="inp bd" id="tmb" onclick="clock(FM.tm,function(v){FM.tm=v;$('tmb').textContent=t12(v)})">${FM.tm?t12(FM.tm):"Tap to set time"}</button><button type="button" class="btn sm" onclick="FM.tm='';$('tmb').textContent='Tap to set time'">No time</button></div>
+<div class="lbl">Priority</div><div class="hz">${opt("pr","h","High")}${opt("pr","m","Medium")}${opt("pr","l","Low")}</div><div style="margin-top:6px">${opt("imp","1","⭐ Mark as important")}</div>
+<div class="lbl">Reminders (pick one or more)</div><div class="pick">${opt("rem","now","🔔 Remind now")}${opt("rem","1h","⏰ 1 hour before")}${opt("rem","at","⏰ At the time")}</div>
+<div class="err" id="er"></div><button class="btn ${def?"main":"pur"} full" id="sv" onclick="sv(0)">${t?"Save changes":"Add task"}</button>${t?"":'<button class="btn full" onclick="sv(1)">Add and create another</button>'}<button class="btn full" onclick="cm()">Cancel</button>`)}
+function sv(more){var er=$("er"),ti=$("f1").value.trim();er.textContent="";
+if(!ti){er.textContent="Type the task name";return}if(!FM.ppl.length){er.textContent="Pick at least one person";return}
+if(FM.rp=="days"&&!FM.rd.length){er.textContent="Pick at least one day";return}
+if((FM.rem.indexOf("1h")>=0||FM.rem.indexOf("at")>=0)&&!FM.tm){er.textContent="Add a time to use this reminder";return}
+var b={title:ti,note:$("f2").value,due_date:$("f3").value||today(),due_time:FM.tm,repeat_type:FM.rp,repeat_days:FM.rd.map(Number),priority:FM.pr,important:FM.imp.length?1:0,reminders:FM.rem.slice(),people:FM.ppl.map(Number)};
+var lid=FM.lid,def=FM.def,mem=FM.all,keep=cur?cur.members:[];$("sv").disabled=true;
+var p=FM.t?api("/tasks/"+FM.t,"PUT",Object.assign(b,{assigned_to:b.people[0]})):api("/lists/"+lid+"/tasks","POST",b);
+p.then(function(){toast(FM.t?"Saved":"Task added");if(more){form(lid,def,keep,null)}else cm();refresh()}).catch(function(e){$("sv").disabled=false;er.textContent=e.message||"Something went wrong"})}
+/* clock */
+function p2(x){return(x<10?"0":"")+x}
+function clock(init,ok){var h24=init?+init.slice(0,2):8,m=init?+init.slice(3,5):0,pm=h24>=12,h=(h24%12)||12,mode="h",dn=0,ns=[];
+var w=document.createElement("div");w.className="ckw";
+w.innerHTML='<div class="ck"><div class="sub">Select time</div><div class="ckh"><button type="button" class="ckb" id="ch"></button>:<button type="button" class="ckb" id="cmn"></button><div class="ckap"><button type="button" id="ca">AM</button><button type="button" id="cp">PM</button></div></div><div class="dial" id="dl"><svg width="260" height="260" style="position:absolute;left:0;top:0;pointer-events:none"><line id="hd" x1="130" y1="130" x2="130" y2="130" stroke="var(--accent)" stroke-width="2"/><circle cx="130" cy="130" r="4" fill="var(--accent)"/><circle id="kn" r="18" fill="var(--accent)"/></svg></div><div class="row" style="justify-content:flex-end"><button type="button" class="btn" id="cc">Cancel</button><button type="button" class="btn main" id="co">OK</button></div></div>';
+document.body.appendChild(w);var dial=w.querySelector("#dl");function q(s){return w.querySelector(s)}
+function draw(){ns.forEach(function(n){n.remove()});ns=[];var val=mode=="h"?h:m,off=mode=="m"&&m%5;
+for(var i=1;i<=12;i++){var v=mode=="h"?i:(i%12)*5,a=i/12*2*Math.PI-Math.PI/2,n=document.createElement("div");n.className="cn"+(v==val&&!off?" sel":"");n.textContent=mode=="h"?i:p2(v);n.style.left=130+100*Math.cos(a)+"px";n.style.top=130+100*Math.sin(a)+"px";dial.appendChild(n);ns.push(n)}
+var an=(mode=="h"?(h%12)/12:m/60)*2*Math.PI-Math.PI/2,x=130+100*Math.cos(an),y=130+100*Math.sin(an);
+q("#hd").setAttribute("x2",x);q("#hd").setAttribute("y2",y);q("#kn").setAttribute("cx",x);q("#kn").setAttribute("cy",y);q("#kn").setAttribute("r",off?6:18);
+q("#ch").textContent=p2(h);q("#cmn").textContent=p2(m);q("#ch").className="ckb"+(mode=="h"?" on":"");q("#cmn").className="ckb"+(mode=="m"?" on":"");q("#ca").className=pm?"":"on";q("#cp").className=pm?"on":""}
+function pick(e){var r=dial.getBoundingClientRect(),a=Math.atan2(e.clientY-(r.top+r.height/2),e.clientX-(r.left+r.width/2))+Math.PI/2;if(a<0)a+=2*Math.PI;var f=a/(2*Math.PI);if(mode=="h"){h=Math.round(f*12)%12||12}else m=Math.round(f*60)%60;draw()}
+dial.onpointerdown=function(e){dn=1;dial.setPointerCapture(e.pointerId);pick(e)};dial.onpointermove=function(e){if(dn)pick(e)};dial.onpointerup=function(){if(dn){dn=0;if(mode=="h"){mode="m";draw()}}};
+q("#ch").onclick=function(){mode="h";draw()};q("#cmn").onclick=function(){mode="m";draw()};q("#ca").onclick=function(){pm=false;draw()};q("#cp").onclick=function(){pm=true;draw()};q("#cc").onclick=function(){w.remove()};
+q("#co").onclick=function(){ok(p2((h%12)+(pm?12:0))+":"+p2(m));w.remove()};w.onclick=function(e){if(e.target===w)w.remove()};draw()}
+/* ALERTS */
+async function pAl(){$("title").textContent="Alerts";var d=await api("/alerts?filter="+S.af+"&sort="+S.sort);un=d.unread;nav();
+var TG={done:'<span class="chip ok">✓ Completed</span>',deleted:'<span class="chip red">Deleted</span>',read:'<span class="chip">Read</span>'};
+return`<button class="btn full" onclick="readAll()">✓ Mark all as read</button>${chipRow("af",[["all","All"],["unread","Unread"],["read","Read"],["done","Completed"],["deleted","Deleted"]])}${sortRow()}<div class="sub" style="margin:0 2px 8px">Unread alerts stay on top. Read, completed and deleted ones move below.</div>`+
+(d.alerts.map(function(a){var un_=a.state=="unread";return`<div class="c tap al${un_?"":" rd"}" onclick="readA(${a.id},${a.list_id||0},${a.is_default?1:0},'${a.state}')"><div class="ai">${a.icon}</div><div class="bd"><div style="${a.state=="deleted"?"text-decoration:line-through":""}">${esc(a.text)}</div><div class="meta"><span class="sub">${ago(a.at)}</span>${a.important?'<span class="chip m">⭐ Important</span>':""}${TG[a.state]||""}</div></div>${un_?'<span class="dot"></span>':""}</div>`}).join("")||'<div class="empty">No alerts here</div>')}
+function readAll(){api("/alerts/read","POST",{all:true}).then(function(){toast("All marked as read");refresh()}).catch(fail)}
+function readA(id,lid,def,st){api("/alerts/read","POST",{id:id}).then(function(){if(lid&&st!="deleted"){if(def)go("my");else go("groups",lid)}else refresh()}).catch(fail)}
+/* PROGRESS */
+async function pProg(){$("title").textContent="Progress";var h=await api("/home"),d=await api("/progress?act="+(S.all?"all":"10")+(S.pl?"&list_id="+S.pl:""));
+var sel='<select class="inp" onchange="S.pl=+this.value;S.all=0;refresh()"><option value="0">All my lists</option>'+h.lists.map(function(l){return'<option value="'+l.id+'"'+(S.pl==l.id?" selected":"")+'>'+esc(l.name)+'</option>'}).join("")+'</select>';
+function pr(n,a,b,r){return`<div class="pro"><div class="pn">${esc(n)}</div>${bar(a,b,r)}<div class="pc">${a}/${b}</div></div>`}
+return sel+`<div class="sec">MY TASKS</div><div class="tiles"><div class="tile"><b>${d.mine.done}</b><span>Done</span></div><div class="tile"><b>${d.mine.notdone}</b><span>Not done</span></div><div class="tile"><b style="color:#d23b3b">${d.mine.late}</b><span>Late</span></div></div>`+
+(d.people.some(function(p){return p.id!=myId})?'<div class="sec">WHO DID HOW MUCH</div><div class="c">'+d.people.map(function(p){return pr(p.id==myId?"Me":p.name,p.done,p.total,p.late>0)}).join("")+"</div>":"")+
+(!S.pl&&d.by_list.length?'<div class="sec">BY LIST</div><div class="c">'+d.by_list.map(function(l){return pr(l.name,l.done,l.total)}).join("")+"</div>":"")+
+'<div class="sec">ACTIVITY</div>'+(d.activity.length?'<div class="c">'+d.activity.map(function(a){return`<div class="act">${esc(a.text)}<small>${dt12(a.at)}${S.pl?"":" - "+esc(a.list)}</small></div>`}).join("")+(d.more&&!S.all?'<button class="btn full" style="margin-top:10px" onclick="S.all=1;refresh()">See more</button>':"")+"</div>":'<div class="empty">Nothing yet.</div>')}
+/* live updates */
+if(typeof io!=="undefined"){socket=io({auth:{token:token}});
+socket.on("connect_error",function(e){if(e&&e.message==="Please login again")logout()});
+socket.on("connect",function(){socket.emit("app_visible",{visible:document.visibilityState==="visible"});soon()});
+socket.on("tasks_changed",function(d){if(d&&d.text&&+d.by!==myId)toast(d.text);soon()});
+document.addEventListener("visibilitychange",function(){socket.emit("app_visible",{visible:document.visibilityState==="visible"});if(document.visibilityState==="visible")soon()})}
+window.addEventListener("pagehide",function(){try{if(socket)socket.disconnect()}catch(e){}});
+setInterval(function(){if(document.visibilityState==="visible"&&$("ov").style.display!=="flex")refresh()},60000);
 refresh();
-})();
 </script>
 </body>
 </html>
