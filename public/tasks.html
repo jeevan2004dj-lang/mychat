@@ -130,6 +130,12 @@ button,.tap{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .sr .cr{width:18px;height:18px;font-size:11px;border-width:1.5px}
 .sr .sdn{color:var(--sub)}
   .xp{margin-top:4px}
+  @media (max-width: 899px) {
+  .app::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 7;
+    box-shadow: inset 9px 0 10px -9px rgba(0,0,0,.35), inset -9px 0 10px -9px rgba(0,0,0,.35);
+  }
+}
 </style>
 </head>
 <body>
