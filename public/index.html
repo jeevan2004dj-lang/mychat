@@ -13,15 +13,32 @@
   <style>
   html, body { height: 100%; }
   .shell { display: flex; width: 100%; height: 100%; background: var(--inb); }
+
+/* mobile: soft shadow on the left and right edges */
+.leftpane {
+  position: relative; display: flex; flex-direction: column;
+  width: 100%; height: 100%; min-width: 0; background: var(--inb);
+  box-shadow: inset 9px 0 10px -9px rgba(0,0,0,.35), inset -9px 0 10px -9px rgba(0,0,0,.35);
+}
+.rightpane {
+  display: none; flex: 1; position: relative; min-width: 0;
+  background: color-mix(in srgb, var(--bg) 86%, #000); /* darker gap so shadows show */
+}
+.split { display: none; }
+
+@media (min-width: 900px) {
   .leftpane {
-    position: relative; display: flex; flex-direction: column;
-    width: 100%; height: 100%; min-width: 0; background: var(--inb);
+    width: var(--sb, 380px); flex: none; z-index: 3;
+    box-shadow: 0 0 24px rgba(0,0,0,.30);   /* shadow around the chat list */
   }
-  .rightpane { display: none; flex: 1; position: relative; min-width: 0; background: var(--bg); }
-  @media (min-width: 900px) {
-    .leftpane { width: 380px; flex: none; border-right: 2px solid var(--bd); }
-    .rightpane { display: block; }
-  }
+  .rightpane { display: block; }
+
+  /* the pink line: drag to resize the list */
+  .split { display: block; position: relative; flex: none; width: 0; z-index: 6; }
+  .split::before { content: ""; position: absolute; top: 0; bottom: 0; left: -6px; width: 12px; cursor: col-resize; }
+  .split::after { content: ""; position: absolute; top: 0; bottom: 0; left: -1px; width: 3px; background: transparent; transition: background .15s; pointer-events: none; }
+  .split:hover::after, .split.drag::after { background: #e6007e; }
+}
   .placeholder {
     position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
     text-align: center; color: var(--sub); padding: 20px;
@@ -29,10 +46,15 @@
   .placeholder h2 { color: var(--txt); font-size: 26px; margin-bottom: 8px; }
   .placeholder p { font-size: 15px; }
   #chatFrame {
-    position: absolute; inset: 0; width: 100%; height: 100%;
-    border: 0; display: none; background: var(--bg);
-  }
-
+  position: absolute; top: 0; bottom: 0; left: 50%; transform: translateX(-50%);
+  width: calc(100% - 28px); max-width: 945px; height: 100%;
+  border: 0; display: none; background: var(--bg);
+  box-shadow: 0 0 28px rgba(0,0,0,.32);   /* shadow around the chat */
+  z-index: 2;
+}
+@media (min-width: 1100px) {
+  #chatFrame { width: calc(100% - 64px); }  /* wider gap on big screens */
+}
    .who { font-size: 13px; color: var(--sub); }
   .leftpane .topbar { height: 56px; padding-top: 0; padding-bottom: 0; box-sizing: border-box; flex: none; border-bottom: 1px solid var(--bd); }
   .leftpane .list { padding-bottom: 140px; }
@@ -230,7 +252,7 @@ if (!localStorage.getItem("mychat_token")) {
       <button type="button" id="gbTasks" onclick="window.location.href='tasks.html'"><b>&#9989;</b>Tasks<span class="tdot" id="tdot"></span></button>
     </nav>
   </section>
-
+  <div class="split" id="split"></div>
   <section class="rightpane" id="rightpane">
     <div class="placeholder" id="placeholder">
       <div>
@@ -1494,7 +1516,31 @@ window.MyChatImport = openImport;
 window.addEventListener("pageshow", function (ev) {
   if (ev.persisted) { loadChats(); loadBusy(); }
 });
-
+(function () {
+  var split = document.getElementById("split");
+  var shell = document.getElementById("shell");
+  try {
+    var saved = localStorage.getItem("mychat_sb");
+    if (saved) document.documentElement.style.setProperty("--sb", saved + "px");
+  } catch (e) {}
+  split.addEventListener("pointerdown", function (e) {
+    split.setPointerCapture(e.pointerId);
+    split.classList.add("drag");
+    var left = shell.getBoundingClientRect().left;
+    function mv(ev) {
+      var w = Math.max(280, Math.min(520, ev.clientX - left));
+      document.documentElement.style.setProperty("--sb", w + "px");
+      try { localStorage.setItem("mychat_sb", w); } catch (x) {}
+    }
+    function up() {
+      split.classList.remove("drag");
+      split.removeEventListener("pointermove", mv);
+      split.removeEventListener("pointerup", up);
+    }
+    split.addEventListener("pointermove", mv);
+    split.addEventListener("pointerup", up);
+  });
+})();
 connectSocket();
 
 /* ---------- Busy banner, round search button, online fix ---------- */
