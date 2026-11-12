@@ -969,7 +969,29 @@ router.delete("/lists/:id", wrap(async function (req, res) {
   emitIds(ids, { by: me, text: actor + " deleted the list \"" + m.name + "\"" });
   res.json({ ok: true });
 }));
-
+// Reopen a finished group: all its done tasks go back to pending (admin)
+router.post("/lists/:id/reopen", wrap(async function (req, res) {
+  const me = Number(req.user.id);
+  const lid = Number(req.params.id);
+  const m = await getMember(lid, me);
+  if (!m) return bad(res, "List not found", 404);
+  if (m.role !== "admin") return bad(res, "Only the admin can reopen the list", 403);
+  const td = todayIST();
+  await db.query(
+    "UPDATE tasks SET due_date = ?, due_time = NULL, due_ms = ? " +
+    "WHERE list_id = ? AND status = 'done' AND repeat_type = 'once' AND due_date < ?",
+    [td, dueMs(td, ""), lid, td]
+  );
+  await db.query(
+    "UPDATE tasks SET status = 'pending', done_at = NULL, cant_reason = NULL, snooze_until = NULL, late_alerted = 0 " +
+    "WHERE list_id = ? AND status = 'done'",
+    [lid]
+  );
+  const actor = await nameOf(me);
+  await logAct(lid, null, me, null, actor + " reopened the group");
+  emitList(lid, { by: me, text: actor + " reopened \"" + m.name + "\"" });
+  res.json({ ok: true });
+}));
 // Add people to a list (admin)
 router.post("/lists/:id/members", wrap(async function (req, res) {
   const me = Number(req.user.id);
@@ -1352,10 +1374,17 @@ router.post("/tasks/:id/status", wrap(async function (req, res) {
     toast = actor + " finished " + q(t.title);
     await alertAdmin(t, me, "\u2705", actor + " finished " + q(t.title) + " (" + t.list_name + ")");
   } else if (action === "undo") {
-    await db.query(
-      "UPDATE tasks SET status = 'pending', done_at = NULL, cant_reason = NULL, snooze_until = NULL, late_alerted = 0 WHERE id = ?",
-      [id]
-    );
+    let sets = "status = 'pending', done_at = NULL, cant_reason = NULL, snooze_until = NULL, late_alerted = 0";
+    const vals = [];
+    const td = todayIST();
+    if (String(t.repeat_type || "once") === "once" && String(t.due_date) < td) {
+      let tm = t.due_time ? String(t.due_time) : "";
+      if (tm && dueMs(td, tm) < now) tm = "";
+      sets += ", due_date = ?, due_time = ?, due_ms = ?";
+      vals.push(td, tm || null, dueMs(td, tm));
+    }
+    vals.push(id);
+    await db.query("UPDATE tasks SET " + sets + " WHERE id = ?", vals);
     text = actor + " marked " + q(t.title) + " as not done" + forWho;
   } else if (action === "snooze") {
     if (t.status === "done") return bad(res, "This task is already done");
