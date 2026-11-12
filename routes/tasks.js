@@ -744,6 +744,7 @@ router.get("/home", wrap(async function (req, res) {
     "(SELECT COUNT(*) FROM tasks t WHERE t.list_id = l.id AND t.status = 'done') AS done, " +
     "(SELECT COUNT(*) FROM tasks t WHERE t.list_id = l.id AND t.assigned_to = ?) AS my_total, " +
     "(SELECT COUNT(*) FROM tasks t WHERE t.list_id = l.id AND t.assigned_to = ? AND t.status = 'done') AS my_done, " +
+        "(SELECT MAX(t.done_at) FROM tasks t WHERE t.list_id = l.id AND t.status = 'done') AS last_done, " +
     "(SELECT COUNT(*) FROM tasks t WHERE t.list_id = l.id AND t.status = 'pending' AND t.due_ms IS NOT NULL " +
     "AND t.due_ms < ? AND (m.role = 'admin' OR t.assigned_to = ?)) AS late " +
     "FROM task_lists l " +
@@ -769,6 +770,7 @@ router.get("/home", wrap(async function (req, res) {
         done: Number(r.done),
         my_total: Number(r.my_total),
         my_done: Number(r.my_done),
+                last_done: Number(r.last_done || 0),
         late: Number(r.late)
       };
     })
