@@ -12,7 +12,16 @@
     } catch (e) { return null; }
   }
   function writeLocal(c) { try { localStorage.setItem(key(), JSON.stringify(c)); } catch (e) {} }
-  function validUrl(u) { return typeof u === "string" && /^https?:\/\/\S+$/.test(u); }
+    var APPS = {
+    youtube:  { pkg: "com.google.android.youtube", sc: "https", host: "www.youtube.com", ios: "youtube://", web: "https://www.youtube.com" },
+    whatsapp: { pkg: "com.whatsapp", sc: "whatsapp", host: "send", ios: "whatsapp://", web: "https://www.whatsapp.com" },
+    google:   { pkg: "com.google.android.googlequicksearchbox", sc: "https", host: "www.google.com", ios: "googleapp://", web: "https://www.google.com" },
+    chrome:   { pkg: "com.android.chrome", sc: "https", host: "www.google.com", ios: "googlechrome://", web: "https://www.google.com" },
+    gmail:    { pkg: "com.google.android.gm", sc: "https", host: "mail.google.com", ios: "googlegmail://", web: "https://mail.google.com" },
+    maps:     { pkg: "com.google.android.apps.maps", sc: "https", host: "maps.google.com", ios: "comgooglemaps://", web: "https://maps.google.com" }
+  };
+  function isApp(u) { return typeof u === "string" && /^app:[a-z]+$/.test(u) && !!APPS[u.slice(4)]; }
+  function validUrl(u) { return isApp(u) || (typeof u === "string" && /^https?:\/\/\S+$/.test(u)); }
   function validIdx(c) {
     var o = [];
     (c.urls || []).forEach(function (u, i) { if (validUrl(u)) o.push(i); });
@@ -134,9 +143,32 @@
     return c.urls[s];
   }
 
+    function go(u) {
+    try { getTop().location.href = u; } catch (e) { window.location.href = u; }
+  }
+  function openApp(n) {
+    var a = APPS[n];
+    if (!a) return;
+    if (/android/i.test(navigator.userAgent)) {
+      go("intent://" + a.host + "/#Intent;scheme=" + a.sc + ";package=" + a.pkg +
+        ";S.browser_fallback_url=" + encodeURIComponent(a.web) + ";end");
+      return;
+    }
+    var left = false;
+    function onHide() { if (document.hidden) left = true; }
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", onHide);
+    go(a.ios);
+    setTimeout(function () {
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", onHide);
+      if (!left) go(a.web);
+    }, 1200);
+  }
   function openUrl(u) {
     if (!u) return;
-    try { getTop().location.href = u; } catch (e) { window.location.href = u; }
+    if (isApp(u)) { openApp(u.slice(4)); return; }
+    go(u);
   }
 
   function lockApp() {
