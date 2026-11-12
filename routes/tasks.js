@@ -42,7 +42,12 @@ router.post("/notif-action", wrap(async function (req, res) {
   const id = Number(p.t);
   const me = Number(p.u);
   const action = String((req.body && req.body.action) || "");
-  if (action !== "done" && action !== "snooze") return bad(res, "Invalid action");
+    if (action !== "done" && action !== "snooze" && action !== "ok") return bad(res, "Invalid action");
+  if (action === "ok") {
+    await db.query("UPDATE task_reminders SET answered = 1 WHERE task_id = ? AND fired = 1", [id]);
+    emitIds([me], {});
+    return res.json({ ok: true });
+  }
 
   const [r] = await db.query(
     "SELECT t.id, t.list_id, t.title, t.status, l.admin_user_id AS admin_id, l.is_default " +
