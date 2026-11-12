@@ -29,7 +29,7 @@
 </head>
 <body>
 <div class="wrap">
-  <div class="city" id="city" data-k="city">Chennai</div>
+  <div class="city" id="city" data-k="city">Locating...</div>
   <div class="icon" id="icon">&#9925;</div>
   <div class="temp" id="temp" data-k="temp">--&deg;</div>
   <div class="cond" id="cond" data-k="cond">Loading...</div>
@@ -48,7 +48,7 @@
 (function () {
   var SECRET_KEY = "mychat_weather_secret";
   var TIMER_SECONDS = 10;
-  var LAT = 13.08, LON = 80.27;
+  var CHENNAI_LAT = 13.08, CHENNAI_LON = 80.27;
 
   function $(id) { return document.getElementById(id); }
 
@@ -110,7 +110,7 @@
     draw({ code: 2, temp: 30, humid: 68, wind: 12, days: days });
   }
 
-  function load() {
+  function load(LAT, LON) {
     var url = "https://api.open-meteo.com/v1/forecast?latitude=" + LAT + "&longitude=" + LON +
       "&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code" +
       "&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=5";
@@ -132,7 +132,44 @@
       fake();
     });
   }
-  load();
+
+  /* ---------- location: GPS first, Chennai if denied / slow / not available ---------- */
+  function startGps() {
+    var went = false;
+    function go(lat, lon, gps) {
+      if (went) return;
+      went = true;
+      if (gps) {
+        $("city").textContent = "Current location";
+        fetch("https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=" + lat + "&longitude=" + lon + "&localityLanguage=en")
+          .then(function (r) { return r.json(); })
+          .then(function (j) {
+            var n = j.city || j.locality || j.principalSubdivision;
+            if (n) $("city").textContent = n;
+          }).catch(function () {});
+      } else {
+        $("city").textContent = "Chennai";
+      }
+      load(lat, lon);
+    }
+    var t = setTimeout(function () { go(CHENNAI_LAT, CHENNAI_LON, false); }, 8000);
+    if (navigator.geolocation) {
+      try {
+        navigator.geolocation.getCurrentPosition(
+          function (p) { clearTimeout(t); go(p.coords.latitude, p.coords.longitude, true); },
+          function () { clearTimeout(t); go(CHENNAI_LAT, CHENNAI_LON, false); },
+          { timeout: 8000, maximumAge: 600000 }
+        );
+      } catch (e) {
+        clearTimeout(t);
+        go(CHENNAI_LAT, CHENNAI_LON, false);
+      }
+    } else {
+      clearTimeout(t);
+      go(CHENNAI_LAT, CHENNAI_LON, false);
+    }
+  }
+  startGps();
 
   /* ---------- unlock: secret taps or holds ---------- */
   var tapK = null, tapN = 0, tapAt = 0, down = null, holdTimer = null;
