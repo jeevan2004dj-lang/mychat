@@ -34,7 +34,7 @@
   }
 
    .who { font-size: 13px; color: var(--sub); }
-  .leftpane .topbar { height: 72px; box-sizing: border-box; flex: none; border-bottom: 1px solid var(--bd); }
+  .leftpane .topbar { height: 56px; padding-top: 0; padding-bottom: 0; box-sizing: border-box; flex: none; border-bottom: 1px solid var(--bd); }
   .leftpane .list { padding-bottom: 140px; }
   .logout {
     padding: 6px 12px; border: 1px solid var(--accent); border-radius: 16px;
@@ -184,7 +184,7 @@ if (!localStorage.getItem("mychat_token")) {
 
   <section class="leftpane" id="leftpane">
     <header class="topbar" id="topbar">
-     <div class="avatar" id="myAv" title="Change profile photo" style="width:40px;height:40px;font-size:14px;flex:none;cursor:pointer"></div>
+     <div class="avatar" id="myAv" title="Change profile photo" style="width:34px;height:34px;font-size:13px;flex:none;cursor:pointer"></div>
       <input type="file" id="avFile" accept="image/*" hidden>
       <h1 id="siteName">MyChat</h1>
       <span class="who" id="who"></span>
