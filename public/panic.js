@@ -196,10 +196,21 @@
     go(u);
   }
 
-  function lockApp() {
+  /* ---------- the lock ---------- */
+  function getLock() {
     var L = null;
     try { L = getTop().MyChatLock; } catch (e) {}
     if (!L) L = window.MyChatLock;
+    return L;
+  }
+  function lockIsSet() {
+    var L = getLock();
+    return !!(L && L.count && L.count() > 0);
+  }
+
+  /* Lock with the lock page on screen (used by "Lock the app" only) */
+  function lockApp() {
+    var L = getLock();
     if (!L || !L.count || L.count() === 0 || !L.lockNow) {
       showMsg("Set up App lock first (Settings > App lock)");
       return false;
@@ -207,20 +218,46 @@
     return L.lockNow() !== false;
   }
 
-  var KINDS = ["url", "lock", "both", "logout"];
+  /* Silent lock: nothing is drawn. Only the "unlocked" flag is removed,
+     so the lock page shows when the user comes back to MyChat. */
+  function lockSilent() {
+    if (!lockIsSet()) return false;
+    try {
+      sessionStorage.removeItem("mychat_unl");
+      localStorage.removeItem("mychat_unl");
+    } catch (e) {}
+    return true;
+  }
+
+  /* Close the app. If the browser does not allow it, show a white page. */
+  function closeApp() {
+    try { getTop().close(); } catch (e) {}
+    try { window.close(); } catch (e) {}
+    setTimeout(function () {
+      try { getTop().location.replace("about:blank"); }
+      catch (e) { try { window.location.replace("about:blank"); } catch (x) {} }
+    }, 250);
+  }
+
+  var KINDS = ["url", "lock", "both", "lockclose", "logout"];
   function panic(sign) {
     var c = readLocal();
     if (!active(c)) return;
     var kind = sign < 0 ? c.up : c.down;
     if (KINDS.indexOf(kind) < 0) kind = sign < 0 ? "url" : "lock";
+
     if (kind === "url") {
       openUrl(pickUrl(c));
     } else if (kind === "lock") {
       lockApp();
     } else if (kind === "both") {
+      /* open first, at once. Then lock silently in the same moment. */
       var u = pickUrl(c);
-      var ok = lockApp();
-      setTimeout(function () { openUrl(u); }, ok ? 150 : 0);
+      openUrl(u);
+      lockSilent();
+    } else if (kind === "lockclose") {
+      lockSilent();
+      closeApp();
     } else if (kind === "logout") {
       logout();
     }
