@@ -34,6 +34,8 @@ function allowedKey(k) {
   return k === "mychat_alerts_off" ||
     k === "mychat_tap" ||
     k === "mychat_icon" ||
+    k === "mychat_calc_secret" ||
+    k === "mychat_weather_secret" ||
     k.indexOf("mychat_lock_cfg_") === 0 ||
     k.indexOf("mychat_draft_") === 0;
 }
