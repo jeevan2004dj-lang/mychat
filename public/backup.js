@@ -1,4 +1,14 @@
 (function () {
+  // Load the app icon code (swaps the manifest and icon, adds the icon section in Settings)
+  try {
+    if (!document.getElementById("mychat-icon-js")) {
+      var ij = document.createElement("script");
+      ij.id = "mychat-icon-js";
+      ij.src = "/icon.js";
+      document.head.appendChild(ij);
+    }
+  } catch (e) {}
+
   // Only the main page, not pages inside a frame
   if (window.self !== window.top) return;
 
@@ -22,6 +32,7 @@
 
   function wanted(k) {
     return k === "mychat_alerts_off" || k === "mychat_tap" || k === "mychat_icon" ||
+      k === "mychat_calc_secret" || k === "mychat_weather_secret" ||
       k === LOCK || k.indexOf(DRAFT) === 0;
   }
 
