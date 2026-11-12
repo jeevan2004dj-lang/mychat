@@ -18,6 +18,7 @@ const REMIND_KINDS = ["now", "1h", "at"];
 const MAX_LISTS = 30;
 const MAX_MEMBERS = 50;
 const MAX_TASKS = 500;
+const MAX_STEPS = 20;
 
 /* ---------- Login check ---------- */
 function auth(req, res, next) {
@@ -191,6 +192,7 @@ router.ensureTables = async function () {
     try { await db.query("ALTER TABLE tasks ADD COLUMN priority VARCHAR(1) NOT NULL DEFAULT 'm'"); } catch (e) {}
     try { await db.query("ALTER TABLE tasks ADD COLUMN important TINYINT NOT NULL DEFAULT 0"); } catch (e) {}
     try { await db.query("ALTER TABLE tasks ADD COLUMN batch_id VARCHAR(20) NULL"); } catch (e) {}
+    try { await db.query("ALTER TABLE tasks ADD COLUMN steps TEXT NULL"); } catch (e) {}
     try { await db.query("ALTER TABLE task_lists ADD COLUMN description VARCHAR(200) NULL"); } catch (e) {}
     try {
       await db.query("ALTER TABLE tasks ADD COLUMN late_alerted TINYINT NOT NULL DEFAULT 0");
@@ -274,6 +276,35 @@ function cleanRems(b) {
     if (REMIND_KINDS.indexOf(x) >= 0 && out.indexOf(x) < 0) out.push(x);
   });
   return out;
+}
+
+// Steps (small checklist inside a task). Saved in tasks.steps as JSON: [{"t":"Book hotel","d":0}]
+function parseSteps(v) {
+  try {
+    const a = JSON.parse(String(v || "[]"));
+    if (!Array.isArray(a)) return [];
+    return a.map(function (x) { return { t: String(x && x.t || "").slice(0, 100), d: x && Number(x.d) === 1 ? 1 : 0 }; })
+      .filter(function (x) { return x.t; }).slice(0, MAX_STEPS);
+  } catch (e) {
+    return [];
+  }
+}
+
+function cleanSteps(v) {
+  const out = [];
+  (Array.isArray(v) ? v : []).forEach(function (x) {
+    const t = cleanTitle(x && x.t, 100);
+    if (t && out.length < MAX_STEPS) out.push({ t: t, d: x && Number(x.d) === 1 ? 1 : 0 });
+  });
+  return out;
+}
+
+function stepsJson(a) {
+  return a.length ? JSON.stringify(a) : null;
+}
+
+function resetSteps(v) {
+  return stepsJson(parseSteps(v).map(function (x) { return { t: x.t, d: 0 }; }));
 }
 
 function q(title) {
@@ -400,7 +431,7 @@ async function ensureDefault(uid) {
 const TASK_COLS =
   "t.id, t.list_id, t.title, t.assigned_to, u.username AS assigned_name, t.due_date, t.due_time, " +
   "t.due_ms, t.note, t.status, t.cant_reason, t.snooze_until, t.done_at, t.created_by, " +
-  "t.repeat_type, t.repeat_days, t.priority, t.important, " +
+  "t.repeat_type, t.repeat_days, t.priority, t.important, t.steps, t.batch_id, " +
   "l.name AS list_name, l.label AS list_label, l.is_default, m.role, " +
   "(t.status = 'pending' AND t.due_ms IS NOT NULL AND t.due_ms < ?) AS late, " +
   "EXISTS (SELECT 1 FROM task_reminders r WHERE r.task_id = t.id AND r.fired = 1 AND r.answered = 0) AS card, " +
@@ -436,6 +467,8 @@ function shape(r) {
     card: Number(r.card) === 1 && status === "pending",
     priority: ["h", "m", "l"].indexOf(pr) >= 0 ? pr : "m",
     important: Number(r.important) === 1,
+    steps: parseSteps(r.steps),
+    batch_id: r.batch_id ? String(r.batch_id) : "",
     reminders: r.rems ? String(r.rems).split(",") : [],
     list_name: r.list_name ? String(r.list_name) : "",
     list_label: r.list_label ? String(r.list_label) : "",
@@ -489,7 +522,7 @@ async function rollRepeats() {
   const today = todayIST();
   const startToday = dueMs(today, "00:00");
   const [rows] = await db.query(
-    "SELECT id, repeat_type, repeat_days, due_time FROM tasks " +
+    "SELECT id, repeat_type, repeat_days, due_time, steps FROM tasks " +
     "WHERE repeat_type <> 'once' AND status = 'done' AND done_at IS NOT NULL AND done_at < ? LIMIT 200",
     [startToday]
   );
@@ -499,8 +532,8 @@ async function rollRepeats() {
       const next = nextRepeatDate(r.repeat_type, r.repeat_days, today);
       await db.query(
         "UPDATE tasks SET status = 'pending', done_at = NULL, cant_reason = NULL, snooze_until = NULL, " +
-        "late_alerted = 0, due_date = ?, due_ms = ? WHERE id = ? AND status = 'done'",
-        [next, dueMs(next, r.due_time), r.id]
+        "late_alerted = 0, steps = ?, due_date = ?, due_ms = ? WHERE id = ? AND status = 'done'",
+        [resetSteps(r.steps), next, dueMs(next, r.due_time), r.id]
       );
       await db.query("UPDATE task_reminders SET answered = 1 WHERE task_id = ? AND fired = 1", [r.id]);
       if (r.due_time) {
@@ -1044,6 +1077,17 @@ async function takeBackTasks(lid, uid, adminId) {
     "UPDATE tasks SET assigned_to = ? WHERE list_id = ? AND assigned_to = ?",
     [adminId, lid, uid]
   );
+  // Steps start again for the admin
+  const [open] = await db.query(
+    "SELECT id, steps FROM tasks WHERE list_id = ? AND assigned_to = ? AND status <> 'done' AND steps IS NOT NULL",
+    [lid, adminId]
+  );
+  for (let i = 0; i < open.length; i++) {
+    const st = parseSteps(open[i].steps);
+    if (st.some(function (x) { return x.d === 1; })) {
+      await db.query("UPDATE tasks SET steps = ? WHERE id = ?", [resetSteps(open[i].steps), open[i].id]);
+    }
+  }
 }
 
 // Remove a person (admin)
@@ -1120,6 +1164,8 @@ router.post("/lists/:id/tasks", wrap(async function (req, res) {
   const note = String(b.note || "").trim().slice(0, 2000);
   const priority = ["h", "m", "l"].indexOf(b.priority) >= 0 ? b.priority : "m";
   const important = b.important ? 1 : 0;
+  // New task: every step starts unticked
+  const stepsNew = stepsJson(cleanSteps(b.steps).map(function (x) { return { t: x.t, d: 0 }; }));
 
   const rems = cleanRems(b);
   for (let i = 0; i < rems.length; i++) {
@@ -1141,10 +1187,10 @@ router.post("/lists/:id/tasks", wrap(async function (req, res) {
     const who = people[p];
     const [ins] = await db.query(
       "INSERT INTO tasks (list_id, title, assigned_to, due_date, due_time, due_ms, note, status, created_by, created_at, " +
-      "repeat_type, repeat_days, priority, important, batch_id) " +
-      "VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?)",
+      "repeat_type, repeat_days, priority, important, batch_id, steps) " +
+      "VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?)",
       [lid, title, who, date, time || null, dueMs(date, time), note || null, me, now,
-        rp.type, rp.days || null, priority, important, batch]
+        rp.type, rp.days || null, priority, important, batch, stepsNew]
     );
     const tid = Number(ins.insertId);
     ids.push(tid);
@@ -1209,6 +1255,23 @@ router.put("/tasks/:id", wrap(async function (req, res) {
       sets.push("important = ?");
       vals.push(im);
       acts.push(actor + (im ? " marked " : " unmarked ") + q(t.title) + " as important");
+    }
+  }
+
+  // Steps: keep a tick only if the same step is still in the same place
+  let stepsEdited = false;
+  let stepsFinal = t.steps;
+  if (b.steps !== undefined) {
+    const old = parseSteps(t.steps);
+    const fresh = cleanSteps(b.steps).map(function (x, i) {
+      return { t: x.t, d: old[i] && old[i].t === x.t && old[i].d === 1 ? 1 : 0 };
+    });
+    if (JSON.stringify(fresh) !== JSON.stringify(old)) {
+      sets.push("steps = ?");
+      vals.push(stepsJson(fresh));
+      stepsEdited = true;
+      stepsFinal = stepsJson(fresh);
+      acts.push(actor + " changed the steps of " + q(t.title));
     }
   }
 
@@ -1290,6 +1353,10 @@ router.put("/tasks/:id", wrap(async function (req, res) {
     vals.push(id);
     await db.query("UPDATE tasks SET " + sets.join(", ") + " WHERE id = ?", vals);
   }
+  // Given to someone else: their steps start again
+  if (reassigned) {
+    await db.query("UPDATE tasks SET steps = ? WHERE id = ?", [resetSteps(stepsFinal), id]);
+  }
 
   const listName = Number(t.is_default) === 1 ? "" : t.list_name;
   const asRow = { id: id, list_id: t.list_id, title: t.title, assigned_to: newAssignee, due_date: newDate, due_time: newTime };
@@ -1334,6 +1401,23 @@ router.put("/tasks/:id", wrap(async function (req, res) {
     by: me,
     text: reassigned && newAssignee !== me ? actor + " gave you a task: " + q(t.title) : ""
   });
+  res.json({ ok: true });
+}));
+
+// Tick or untick one step (only the person the task is for)
+router.post("/tasks/:id/step", wrap(async function (req, res) {
+  const me = Number(req.user.id);
+  const id = Number(req.params.id);
+  const t = await getTaskFor(id, me);
+  if (!t) return bad(res, "Task not found", 404);
+  if (Number(t.assigned_to) !== me) return bad(res, "Only the person this task is for can tick steps", 403);
+  const b = req.body || {};
+  const i = Number(b.i);
+  const steps = parseSteps(t.steps);
+  if (!Number.isInteger(i) || i < 0 || i >= steps.length) return bad(res, "Step not found", 404);
+  steps[i].d = b.done ? 1 : 0;
+  await db.query("UPDATE tasks SET steps = ? WHERE id = ?", [stepsJson(steps), id]);
+  emitList(t.list_id, { by: me, text: "" });
   res.json({ ok: true });
 }));
 
