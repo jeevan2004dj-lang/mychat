@@ -1966,9 +1966,13 @@ var PAN_APPS = [
   ["chrome", "Chrome"],
   ["gmail", "Gmail"],
   ["maps", "Maps"]
-];
-function panIsApp(u) {
+];function panIsApp(u) {
   return PAN_APPS.some(function (a) { return "app:" + a[0] === u; });
+}
+function panIsLink(u) {
+  var m = /^link:([a-z][a-z0-9+.\-]*):\/\/\S*$/i.exec(String(u || ""));
+  if (!m) return false;
+  return ["http", "https", "javascript", "data", "file", "blob", "vbscript"].indexOf(m[1].toLowerCase()) < 0;
 }
 function panAppName(u) {
   var n = String(u).slice(4);
@@ -1976,7 +1980,11 @@ function panAppName(u) {
   return n;
 }
 function panLabel(u) {
+  if (panIsLink(u)) return u.slice(5) + " (app link)";
   return panIsApp(u) ? panAppName(u) + " app" : u;
+}
+function panValid(u) {
+  return panIsApp(u) || panIsLink(u) || /^https?:\/\/[^\s]+$/i.test(String(u || ""));
 }
 function panValid(u) {
   return panIsApp(u) || /^https?:\/\/[^\s]+$/i.test(String(u || ""));
@@ -2062,16 +2070,16 @@ function pagePanic(b) {
     });
     staticSel.value = String(c.staticIdx);
   }
-  function refreshBits() {
+    function refreshBits() {
     var ok = panValidIdx();
-    var bad = c.urls.some(function (u) { return u && !panValid(u); });
-    uerr.textContent = bad ? "Use a full address starting with http:// or https://" : "";
+    var bad = c.urls.some(function (u) { return u && u !== "link:" && !panValid(u); });
+    uerr.textContent = bad ? "Website: use http:// or https://. App link: use a form like telegram://" : "";
     need.textContent = ok.length ? "" : "Add at least 1 slot";
     if (ok.length && ok.indexOf(c.staticIdx) < 0) c.staticIdx = ok[0];
     fillStatic();
   }
 
-    for (var i = 0; i < 5; i++) {
+  for (var i = 0; i < 5; i++) {
     (function (i) {
       var r = mk("div", "it");
       r.style.cssText = "cursor:default;flex-direction:column;align-items:stretch;gap:8px";
@@ -2082,17 +2090,24 @@ function pagePanic(b) {
       seg.style.cssText = "display:flex;border:1px solid var(--bd);border-radius:16px;overflow:hidden";
       var bw = mk("button", "", "Website");
       var ba = mk("button", "", "App");
-      bw.type = ba.type = "button";
+      var bl = mk("button", "", "App link");
+      bw.type = ba.type = bl.type = "button";
       seg.appendChild(bw);
       seg.appendChild(ba);
+      seg.appendChild(bl);
       top.appendChild(seg);
       r.appendChild(top);
       var holder = mk("div");
       r.appendChild(holder);
 
+      function kind() {
+        if (panIsApp(c.urls[i])) return "app";
+        if (String(c.urls[i] || "").indexOf("link:") === 0) return "link";
+        return "web";
+      }
       function paintSeg() {
-        var isApp = panIsApp(c.urls[i]);
-        [[bw, !isApp], [ba, isApp]].forEach(function (p) {
+        var k = kind();
+        [[bw, k === "web"], [ba, k === "app"], [bl, k === "link"]].forEach(function (p) {
           p[0].style.cssText = "border:0;padding:5px 12px;font-size:12px;cursor:pointer;background:" +
             (p[1] ? "var(--accent);color:#fff" : "var(--inb);color:var(--txt)");
         });
@@ -2100,7 +2115,8 @@ function pagePanic(b) {
       function fillRow() {
         holder.innerHTML = "";
         paintSeg();
-        if (panIsApp(c.urls[i])) {
+        var k = kind();
+        if (k === "app") {
           var s = mk("select", "field");
           s.style.cssText = "width:100%;margin:0";
           PAN_APPS.forEach(function (a) {
@@ -2113,6 +2129,18 @@ function pagePanic(b) {
           s.onchange = function () { c.urls[i] = s.value; refreshBits(); panSaveSoon(); };
           holder.appendChild(s);
           holder.appendChild(mk("div", "ss", "Opens the app. If it is not installed, its website opens."));
+        } else if (k === "link") {
+          var li = mk("input", "field");
+          li.style.cssText = "width:100%;margin:0";
+          li.type = "text";
+          li.placeholder = "telegram://";
+          li.autocomplete = "off";
+          li.autocapitalize = "off";
+          li.spellcheck = false;
+          li.value = c.urls[i].slice(5);
+          li.oninput = function () { c.urls[i] = "link:" + li.value.trim(); refreshBits(); panSaveSoon(); };
+          holder.appendChild(li);
+          holder.appendChild(mk("div", "ss", "Type the app's own link. If the app is not installed, it shows App not found."));
         } else {
           var inp = mk("input", "field");
           inp.style.cssText = "width:100%;margin:0";
@@ -2125,13 +2153,18 @@ function pagePanic(b) {
         }
       }
       bw.onclick = function () {
-        if (!panIsApp(c.urls[i])) return;
+        if (kind() === "web") return;
         c.urls[i] = "";
         fillRow(); refreshBits(); panSaveSoon();
       };
       ba.onclick = function () {
-        if (panIsApp(c.urls[i])) return;
+        if (kind() === "app") return;
         c.urls[i] = "app:youtube";
+        fillRow(); refreshBits(); panSaveSoon();
+      };
+      bl.onclick = function () {
+        if (kind() === "link") return;
+        c.urls[i] = "link:";
         fillRow(); refreshBits(); panSaveSoon();
       };
       fillRow();
@@ -2216,7 +2249,7 @@ function panGuide(b) {
     });
   }
   function at(ms, fn) { PAN.timers.push(setTimeout(fn, ms)); }
-      function target() {
+        function target() {
     var ok = panValidIdx();
     if (!ok.length) return "";
     if (c.mode === "dynamic") {
@@ -2238,9 +2271,11 @@ function panGuide(b) {
     var u = target();
     if ((kind === "url" || kind === "both") && u) {
       if (panIsApp(u)) {
-        txt = PAN_RES.url && PAN.inst !== false
-          ? "Opens the " + panAppName(u) + " app"
-          : panAppName(u) + " app not found, opens its website instead";
+        txt = PAN.inst === false
+          ? panAppName(u) + " app not found, opens its website instead"
+          : "Opens the " + panAppName(u) + " app";
+      } else if (panIsLink(u)) {
+        txt = PAN.inst === false ? "App not found" : "Opens " + u.slice(5);
       } else {
         txt = "Opens " + u;
       }
@@ -2277,7 +2312,7 @@ function panGuide(b) {
   bd.onclick = function () { play("down"); };
   rowEl.appendChild(bu);
   rowEl.appendChild(bd);
-    b.appendChild(rowEl);
+  b.appendChild(rowEl);
   if (PAN.inst === undefined) PAN.inst = true;
   var tg = mk("div", "prow2");
   var tI = mk("button");
