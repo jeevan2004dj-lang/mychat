@@ -196,7 +196,7 @@ router.post("/msgsetting", auth, async function (req, res) {
 
 /* ---------- Panic button settings ---------- */
 
-const PANIC_KINDS = ["url", "lock", "both", "logout"];
+const PANIC_KINDS = ["url", "lock", "both", "lockclose", "logout"];
 
 // Clean the panic settings (5 URLs, no dynIdx)
 function cleanPanic(c) {
