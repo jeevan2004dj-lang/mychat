@@ -1986,9 +1986,7 @@ function panLabel(u) {
 function panValid(u) {
   return panIsApp(u) || panIsLink(u) || /^https?:\/\/[^\s]+$/i.test(String(u || ""));
 }
-function panValid(u) {
-  return panIsApp(u) || /^https?:\/\/[^\s]+$/i.test(String(u || ""));
-}
+
 function panValidIdx() {
   var out = [];
   PAN.cfg.urls.forEach(function (u, i) { if (panValid(u)) out.push(i); });
