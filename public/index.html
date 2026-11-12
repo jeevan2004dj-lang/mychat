@@ -144,6 +144,7 @@
   .gbar button b { display: block; font-size: 18px; }
   .gbar button.on { color: var(--accent); }
   .tdot { display: none; position: absolute; top: 6px; left: 55%; width: 10px; height: 10px; border-radius: 50%; background: #d23b3b; border: 2px solid var(--bar); }
+  .cbdg { display: none; position: absolute; top: 3px; left: 55%; background: #d23b3b; color: #fff; font-size: 10px; font-weight: 600; line-height: 16px; min-width: 6px; text-align: center; border-radius: 9px; padding: 0 5px; }
   .fab { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
   .leftpane .list { padding-bottom: 150px; }
   .searchfab {
@@ -217,7 +218,7 @@ if (!localStorage.getItem("mychat_token")) {
     </button>
 
     <nav class="gbar" id="gbar">
-      <button type="button" class="on" id="gbChats"><b>&#128172;</b>Chats</button>
+      <button type="button" class="on" id="gbChats"><b>&#128172;</b>Chats<span class="cbdg" id="cbdg"></span></button>
       <button type="button" id="gbTasks" onclick="window.location.href='tasks.html'"><b>&#9989;</b>Tasks<span class="tdot" id="tdot"></span></button>
     </nav>
   </section>
@@ -574,12 +575,30 @@ document.addEventListener("visibilitychange", function () {
   if (document.visibilityState === "visible") loadBusy();
 });
 
+/* ---------- Red number on the Chats button (muted chats not counted) ---------- */
+function chatBadge() {
+  var el = document.getElementById("cbdg");
+  if (!el) return;
+  var total = 0;
+  chats.forEach(function (c) {
+    if (Number(c.muted) === 1) return;
+    total += Number(c.unread) || 0;
+  });
+  if (total > 0) {
+    el.textContent = total > 99 ? "99+" : String(total);
+    el.style.display = "block";
+  } else {
+    el.style.display = "none";
+  }
+}
+
 /* ---------- Draw the list ---------- */
 function validUsername(q) {
   return /^[A-Za-z0-9_ ]+$/.test(q);
 }
 
 function render() {
+  chatBadge();
   var keepTop = list.scrollTop;
   list.innerHTML = "";
 
