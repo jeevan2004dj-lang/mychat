@@ -18,6 +18,10 @@
     var t = document.querySelector('link[rel="apple-touch-icon"]');
     if (!t) { t = document.createElement("link"); t.rel = "apple-touch-icon"; document.head.appendChild(t); }
     if (t.getAttribute("href") !== c.touch) t.setAttribute("href", c.touch);
+    /* save the choice so sw.js can use it for notification icons */
+    try {
+      caches.open("mychat-cfg").then(function (ch) { return ch.put("/icon", new Response(cur())); }).catch(function () {});
+    } catch (e) {}
   }
   apply();
 
@@ -116,6 +120,29 @@
         try { cfg = JSON.parse(get("mychat_weather_secret") || "{}") || {}; } catch (e) { cfg = {}; }
         var w = { k: cfg.k || "city", m: cfg.m || "tap", n: Number(cfg.n) || 3 };
         function save() { set("mychat_weather_secret", JSON.stringify(w)); }
+
+        /* live mini preview */
+        var pv = mk("div");
+        pv.style.cssText = "background:linear-gradient(180deg,#2f6fb5,#6aa7e0);color:#fff;border-radius:14px;padding:12px;margin:10px 16px;text-align:center";
+        function preview() {
+          var items = [["city", "Chennai"], ["temp", "30\u00B0"], ["cond", "Partly cloudy"], ["humid", "Humidity 68%"], ["wind", "Wind 12 km/h"]];
+          pv.innerHTML = "";
+          items.forEach(function (x) {
+            var d = mk("div", null, x[1]);
+            d.style.cssText = "padding:5px 8px;margin:3px auto;font-size:" + (x[0] === "city" ? "18px" : "15px");
+            pv.appendChild(d);
+            if (x[0] === w.k) {
+              d.style.outline = "2px dashed #ffeb3b";
+              d.style.borderRadius = "8px";
+              d.style.fontWeight = "bold";
+              d.style.display = "inline-block";
+              var hint = mk("div", null, w.m === "tap" ? "\u261D Tap here " + w.n + " times" : "\u261D Hold here " + w.n + " sec");
+              hint.style.cssText = "font-size:13px;color:#ffeb3b;margin-bottom:4px";
+              pv.appendChild(hint);
+            }
+          });
+        }
+
         function sel(list, val, fn) {
           var s = mk("select", "field");
           list.forEach(function (x) {
@@ -125,7 +152,7 @@
             s.appendChild(o);
           });
           s.value = String(val);
-          s.onchange = function () { fn(s.value); save(); };
+          s.onchange = function () { fn(s.value); save(); preview(); };
           return s;
         }
         box.appendChild(sel([["city", "City name"], ["temp", "Temperature"], ["cond", "Condition"], ["humid", "Humidity"], ["wind", "Wind"]], w.k, function (v) { w.k = v; }));
@@ -134,6 +161,8 @@
         for (var i = 1; i <= 9; i++) nums.push([String(i), String(i)]);
         box.appendChild(sel(nums, w.n, function (v) { w.n = Number(v); }));
         box.appendChild(mk("div", "note", "Choose the word, tap or hold, and how many times (or seconds)."));
+        box.appendChild(pv);
+        preview();
         save();
       }
 
