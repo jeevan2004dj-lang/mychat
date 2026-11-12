@@ -1361,7 +1361,12 @@ router.post("/tasks/:id/status", wrap(async function (req, res) {
   const action = String(b.action || "");
   const now = Date.now();
   const actor = await nameOf(me);
-  const forWho = mine ? "" : " (for " + (await nameOf(Number(t.assigned_to))) + ")";
+    const forWho = mine ? "" : " (for " + (await nameOf(Number(t.assigned_to))) + ")";
+  if (action === "ok") {
+    await db.query("UPDATE task_reminders SET answered = 1 WHERE task_id = ? AND fired = 1", [id]);
+    emitList(t.list_id, { by: me, text: "" });
+    return res.json({ ok: true });
+  }
   let text = "";
   let toast = "";
 
