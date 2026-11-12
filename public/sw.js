@@ -53,7 +53,8 @@ function showReminder(data) {
     renotify: true,
     vibrate: [200, 100, 200],
     actions: data.key ? [
-      { action: "task-done", title: "Done" },
+            { action: "task-done", title: "Done" },
+      { action: "task-ok", title: "OK" },
       { action: "task-snooze", title: "Snooze 1 hr" }
     ] : [],
     data: { kind: "reminder", chatId: Number(data.chatId) || 0, url: String(data.url || ""), key: String(data.key || "") }
@@ -183,11 +184,10 @@ self.addEventListener("notificationclick", function (event) {
     event.waitUntil(taskAction(k, event.action === "task-done" ? "done" : "snooze"));
     return;
   }
-  if (event.action === "reply") {
-    var text = String(event.reply || "").trim();
-    var cid = event.notification.data && event.notification.data.chatId;
-    if (!text || !cid) return;
-    event.waitUntil(sendReply(cid, text));
+    if (event.action === "task-done" || event.action === "task-snooze" || event.action === "task-ok") {
+    var k = event.notification.data && event.notification.data.key;
+    if (!k) return;
+    event.waitUntil(taskAction(k, event.action === "task-done" ? "done" : event.action === "task-ok" ? "ok" : "snooze"));
     return;
   }
 
