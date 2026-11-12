@@ -1,6 +1,6 @@
 "use strict";
-// routes/tasks.js  (NEW FILE)
-// Tasks feature: lists, members, tasks, reminders, progress, activity.
+// routes/tasks.js
+// Tasks feature: lists (groups), members, tasks, reminders, alerts, progress, activity.
 const express = require("express");
 const jwt = require("jsonwebtoken");
 const db = require("../db");
@@ -13,8 +13,8 @@ let io = null;
 router.setIo = function (x) { io = x; };
 
 const IST_MS = 330 * 60000; // India time = UTC + 5:30
-const LABELS = ["Personal", "Work", "Trip", "Other"];
 const CANT_REASONS = ["Waiting on someone", "Need help", "Too busy"];
+const REMIND_KINDS = ["now", "1h", "at"];
 const MAX_LISTS = 30;
 const MAX_MEMBERS = 50;
 const MAX_TASKS = 500;
@@ -30,6 +30,7 @@ function auth(req, res, next) {
     res.status(401).json({ error: "Please login again" });
   }
 }
+
 // Buttons on the notification (no login header, uses a signed key)
 router.post("/notif-action", wrap(async function (req, res) {
   let p;
@@ -44,7 +45,8 @@ router.post("/notif-action", wrap(async function (req, res) {
   if (action !== "done" && action !== "snooze") return bad(res, "Invalid action");
 
   const [r] = await db.query(
-    "SELECT id, list_id, title, status FROM tasks WHERE id = ? AND assigned_to = ?",
+    "SELECT t.id, t.list_id, t.title, t.status, l.admin_user_id AS admin_id, l.is_default " +
+    "FROM tasks t JOIN task_lists l ON l.id = t.list_id WHERE t.id = ? AND t.assigned_to = ?",
     [id, me]
   );
   if (!r.length) return bad(res, "Task not found", 404);
@@ -61,6 +63,7 @@ router.post("/notif-action", wrap(async function (req, res) {
     );
     text = actor + " finished " + q(t.title);
     toast = text;
+    await alertAdmin(t, me, "\u2705", text);
   } else {
     if (t.status === "done") return bad(res, "This task is already done");
     await db.query(
@@ -163,8 +166,32 @@ router.ensureTables = async function () {
       "INDEX (list_id, id), " +
       "INDEX (for_user))"
     );
-        try { await db.query("ALTER TABLE tasks ADD COLUMN repeat_type VARCHAR(10) NOT NULL DEFAULT 'once'"); } catch (e) {}
+    // Alerts page (one row per alert per person)
+    await db.query(
+      "CREATE TABLE IF NOT EXISTS task_alerts (" +
+      "id INT AUTO_INCREMENT PRIMARY KEY, " +
+      "user_id INT NOT NULL, " +
+      "list_id INT NULL, " +
+      "task_id INT NULL, " +
+      "icon VARCHAR(8) NOT NULL, " +
+      "text VARCHAR(300) NOT NULL, " +
+      "read_flag TINYINT NOT NULL DEFAULT 0, " +
+      "created_at BIGINT NOT NULL, " +
+      "INDEX (user_id, id), " +
+      "INDEX (task_id))"
+    );
+    // Columns added later (each one is added only the first time)
+    try { await db.query("ALTER TABLE tasks ADD COLUMN repeat_type VARCHAR(10) NOT NULL DEFAULT 'once'"); } catch (e) {}
     try { await db.query("ALTER TABLE tasks ADD COLUMN repeat_days VARCHAR(20) NULL"); } catch (e) {}
+    try { await db.query("ALTER TABLE tasks ADD COLUMN priority VARCHAR(1) NOT NULL DEFAULT 'm'"); } catch (e) {}
+    try { await db.query("ALTER TABLE tasks ADD COLUMN important TINYINT NOT NULL DEFAULT 0"); } catch (e) {}
+    try { await db.query("ALTER TABLE tasks ADD COLUMN batch_id VARCHAR(20) NULL"); } catch (e) {}
+    try { await db.query("ALTER TABLE task_lists ADD COLUMN description VARCHAR(200) NULL"); } catch (e) {}
+    try {
+      await db.query("ALTER TABLE tasks ADD COLUMN late_alerted TINYINT NOT NULL DEFAULT 0");
+      // First time only: tasks that are already late do not send an old "overdue" alert
+      await db.query("UPDATE tasks SET late_alerted = 1 WHERE status = 'pending' AND due_ms IS NOT NULL AND due_ms < ?", [Date.now()]);
+    } catch (e) {}
   } catch (e) {
     console.error("Could not set up task tables", e);
   }
@@ -214,6 +241,11 @@ function cleanTitle(v, max) {
   return String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, max);
 }
 
+// Group label: any word the person likes, up to 10 letters
+function cleanLabel(v) {
+  return cleanTitle(v, 10) || "Personal";
+}
+
 function uniqIds(list) {
   const seen = {};
   const out = [];
@@ -225,6 +257,18 @@ function uniqIds(list) {
     }
   });
   return out.slice(0, 100);
+}
+
+// Reminders chosen on the form: any of now, 1h, at
+function cleanRems(b) {
+  let list = b.reminders;
+  if (!Array.isArray(list)) list = b.remind && b.remind !== "none" ? [b.remind] : [];
+  const out = [];
+  list.forEach(function (x) {
+    x = String(x);
+    if (REMIND_KINDS.indexOf(x) >= 0 && out.indexOf(x) < 0) out.push(x);
+  });
+  return out;
 }
 
 function q(title) {
@@ -246,6 +290,29 @@ async function logAct(listId, taskId, userId, forUser, text) {
   } catch (e) {
     console.error("Activity log failed", e);
   }
+}
+
+// One alert for one person (shows on the Alerts page)
+async function addAlert(uid, listId, taskId, icon, text) {
+  try {
+    uid = Number(uid);
+    if (!uid) return;
+    await db.query(
+      "INSERT INTO task_alerts (user_id, list_id, task_id, icon, text, read_flag, created_at) VALUES (?, ?, ?, ?, ?, 0, ?)",
+      [uid, listId || null, taskId || null, icon, String(text).slice(0, 300), Date.now()]
+    );
+    await db.query("DELETE FROM task_alerts WHERE user_id = ? AND created_at < ?", [uid, Date.now() - 60 * 86400000]);
+  } catch (e) {
+    console.error("Alert failed", e);
+  }
+}
+
+// Tell the admin of a group (if it is not the person who did it)
+async function alertAdmin(t, actorId, icon, text) {
+  if (Number(t.is_default) === 1) return;
+  const adminId = Number(t.admin_id);
+  if (!adminId || adminId === Number(actorId)) return;
+  await addAlert(adminId, t.list_id, t.id, icon, text);
 }
 
 // Tell phones that something changed (they refresh the Tasks page)
@@ -286,7 +353,7 @@ async function filterContacts(me, ids) {
 // My membership in a list (null = not a member)
 async function getMember(listId, uid) {
   const [r] = await db.query(
-    "SELECT l.id, l.name, l.label, l.admin_user_id, l.is_default, m.role " +
+    "SELECT l.id, l.name, l.label, l.description, l.admin_user_id, l.is_default, m.role " +
     "FROM task_lists l JOIN task_list_members m ON m.list_id = l.id AND m.user_id = ? " +
     "WHERE l.id = ?",
     [uid, listId]
@@ -297,7 +364,7 @@ async function getMember(listId, uid) {
 // A task, only if I am a member of its list
 async function getTaskFor(taskId, uid) {
   const [r] = await db.query(
-    "SELECT t.*, m.role, l.name AS list_name, l.is_default FROM tasks t " +
+    "SELECT t.*, m.role, l.name AS list_name, l.is_default, l.admin_user_id AS admin_id FROM tasks t " +
     "JOIN task_list_members m ON m.list_id = t.list_id AND m.user_id = ? " +
     "JOIN task_lists l ON l.id = t.list_id " +
     "WHERE t.id = ?",
@@ -324,14 +391,26 @@ async function ensureDefault(uid) {
   return id;
 }
 
+// Task columns. The first "?" is "now" (for Late). TASK_FROM has one "?" (me).
 const TASK_COLS =
   "t.id, t.list_id, t.title, t.assigned_to, u.username AS assigned_name, t.due_date, t.due_time, " +
-    "t.due_ms, t.note, t.status, t.cant_reason, t.snooze_until, t.done_at, t.created_by, t.repeat_type, t.repeat_days, " +
+  "t.due_ms, t.note, t.status, t.cant_reason, t.snooze_until, t.done_at, t.created_by, " +
+  "t.repeat_type, t.repeat_days, t.priority, t.important, " +
+  "l.name AS list_name, l.label AS list_label, l.is_default, m.role, " +
   "(t.status = 'pending' AND t.due_ms IS NOT NULL AND t.due_ms < ?) AS late, " +
-  "EXISTS (SELECT 1 FROM task_reminders r WHERE r.task_id = t.id AND r.fired = 1 AND r.answered = 0) AS card";
+  "EXISTS (SELECT 1 FROM task_reminders r WHERE r.task_id = t.id AND r.fired = 1 AND r.answered = 0) AS card, " +
+  "(SELECT GROUP_CONCAT(DISTINCT r2.kind) FROM task_reminders r2 " +
+  "WHERE r2.task_id = t.id AND r2.fired = 0 AND r2.kind IN ('1h', 'at')) AS rems";
+
+const TASK_FROM =
+  " FROM tasks t " +
+  "JOIN task_lists l ON l.id = t.list_id " +
+  "JOIN task_list_members m ON m.list_id = t.list_id AND m.user_id = ? " +
+  "LEFT JOIN users u ON u.id = t.assigned_to ";
 
 function shape(r) {
   const status = String(r.status);
+  const pr = String(r.priority || "m");
   return {
     id: Number(r.id),
     list_id: Number(r.list_id),
@@ -340,7 +419,7 @@ function shape(r) {
     assigned_name: String(r.assigned_name || ""),
     due_date: String(r.due_date || ""),
     due_time: String(r.due_time || ""),
-        repeat_type: String(r.repeat_type || "once"),
+    repeat_type: String(r.repeat_type || "once"),
     repeat_days: String(r.repeat_days || ""),
     has_note: !!String(r.note || "").trim(),
     note: String(r.note || ""),
@@ -350,13 +429,19 @@ function shape(r) {
     done_at: r.done_at ? Number(r.done_at) : 0,
     late: Number(r.late) === 1 && status === "pending",
     card: Number(r.card) === 1 && status === "pending",
+    priority: ["h", "m", "l"].indexOf(pr) >= 0 ? pr : "m",
+    important: Number(r.important) === 1,
+    reminders: r.rems ? String(r.rems).split(",") : [],
     list_name: r.list_name ? String(r.list_name) : "",
-    list_label: r.list_label ? String(r.list_label) : ""
+    list_label: r.list_label ? String(r.list_label) : "",
+    is_default: Number(r.is_default) === 1,
+    role: String(r.role || "member")
   };
 }
 
 const ORDER_TASKS =
   " ORDER BY t.due_date ASC, (t.due_time IS NULL) ASC, t.due_time ASC, t.id ASC";
+
 /* ---------- Repeating tasks ---------- */
 function addDaysStr(s, n) {
   const p = s.split("-");
@@ -409,28 +494,28 @@ async function rollRepeats() {
       const next = nextRepeatDate(r.repeat_type, r.repeat_days, today);
       await db.query(
         "UPDATE tasks SET status = 'pending', done_at = NULL, cant_reason = NULL, snooze_until = NULL, " +
-        "due_date = ?, due_ms = ? WHERE id = ? AND status = 'done'",
+        "late_alerted = 0, due_date = ?, due_ms = ? WHERE id = ? AND status = 'done'",
         [next, dueMs(next, r.due_time), r.id]
       );
-     await db.query("UPDATE task_reminders SET answered = 1 WHERE task_id = ? AND fired = 1", [r.id]);
-if (r.due_time) {
-  const newDue = dueMs(next, r.due_time);
-  const [ks] = await db.query(
-    "SELECT DISTINCT kind FROM task_reminders WHERE task_id = ? AND kind IN ('1h', 'at') AND fired = 1",
-    [r.id]
-  );
-  for (let j = 0; j < ks.length; j++) {
-    const kind = ks[j].kind;
-    const fire = kind === "1h" ? newDue - 3600000 : newDue;
-    if (fire <= Date.now()) continue;
-    await db.query("DELETE FROM task_reminders WHERE task_id = ? AND kind = ?", [r.id, kind]);
-    await db.query(
-      "INSERT INTO task_reminders (task_id, kind, fire_ms, fired, answered, created_by, created_at) " +
-      "VALUES (?, ?, ?, 0, 0, ?, ?)",
-      [r.id, kind, fire, 0, Date.now()]
-    );
-  }
-}
+      await db.query("UPDATE task_reminders SET answered = 1 WHERE task_id = ? AND fired = 1", [r.id]);
+      if (r.due_time) {
+        const newDue = dueMs(next, r.due_time);
+        const [ks] = await db.query(
+          "SELECT DISTINCT kind FROM task_reminders WHERE task_id = ? AND kind IN ('1h', 'at') AND fired = 1",
+          [r.id]
+        );
+        for (let j = 0; j < ks.length; j++) {
+          const kind = ks[j].kind;
+          const fire = kind === "1h" ? newDue - 3600000 : newDue;
+          if (fire <= Date.now()) continue;
+          await db.query("DELETE FROM task_reminders WHERE task_id = ? AND kind = ?", [r.id, kind]);
+          await db.query(
+            "INSERT INTO task_reminders (task_id, kind, fire_ms, fired, answered, created_by, created_at) " +
+            "VALUES (?, ?, ?, 0, 0, ?, ?)",
+            [r.id, kind, fire, 0, Date.now()]
+          );
+        }
+      }
     } catch (e) {
       console.error("Repeat roll failed", e);
     }
@@ -443,10 +528,18 @@ router.use(function (req, res, next) {
     next();
   });
 });
+
 /* ---------- Reminders: sending ---------- */
+// rows need: id, list_id, title, due_time. One notification + one alert per task.
 async function pushTasks(uid, rows, listName) {
   try {
-    if (!rows.length || !pushRoutes.notifyReminder) return;
+    if (!rows.length) return;
+    for (let i = 0; i < rows.length; i++) {
+      const t = rows[i];
+      await addAlert(uid, t.list_id, t.id, "\u23F0",
+        "Reminder: " + q(t.title) + (t.due_time ? " at " + time12(t.due_time) : "") + (listName ? " (" + listName + ")" : ""));
+    }
+    if (!pushRoutes.notifyReminder) return;
     let body;
     if (rows.length === 1) {
       const t = rows[0];
@@ -460,7 +553,7 @@ async function pushTasks(uid, rows, listName) {
       body: body,
       tag: rows.length === 1 ? "task-" + rows[0].id : "tasks-" + uid,
       chatId: 0,
-         url: "/tasks.html",
+      url: "/tasks.html",
       key: rows.length === 1
         ? jwt.sign({ t: Number(rows[0].id), u: Number(uid) }, process.env.JWT_SECRET + ":tasknotif", { expiresIn: "24h" })
         : ""
@@ -481,7 +574,7 @@ function reminderFire(date, time, kind) {
   return { fire: fire };
 }
 
-// Make a reminder for one task. t needs: id, assigned_to, due_date, due_time, title
+// Make a reminder for one task. t needs: id, list_id, assigned_to, due_date, due_time, title
 async function makeReminder(t, kind, byUid, listName) {
   const now = Date.now();
 
@@ -541,7 +634,7 @@ let remBusy = false;
 router.runReminders = async function () {
   if (remBusy) return;
   remBusy = true;
-    try {
+  try {
     const now = Date.now();
     await rollRepeats();
 
@@ -553,7 +646,7 @@ router.runReminders = async function () {
     for (let i = 0; i < sn.length; i++) {
       try {
         const [claim] = await db.query(
-          "UPDATE tasks SET status = 'pending', snooze_until = NULL WHERE id = ? AND status = 'snoozed' AND snooze_until <= ?",
+          "UPDATE tasks SET status = 'pending', snooze_until = NULL, late_alerted = 0 WHERE id = ? AND status = 'snoozed' AND snooze_until <= ?",
           [sn[i].id, now]
         );
         if (!claim.affectedRows) continue;
@@ -602,6 +695,35 @@ router.runReminders = async function () {
         console.error("Task reminder failed", e);
       }
     }
+
+    // 3. Tasks that just became late: one "overdue" alert (to the person and the admin)
+    const [od] = await db.query(
+      "SELECT t.id, t.list_id, t.title, t.assigned_to, l.name AS list_name, l.is_default, l.admin_user_id " +
+      "FROM tasks t JOIN task_lists l ON l.id = t.list_id " +
+      "WHERE t.status = 'pending' AND t.late_alerted = 0 AND t.due_ms IS NOT NULL AND t.due_ms < ? LIMIT 50",
+      [now]
+    );
+    for (let z = 0; z < od.length; z++) {
+      try {
+        const o = od[z];
+        const [claim3] = await db.query(
+          "UPDATE tasks SET late_alerted = 1 WHERE id = ? AND late_alerted = 0 AND status = 'pending'",
+          [o.id]
+        );
+        if (!claim3.affectedRows) continue;
+        const isDef = Number(o.is_default) === 1;
+        await addAlert(o.assigned_to, o.list_id, o.id, "\uD83D\uDD34",
+          q(o.title) + " is overdue" + (isDef ? "" : " (" + o.list_name + ")"));
+        if (!isDef && Number(o.admin_user_id) !== Number(o.assigned_to)) {
+          const who = await nameOf(Number(o.assigned_to));
+          await addAlert(o.admin_user_id, o.list_id, o.id, "\uD83D\uDD34",
+            who + "'s task " + q(o.title) + " is overdue (" + o.list_name + ")");
+        }
+        emitList(o.list_id, {});
+      } catch (e) {
+        console.error("Overdue alert failed", e);
+      }
+    }
   } catch (e) {
     console.error("Task reminder check failed", e);
   }
@@ -616,7 +738,7 @@ router.get("/home", wrap(async function (req, res) {
   await ensureDefault(me);
   const now = Date.now();
   const [rows] = await db.query(
-    "SELECT l.id, l.name, l.label, l.admin_user_id, l.is_default, m.role, au.username AS admin_name, " +
+    "SELECT l.id, l.name, l.label, l.description, l.admin_user_id, l.is_default, m.role, au.username AS admin_name, " +
     "(SELECT COUNT(*) FROM task_list_members x WHERE x.list_id = l.id) AS member_count, " +
     "(SELECT COUNT(*) FROM tasks t WHERE t.list_id = l.id) AS total, " +
     "(SELECT COUNT(*) FROM tasks t WHERE t.list_id = l.id AND t.status = 'done') AS done, " +
@@ -637,6 +759,7 @@ router.get("/home", wrap(async function (req, res) {
         id: Number(r.id),
         name: String(r.name),
         label: String(r.label),
+        description: String(r.description || ""),
         role: String(r.role),
         is_default: Number(r.is_default) === 1,
         admin_id: Number(r.admin_user_id),
@@ -653,22 +776,31 @@ router.get("/home", wrap(async function (req, res) {
 }));
 
 /* =====================================================
-   TODAY: my tasks from all lists
+   MY TASKS: personal tasks + tasks given to me in groups
+   ===================================================== */
+router.get("/mine", wrap(async function (req, res) {
+  const me = Number(req.user.id);
+  await ensureDefault(me);
+  const [rows] = await db.query(
+    "SELECT " + TASK_COLS + TASK_FROM + "WHERE t.assigned_to = ?" + ORDER_TASKS,
+    [Date.now(), me, me]
+  );
+  const tasks = rows.map(shape);
+  const done = tasks.filter(function (t) { return t.status === "done"; }).length;
+  res.json({ total: tasks.length, done: done, tasks: tasks });
+}));
+
+/* =====================================================
+   TODAY: my tasks for today and late ones (kept for older pages)
    ===================================================== */
 router.get("/today", wrap(async function (req, res) {
   const me = Number(req.user.id);
   await ensureDefault(me);
-  const now = Date.now();
   const today = todayIST();
   const [rows] = await db.query(
-    "SELECT " + TASK_COLS + ", l.name AS list_name, l.label AS list_label " +
-    "FROM tasks t " +
-    "JOIN task_list_members m ON m.list_id = t.list_id AND m.user_id = ? " +
-    "JOIN task_lists l ON l.id = t.list_id " +
-    "LEFT JOIN users u ON u.id = t.assigned_to " +
-    "WHERE t.assigned_to = ? AND (t.due_date = ? OR (t.due_date < ? AND t.status <> 'done'))" +
-    ORDER_TASKS,
-    [now, me, me, today, today]
+    "SELECT " + TASK_COLS + TASK_FROM +
+    "WHERE t.assigned_to = ? AND (t.due_date = ? OR (t.due_date < ? AND t.status <> 'done'))" + ORDER_TASKS,
+    [Date.now(), me, me, today, today]
   );
   const tasks = rows.map(shape);
   const done = tasks.filter(function (t) { return t.status === "done"; }).length;
@@ -676,15 +808,16 @@ router.get("/today", wrap(async function (req, res) {
 }));
 
 /* =====================================================
-   LISTS
+   LISTS (groups)
    ===================================================== */
-// Create a list
+// Create a group
 router.post("/lists", wrap(async function (req, res) {
   const me = Number(req.user.id);
   const b = req.body || {};
   const name = cleanTitle(b.name, 40);
   if (!name) return bad(res, "Type a list name");
-  const label = LABELS.indexOf(b.label) >= 0 ? b.label : "Personal";
+  const label = cleanLabel(b.label);
+  const desc = cleanTitle(b.description, 200);
   const ids = uniqIds(b.members).filter(function (x) { return x !== me; });
   if (ids.length > MAX_MEMBERS - 1) return bad(res, "Too many people in one list");
 
@@ -699,8 +832,8 @@ router.post("/lists", wrap(async function (req, res) {
 
   const now = Date.now();
   const [ins] = await db.query(
-    "INSERT INTO task_lists (name, label, admin_user_id, is_default, default_for, created_at) VALUES (?, ?, ?, 0, NULL, ?)",
-    [name, label, me, now]
+    "INSERT INTO task_lists (name, label, description, admin_user_id, is_default, default_for, created_at) VALUES (?, ?, ?, ?, 0, NULL, ?)",
+    [name, label, desc || null, me, now]
   );
   const lid = Number(ins.insertId);
   const rows = [[lid, me, "admin", now]].concat(ids.map(function (x) { return [lid, x, "member", now]; }));
@@ -709,6 +842,9 @@ router.post("/lists", wrap(async function (req, res) {
   const actor = await nameOf(me);
   await logAct(lid, null, me, null,
     actor + " created the list" + (ids.length ? " and added " + ids.length + (ids.length === 1 ? " person" : " people") : ""));
+  for (let i = 0; i < ids.length; i++) {
+    await addAlert(ids[i], lid, null, "\uD83D\uDC65", actor + " added you to \"" + name + "\"");
+  }
   emitList(lid, { by: me, text: ids.length ? actor + " added you to \"" + name + "\"" : "" });
   res.json({ ok: true, id: lid });
 }));
@@ -723,11 +859,10 @@ router.get("/lists/:id", wrap(async function (req, res) {
   const admin = m.role === "admin";
   const now = Date.now();
 
-  const where = admin ? "t.list_id = ?" : "t.list_id = ? AND t.assigned_to = ?";
-  const params = admin ? [now, lid] : [now, lid, me];
+  // Admin and members both see every task (members can only change their own)
   const [rows] = await db.query(
-    "SELECT " + TASK_COLS + " FROM tasks t LEFT JOIN users u ON u.id = t.assigned_to WHERE " + where + ORDER_TASKS,
-    params
+    "SELECT " + TASK_COLS + TASK_FROM + "WHERE t.list_id = ?" + ORDER_TASKS,
+    [now, me, lid]
   );
 
   const [tot] = await db.query(
@@ -761,6 +896,16 @@ router.get("/lists/:id", wrap(async function (req, res) {
         stuck: Number(r.stuck)
       };
     });
+  } else {
+    // Members only see names (no one else's numbers)
+    const [ms2] = await db.query(
+      "SELECT m.user_id, u.username, m.role FROM task_list_members m JOIN users u ON u.id = m.user_id " +
+      "WHERE m.list_id = ? ORDER BY (m.role = 'admin') DESC, u.username ASC",
+      [lid]
+    );
+    members = ms2.map(function (r) {
+      return { user_id: Number(r.user_id), name: String(r.username), role: String(r.role) };
+    });
   }
 
   res.json({
@@ -768,9 +913,11 @@ router.get("/lists/:id", wrap(async function (req, res) {
       id: Number(m.id),
       name: String(m.name),
       label: String(m.label),
+      description: String(m.description || ""),
       role: String(m.role),
       is_default: Number(m.is_default) === 1,
-      admin_id: Number(m.admin_user_id)
+      admin_id: Number(m.admin_user_id),
+      admin_name: await nameOf(Number(m.admin_user_id))
     },
     total: Number(tot[0].total),
     done: Number(tot[0].done),
@@ -779,7 +926,7 @@ router.get("/lists/:id", wrap(async function (req, res) {
   });
 }));
 
-// Rename a list or change its label (admin)
+// Rename a list, change its label or description (admin)
 router.put("/lists/:id", wrap(async function (req, res) {
   const me = Number(req.user.id);
   const lid = Number(req.params.id);
@@ -790,8 +937,9 @@ router.put("/lists/:id", wrap(async function (req, res) {
   const b = req.body || {};
   const name = cleanTitle(b.name, 40);
   if (!name) return bad(res, "Type a list name");
-  const label = LABELS.indexOf(b.label) >= 0 ? b.label : m.label;
-  await db.query("UPDATE task_lists SET name = ?, label = ? WHERE id = ?", [name, label, lid]);
+  const label = b.label !== undefined ? cleanLabel(b.label) : m.label;
+  const desc = b.description !== undefined ? cleanTitle(b.description, 200) : String(m.description || "");
+  await db.query("UPDATE task_lists SET name = ?, label = ?, description = ? WHERE id = ?", [name, label, desc || null, lid]);
   emitList(lid, {});
   res.json({ ok: true });
 }));
@@ -849,6 +997,9 @@ router.post("/lists/:id/members", wrap(async function (req, res) {
   const actor = await nameOf(me);
   await logAct(lid, null, me, null,
     actor + " added " + fresh.length + (fresh.length === 1 ? " person" : " people"));
+  for (let i = 0; i < fresh.length; i++) {
+    await addAlert(fresh[i], lid, null, "\uD83D\uDC65", actor + " added you to \"" + m.name + "\"");
+  }
   emitList(lid, { by: me, text: actor + " added you to \"" + m.name + "\"" });
   res.json({ ok: true, added: fresh.length });
 }));
@@ -856,7 +1007,7 @@ router.post("/lists/:id/members", wrap(async function (req, res) {
 // When someone leaves or is removed, their open tasks go back to the admin
 async function takeBackTasks(lid, uid, adminId) {
   await db.query(
-    "UPDATE tasks SET assigned_to = ?, status = 'pending', cant_reason = NULL, snooze_until = NULL " +
+    "UPDATE tasks SET assigned_to = ?, status = 'pending', cant_reason = NULL, snooze_until = NULL, late_alerted = 0 " +
     "WHERE list_id = ? AND assigned_to = ? AND status <> 'done'",
     [adminId, lid, uid]
   );
@@ -900,6 +1051,7 @@ router.post("/lists/:id/leave", wrap(async function (req, res) {
   await takeBackTasks(lid, me, Number(m.admin_user_id));
   const actor = await nameOf(me);
   await logAct(lid, null, me, null, actor + " left the list");
+  await addAlert(m.admin_user_id, lid, null, "\uD83D\uDC4B", actor + " left \"" + m.name + "\"");
   emitList(lid, { by: me, text: actor + " left \"" + m.name + "\"" }, [me]);
   res.json({ ok: true });
 }));
@@ -907,7 +1059,7 @@ router.post("/lists/:id/leave", wrap(async function (req, res) {
 /* =====================================================
    TASKS
    ===================================================== */
-// Add a task (admin)
+// Add a task (admin). "people" can be one person, a few, or everyone: each gets their own task row.
 router.post("/lists/:id/tasks", wrap(async function (req, res) {
   const me = Number(req.user.id);
   const lid = Number(req.params.id);
@@ -919,15 +1071,16 @@ router.post("/lists/:id/tasks", wrap(async function (req, res) {
   const title = cleanTitle(b.title, 200);
   if (!title) return bad(res, "Type the task name");
 
-  let assigned = Number(b.assigned_to) || me;
-  if (Number(m.is_default) === 1) assigned = me;
+  let people = uniqIds(Array.isArray(b.people) && b.people.length ? b.people : (b.assigned_to ? [b.assigned_to] : [me]));
+  if (Number(m.is_default) === 1) people = [me];
+  if (!people.length) return bad(res, "Pick at least one person");
   const [mm] = await db.query(
-    "SELECT 1 AS x FROM task_list_members WHERE list_id = ? AND user_id = ?",
-    [lid, assigned]
+    "SELECT user_id FROM task_list_members WHERE list_id = ? AND user_id IN (?)",
+    [lid, people]
   );
-  if (!mm.length) return bad(res, "Pick a person from this list");
+  if (mm.length !== people.length) return bad(res, "Pick people from this list");
 
-    const rp = readRepeat(b);
+  const rp = readRepeat(b);
   if (rp.error) return bad(res, rp.error);
   const date = rp.type === "once"
     ? (String(b.due_date || "").trim() || todayIST())
@@ -936,44 +1089,60 @@ router.post("/lists/:id/tasks", wrap(async function (req, res) {
   const time = String(b.due_time || "").trim();
   if (time && !validTime(time)) return bad(res, "Pick a valid time");
   const note = String(b.note || "").trim().slice(0, 2000);
+  const priority = ["h", "m", "l"].indexOf(b.priority) >= 0 ? b.priority : "m";
+  const important = b.important ? 1 : 0;
 
-  const remind = ["none", "now", "1h", "at"].indexOf(b.remind) >= 0 ? b.remind : "none";
-  if (remind === "1h" || remind === "at") {
-    const f = reminderFire(date, time, remind);
+  const rems = cleanRems(b);
+  for (let i = 0; i < rems.length; i++) {
+    if (rems[i] === "now") continue;
+    const f = reminderFire(date, time, rems[i]);
     if (f.error) return bad(res, f.error);
   }
 
   const [cnt] = await db.query("SELECT COUNT(*) AS n FROM tasks WHERE list_id = ?", [lid]);
-  if (Number(cnt[0].n) >= MAX_TASKS) return bad(res, "This list is full");
+  if (Number(cnt[0].n) + people.length > MAX_TASKS) return bad(res, "This list is full");
 
   const now = Date.now();
-  const [ins] = await db.query(
-        "INSERT INTO tasks (list_id, title, assigned_to, due_date, due_time, due_ms, note, status, created_by, created_at, repeat_type, repeat_days) " +
-    "VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)",
-    [lid, title, assigned, date, time || null, dueMs(date, time), note || null, me, now, rp.type, rp.days || null]
-  );
-  const tid = Number(ins.insertId);
-  const t = { id: tid, title: title, assigned_to: assigned, due_date: date, due_time: time };
-
-  if (remind !== "none") {
-    const r = await makeReminder(t, remind, me, Number(m.is_default) === 1 ? "" : m.name);
-    if (r.error) console.error("Reminder after add failed", r.error);
-  }
-
+  const batch = people.length > 1 ? now.toString(36) + Math.floor(Math.random() * 46656).toString(36) : null;
+  const isDef = Number(m.is_default) === 1;
   const actor = await nameOf(me);
-  let text;
-  if (assigned === me) {
-    text = actor + " added " + q(title);
-  } else {
-    const who = await nameOf(assigned);
-    text = actor + " added " + q(title) + " for " + who;
+  const ids = [];
+
+  for (let p = 0; p < people.length; p++) {
+    const who = people[p];
+    const [ins] = await db.query(
+      "INSERT INTO tasks (list_id, title, assigned_to, due_date, due_time, due_ms, note, status, created_by, created_at, " +
+      "repeat_type, repeat_days, priority, important, batch_id) " +
+      "VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?)",
+      [lid, title, who, date, time || null, dueMs(date, time), note || null, me, now,
+        rp.type, rp.days || null, priority, important, batch]
+    );
+    const tid = Number(ins.insertId);
+    ids.push(tid);
+    const t = { id: tid, list_id: lid, title: title, assigned_to: who, due_date: date, due_time: time };
+
+    for (let r = 0; r < rems.length; r++) {
+      const out = await makeReminder(t, rems[r], me, isDef ? "" : m.name);
+      if (out.error) console.error("Reminder after add failed", out.error);
+    }
+
+    let text;
+    if (who === me) {
+      text = actor + " added " + q(title);
+    } else {
+      text = actor + " added " + q(title) + " for " + (await nameOf(who));
+      await addAlert(who, lid, tid, "\uD83D\uDCCC", actor + " assigned you: " + q(title) + (isDef ? "" : " (" + m.name + ")"));
+    }
+    await logAct(lid, tid, me, who, text);
   }
-  await logAct(lid, tid, me, assigned, text);
-  emitList(lid, { by: me, text: assigned !== me ? actor + " gave you a task: " + q(title) : "" });
-  res.json({ ok: true, id: tid });
+
+  const others = people.filter(function (x) { return x !== me; });
+  if (others.length) emitIds(others, { by: me, list_id: lid, text: actor + " gave you a task: " + q(title) });
+  emitList(lid, { by: me, text: "" });
+  res.json({ ok: true, id: ids[0], ids: ids });
 }));
 
-// Edit a task: name, day, time, note, or give it to someone else (admin)
+// Edit a task: name, day, time, note, priority, importance, reminders, or give it to someone else (admin)
 router.put("/tasks/:id", wrap(async function (req, res) {
   const me = Number(req.user.id);
   const id = Number(req.params.id);
@@ -997,7 +1166,24 @@ router.put("/tasks/:id", wrap(async function (req, res) {
     }
   }
 
-    let rpNew = null;
+  if (b.priority !== undefined) {
+    const pr = ["h", "m", "l"].indexOf(b.priority) >= 0 ? b.priority : "m";
+    if (pr !== String(t.priority || "m")) {
+      sets.push("priority = ?");
+      vals.push(pr);
+      acts.push(actor + " changed the priority of " + q(t.title));
+    }
+  }
+  if (b.important !== undefined) {
+    const im = b.important ? 1 : 0;
+    if (im !== Number(t.important)) {
+      sets.push("important = ?");
+      vals.push(im);
+      acts.push(actor + (im ? " marked " : " unmarked ") + q(t.title) + " as important");
+    }
+  }
+
+  let rpNew = null;
   let repChanged = false;
   if (b.repeat_type !== undefined) {
     rpNew = readRepeat(b);
@@ -1015,7 +1201,7 @@ router.put("/tasks/:id", wrap(async function (req, res) {
   let newDate = String(t.due_date);
   let newTime = String(t.due_time || "");
   let dueChanged = false;
-   if ((b.due_date !== undefined && effType === "once") || (repChanged && effType !== "once")) {
+  if ((b.due_date !== undefined && effType === "once") || (repChanged && effType !== "once")) {
     const d = effType !== "once" ? nextRepeatDate(effType, effDays, todayIST()) : String(b.due_date).trim();
     if (!validDate(d)) return bad(res, "Pick a valid day");
     if (d !== newDate) { newDate = d; dueChanged = true; }
@@ -1026,9 +1212,20 @@ router.put("/tasks/:id", wrap(async function (req, res) {
     if (tm !== newTime) { newTime = tm; dueChanged = true; }
   }
   if (dueChanged) {
-    sets.push("due_date = ?", "due_time = ?", "due_ms = ?");
+    sets.push("due_date = ?", "due_time = ?", "due_ms = ?", "late_alerted = 0");
     vals.push(newDate, newTime || null, dueMs(newDate, newTime));
     acts.push(actor + " changed the time of " + q(t.title));
+  }
+
+  // Reminders: the list sent from the form replaces the old 1h / at reminders
+  let rems = null;
+  if (b.reminders !== undefined) {
+    rems = cleanRems(b);
+    for (let i = 0; i < rems.length; i++) {
+      if (rems[i] === "now") continue;
+      const f = reminderFire(newDate, newTime, rems[i]);
+      if (f.error) return bad(res, f.error);
+    }
   }
 
   if (b.note !== undefined) {
@@ -1050,7 +1247,7 @@ router.put("/tasks/:id", wrap(async function (req, res) {
         [t.list_id, a]
       );
       if (!mm.length) return bad(res, "Pick a person from this list");
-      sets.push("assigned_to = ?", "status = 'pending'", "cant_reason = NULL", "snooze_until = NULL", "done_at = NULL");
+      sets.push("assigned_to = ?", "status = 'pending'", "cant_reason = NULL", "snooze_until = NULL", "done_at = NULL", "late_alerted = 0");
       vals.push(a);
       reassigned = true;
       newAssignee = a;
@@ -1060,11 +1257,23 @@ router.put("/tasks/:id", wrap(async function (req, res) {
     }
   }
 
-  if (!sets.length) return res.json({ ok: true });
-  vals.push(id);
-  await db.query("UPDATE tasks SET " + sets.join(", ") + " WHERE id = ?", vals);
+  if (sets.length) {
+    vals.push(id);
+    await db.query("UPDATE tasks SET " + sets.join(", ") + " WHERE id = ?", vals);
+  }
 
-  if (dueChanged) {
+  const listName = Number(t.is_default) === 1 ? "" : t.list_name;
+  const asRow = { id: id, list_id: t.list_id, title: t.title, assigned_to: newAssignee, due_date: newDate, due_time: newTime };
+  if (sets.length && b.title !== undefined) asRow.title = cleanTitle(b.title, 200) || t.title;
+
+  if (rems) {
+    await db.query("DELETE FROM task_reminders WHERE task_id = ? AND fired = 0 AND kind IN ('1h', 'at')", [id]);
+    for (let r = 0; r < rems.length; r++) {
+      const out = await makeReminder(asRow, rems[r], me, listName);
+      if (out.error) console.error("Reminder after edit failed", out.error);
+    }
+    if (rems.length) acts.push(actor + " set reminders for " + q(asRow.title));
+  } else if (dueChanged) {
     const now = Date.now();
     if (!newTime) {
       await db.query(
@@ -1083,6 +1292,10 @@ router.put("/tasks/:id", wrap(async function (req, res) {
   }
   if (reassigned) {
     await db.query("UPDATE task_reminders SET answered = 1 WHERE task_id = ? AND fired = 1", [id]);
+    if (newAssignee !== me) {
+      await addAlert(newAssignee, t.list_id, id, "\uD83D\uDCCC",
+        actor + " assigned you: " + q(asRow.title) + (listName ? " (" + listName + ")" : ""));
+    }
   }
 
   for (let i = 0; i < acts.length; i++) {
@@ -1135,9 +1348,10 @@ router.post("/tasks/:id/status", wrap(async function (req, res) {
     );
     text = actor + " finished " + q(t.title) + forWho;
     toast = actor + " finished " + q(t.title);
+    await alertAdmin(t, me, "\u2705", actor + " finished " + q(t.title) + " (" + t.list_name + ")");
   } else if (action === "undo") {
     await db.query(
-      "UPDATE tasks SET status = 'pending', done_at = NULL, cant_reason = NULL, snooze_until = NULL WHERE id = ?",
+      "UPDATE tasks SET status = 'pending', done_at = NULL, cant_reason = NULL, snooze_until = NULL, late_alerted = 0 WHERE id = ?",
       [id]
     );
     text = actor + " marked " + q(t.title) + " as not done" + forWho;
@@ -1159,6 +1373,7 @@ router.post("/tasks/:id/status", wrap(async function (req, res) {
     );
     text = actor + " can't do " + q(t.title) + ": " + reason + forWho;
     toast = actor + " can't do " + q(t.title) + ": " + reason;
+    await alertAdmin(t, me, "\uD83D\uDEAB", actor + " can't do " + q(t.title) + ": " + reason + " (" + t.list_name + ")");
   } else {
     return bad(res, "Invalid action");
   }
@@ -1178,10 +1393,10 @@ router.post("/tasks/:id/remind", wrap(async function (req, res) {
   if (t.role !== "admin") return bad(res, "Only the admin can send reminders", 403);
   if (t.status === "done") return bad(res, "This task is already done");
   const kind = String((req.body && req.body.mode) || "");
-  if (["now", "1h", "at"].indexOf(kind) < 0) return bad(res, "Pick when to remind");
+  if (REMIND_KINDS.indexOf(kind) < 0) return bad(res, "Pick when to remind");
 
   const r = await makeReminder(
-    { id: id, title: t.title, assigned_to: t.assigned_to, due_date: t.due_date, due_time: t.due_time || "" },
+    { id: id, list_id: t.list_id, title: t.title, assigned_to: t.assigned_to, due_date: t.due_date, due_time: t.due_time || "" },
     kind, me, Number(t.is_default) === 1 ? "" : t.list_name
   );
   if (r.error) return bad(res, r.error);
@@ -1201,7 +1416,7 @@ router.post("/lists/:id/remind-late", wrap(async function (req, res) {
   if (!m) return bad(res, "List not found", 404);
   if (m.role !== "admin") return bad(res, "Only the admin can send reminders", 403);
   const [rows] = await db.query(
-    "SELECT t.id, t.title, t.assigned_to, t.due_date, t.due_time, l.name AS list_name " +
+    "SELECT t.id, t.list_id, t.title, t.assigned_to, t.due_date, t.due_time, l.name AS list_name " +
     "FROM tasks t JOIN task_lists l ON l.id = t.list_id " +
     "WHERE t.list_id = ? AND t.status = 'pending' AND t.due_ms IS NOT NULL AND t.due_ms < ? LIMIT 100",
     [lid, Date.now()]
@@ -1224,7 +1439,7 @@ router.post("/lists/:id/remind-user", wrap(async function (req, res) {
   if (m.role !== "admin") return bad(res, "Only the admin can send reminders", 403);
   if (!uid) return bad(res, "Pick a person");
   const [rows] = await db.query(
-    "SELECT t.id, t.title, t.assigned_to, t.due_date, t.due_time, l.name AS list_name " +
+    "SELECT t.id, t.list_id, t.title, t.assigned_to, t.due_date, t.due_time, l.name AS list_name " +
     "FROM tasks t JOIN task_lists l ON l.id = t.list_id " +
     "WHERE t.list_id = ? AND t.assigned_to = ? AND t.status IN ('pending', 'snoozed', 'cant') AND t.due_date <= ? LIMIT 30",
     [lid, uid, todayIST()]
@@ -1239,6 +1454,95 @@ router.post("/lists/:id/remind-user", wrap(async function (req, res) {
 }));
 
 /* =====================================================
+   ALERTS
+   ===================================================== */
+// Unread = not read yet, and the task is not already finished by me or deleted
+async function unreadCount(me) {
+  const [r] = await db.query(
+    "SELECT COUNT(*) AS n FROM task_alerts a LEFT JOIN tasks t ON t.id = a.task_id " +
+    "WHERE a.user_id = ? AND a.read_flag = 0 AND " +
+    "(a.task_id IS NULL OR (t.id IS NOT NULL AND NOT (t.assigned_to = a.user_id AND t.status = 'done')))",
+    [me]
+  );
+  return Number(r[0].n);
+}
+
+router.get("/alerts/count", wrap(async function (req, res) {
+  res.json({ unread: await unreadCount(Number(req.user.id)) });
+}));
+
+router.get("/alerts", wrap(async function (req, res) {
+  const me = Number(req.user.id);
+  const filter = ["all", "unread", "read", "done", "deleted"].indexOf(req.query.filter) >= 0 ? req.query.filter : "all";
+  const byImp = req.query.sort === "imp";
+
+  const [rows] = await db.query(
+    "SELECT a.id, a.icon, a.text, a.created_at, a.read_flag, a.list_id, a.task_id, " +
+    "t.id AS tid, t.status AS tstatus, t.assigned_to AS tassigned, t.important, t.priority, l.is_default " +
+    "FROM task_alerts a " +
+    "LEFT JOIN tasks t ON t.id = a.task_id " +
+    "LEFT JOIN task_lists l ON l.id = a.list_id " +
+    "WHERE a.user_id = ? ORDER BY a.id DESC LIMIT 300",
+    [me]
+  );
+
+  const items = rows.map(function (r) {
+    let state = "unread";
+    if (r.task_id && !r.tid) state = "deleted";
+    else if (r.tid && Number(r.tassigned) === me && r.tstatus === "done") state = "done";
+    else if (Number(r.read_flag) === 1) state = "read";
+    const imp = r.tid && Number(r.important) === 1;
+    const weight = r.tid ? { h: 3, m: 2, l: 1 }[String(r.priority || "m")] || 2 : 0;
+    return {
+      id: Number(r.id),
+      icon: String(r.icon),
+      text: String(r.text),
+      at: Number(r.created_at),
+      state: state,
+      important: !!imp,
+      list_id: r.list_id ? Number(r.list_id) : 0,
+      is_default: Number(r.is_default) === 1,
+      task_id: r.task_id ? Number(r.task_id) : 0,
+      rank: (imp ? 10 : 0) + weight
+    };
+  });
+
+  const list = items.filter(function (x) { return filter === "all" || x.state === filter; });
+  // Unread first, then the rest. Inside each part: newest first, or most important first.
+  list.sort(function (a, b) {
+    const ua = a.state === "unread" ? 0 : 1;
+    const ub = b.state === "unread" ? 0 : 1;
+    if (ua !== ub) return ua - ub;
+    if (byImp && a.rank !== b.rank) return b.rank - a.rank;
+    return b.at - a.at;
+  });
+
+  res.json({
+    unread: items.filter(function (x) { return x.state === "unread"; }).length,
+    alerts: list.slice(0, 100).map(function (x) {
+      return {
+        id: x.id, icon: x.icon, text: x.text, at: x.at, state: x.state, important: x.important,
+        list_id: x.list_id, is_default: x.is_default, task_id: x.task_id
+      };
+    })
+  });
+}));
+
+// Mark one alert (id) or all alerts (all: true) as read
+router.post("/alerts/read", wrap(async function (req, res) {
+  const me = Number(req.user.id);
+  const b = req.body || {};
+  if (b.all) {
+    await db.query("UPDATE task_alerts SET read_flag = 1 WHERE user_id = ?", [me]);
+  } else {
+    const id = Number(b.id);
+    if (!id) return bad(res, "Invalid alert");
+    await db.query("UPDATE task_alerts SET read_flag = 1 WHERE id = ? AND user_id = ?", [id, me]);
+  }
+  res.json({ ok: true });
+}));
+
+/* =====================================================
    PROGRESS and ACTIVITY
    ===================================================== */
 router.get("/progress", wrap(async function (req, res) {
@@ -1249,6 +1553,7 @@ router.get("/progress", wrap(async function (req, res) {
     const m = await getMember(lid, me);
     if (!m) return bad(res, "List not found", 404);
   }
+  const showAll = req.query.act === "all";
   const now = Date.now();
   const lateExpr = "t.status = 'pending' AND t.due_ms IS NOT NULL AND t.due_ms < ?";
 
@@ -1286,16 +1591,20 @@ router.get("/progress", wrap(async function (req, res) {
     lid ? [now, me, lid] : [now, me]
   );
 
-  // Activity: the admin sees everything, a member sees only their own events
+  // Activity: the admin sees everything, a member sees only their own events.
+  // Latest 10 first. With act=all the older ones come too.
+  const limit = showAll ? 300 : 11;
   const [act] = await db.query(
     "SELECT a.id, a.text, a.created_at, l.name AS list_name FROM task_activity a " +
     "JOIN task_list_members m ON m.list_id = a.list_id AND m.user_id = ? " +
     "JOIN task_lists l ON l.id = a.list_id " +
     "WHERE (m.role = 'admin' OR a.user_id = ? OR a.for_user = ?)" +
     (lid ? " AND a.list_id = ?" : "") +
-    " ORDER BY a.id DESC LIMIT 60",
+    " ORDER BY a.id DESC LIMIT " + limit,
     lid ? [me, me, me, lid] : [me, me, me]
   );
+  const more = !showAll && act.length > 10;
+  const shown = showAll ? act : act.slice(0, 10);
 
   const mm = mine[0];
   res.json({
@@ -1311,9 +1620,10 @@ router.get("/progress", wrap(async function (req, res) {
     people: people.map(function (r) {
       return { id: Number(r.id), name: String(r.username), total: Number(r.total), done: Number(r.done), late: Number(r.late) };
     }),
-    activity: act.map(function (r) {
+    activity: shown.map(function (r) {
       return { id: Number(r.id), text: String(r.text), at: Number(r.created_at), list: String(r.list_name) };
-    })
+    }),
+    more: more
   });
 }));
 
