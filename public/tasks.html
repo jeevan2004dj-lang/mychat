@@ -10,9 +10,8 @@
 <script src="appearance.js"></script>
 <style>
 html,body{position:fixed;inset:0;width:100%;height:100%;overflow:hidden}
-.app{position:fixed;top:0;left:50%;transform:translateX(-50%);width:100%;height:var(--ah,100dvh);max-width:520px;display:flex;flex-direction:column}
-@media(min-width:700px){.app{max-width:760px}}
-@media(min-width:1100px){.app{max-width:1000px}}
+.app{position:fixed;top:0;left:0;width:100%;height:var(--ah,100dvh);display:flex;flex-direction:column}
+@media(min-width:900px){.app{width:380px}}
 /* thinner top bar */
 .topbar{padding:8px 12px}.topbar h1{font-size:17px}.topbar .iconbtn{font-size:18px}
 .tkmain{flex:1;min-height:0;overflow-y:auto;padding:8px 10px 20px;background:var(--bg);overscroll-behavior:contain}
@@ -23,12 +22,13 @@ html,body{position:fixed;inset:0;width:100%;height:100%;overflow:hidden}
 .bdg{position:absolute;top:1px;left:55%;background:#d23b3b;color:#fff;font-size:10px;border-radius:9px;padding:0 5px;line-height:15px}
 /* very bottom bar: Chats | Tasks */
 .gbar{flex:none;display:flex;border-top:1px solid var(--bd);background:var(--bar);padding-bottom:env(safe-area-inset-bottom,0)}
-.gbar button{flex:1;min-height:38px;padding:3px 0;border:0;background:none;color:var(--sub);font-weight:400;font-size:11px;font-family:inherit;cursor:pointer;position:relative}
-.gbar button b{display:block;width:52px;height:26px;line-height:24px;margin:0 auto 1px;box-sizing:border-box;font-size:15px;font-weight:400;border-radius:13px;border:1px solid transparent}
+.gbar button{flex:1;min-height:52px;padding:6px 0;border:0;background:none;color:var(--sub);font-family:inherit;font-size:12px;font-weight:600;cursor:pointer;position:relative}
+.gbar button b{display:block;width:60px;height:30px;line-height:28px;margin:0 auto 2px;box-sizing:border-box;font-size:18px;font-weight:400;border-radius:15px;border:1px solid transparent}
 .gbar button.on{color:var(--txt)}
-.gbar button.on b{background:#c7dcff;border-color:#f97316}.gb{display:none;position:absolute;top:1px;left:calc(50% + 8px);background:#d23b3b;color:#fff;font-size:10px;border-radius:9px;padding:0 5px;line-height:15px;min-width:16px}
-.tdt{display:none;position:absolute;top:4px;left:calc(50% + 10px);width:9px;height:9px;border-radius:50%;background:#d23b3b;border:2px solid var(--bar)}
-.c{background:var(--inb);border:1px solid var(--bd);border-radius:14px;padding:10px;margin-bottom:8px;color:var(--txt)}.tap{cursor:pointer}
+.gbar button.on b{background:#c7dcff;border-color:#f97316}
+.gb{display:none;position:absolute;top:3px;left:55%;background:#d23b3b;color:#fff;font-size:10px;font-weight:600;line-height:16px;min-width:6px;text-align:center;border-radius:9px;padding:0 5px}
+.tdt{display:none;position:absolute;top:6px;left:55%;width:10px;height:10px;border-radius:50%;background:#d23b3b;border:2px solid var(--bar)}
+  .c{background:var(--inb);border:1px solid var(--bd);border-radius:14px;padding:10px;margin-bottom:8px;color:var(--txt)}.tap{cursor:pointer}
 .fx{display:flex;gap:10px;align-items:center}.bd{flex:1;min-width:0}.ttl{font-weight:600;overflow-wrap:anywhere;color:var(--txt)}.ttl.dn{text-decoration:line-through;color:var(--sub);font-weight:400}
 .sub{color:var(--sub);font-size:12px;font-weight:400}.sec{font-size:11px;font-weight:400;color:var(--sub);margin:12px 2px 5px;letter-spacing:.3px}.sec.red{color:#d23b3b}.empty{text-align:center;color:var(--sub);padding:14px;font-size:13px}
 .meta{display:flex;gap:4px;flex-wrap:wrap;margin-top:5px}
