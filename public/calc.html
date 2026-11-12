@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="theme-color" content="#1b1b1f">
+<title>Calculator</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; background: #1b1b1f; color: #fff; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  .wrap { height: 100%; max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .screen { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-end; padding: 8px 12px 16px; overflow: hidden; }
+  .hist { font-size: 20px; color: #9a9aa3; min-height: 26px; word-break: break-all; text-align: right; }
+  .disp { font-size: 64px; font-weight: 300; line-height: 1.1; word-break: break-all; text-align: right; }
+  .pad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  button { height: 68px; border: 0; border-radius: 34px; background: #2c2c33; color: #fff; font-size: 26px; font-family: inherit; cursor: pointer; }
+  button:active { filter: brightness(1.35); }
+  button.fn { background: #3d3d46; color: #cfd0ff; }
+  button.op { background: #5b5fd6; color: #fff; }
+  button.eq { background: #8f93ff; color: #14143a; }
+  button.zero { grid-column: span 2; text-align: left; padding-left: 30px; }
+  @media (max-height: 640px) { button { height: 54px; font-size: 22px; } .disp { font-size: 48px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="screen">
+    <div class="hist" id="hist"></div>
+    <div class="disp" id="disp">0</div>
+  </div>
+  <div class="pad" id="pad">
+    <button class="fn" data-k="C">C</button>
+    <button class="fn" data-k="neg">&plusmn;</button>
+    <button class="fn" data-k="pct">%</button>
+    <button class="op" data-k="/">&divide;</button>
+    <button data-k="7">7</button>
+    <button data-k="8">8</button>
+    <button data-k="9">9</button>
+    <button class="op" data-k="*">&times;</button>
+    <button data-k="4">4</button>
+    <button data-k="5">5</button>
+    <button data-k="6">6</button>
+    <button class="op" data-k="-">&minus;</button>
+    <button data-k="1">1</button>
+    <button data-k="2">2</button>
+    <button data-k="3">3</button>
+    <button class="op" data-k="+">+</button>
+    <button class="zero" data-k="0">0</button>
+    <button data-k=".">.</button>
+    <button class="eq" data-k="=">=</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  var SECRET_KEY = "mychat_calc_secret";
+  var dispEl = document.getElementById("disp");
+  var histEl = document.getElementById("hist");
+
+  var cur = "0";      // number on the screen
+  var raw = "";       // digits typed since the last operator or clear
+  var acc = null;     // number before the operator
+  var op = null;      // + - * /
+  var fresh = true;   // next digit starts a new number
+
+  function secret() {
+    try { return localStorage.getItem(SECRET_KEY) || ""; } catch (e) { return ""; }
+  }
+
+  function fmt(n) {
+    if (!isFinite(n)) return "Error";
+    var s = String(parseFloat(n.toPrecision(12)));
+    return s;
+  }
+  function show() {
+    var t = cur;
+    if (t.length > 15 && t !== "Error") t = String(Number(t).toExponential(6));
+    dispEl.textContent = t;
+    var size = t.length > 12 ? 36 : t.length > 9 ? 48 : 64;
+    dispEl.style.fontSize = size + "px";
+  }
+  function sym(o) { return o === "*" ? "\u00D7" : o === "/" ? "\u00F7" : o === "-" ? "\u2212" : o; }
+
+  function calc(a, o, b) {
+    if (o === "+") return a + b;
+    if (o === "-") return a - b;
+    if (o === "*") return a * b;
+    if (o === "/") return b === 0 ? NaN : a / b;
+    return b;
+  }
+
+  function reset() {
+    cur = "0"; raw = ""; acc = null; op = null; fresh = true;
+    histEl.textContent = "";
+    show();
+  }
+
+  function digit(d) {
+    if (cur === "Error") reset();
+    if (fresh) { cur = d; fresh = false; }
+    else if (cur.replace(/[-.]/g, "").length < 15) cur = (cur === "0") ? d : cur + d;
+    raw += d;
+    show();
+  }
+  function dot() {
+    if (cur === "Error") reset();
+    if (fresh) { cur = "0."; fresh = false; }
+    else if (cur.indexOf(".") < 0) cur += ".";
+    raw = "";
+    show();
+  }
+  function setOp(o) {
+    if (cur === "Error") return;
+    if (op && !fresh) {
+      var r = calc(acc, op, parseFloat(cur));
+      cur = fmt(r);
+      acc = r;
+    } else {
+      acc = parseFloat(cur);
+    }
+    op = o;
+    fresh = true;
+    raw = "";
+    histEl.textContent = fmt(acc) + " " + sym(o);
+    show();
+  }
+  function equals() {
+    // Secret number then "=" opens MyChat (only when no operator is pending)
+    var s = secret();
+    if (s && !op && raw === s) {
+      location.replace("index.html");
+      return;
+    }
+    if (op === null || cur === "Error") { raw = ""; return; }
+    var b = parseFloat(cur);
+    var r = calc(acc, op, b);
+    histEl.textContent = fmt(acc) + " " + sym(op) + " " + fmt(b) + " =";
+    cur = fmt(r);
+    acc = null; op = null; fresh = true; raw = "";
+    show();
+  }
+  function neg() {
+    if (cur === "Error" || cur === "0") return;
+    cur = cur.charAt(0) === "-" ? cur.slice(1) : "-" + cur;
+    raw = "";
+    show();
+  }
+  function pct() {
+    if (cur === "Error") return;
+    cur = fmt(parseFloat(cur) / 100);
+    raw = "";
+    show();
+  }
+
+  document.getElementById("pad").addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (!b) return;
+    var k = b.getAttribute("data-k");
+    if (k >= "0" && k <= "9" && k.length === 1) digit(k);
+    else if (k === ".") dot();
+    else if (k === "C") reset();
+    else if (k === "neg") neg();
+    else if (k === "pct") pct();
+    else if (k === "=") equals();
+    else setOp(k);
+  });
+
+  show();
+})();
+</script>
+</body>
+</html>
