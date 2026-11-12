@@ -111,7 +111,7 @@ function dt12(ms){return new Date(ms).toLocaleString("en-GB",{timeZone:"Asia/Kol
 function ago(ms){var m=Math.floor((Date.now()-ms)/6e4);return m<1?"Just now":m<60?m+" min ago":m<1440?Math.floor(m/60)+" hr ago":Math.floor(m/1440)==1?"Yesterday":Math.floor(m/1440)+" days ago"}
 function rpT(t){return t.repeat_type=="daily"?"Daily":String(t.repeat_days||"").split(",").filter(Boolean).map(function(x){return DN[+x]}).join(", ")}
 function rank(t){return(t.important?10:0)+{h:3,m:2,l:1}[t.priority||"m"]}
-function srt(a){return a.slice().sort(function(x,y){var k=(x.due_date+(x.due_time||"99:99")).localeCompare(y.due_date+(y.due_time||"99:99"));return S.sort=="imp"?(rank(y)-rank(x)||k):k})}
+function srt(a){function g(t){return t.status=="done"?3:t.late?((t.important||t.priority=="h")?0:1):2}return a.slice().sort(function(x,y){var d=g(x)-g(y);if(d)return d;var k=(x.due_date+(x.due_time||"99:99")).localeCompare(y.due_date+(y.due_time||"99:99"));return S.sort=="imp"?(rank(y)-rank(x)||k):k})}
 function bar(a,b,r){return'<div class="pb"><div class="pf'+(r?" red":"")+'" style="width:'+(b?Math.round(a/b*100):0)+'%"></div></div>'}
 function chipRow(k,arr){return'<div class="chips">'+arr.map(function(x){return'<button class="fc'+(S[k]==x[0]?" on":"")+'" onclick="S.'+k+'=\''+x[0]+'\';refresh()">'+x[1]+'</button>'}).join("")+'</div>'}
 function sortRow(){return'<div class="chips"><span class="sub">Sort:</span>'+[["time","⏱ Time"],["imp","⭐ Importance"]].map(function(x){return'<button class="fc'+(S.sort==x[0]?" on":"")+'" onclick="S.sort=\''+x[0]+'\';refresh()">'+x[1]+'</button>'}).join("")+'</div>'}
