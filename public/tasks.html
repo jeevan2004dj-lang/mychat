@@ -41,11 +41,17 @@ html,body{position:fixed;inset:0;width:100%;height:100%;overflow:hidden}
 .opt{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--bd);cursor:pointer;font-size:15px;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none}.opt:last-child{border:0}
 button,.tap{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
   .opt,.opt .cr{transition:none!important}
-.gdn,.tdn{background:var(--bar)}
-.gdn .pf{background:var(--sub)}
-.gdn b,.tdn .ttl{color:var(--sub)}
-.gdn .chip,.tdn .chip{background:var(--bd)!important;color:var(--sub)!important}
-.tdn .chk{border-color:var(--sub)}.tdn .chk.on{background:var(--sub);color:#fff}
+.gdn,.tdn,.gdp .c{background:#e3e3e3!important;border:1.5px solid #9e9e9e!important;color:#6b6b6b}
+.gdn .pb,.tdn .pb,.gdp .pb{background:#c4c4c4}
+.gdn .pf,.gdp .pf{background:#8a8a8a}
+.gdn b,.gdn .ttl,.tdn .ttl,.gdn .sub,.tdn .sub,.gdp .ttl,.gdp .sub{color:#6b6b6b}
+.gdn .chip,.tdn .chip,.gdp .chip{background:#cfcfcf!important;color:#5a5a5a!important}
+.tdn .chk{border-color:#8a8a8a}.tdn .chk.on{background:#8a8a8a;color:#fff}
+.sheet.gsh{background:#e3e3e3;border-top:1.5px solid #9e9e9e;color:#6b6b6b}
+.gsh .ttl,.gsh .sub{color:#6b6b6b}
+.gsh .chip{background:#cfcfcf!important;color:#5a5a5a!important}
+.gsh .note{background:#d2d2d2}
+.btn.ry{background:#fff3c4;color:#7a6200}.btn.lb{background:#e6f1fb;color:#2c5f9e}
 .bs2{display:flex;gap:6px;margin-top:8px}
 .vb,.rb{border:0;border-radius:12px;padding:3px 10px;font-size:11px;font-weight:600;font-family:inherit;cursor:pointer}
 .vb{background:#e6f1fb;color:#2c5f9e}.rb{background:#fff3c4;color:#7a6200}
@@ -111,7 +117,7 @@ function chipRow(k,arr){return'<div class="chips">'+arr.map(function(x){return'<
 function sortRow(){return'<div class="chips"><span class="sub">Sort:</span>'+[["time","⏱ Time"],["imp","⭐ Importance"]].map(function(x){return'<button class="fc'+(S.sort==x[0]?" on":"")+'" onclick="S.sort=\''+x[0]+'\';refresh()">'+x[1]+'</button>'}).join("")+'</div>'}
 /* sheets */
 function openS(h){$("sh").innerHTML=h;$("ov").style.display="flex";$("sh").scrollTop=0}
-function cm(){$("ov").style.display="none";$("sh").innerHTML=""}
+function cm(){$("ov").style.display="none";$("sh").innerHTML="";$("sh").className="sheet"}
 $("ov").onclick=function(e){if(e.target===this)cm()};
 function ask(msg,lb,fn){CF=fn;openS('<h3>'+msg+'</h3><div style="height:12px"></div><button class="btn red full" onclick="CF()">'+lb+'</button><button class="btn full" onclick="cm()">Cancel</button>')}
 /* navigation */
@@ -120,7 +126,7 @@ function go(t,g){S.tab=t;S.g=g||0;S.gf="all";cm();$("main").scrollTop=0;refresh(
 $("backBtn").onclick=function(){if(S.g)go("groups");else location.href="index.html"};
 function refresh(){var my=++seq;nav();api("/alerts/count").then(function(d){if(un!=d.unread){un=d.unread;nav()}}).catch(function(){});
 var p=S.tab=="my"?pMy():S.tab=="groups"?(S.g?pGroup():pGroups()):S.tab=="al"?pAl():pProg();
-p.then(function(h){if(my!=seq)return;var m=$("main"),s=m.scrollTop;m.innerHTML=h;m.scrollTop=s}).catch(function(e){if(my!=seq)return;fail(e);if(S.g&&/not found/i.test(e.message))go("groups")})}
+p.then(function(h){if(my!=seq)return;var m=$("main"),s=m.scrollTop;m.innerHTML=h;m.classList.toggle("gdp",S.tab=="groups"&&!!S.g&&!!cur&&cur.total>0&&cur.done==cur.total);m.scrollTop=s}).catch(function(e){if(my!=seq)return;fail(e);if(S.g&&/not found/i.test(e.message))go("groups")})}
 function soon(){clearTimeout(rt);rt=setTimeout(refresh,300)}
 $("main").onscroll=function(){$("up").style.display=(S.tab=="pg"&&this.scrollTop>300)?"block":"none"};
 $("up").onclick=function(){$("main").scrollTo({top:0,behavior:"smooth"})};
@@ -146,7 +152,7 @@ function part(a,r){return a.filter(function(x){return(x.role=="admin")==r}).map(
 return`<button class="btn pur full" onclick="newG()">+ Create new group</button><div class="sec">GROUPS YOU MANAGE (ADMIN)</div>${part(ac,true)||'<div class="empty">None yet</div>'}<div class="sec">GROUPS YOU ARE A MEMBER OF</div>${part(ac,false)||'<div class="empty">None yet</div>'}${dn.length?`<div class="sec">COMPLETED (${dn.length}) - LATEST FIRST</div>`+dn.map(gc).join(""):""}`}
 function gpass(t){var td=today();return S.gf=="all"||(S.gf=="today"?t.due_date==td:S.gf=="late"?t.late:t.status!="done"&&(t.late||t.status=="cant"||t.status=="snoozed"))}
 async function pGroup(){var d=await api("/lists/"+S.g);cur=d;var L=d.list,ad=L.role=="admin",T=d.tasks,pc=d.total?Math.round(d.done/d.total*100):0;$("title").textContent=L.name;
-var hd=`<button class="back" onclick="go('groups')">‹ All groups</button><div class="c"><div class="row"><div class="bd"><b style="font-size:17px">${esc(L.name)}</b><div class="sub">${esc(L.description||"")}</div></div><span class="chip ${ad?"ad":"me"}">${ad?"👑 Admin":"Member"}</span><span class="chip">${esc(L.label)}</span></div><div style="font-size:13px;margin-top:10px"><b>${pc}%</b> of the whole group's tasks completed (${d.done}/${d.total})</div>${bar(d.done,d.total)}</div>`;
+var hd=`<button class="back" onclick="go('groups')">‹ All groups</button><div class="c"><div class="row"><div class="bd"><b style="font-size:17px">${esc(L.name)}</b><div class="sub">${esc(L.description||"")}</div></div><span class="chip ${ad?"ad":"me"}">${ad?"👑 Admin":"Member"}</span><span class="chip">${esc(L.label)}</span></div><div style="font-size:13px;margin-top:10px"><b>${pc}%</b> of the whole group's tasks completed (${d.done}/${d.total})</div>${bar(d.done,d.total)}${d.total>0&&d.done==d.total&&ad?`<div class="bs2"><button class="rb" onclick="reopenG(${L.id})">Reopen group</button></div>`:""}</div>`;
 if(!ad){var m=T.filter(function(t){return t.assigned_to==myId}),o=T.filter(function(t){return t.assigned_to!=myId});
 return hd+`<div class="note">Member access: you can complete, snooze or say "can't do" on your own tasks. Only ${esc(L.admin_name)} (admin) can add people or tasks.</div>${sortRow()}<div class="sec">ASSIGNED TO YOU (${m.length})</div>${srt(m).map(function(t){return row(t)}).join("")||'<div class="empty">Nothing for you</div>'}<div class="sec">OTHER TASKS - VIEW ONLY</div>${srt(o).map(function(t){return row(t,{who:1})}).join("")||'<div class="empty">None</div>'}<div class="sec">MEMBERS</div><div class="c">${d.members.map(function(x){return`<div class="row" style="padding:5px 0"><b class="bd">${x.user_id==myId?"You":esc(x.name)}</b>${x.role=="admin"?'<span class="chip ad">Admin</span>':""}</div>`}).join("")}</div><button class="btn red full" onclick="ask('Leave this group? Your open tasks go back to the admin.','Leave group',leave)">Leave group</button>`}
 var at=T.filter(function(t){return t.status!="done"&&(t.late||t.status=="cant"||t.status=="snoozed")});
@@ -184,8 +190,8 @@ function addDo(){if(!FM.ppl.length){$("er").textContent="Pick at least one perso
 function openT(id){var t=TM[id];if(!t)return;var ad=t.role=="admin",mine=t.assigned_to==myId,st=t.status=="done"?"Done":t.status=="snoozed"?"Snoozed until "+dt12(t.snooze_until):t.status=="cant"?"Can't do: "+esc(t.cant_reason):t.late?"Late":"Pending";
 openS(`<div class="ttl" style="font-size:18px">${t.important?"⭐ ":""}${esc(t.title)}</div><div class="sub">${t.is_default?"Personal task":esc(t.list_name)}</div><div class="meta" style="margin:8px 0"><span class="chip${t.late?" red":""}">📅 ${dueT(t)}</span><span class="chip ${t.priority}">${PRN[t.priority]}</span>${t.repeat_type!="once"?`<span class="chip">🔁 ${rpT(t)}</span>`:""}${t.reminders.map(function(r){return`<span class="chip pr">🔔 ${RM[r]}</span>`}).join("")}</div>
 ${t.has_note?`<div class="note">${esc(t.note)}</div>`:""}<div class="sub">Given to: <b>${mine?"Me":esc(t.assigned_name)}</b> · Status: <b>${st}</b></div>
-<div class="row" style="margin:14px 0;flex-wrap:wrap">${mine?(t.status=="done"?`<button class="btn" onclick="doSt(${id},'undo')">Mark not done</button>`:`<button class="btn main" onclick="doSt(${id},'done')">✓ Done</button><button class="btn" onclick="doSt(${id},'snooze')">Snooze 1 hr</button><button class="btn" onclick="cantS(${id})">Can't do</button>`):""}</div>
-${ad?`<div class="row" style="flex-wrap:wrap">${t.status!="done"?`<button class="btn" onclick="remS(${id})">🔔 ${t.is_default?"Remind me":"Remind"}</button>`:""}<button class="btn" onclick="editT(${id})">✏️ Edit</button><button class="btn red" onclick="ask('Delete this task?','Delete',function(){delT(${id})})">Delete</button></div>`:`<div class="note">${mine?"Only the admin can edit, reassign or delete this task.":"View only. This task belongs to someone else."}</div>`}<button class="btn full" style="margin-top:12px" onclick="cm()">Close</button>`)}
+<div class="row" style="margin:14px 0;flex-wrap:wrap">${t.status=="done"?((mine||ad)?`<button class="btn ry" onclick="doSt(${id},'undo')">Reopen</button>`:""):(mine?`<button class="btn main" onclick="doSt(${id},'done')">✓ Done</button><button class="btn" onclick="doSt(${id},'snooze')">Snooze 1 hr</button><button class="btn" onclick="cantS(${id})">Can't do</button>`:"")}</div>
+${ad?`<div class="row" style="flex-wrap:wrap">${t.status!="done"?`<button class="btn" onclick="remS(${id})">🔔 ${t.is_default?"Remind me":"Remind"}</button>`:""}<button class="btn${t.status=="done"?" lb":""}" onclick="editT(${id})">✏️ Edit</button><button class="btn red" onclick="ask('Delete this task?','Delete',function(){delT(${id})})">Delete</button></div>`:`<div class="note">${mine?"Only the admin can edit, reassign or delete this task.":"View only. This task belongs to someone else."}</div>`}<button class="btn full" style="margin-top:12px" onclick="cm()">Close</button>`);$("sh").classList.toggle("gsh",t.status=="done")}
 function doSt(id,a,r){var lid=TM[id]?TM[id].list_id:0;api("/tasks/"+id+"/status","POST",{action:a,reason:r||""}).then(function(){cm();if(a=="snooze")toast("Snoozed for 1 hour");if(a=="undo")toast("Task reopened");refresh();if(a=="done"&&lid)chkDone(lid)}).catch(function(e){fail(e);refresh()})}
 function chkDone(lid){api("/home").then(function(h){var l=h.lists.filter(function(x){return x.id==lid})[0];if(l&&l.total>0&&l.done==l.total)party(l)}).catch(function(){})}
 function party(l){var cs=["#378ADD","#1D9E75","#EF9F27","#D4537E","#7F77DD"],c="";for(var i=0;i<36;i++)c+='<span class="cf" style="left:'+Math.round(Math.random()*100)+'%;background:'+cs[i%5]+';animation-delay:'+(Math.random()*.6).toFixed(2)+'s"></span>';
