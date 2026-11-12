@@ -136,6 +136,22 @@ button,.tap{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
     box-shadow: inset 9px 0 10px -9px rgba(0,0,0,.35), inset -9px 0 10px -9px rgba(0,0,0,.35);
   }
 }
+  /* ---------- wide screens: list left, details right ---------- */
+.rightpane,.split{display:none}
+@media (min-width:900px){
+  .app{width:var(--sb,380px)!important;right:auto!important;z-index:3;box-shadow:0 0 24px rgba(0,0,0,.30)!important}
+  .app::after{display:none}
+  .rightpane{display:flex;position:fixed;top:0;bottom:0;left:var(--sb,380px);right:0;align-items:center;justify-content:center;text-align:center;color:var(--sub);padding:20px;background:color-mix(in srgb,var(--bg) 86%,#000)}
+  .rightpane h2{color:var(--txt);font-size:26px;margin-bottom:8px}
+  .ov{left:var(--sb,380px);align-items:center;background:rgba(0,0,0,.18);z-index:2}
+  .sheet{max-width:640px;max-height:92%;border-radius:18px;box-shadow:0 0 28px rgba(0,0,0,.32)}
+  .split{display:block;position:fixed;top:0;bottom:0;left:var(--sb,380px);width:0;z-index:6}
+  .split::before{content:"";position:absolute;top:0;bottom:0;left:-6px;width:12px;cursor:col-resize}
+  .split::after{content:"";position:absolute;top:0;bottom:0;left:-1px;width:3px;background:transparent;transition:background .15s;pointer-events:none}
+  .split:hover::after,.split.drag::after{background:#e6007e}
+  .toast{left:calc(var(--sb,380px)/2)}
+  #up{right:auto;left:calc(var(--sb,380px) - 60px)}
+}
 </style>
 </head>
 <body>
@@ -146,6 +162,8 @@ button,.tap{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
   <nav class="tknav" id="nav"></nav>
   <div class="gbar" id="gbar"><button type="button" onclick="location.href='index.html'"><b>&#128172;</b>Chats<span class="gb" id="cbdg"></span></button><button type="button" class="on" onclick="go('my')"><b>&#9989;</b>Tasks<span class="tdt" id="tdt"></span></button></div>
 </div>
+  <section class="rightpane" id="rp"><div><h2>Tasks</h2><p>Tap a task to see its details</p></div></section>
+<div class="split" id="split"></div>
 <div class="ov" id="ov"><div class="sheet" id="sh"></div></div>
 <button id="up" type="button" aria-label="Back to top">&#8593;</button>
 <div class="toast" id="toast"></div>
@@ -431,6 +449,18 @@ setInterval(function(){if(document.visibilityState==="visible"&&$("ov").style.di
 function fit(){var h=(window.visualViewport?window.visualViewport.height:window.innerHeight);document.documentElement.style.setProperty("--ah",h+"px")}
 fit();window.addEventListener("resize",fit);window.addEventListener("orientationchange",fit);if(window.visualViewport)window.visualViewport.addEventListener("resize",fit);
 refresh();
+  (function(){
+  var split=$("split");
+  try{var sv=localStorage.getItem("mychat_sb");if(sv)document.documentElement.style.setProperty("--sb",sv+"px")}catch(e){}
+  split.addEventListener("pointerdown",function(e){
+    split.setPointerCapture(e.pointerId);split.classList.add("drag");
+    function mv(ev){var w=Math.max(280,Math.min(520,ev.clientX));
+      document.documentElement.style.setProperty("--sb",w+"px");
+      try{localStorage.setItem("mychat_sb",w)}catch(x){}}
+    function up(){split.classList.remove("drag");split.removeEventListener("pointermove",mv);split.removeEventListener("pointerup",up)}
+    split.addEventListener("pointermove",mv);split.addEventListener("pointerup",up);
+  });
+})();
 </script>
 <script src="alert.js"></script>
 </body>
