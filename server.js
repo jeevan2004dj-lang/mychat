@@ -17,6 +17,7 @@ app.use("/api/auth", require("./routes/auth"));
 app.use("/api/chats", require("./routes/chats"));
 app.use("/api/push", pushRoutes);
 app.use("/api/tasks", tasksRoutes);
+app.use("/api/backup", require("./routes/backup"));
 
 app.get("/api/health", async (req, res) => {
   try {
