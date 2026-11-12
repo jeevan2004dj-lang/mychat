@@ -12,7 +12,8 @@
     } catch (e) { return null; }
   }
   function writeLocal(c) { try { localStorage.setItem(key(), JSON.stringify(c)); } catch (e) {} }
-    var APPS = {
+
+  var APPS = {
     youtube:  { pkg: "com.google.android.youtube", sc: "https", host: "www.youtube.com", ios: "youtube://", web: "https://www.youtube.com" },
     whatsapp: { pkg: "com.whatsapp", sc: "whatsapp", host: "send", ios: "whatsapp://", web: "https://www.whatsapp.com" },
     google:   { pkg: "com.google.android.googlequicksearchbox", sc: "https", host: "www.google.com", ios: "googleapp://", web: "https://www.google.com" },
@@ -21,7 +22,12 @@
     maps:     { pkg: "com.google.android.apps.maps", sc: "https", host: "maps.google.com", ios: "comgooglemaps://", web: "https://maps.google.com" }
   };
   function isApp(u) { return typeof u === "string" && /^app:[a-z]+$/.test(u) && !!APPS[u.slice(4)]; }
-  function validUrl(u) { return isApp(u) || (typeof u === "string" && /^https?:\/\/\S+$/.test(u)); }
+  function isLink(u) {
+    var m = /^link:([a-z][a-z0-9+.\-]*):\/\/\S*$/i.exec(String(u || ""));
+    if (!m) return false;
+    return ["http", "https", "javascript", "data", "file", "blob", "vbscript"].indexOf(m[1].toLowerCase()) < 0;
+  }
+  function validUrl(u) { return isApp(u) || isLink(u) || (typeof u === "string" && /^https?:\/\/\S+$/.test(u)); }
   function validIdx(c) {
     var o = [];
     (c.urls || []).forEach(function (u, i) { if (validUrl(u)) o.push(i); });
@@ -143,9 +149,11 @@
     return c.urls[s];
   }
 
-    function go(u) {
+  function go(u) {
     try { getTop().location.href = u; } catch (e) { window.location.href = u; }
   }
+
+  /* ready-list app: open the app, or its website if it is missing */
   function openApp(n) {
     var a = APPS[n];
     if (!a) return;
@@ -165,9 +173,26 @@
       if (!left) go(a.web);
     }, 1200);
   }
+
+  /* typed app link (like telegram://): open the app, or show "App not found" */
+  function openLink(raw) {
+    var u = String(raw).slice(5);
+    var left = false;
+    function onHide() { if (document.hidden) left = true; }
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", onHide);
+    go(u);
+    setTimeout(function () {
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", onHide);
+      if (!left) showMsg("App not found");
+    }, 1200);
+  }
+
   function openUrl(u) {
     if (!u) return;
     if (isApp(u)) { openApp(u.slice(4)); return; }
+    if (isLink(u)) { openLink(u); return; }
     go(u);
   }
 
@@ -219,7 +244,7 @@
       try { btn.setPointerCapture(pid); } catch (x) {}
       btn.style.transition = "none";
     });
-        btn.addEventListener("pointermove", function (e) {
+    btn.addEventListener("pointermove", function (e) {
       if (e.pointerId !== pid || !on) return;
       var dx = e.clientX - sx, dy = e.clientY - sy;
       var up = -dy >= TH && -dy >= Math.abs(dx);
@@ -245,13 +270,13 @@
       btn.style.transform = "";
       btn.style.boxShadow = keepShadow;
       if (cancel) { armed = false; return; }
-     if (armed) { armed = false; dragged = true; panic(sign); }
-else if (d >= 10) dragged = true;
+      if (armed) { armed = false; dragged = true; panic(sign); }
+      else if (d >= 10) dragged = true;
     }
     btn.addEventListener("pointerup", function (e) { end(e, false); });
     btn.addEventListener("pointercancel", function (e) { end(e, true); });
     btn.addEventListener("click", function (e) { if (!dragged) onTap(); dragged = false; });
-btn.addEventListener("mousedown", function (e) { e.preventDefault(); });
+    btn.addEventListener("mousedown", function (e) { e.preventDefault(); });
   }
 
   window.MyChatPanic = {
