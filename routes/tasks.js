@@ -1421,6 +1421,42 @@ router.post("/tasks/:id/step", wrap(async function (req, res) {
   res.json({ ok: true });
 }));
 
+// Add, edit or delete steps (the person the task is for, or the admin)
+router.post("/tasks/:id/steps", wrap(async function (req, res) {
+  const me = Number(req.user.id);
+  const id = Number(req.params.id);
+  const t = await getTaskFor(id, me);
+  if (!t) return bad(res, "Task not found", 404);
+  const admin = t.role === "admin";
+  const mine = Number(t.assigned_to) === me;
+  if (!admin && !mine) return bad(res, "Only the person this task is for or the admin can change steps", 403);
+  if (t.status === "done") return bad(res, "Reopen the task to change its steps");
+
+  const list = req.body && req.body.steps;
+  if (!Array.isArray(list)) return bad(res, "Invalid steps");
+  if (list.length > MAX_STEPS) return bad(res, "You can add up to " + MAX_STEPS + " steps");
+
+  // A tick stays only if the same step text was ticked before (a new or renamed step starts unticked)
+  const old = parseSteps(t.steps);
+  const ticked = old.filter(function (x) { return x.d === 1; }).map(function (x) { return x.t; });
+  const fresh = cleanSteps(list).map(function (x) {
+    const k = ticked.indexOf(x.t);
+    if (k >= 0) {
+      ticked.splice(k, 1);
+      return { t: x.t, d: 1 };
+    }
+    return { t: x.t, d: 0 };
+  });
+  if (JSON.stringify(fresh) === JSON.stringify(old)) return res.json({ ok: true });
+
+  await db.query("UPDATE tasks SET steps = ? WHERE id = ?", [stepsJson(fresh), id]);
+  const actor = await nameOf(me);
+  const forWho = mine ? "" : " (for " + (await nameOf(Number(t.assigned_to))) + ")";
+  await logAct(t.list_id, id, me, Number(t.assigned_to), actor + " changed the steps of " + q(t.title) + forWho);
+  emitList(t.list_id, { by: me, text: "" });
+  res.json({ ok: true });
+}));
+
 // Delete a task (admin)
 router.delete("/tasks/:id", wrap(async function (req, res) {
   const me = Number(req.user.id);
