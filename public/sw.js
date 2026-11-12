@@ -1,3 +1,15 @@
+// Show a notification with the icon that matches the chosen app icon
+function notify(title, opts) {
+  return caches.open("mychat-cfg")
+    .then(function (c) { return c.match("/icon"); })
+    .then(function (r) { return r ? r.text() : ""; })
+    .catch(function () { return ""; })
+    .then(function (v) {
+      opts.icon = v === "calc" ? "/calc-192.png" : v === "weather" ? "/weather-192.png" : "/icon-192.png";
+      return self.registration.showNotification(title, opts);
+    });
+}
+
 self.addEventListener("install", function () {
   self.skipWaiting();
 });
@@ -27,20 +39,20 @@ function showMessage(data) {
     if (data.canReply && data.chatId) {
       opts.actions = [{ action: "reply", type: "text", title: "Reply", placeholder: "Type a reply" }];
     }
-    return self.registration.showNotification(data.title || "New message", opts);
+    return notify(data.title || "New message", opts);
   });
 }
 
 // Reminder: a normal notification, no Reply button
 function showReminder(data) {
-  return self.registration.showNotification(data.title || "Reminder", {
+  return notify(data.title || "Reminder", {
     body: data.body || "",
     icon: "/icon-192.png",
     badge: "/badge-96.png",
     tag: data.tag || ("reminder-" + Date.now()),
     renotify: true,
     vibrate: [200, 100, 200],
-      actions: data.key ? [
+    actions: data.key ? [
       { action: "task-done", title: "Done" },
       { action: "task-snooze", title: "Snooze 1 hr" }
     ] : [],
@@ -124,9 +136,8 @@ function sendReply(chatId, text) {
       });
     })
     .catch(function () {
-      return self.registration.showNotification("Reply not sent", {
+      return notify("Reply not sent", {
         body: "Open MyChat and try again.",
-        icon: "/icon-192.png",
         badge: "/badge-96.png",
         tag: "reply-failed"
       });
@@ -142,14 +153,14 @@ function taskAction(key, action) {
   }).then(function (res) {
     if (!res.ok) throw new Error("failed");
   }).catch(function () {
-    return self.registration.showNotification("Task not updated", {
+    return notify("Task not updated", {
       body: "Open MyChat and try again.",
-      icon: "/icon-192.png",
       badge: "/badge-96.png",
       tag: "task-failed"
     });
   });
 }
+
 // Open a page: reuse an open window if there is one
 function openUrl(url) {
   return self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (list) {
@@ -166,7 +177,7 @@ function openUrl(url) {
 self.addEventListener("notificationclick", function (event) {
   event.notification.close();
 
-    if (event.action === "task-done" || event.action === "task-snooze") {
+  if (event.action === "task-done" || event.action === "task-snooze") {
     var k = event.notification.data && event.notification.data.key;
     if (!k) return;
     event.waitUntil(taskAction(k, event.action === "task-done" ? "done" : "snooze"));
@@ -181,7 +192,7 @@ self.addEventListener("notificationclick", function (event) {
   }
 
   var d = event.notification.data || {};
-    if (d.kind === "reminder" && d.url) {
+  if (d.kind === "reminder" && d.url) {
     event.waitUntil(openUrl(d.url).catch(function () {}));
     return;
   }
