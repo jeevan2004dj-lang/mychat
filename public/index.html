@@ -129,7 +129,23 @@
   .avview .avname { position: absolute; top: 24px; left: 20px; right: 70px; color: #fff; font-size: 18px; font-weight: 600; }
   .avbig { width: min(94vw, 700px); height: min(78vh, 700px); border-radius: 12px; background: var(--accent) center/contain no-repeat; color: #fff; font-size: 80px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
   .avchange { padding: 10px 22px; border: none; border-radius: 22px; background: var(--accent); color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; }
-  .downbtn { bottom: 80px; }
+  .downbtn { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+  /* bottom bar: Chats | Tasks */
+  .gbar {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; display: flex;
+    border-top: 1px solid var(--bd); background: var(--bar);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .gbar button {
+    flex: 1; min-height: 52px; padding: 6px 0; border: 0; background: none; color: var(--sub);
+    font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+    position: relative; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  }
+  .gbar button b { display: block; font-size: 18px; }
+  .gbar button.on { color: var(--accent); }
+  .tdot { display: none; position: absolute; top: 6px; left: 55%; width: 10px; height: 10px; border-radius: 50%; background: #d23b3b; border: 2px solid var(--bar); }
+  .fab { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+  .leftpane .list { padding-bottom: 150px; }
   .searchfab {
     position: absolute; right: 16px; bottom: 18px; width: 52px; height: 52px;
     border-radius: 50%; background: var(--bar); border: 1px solid var(--bd); color: var(--accent);
@@ -163,7 +179,6 @@ if (!localStorage.getItem("mychat_token")) {
       <input type="file" id="avFile" accept="image/*" hidden>
       <h1 id="siteName">MyChat</h1>
       <span class="who" id="who"></span>
-             <button class="logout" type="button" onclick="window.location.href='tasks.html'">Tasks</button>
       <button class="logout" id="logout" type="button">Logout</button>
     </header>
 
@@ -200,6 +215,11 @@ if (!localStorage.getItem("mychat_token")) {
     <button class="fab" id="fabBtn" type="button" aria-label="Search">
       <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
     </button>
+
+    <nav class="gbar" id="gbar">
+      <button type="button" class="on" id="gbChats"><b>&#128172;</b>Chats</button>
+      <button type="button" id="gbTasks" onclick="window.location.href='tasks.html'"><b>&#9989;</b>Tasks<span class="tdot" id="tdot"></span></button>
+    </nav>
   </section>
 
   <section class="rightpane" id="rightpane">
@@ -452,7 +472,10 @@ downBtn.onclick = function () {
     function moveFab() {
       var vv = window.visualViewport;
       var kb = window.innerHeight - vv.height - vv.offsetTop;
-      fab.style.bottom = (kb > 100 ? kb + 16 : 70) + "px";
+      // keyboard open: icon above the keyboard and the bar hides. Closed: back to normal place.
+      fab.style.bottom = kb > 100 ? (kb + 16) + "px" : "";
+      var gb = document.getElementById("gbar");
+      if (gb) gb.style.display = kb > 100 ? "none" : "flex";
     }
     visualViewport.addEventListener("resize", moveFab);
     visualViewport.addEventListener("scroll", moveFab);
@@ -1496,6 +1519,24 @@ window.addEventListener("pagehide", function () {
 window.addEventListener("pageshow", function (ev) {
   if (ev.persisted && socket) { try { socket.connect(); } catch (x) {} }
 });
+
+/* ---------- Red dot on Tasks when there are unread task alerts ---------- */
+async function loadTaskDot() {
+  try {
+    var r = await fetch("/api/tasks/alerts/count", { headers: { Authorization: "Bearer " + token } });
+    if (r.status === 401) { logout(); return; }
+    if (!r.ok) return;
+    var d = await r.json();
+    document.getElementById("tdot").style.display = d && Number(d.unread) > 0 ? "block" : "none";
+  } catch (e) {}
+}
+if (socket) socket.on("tasks_changed", loadTaskDot);
+if (socket) socket.on("connect", loadTaskDot);
+document.addEventListener("visibilitychange", function () {
+  if (document.visibilityState === "visible") loadTaskDot();
+});
+window.addEventListener("pageshow", function (ev) { if (ev.persisted) loadTaskDot(); });
+loadTaskDot();
 
 // Wide screen: a chat link (from chat.html) opens on the right side
 (function () {
