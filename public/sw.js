@@ -178,10 +178,11 @@ function openUrl(url) {
 self.addEventListener("notificationclick", function (event) {
   event.notification.close();
 
-  if (event.action === "task-done" || event.action === "task-snooze") {
-    var k = event.notification.data && event.notification.data.key;
-    if (!k) return;
-    event.waitUntil(taskAction(k, event.action === "task-done" ? "done" : "snooze"));
+    if (event.action === "reply") {
+    var text = String(event.reply || "").trim();
+    var cid = event.notification.data && event.notification.data.chatId;
+    if (!text || !cid) return;
+    event.waitUntil(sendReply(cid, text));
     return;
   }
     if (event.action === "task-done" || event.action === "task-snooze" || event.action === "task-ok") {
