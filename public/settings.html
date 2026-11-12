@@ -1922,12 +1922,14 @@ var PAN_OPTS = [
   ["url", "Open the URL or app"],
   ["lock", "Lock the app"],
   ["both", "Open the URL or app and lock the app"],
+  ["lockclose", "Lock the app and close the app"],
   ["logout", "Log out on this phone"]
 ];
 var PAN_RES = {
   url: "Opens your URL or app",
   lock: "Locks the app",
   both: "Opens your URL or app, then locks the app",
+  lockclose: "Locks the app, then closes it",
   logout: "Logs you out on this phone"
 };
 var PAN = { cfg: null, guide: false, timers: [], saveT: null };
@@ -2264,7 +2266,7 @@ function panGuide(b) {
   function play(dir) {
     clear();
     var kind = dir === "up" ? c.up : c.down;
-    var ic = (kind === "lock" || kind === "both") ? "lock" : kind === "logout" ? "logout" : "globe";
+        var ic = (kind === "lock" || kind === "both" || kind === "lockclose") ? "lock" : kind === "logout" ? "logout" : "globe";
     var txt = PAN_RES[kind];
     var u = target();
     if ((kind === "url" || kind === "both") && u) {
