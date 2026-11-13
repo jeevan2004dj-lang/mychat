@@ -23,10 +23,13 @@
   }
   html.embed .back { display: none; }
 
-   .chatbar { flex: none; height: 72px; box-sizing: border-box; border-bottom: 1px solid var(--bd); }
+  .chatbar { flex: none; height: 72px; box-sizing: border-box; border-bottom: 1px solid var(--bd); }
   .chatbar .who { flex: 1; min-width: 0; }
   .chatbar .avatar { width: 44px; height: 44px; flex: none; }
   .chatbar .count { flex: 1; font-size: 18px; font-weight: 600; }
+  #selbar { overflow-x: auto; scrollbar-width: none; }
+  #selbar::-webkit-scrollbar { display: none; }
+  #selbar .count { flex: 1 0 auto; min-width: 30px; }
   .iconbtn svg, .back svg { display: block; }
   .inputbar { flex: none; align-items: center; }
   .inputbar .iconbtn { flex: none; }
@@ -45,6 +48,7 @@
     display: inline-block; background: var(--inb); border: 1px solid var(--bd); color: var(--sub);
     font-size: 12px; padding: 4px 10px; border-radius: 10px; box-shadow: 0 1px 1px rgba(0,0,0,0.05);
   }
+  .unreadline { align-self: stretch; margin: 10px 0 6px; text-align: center; background: rgba(128,128,128,0.18); color: var(--txt); font-size: 12px; font-weight: 600; padding: 5px 10px; }
 
   .mrow {
     display: flex; width: 100%; padding: 4px 8px;
@@ -66,13 +70,14 @@
   .mcol .msg.out { border-top-right-radius: 3px; }
   .msg::after { content: ""; display: block; clear: both; }
   .mtext { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
-    .mtext a { color: inherit; text-decoration: underline; }
+  .mtext a { color: inherit; text-decoration: underline; }
   .msg.deleted .mtext { font-style: italic; color: var(--sub); }
   .meta {
     float: right; margin: 7px 0 -3px 12px; font-size: 11px; color: var(--sub);
     display: inline-flex; align-items: center; gap: 3px; line-height: 1;
   }
   .meta .edited { font-style: italic; }
+  .meta .stm { color: #e0a800; font-size: 12px; }
   .tick { display: inline-flex; align-items: center; margin-left: 2px; color: #667781; vertical-align: middle; }
   .tick.seen { color: #34b7f1; }
   .tick svg { display: block; }
@@ -95,6 +100,40 @@
     100% { box-shadow: 0 1px 0.5px rgba(0,0,0,0.08); }
   }
 
+  /* poll and location bubbles */
+  .poll { min-width: 220px; max-width: 100%; }
+  .poll .pq { font-weight: 600; margin-bottom: 2px; overflow-wrap: anywhere; }
+  .poll .ph { font-size: 12px; color: var(--sub); margin-bottom: 6px; }
+  .popt { position: relative; padding: 7px 8px; margin-bottom: 5px; border-radius: 8px; background: rgba(128,128,128,0.12); cursor: pointer; overflow: hidden; }
+  .popt .pbar { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(76,175,122,0.28); width: 0; }
+  .popt .prow { position: relative; display: flex; align-items: center; gap: 8px; }
+  .popt .pck { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--sub); flex: none; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #fff; }
+  .poll.multi .popt .pck { border-radius: 4px; }
+  .popt.on .pck { background: var(--accent); border-color: var(--accent); }
+  .popt .pt { flex: 1; min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
+  .popt .pn { font-size: 13px; color: var(--sub); flex: none; }
+  .poll .pf { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--sub); margin-top: 2px; }
+  .poll .pv { border: 0; background: none; color: var(--accent); font-weight: 600; font-size: 12px; cursor: pointer; padding: 2px 0; }
+  .loc { min-width: 200px; }
+  .loc .lt { font-weight: 600; overflow-wrap: anywhere; }
+  .loc .lc { font-size: 12px; color: var(--sub); margin: 2px 0 4px; }
+  .loc .la { display: inline-block; margin-right: 12px; font-size: 14px; color: var(--accent); font-weight: 600; text-decoration: underline; }
+
+  /* pinned message bar and blocked bar */
+  .pinbar { flex: none; display: none; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; background: var(--inb); border-bottom: 1px solid var(--bd); cursor: pointer; }
+  .pinbar .pb { flex: 1; min-width: 0; border-left: 3px solid var(--accent); padding-left: 8px; }
+  .pinbar .pl { font-size: 12px; font-weight: 600; color: var(--accent); }
+  .pinbar .pt { font-size: 13px; color: var(--txt); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pinbar .iconbtn { padding: 4px !important; }
+  .nosend { flex: none; display: none; align-items: center; justify-content: center; gap: 12px; padding: 12px 16px; font-size: 14px; color: var(--sub); background: var(--inb); border-top: 1px solid var(--bd); }
+  .nosend button { border: none; border-radius: 16px; padding: 7px 14px; background: var(--accent); color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
+
+  /* 3 dots menu */
+  .gmenu { position: absolute; top: 62px; right: 8px; background: var(--inb); color: var(--txt); border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,0.25); z-index: 55; overflow: hidden; display: none; flex-direction: column; min-width: 190px; }
+  .gmenu button { background: none; border: none; padding: 13px 20px; font-size: 15px; text-align: left; cursor: pointer; color: var(--txt); white-space: nowrap; }
+  .gmenu button + button { border-top: 1px solid var(--bd); }
+  .gmenu button:hover { background: rgba(128,128,128,0.15); }
+
   /* down arrow */
   .downbtn {
     position: absolute; right: 14px; bottom: 12px; width: 42px; height: 42px;
@@ -114,11 +153,11 @@
     display: flex; align-items: center; justify-content: center;
     opacity: 0; color: var(--txt); pointer-events: none;
   }
-    .reactbar button, .egrid button, .etabs button, .rp, .mtext {
+  .reactbar button, .egrid button, .etabs button, .rp, .mtext {
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
   }
   .mtext { font-family: var(--font), "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif; }
-    img.emoji { height: 1.25em; width: 1.25em; vertical-align: -0.25em; margin: 0 1px; }
+  img.emoji { height: 1.25em; width: 1.25em; vertical-align: -0.25em; margin: 0 1px; }
   .reactbar img.emoji, .egrid img.emoji, .etabs img.emoji { height: 1em; width: 1em; vertical-align: middle; margin: 0; }
   /* reaction bar */
   .reactbar {
@@ -126,7 +165,7 @@
     background: var(--inb); border-radius: 26px; padding: 6px 8px; display: none;
     gap: 2px; box-shadow: 0 2px 12px rgba(0,0,0,0.25); z-index: 20;
   }
-   .reactbar button {
+  .reactbar button {
     background: none; border: none; font-size: 24px; padding: 1px 4px;
     cursor: pointer; border-radius: 50%; line-height: 1.2; color: var(--txt);
   }
@@ -167,10 +206,11 @@
     align-items: center; justify-content: center; z-index: 50; padding: 16px;
   }
   .box {
-    background: var(--inb); color: var(--txt); border-radius: 14px; width: 100%; max-width: 360px; max-height: 80%;
+    background: var(--inb); color: var(--txt); border-radius: 14px; width: 100%; max-width: 360px; max-height: 85%;
     display: flex; flex-direction: column; overflow: hidden;
   }
   .box h3 { padding: 14px 16px 8px; font-size: 16px; color: var(--txt); }
+  .box .sub { padding: 0 16px 8px; font-size: 13px; color: var(--sub); }
   .box .btns { display: flex; flex-direction: column; padding: 6px 10px 12px; gap: 6px; }
   .box .btns button {
     padding: 11px; border: none; border-radius: 20px; font-size: 14px;
@@ -179,6 +219,29 @@
   .box .btns button.danger { background: #fdeaea; color: #b3402f; }
   .box .btns button.main { background: var(--accent); color: #ffffff; }
   .box .btns button:disabled { opacity: 0.5; cursor: default; }
+  .box .fld { margin: 0 14px 8px; padding: 10px; border: 1px solid var(--bd); border-radius: 10px; font-size: 16px; background: var(--inb); color: var(--txt); font-family: inherit; width: calc(100% - 28px); }
+  .box .chk { display: flex; align-items: center; gap: 8px; margin: 2px 16px 10px; font-size: 14px; }
+  .box .addopt { border: 0; background: none; color: var(--accent); font-weight: 600; font-size: 14px; margin: 0 16px 8px; padding: 4px 0; text-align: left; cursor: pointer; }
+  .memlist { overflow-y: auto; flex: 1; min-height: 60px; }
+  .irow { padding: 10px 16px; border-bottom: 1px solid var(--bd); }
+  .irow .in { font-size: 14px; font-weight: 600; }
+  .gi-sec { padding: 12px 16px 4px; font-size: 12px; color: var(--sub); }
+  .starrow { padding: 10px 16px; border-bottom: 1px solid var(--bd); cursor: pointer; }
+  .starrow:hover { background: rgba(128,128,128,0.12); }
+  .starrow .sh { display: flex; justify-content: space-between; font-size: 12px; color: var(--sub); }
+  .starrow .sb { font-size: 14px; margin-top: 3px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .gal-tabs { display: flex; gap: 6px; padding: 4px 16px 8px; }
+  .gal-tabs button { flex: 1; padding: 8px 4px; border: 1px solid var(--bd); border-radius: 16px; background: var(--inb); color: var(--txt); font-size: 13px; font-weight: 600; cursor: pointer; }
+  .gal-tabs button.on { border-color: var(--accent); background: var(--bar); }
+  .gal-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 0 16px 6px; }
+  .gal-cell { aspect-ratio: 1 / 1; background: var(--bar) center/cover no-repeat; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 26px; cursor: pointer; }
+  .gal-row { display: flex; align-items: center; gap: 10px; padding: 8px 16px; cursor: pointer; border-bottom: 1px solid var(--bd); }
+  .gal-row .gi { font-size: 22px; flex: none; }
+  .gal-row .gt { flex: 1; min-width: 0; }
+  .gal-row .g1 { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gal-row .g2 { font-size: 12px; color: var(--sub); margin-top: 1px; }
+  .gal-note { padding: 14px 16px; color: var(--sub); font-size: 14px; text-align: center; }
+  .gi-more { display: block; width: 100%; border: 0; background: none; color: var(--accent); font-size: 14px; font-weight: 600; padding: 12px 16px; cursor: pointer; text-align: center; }
   .fwdlist { overflow-y: auto; flex: 1; min-height: 60px; }
   .fwdrow { display: flex; align-items: center; gap: 12px; padding: 10px 16px; cursor: pointer; }
   .fwdrow:hover { background: rgba(128,128,128,0.15); }
@@ -194,7 +257,7 @@
   .toast {
     position: absolute; left: 50%; bottom: 80px; transform: translateX(-50%);
     background: rgba(30,40,35,0.92); color: #ffffff; font-size: 13px;
-    padding: 8px 14px; border-radius: 16px; z-index: 60; display: none; max-width: 90%; text-align: center;
+    padding: 8px 14px; border-radius: 16px; z-index: 90; display: none; max-width: 90%; text-align: center;
   }
   .dateinp { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; right: 40px; top: 40px; }
   .mimg { display: block; max-width: 100%; max-height: 300px; border-radius: 8px; margin-bottom: 3px; cursor: pointer; }
@@ -213,23 +276,23 @@
   mark.cur { background: #f5a623; }
   #sInp { flex: 1; min-width: 0; border: none; outline: none; background: transparent; color: var(--txt); font-family: inherit; font-size: 16px; padding: 0 6px; }
   #sCnt { font-size: 12px; color: var(--sub); white-space: nowrap; }
-  .chatbar .who { display: flex; flex-direction: column; justify-content: center; gap: 6px; }
- .chatbar .who p { margin: 0 !important; padding: 0 !important; line-height: 1.25 !important; min-height: 0 !important; height: auto !important; }
   .chatbar { gap: 2px; padding: 10px 6px 10px 8px; }
   .chatbar .avatar { margin-right: 6px; }
-  .chatbar .who { gap: 2px; }
+  .chatbar .who { display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+  .chatbar .who p { margin: 0 !important; padding: 0 !important; line-height: 1.25 !important; min-height: 0 !important; height: auto !important; }
   .chatbar .who p.name, .chatbar .who p.status { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .chatbar .iconbtn { padding: 6px 5px !important; flex: none; min-width: 0; font-size: 20px !important; }
   .chatbar .iconbtn svg { width: 19px; height: 19px; }
-   .mcol:has(.msg.autoreply) { width: 100%; max-width: 480px; }
+
+  /* Busy mode auto reply */
   .mcol .msg.autoreply { width: 100%; background: rgba(143,95,224,0.16); border: 1px solid rgba(143,95,224,0.35); border-left: 4px solid #8f5fe0; border-radius: 16px; color: var(--txt); min-width: 190px; padding: 8px 10px 6px 12px; }
   .arlabel { display: flex; width: fit-content; align-items: center; gap: 5px; background: rgba(143,95,224,0.28); color: var(--txt); border-radius: 12px; padding: 3px 10px 3px 8px; font-size: 12px; font-weight: 600; margin-bottom: 6px; }
   .arlabel svg { display: block; }
   .arpic { float: right; width: 44%; max-width: 150px; height: auto; border-radius: 10px; margin: 2px 0 4px 8px; }
-    .mcol .msg.autoreply .meta { clear: right; color: var(--sub); }
-   .mcol .msg.autoreply .mtext { color: var(--txt); }
+  .mcol .msg.autoreply .meta { clear: right; color: var(--sub); }
+  .mcol .msg.autoreply .mtext { color: var(--txt); }
   .mcol .msg.autoreply .arlabel { font-size: 14px; padding: 5px 12px 5px 10px; }
-      .mcol:has(.msg.autoreply) { width: 100%; max-width: 85%; }
+  .mcol:has(.msg.autoreply) { width: 100%; max-width: 85%; }
   .mcol .msg.autoreply.haspic {
     display: flex; flex-direction: column; overflow: hidden;
     min-height: 170px; height: auto; padding: 14px 16px 10px 16px;
@@ -261,22 +324,6 @@
   @media (max-width: 600px) {
     .mcol .msg.autoreply.haspic { padding: 12px 12px 8px 14px; min-height: 150px; }
     .mcol .msg.autoreply.haspic::before { background: linear-gradient(90deg, #efe4fb 0%, #efe4fb 38%, rgba(239,228,251,0) 68%); }
-    .mcol .msg.autoreply.haspic .arlabel { font-size: 15px; margin-bottom: 14px; }
-    .mcol .msg.autoreply.haspic .arlabel svg { width: 18px; height: 18px; }
-    .mcol .msg.autoreply.haspic .mtext { max-width: 56%; margin-bottom: 14px; }
-  }
-  .mcol .msg.autoreply.haspic .arlabel svg { width: 22px; height: 22px; color: #6d28d9; }
-  .mcol .msg.autoreply.haspic .mtext {
-    font-size: var(--msg-size); font-weight: 400; line-height: 1.35;
-    max-width: 55%; color: #1a1033; margin-bottom: 16px;
-  }
-  .mcol .msg.autoreply.haspic .meta {
-    float: none; clear: none; align-self: flex-end; margin: auto 0 0 0;
-    background: rgba(0,0,0,0.35); color: #fff; border-radius: 10px; padding: 3px 7px;
-  }
-  .mcol .msg.autoreply.haspic .meta .tick:not(.seen) { color: #fff; }
-  @media (max-width: 600px) {
-    .mcol .msg.autoreply.haspic { padding: 12px 12px 8px 14px; min-height: 150px; }
     .mcol .msg.autoreply.haspic .arlabel { font-size: 15px; margin-bottom: 14px; }
     .mcol .msg.autoreply.haspic .arlabel svg { width: 18px; height: 18px; }
     .mcol .msg.autoreply.haspic .mtext { max-width: 56%; margin-bottom: 14px; }
@@ -319,18 +366,21 @@
       <p class="name" id="nm"></p>
       <p class="status" id="st"></p>
     </div>
-        <button class="iconbtn" id="srchBtn" type="button" aria-label="Search in chat"></button>
+    <button class="iconbtn" id="srchBtn" type="button" aria-label="Search in chat"></button>
     <button class="iconbtn" id="calBtn" type="button" aria-label="Jump to date"></button>
     <input class="dateinp" id="dateInp" type="date" tabindex="-1" aria-hidden="true">
+    <button class="iconbtn" id="infoBtn" type="button" aria-label="Menu"></button>
   </header>
 
   <header class="chatbar" id="selbar" style="display:none">
     <button class="iconbtn" id="selClose" type="button" aria-label="Cancel"></button>
     <span class="count" id="selCount">1</span>
-        <button class="iconbtn" id="selAll" type="button" aria-label="Select all"></button>
+    <button class="iconbtn" id="selAll" type="button" aria-label="Select all"></button>
     <button class="iconbtn" id="selReply" type="button" aria-label="Reply"></button>
+    <button class="iconbtn" id="selStar" type="button" aria-label="Star"></button>
+    <button class="iconbtn" id="selPin" type="button" aria-label="Pin" style="display:none"></button>
     <button class="iconbtn" id="selEdit" type="button" aria-label="Edit"></button>
-        <button class="iconbtn" id="selCopy" type="button" aria-label="Copy"></button>
+    <button class="iconbtn" id="selCopy" type="button" aria-label="Copy"></button>
     <button class="iconbtn" id="selDown" type="button" aria-label="Download"></button>
     <button class="iconbtn" id="selFwd" type="button" aria-label="Forward"></button>
     <button class="iconbtn" id="selRemind" type="button" aria-label="Remind me" style="display:none"></button>
@@ -344,6 +394,15 @@
     <button class="iconbtn" id="sDn" type="button" aria-label="Newer match"></button>
   </header>
   <div class="reactbar" id="reactbar"></div>
+  <div class="gmenu" id="gmenu"></div>
+
+  <div class="pinbar" id="pinbar">
+    <div class="pb">
+      <p class="pl" id="pinLabel"></p>
+      <p class="pt" id="pinText"></p>
+    </div>
+    <button class="iconbtn" id="pinX" type="button" aria-label="Unpin"></button>
+  </div>
 
   <div class="mwrap">
     <main class="msgs" id="msgs"></main>
@@ -367,18 +426,25 @@
     <div class="egrid" id="egrid"></div>
   </div>
 
-  <footer class="inputbar">
-       <button class="iconbtn" id="plusBtn" type="button" aria-label="Attach"></button>
+  <div class="nosend" id="noSend">
+    <span>You blocked this contact</span>
+    <button id="unblockBtn" type="button">Unblock</button>
+  </div>
+
+  <footer class="inputbar" id="inputbar">
+    <button class="iconbtn" id="plusBtn" type="button" aria-label="Attach"></button>
     <button class="iconbtn" id="emojiBtn" type="button" aria-label="Emoji"></button>
     <input id="inp" type="text" placeholder="Type a message" autocomplete="off" maxlength="2000">
     <button class="send" id="send" type="button" aria-label="Send"></button>
-    </footer>
+  </footer>
 
   <div class="plusmenu" id="plusMenu">
     <button type="button" id="pmPhoto">🖼️ Photo</button>
     <button type="button" id="pmCam">📷 Camera</button>
     <button type="button" id="pmAudio">🎵 Audio</button>
     <button type="button" id="pmFile">📎 File</button>
+    <button type="button" id="pmPoll">📊 Poll</button>
+    <button type="button" id="pmLoc">📍 Location</button>
   </div>
   <input type="file" id="fileCam" accept="image/*" capture="environment" hidden>
   <input type="file" id="filePhoto" accept="image/*,video/*" multiple hidden>
@@ -389,11 +455,11 @@
     <img id="imgBig" alt="">
   </div>
 
-   <div class="avview" id="avView">
+  <div class="avview" id="avView">
     <button class="x" id="avClose" type="button">&#10005;</button>
     <div class="avname" id="avName"></div>
     <div class="avbig" id="avBig"></div>
-     <button id="avRename" type="button" style="margin-top:14px;padding:10px 22px;border:none;border-radius:22px;background:#4caf7a;color:#fff;font-size:15px;font-weight:600;cursor:pointer">Edit name</button>
+    <button id="avRename" type="button" style="margin-top:14px;padding:10px 22px;border:none;border-radius:22px;background:#4caf7a;color:#fff;font-size:15px;font-weight:600;cursor:pointer">Edit name</button>
   </div>
 
   <div class="overlay" id="delModal">
@@ -425,6 +491,27 @@
 <script src="media.js"></script>
 <script>
 (function () {
+/* ======================================================================
+   API CONTRACT for this page (the backend files must match this)
+   REST  /api/chats ...
+   GET  /:id/messages   -> existing fields + blocked (true if I blocked him), starred:[ids],
+                           pins:[{ message_id, text, sender_name, created_at }] (newest first).
+                           Each message may have: lat, lng, loc_label, poll
+                           poll = { id, question, multi, options:[{ id, text, voters:[{ id, name }] }] }
+   POST /:id/messages/:mid/star {starred:true|false}
+   GET  /:id/starred    -> { messages:[full message objects] }
+   GET  /:id/pins       -> { pins:[...] }
+   POST /:id/pins       {messageId, pinned}   (max 3 pins)
+   GET  /:id/media?type=media|links|docs&before=ID -> { items:[message rows], has_more }
+   GET  /:id/export     -> plain text (WhatsApp style lines)
+   POST /:id/clear      (already exists)
+   POST /block-user     {userId, blocked}
+   SOCKET emit: send_message {..., location:{lat,lng,label}}
+                poll_create {chatId, question, options[], multi, replyTo}
+                poll_vote {chatId, pollId, optionIds[]}
+   SOCKET on:   poll_update {chat_id, message_id, poll}
+                chat_update {chat_id, action: "pins" | "blocked", blocked}
+   ====================================================================== */
 if (window.__redir) return;
 
 var EMBED = !!window.__embed;
@@ -466,6 +553,7 @@ document.title = chatName + " - MyChat";
 /* ---------- Icons ---------- */
 var IC_OPEN = '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">';
 function icon(paths) { return IC_OPEN + paths + '</svg>'; }
+function smallIcon(p, n) { return icon(p).replace('width="22" height="22"', 'width="' + n + '" height="' + n + '"'); }
 var P = {
   back: '<line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>',
   close: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
@@ -477,24 +565,41 @@ var P = {
   cal: '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
   smile: '<circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/>',
   down: '<polyline points="6 9 12 15 18 9"/>',
+  up: '<polyline points="18 15 12 9 6 15"/>',
   send: '<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>',
-    selall: '<polyline points="3 7 5 9 9 5"/><polyline points="3 17 5 19 9 15"/><line x1="13" y1="7" x2="21" y2="7"/><line x1="13" y1="17" x2="21" y2="17"/>'
+  selall: '<polyline points="3 7 5 9 9 5"/><polyline points="3 17 5 19 9 15"/><line x1="13" y1="7" x2="21" y2="7"/><line x1="13" y1="17" x2="21" y2="17"/>',
+  dots: '<circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/>',
+  search: '<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+  plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+  bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
+  star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+  pin: '<line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24z"/>'
 };
 $("backBtn").innerHTML = icon(P.back);
+$("infoBtn").innerHTML = icon(P.dots);
+$("srchBtn").innerHTML = icon(P.search);
 $("calBtn").innerHTML = icon(P.cal);
 $("selClose").innerHTML = icon(P.close);
+$("selAll").innerHTML = icon(P.selall);
 $("selReply").innerHTML = icon(P.reply);
+$("selStar").innerHTML = icon(P.star);
+$("selPin").innerHTML = icon(P.pin);
 $("selEdit").innerHTML = icon(P.edit);
 $("selCopy").innerHTML = icon(P.copy);
-$("selDown").innerHTML = icon('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>');
+$("selDown").innerHTML = icon(P.download);
 $("selFwd").innerHTML = icon(P.fwd);
+$("selRemind").innerHTML = icon(P.bell);
 $("selDel").innerHTML = icon(P.del);
-  $("selAll").innerHTML = icon(P.selall);
+$("sClose").innerHTML = icon(P.back);
+$("sUp").innerHTML = icon(P.up);
+$("sDn").innerHTML = icon(P.down);
 $("emojiBtn").innerHTML = icon(P.smile);
-$("plusBtn").innerHTML = icon('<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>');
+$("plusBtn").innerHTML = icon(P.plus);
 $("downIcon").innerHTML = icon(P.down);
 $("rbClose").innerHTML = icon(P.close);
-$("send").innerHTML = icon(P.send).replace('width="22" height="22"', 'width="20" height="20"');
+$("pinX").innerHTML = smallIcon(P.close, 18);
+$("send").innerHTML = smallIcon(P.send, 20);
 
 /* ---------- Draft ---------- */
 var draftKey = "mychat_draft_" + (localStorage.getItem("mychat_user") || "") + "_" + chatId;
@@ -511,6 +616,7 @@ try { inp.value = localStorage.getItem(draftKey) || ""; } catch (e) {}
 var myId = null;
 var otherId = null;
 var otherName = chatName;
+var otherAvatar = null;
 var otherOnline = false;
 var typingTimer = null;
 var stopTypingTimer = null;
@@ -520,6 +626,12 @@ var socket = null;
 
 var messages = [];
 var byId = {};
+var starred = {};
+var pins = [];
+var pinIdx = 0;
+var iBlocked = false;
+var unreadFrom = 0;
+var unreadAt = 0;
 var hasOlder = false;
 var loadingOlder = false;
 var selected = {};
@@ -531,13 +643,14 @@ var reactTarget = null;
 var newCount = 0;
 var ignoreClickUntil = 0;
 var toastTimer = null;
-  var searching = false;
+var searching = false;
 var searchTerm = "";
 var matchList = [];
 var matchPos = 0;
 var curId = 0;
 var searchSeq = 0;
 var searchTimer = null;
+var gal = { tab: "media", media: null, links: null, docs: null, busy: {} };
 
 /* ---------- Keyboard fix (phone page only) ---------- */
 function fit() {
@@ -598,6 +711,12 @@ function dayLabel(d) {
   return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
+function shortDate(s) {
+  var d = new Date(s);
+  if (isNaN(d.getTime())) return "";
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
 function pad(n) { return n < 10 ? "0" + n : "" + n; }
 function todayStr() {
   var d = new Date();
@@ -611,9 +730,26 @@ function logout() {
   window.location.href = "login.html";
 }
 
-// Short label for a photo, video, audio or file message (used in reply bar and quotes)
+function apiAt(base, method, path, body) {
+  return fetch(base + path, {
+    method: method,
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+    body: body ? JSON.stringify(body) : undefined
+  }).then(function (r) {
+    if (r.status === 401) { logout(); return { ok: false, data: {} }; }
+    return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, data: d }; });
+  });
+}
+function api(method, path, body) { return apiAt("/api/chats", method, path, body); }
+
+function hasLoc(m) { return m && m.lat !== null && m.lng !== null && m.lat !== undefined && m.lng !== undefined; }
+function mapsUrl(m) { return "https://www.google.com/maps?q=" + m.lat + "," + m.lng; }
+
+// Short label for a photo, video, audio, file, poll or location message (used in reply bar and quotes)
 function mediaLabel(m) {
   if (!m) return "";
+  if (m.poll) return "\uD83D\uDCCA Poll: " + m.poll.question;
+  if (hasLoc(m)) return "\uD83D\uDCCD Location";
   if (m.image_url) return "\uD83D\uDCF7 Photo";
   if (m.media_url) {
     if (m.media_type === "video") return "\uD83C\uDFA5 Video";
@@ -627,6 +763,7 @@ function snippet(m) {
   if (!m) return "";
   if (m.deleted) return "This message was deleted";
   var t = String(m.text || mediaLabel(m));
+  if (m.poll) t = mediaLabel(m);
   return t.length > 100 ? t.slice(0, 100) + "..." : t;
 }
 
@@ -651,6 +788,62 @@ function copyText(t) {
     return navigator.clipboard.writeText(t).then(function () { return true; }, function () { return fb(); });
   }
   return Promise.resolve(fb());
+}
+
+// emit and wait for the answer; gives the whole answer object (or {error})
+function emitRes(ev, data) {
+  return new Promise(function (resolve) {
+    if (!socket) { resolve({ error: "Not connected yet" }); return; }
+    var done = false;
+    var t = setTimeout(function () { if (!done) { done = true; resolve({ error: "No answer from server" }); } }, 12000);
+    socket.emit(ev, data, function (r) {
+      if (done) return;
+      done = true;
+      clearTimeout(t);
+      resolve(r || {});
+    });
+  });
+}
+
+/* ---------- Small popup helpers ---------- */
+function openBox(title, z) {
+  var ov = document.createElement("div");
+  ov.className = "overlay";
+  ov.style.display = "flex";
+  ov.style.zIndex = String(z || 80);
+  var box = document.createElement("div");
+  box.className = "box";
+  ov.appendChild(box);
+  function close() { ov.remove(); }
+  ov.onclick = function (e) { if (e.target === ov) close(); };
+  if (title) {
+    var h = document.createElement("h3");
+    h.textContent = title;
+    box.appendChild(h);
+  }
+  app.appendChild(ov);
+  return { ov: ov, box: box, close: close };
+}
+function mkBtn(text, cls, fn) {
+  var b = document.createElement("button");
+  b.type = "button";
+  b.textContent = text;
+  if (cls) b.className = cls;
+  b.onclick = fn;
+  return b;
+}
+function btnRow(list) {
+  var d = document.createElement("div");
+  d.className = "btns";
+  list.forEach(function (b) { d.appendChild(b); });
+  return d;
+}
+function noteLine(t) {
+  var d = document.createElement("div");
+  d.className = "sub";
+  d.style.padding = "14px 16px";
+  d.textContent = t;
+  return d;
 }
 
 /* ---------- Status line (online / last seen / typing) ---------- */
@@ -714,8 +907,8 @@ function markMineSeen() {
 function norm(m) {
   m.id = Number(m.id);
   m.sender_id = Number(m.sender_id);
- m.text = String(m.text || "");
-    m.media_url = m.media_url || null;
+  m.text = String(m.text || "");
+  m.media_url = m.media_url || null;
   m.media_type = m.media_type || null;
   m.media_name = m.media_name || null;
   m.image_url = m.image_url || null;
@@ -729,7 +922,20 @@ function norm(m) {
   m.reactions = m.reactions || [];
   m.auto_reply = !!Number(m.auto_reply);
   m.busy_pic = Number(m.busy_pic) || 0;
+  m.lat = (m.lat === null || m.lat === undefined || m.lat === "") ? null : Number(m.lat);
+  m.lng = (m.lng === null || m.lng === undefined || m.lng === "") ? null : Number(m.lng);
+  m.loc_label = m.loc_label || "";
+  m.poll = m.poll || null;
+  if (m.poll) {
+    m.poll.multi = !!Number(m.poll.multi);
+    m.poll.options = m.poll.options || [];
+  }
+  m.starred = !!starred[m.id];
   return m;
+}
+
+function mergeStarred(arr) {
+  (arr || []).forEach(function (id) { starred[Number(id)] = true; });
 }
 
 function addMessages(list) {
@@ -744,6 +950,157 @@ function addMessages(list) {
 
 function isNearBottom() {
   return msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 120;
+}
+
+/* ---------- Polls ---------- */
+function pollMy(m) {
+  var my = [];
+  m.poll.options.forEach(function (o) {
+    if ((o.voters || []).some(function (v) { return Number(v.id) === myId; })) my.push(o.id);
+  });
+  return my;
+}
+function pollVoters(m) {
+  var seen = {};
+  m.poll.options.forEach(function (o) {
+    (o.voters || []).forEach(function (v) { seen[v.id] = true; });
+  });
+  return Object.keys(seen).length;
+}
+function votePoll(m, optId) {
+  if (!socket) { toast("Not connected yet"); return; }
+  var my = pollMy(m);
+  var idx = my.indexOf(optId);
+  var next;
+  if (m.poll.multi) {
+    next = my.slice();
+    if (idx >= 0) next.splice(idx, 1);
+    else next.push(optId);
+  } else {
+    next = idx >= 0 ? [] : [optId];
+  }
+  socket.emit("poll_vote", { chatId: chatId, pollId: m.poll.id, optionIds: next }, function (r) {
+    if (r && r.error) toast(r.error);
+  });
+}
+function viewVotes(m) {
+  var bx = openBox("Votes");
+  var list = document.createElement("div");
+  list.className = "memlist";
+  m.poll.options.forEach(function (o) {
+    var h = document.createElement("div");
+    h.className = "gi-sec";
+    h.textContent = o.text + " (" + (o.voters || []).length + ")";
+    list.appendChild(h);
+    if (!(o.voters || []).length) {
+      var n = document.createElement("div");
+      n.className = "irow";
+      n.style.color = "var(--sub)";
+      n.textContent = "No votes";
+      list.appendChild(n);
+    }
+    (o.voters || []).forEach(function (v) {
+      var r = document.createElement("div");
+      r.className = "irow";
+      var nm = document.createElement("div");
+      nm.className = "in";
+      nm.textContent = Number(v.id) === myId ? "You" : v.name;
+      r.appendChild(nm);
+      list.appendChild(r);
+    });
+  });
+  bx.box.appendChild(list);
+  bx.box.appendChild(btnRow([mkBtn("Close", "", bx.close)]));
+}
+function buildPoll(m) {
+  var wrap = document.createElement("div");
+  wrap.className = "poll" + (m.poll.multi ? " multi" : "");
+  var q = document.createElement("div");
+  q.className = "pq";
+  q.textContent = "\uD83D\uDCCA " + m.poll.question;
+  wrap.appendChild(q);
+  var h = document.createElement("div");
+  h.className = "ph";
+  h.textContent = m.poll.multi ? "Select one or more" : "Select one";
+  wrap.appendChild(h);
+  var total = pollVoters(m);
+  var my = pollMy(m);
+  m.poll.options.forEach(function (o) {
+    var cnt = (o.voters || []).length;
+    var on = my.indexOf(o.id) >= 0;
+    var row = document.createElement("div");
+    row.className = "popt" + (on ? " on" : "");
+    var bar = document.createElement("div");
+    bar.className = "pbar";
+    bar.style.width = (total ? Math.round(cnt * 100 / total) : 0) + "%";
+    var pr = document.createElement("div");
+    pr.className = "prow";
+    var ck = document.createElement("span");
+    ck.className = "pck";
+    ck.textContent = on ? "\u2713" : "";
+    var pt = document.createElement("span");
+    pt.className = "pt";
+    pt.textContent = o.text;
+    var pn = document.createElement("span");
+    pn.className = "pn";
+    pn.textContent = String(cnt);
+    pr.appendChild(ck);
+    pr.appendChild(pt);
+    pr.appendChild(pn);
+    row.appendChild(bar);
+    row.appendChild(pr);
+    row.onclick = function (ev) {
+      if (selCount() > 0) return;
+      ev.stopPropagation();
+      votePoll(m, o.id);
+    };
+    wrap.appendChild(row);
+  });
+  var pf = document.createElement("div");
+  pf.className = "pf";
+  var tt = document.createElement("span");
+  tt.textContent = total + (total === 1 ? " vote" : " votes");
+  pf.appendChild(tt);
+  var vb = document.createElement("button");
+  vb.type = "button";
+  vb.className = "pv";
+  vb.textContent = "View votes";
+  vb.onclick = function (ev) {
+    if (selCount() > 0) return;
+    ev.stopPropagation();
+    viewVotes(m);
+  };
+  pf.appendChild(vb);
+  wrap.appendChild(pf);
+  return wrap;
+}
+function buildLoc(m) {
+  var d = document.createElement("div");
+  d.className = "loc";
+  var t = document.createElement("div");
+  t.className = "lt";
+  t.textContent = "\uD83D\uDCCD " + (m.loc_label || "Location");
+  var c = document.createElement("div");
+  c.className = "lc";
+  c.textContent = m.lat.toFixed(5) + ", " + m.lng.toFixed(5);
+  var a1 = document.createElement("a");
+  a1.className = "la";
+  a1.href = mapsUrl(m);
+  a1.target = "_blank";
+  a1.rel = "noopener noreferrer";
+  a1.textContent = "Google Maps";
+  var a2 = document.createElement("a");
+  a2.className = "la";
+  a2.href = "https://www.openstreetmap.org/?mlat=" + m.lat + "&mlon=" + m.lng + "#map=16/" + m.lat + "/" + m.lng;
+  a2.target = "_blank";
+  a2.rel = "noopener noreferrer";
+  a2.textContent = "OpenStreetMap";
+  [a1, a2].forEach(function (a) { a.onclick = function (ev) { if (selCount() > 0) ev.preventDefault(); }; });
+  d.appendChild(t);
+  d.appendChild(c);
+  d.appendChild(a1);
+  d.appendChild(a2);
+  return d;
 }
 
 /* ---------- Drawing the chat ---------- */
@@ -766,7 +1123,14 @@ function render(mode) {
     msgs.appendChild(e);
   }
 
-    var lastDay = "";
+  var unreadN = 0;
+  if (unreadFrom) {
+    messages.forEach(function (x) {
+      if (!x.deleted && x.sender_id !== myId && x.id > unreadFrom) unreadN++;
+    });
+  }
+  var divDone = false;
+  var lastDay = "";
   var prevM = null;
   messages.forEach(function (m) {
     var d = new Date(m.created_at);
@@ -781,6 +1145,15 @@ function render(mode) {
       dl.appendChild(sp);
       msgs.appendChild(dl);
     }
+    if (unreadN > 0 && !divDone && !m.deleted && m.sender_id !== myId && m.id > unreadFrom) {
+      divDone = true;
+      prevM = null;
+      var ul = document.createElement("div");
+      ul.className = "unreadline";
+      ul.id = "unreadLine";
+      ul.textContent = unreadN + (unreadN === 1 ? " unread message" : " unread messages");
+      msgs.appendChild(ul);
+    }
     var rowEl = buildRow(m);
     var newGroup = !prevM || prevM.sender_id !== m.sender_id || m.auto_reply || prevM.auto_reply;
     rowEl.style.paddingTop = newGroup ? "10px" : "1px";
@@ -789,11 +1162,16 @@ function render(mode) {
     msgs.appendChild(rowEl);
   });
 
-    highlightAll();
-   if (window.twemoji) twemoji.parse(msgs);
+  highlightAll();
+  if (window.twemoji) twemoji.parse(msgs);
   if (mode === "bottom") msgs.scrollTop = msgs.scrollHeight;
   else msgs.scrollTop = msgs.scrollHeight - distBottom;
   updateDown();
+}
+function clearUnread() {
+  if (!unreadFrom) return;
+  unreadFrom = 0;
+  render("keep");
 }
 function linkify(el, text) {
   var re = /(https?:\/\/[^\s<]+|www\.[^\s<]+)/gi;
@@ -823,13 +1201,13 @@ function buildRow(m) {
   col.className = "mcol";
 
   var b = document.createElement("div");
- b.className = "msg " + (mine ? "out" : "in") + (m.deleted ? " deleted" : "") + (m.auto_reply && !m.deleted ? " autoreply" : "");
+  b.className = "msg " + (mine ? "out" : "in") + (m.deleted ? " deleted" : "") + (m.auto_reply && !m.deleted ? " autoreply" : "");
   if (m.auto_reply && !m.deleted) {
     var arl = document.createElement("div");
     arl.className = "arlabel";
     arl.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span>Currently Busy</span>';
     b.appendChild(arl);
-          if (m.busy_pic > 0) {
+    if (m.busy_pic > 0) {
       b.classList.add("haspic");
       b.style.backgroundImage = 'url("busy' + m.busy_pic + '.png")';
     }
@@ -850,7 +1228,9 @@ function buildRow(m) {
     qn.textContent = senderName(m.reply_sender);
     var qt = document.createElement("div");
     qt.className = "qt";
-    qt.textContent = m.reply_deleted ? "This message was deleted" : (String(m.reply_text || "") || mediaLabel(byId[m.reply_to]));
+    var qo = byId[m.reply_to];
+    var qlabel = (qo && !qo.deleted && !qo.text) ? mediaLabel(qo) : "";
+    qt.textContent = m.reply_deleted ? "This message was deleted" : (qlabel || String(m.reply_text || "") || mediaLabel(qo));
     q.appendChild(qn);
     q.appendChild(qt);
     q.onclick = function (ev) {
@@ -861,7 +1241,7 @@ function buildRow(m) {
     b.appendChild(q);
   }
 
-   if (m.image_url && !m.deleted) {
+  if (m.image_url && !m.deleted) {
     var im = document.createElement("img");
     im.className = "mimg";
     im.src = m.image_url.replace("/upload/", "/upload/w_600,q_auto/");
@@ -879,14 +1259,24 @@ function buildRow(m) {
   if (m.media_url && !m.deleted && window.MyChatMedia) {
     window.MyChatMedia.bubble(b, m, selCount);
   }
-  var tx = document.createElement("span");
-  tx.className = "mtext";
- if (m.deleted) tx.textContent = "\uD83D\uDEAB This message was deleted";
-else linkify(tx, m.text);
-  b.appendChild(tx);
+  if (m.poll && !m.deleted) b.appendChild(buildPoll(m));
+  else if (hasLoc(m) && !m.deleted) b.appendChild(buildLoc(m));
+  if (!(m.poll && !m.deleted)) {
+    var tx = document.createElement("span");
+    tx.className = "mtext";
+    if (m.deleted) tx.textContent = "\uD83D\uDEAB This message was deleted";
+    else linkify(tx, m.text);
+    b.appendChild(tx);
+  }
 
   var meta = document.createElement("span");
   meta.className = "meta";
+  if (m.starred && !m.deleted) {
+    var stm = document.createElement("span");
+    stm.className = "stm";
+    stm.textContent = "\u2605";
+    meta.appendChild(stm);
+  }
   if (m.edited && !m.deleted) {
     var ed = document.createElement("span");
     ed.className = "edited";
@@ -915,7 +1305,7 @@ else linkify(tx, m.text);
     order.forEach(function (em) {
       var pill = document.createElement("span");
       pill.className = "rp" + (em === mineEmoji ? " mine" : "");
-           pill.textContent = em + (counts[em] > 1 ? " " + counts[em] : "");
+      pill.textContent = em + (counts[em] > 1 ? " " + counts[em] : "");
       if (em === mineEmoji) {
         pill.style.cursor = "pointer";
         pill.onclick = function (ev) {
@@ -934,7 +1324,7 @@ else linkify(tx, m.text);
   // Long press (phone), right click or double click (laptop) selects the message
   var timer = null;
   var sx = 0, sy = 0;
-   row.addEventListener("pointerdown", function (ev) {
+  row.addEventListener("pointerdown", function (ev) {
     if (ev.button > 0) return;
     if (selCount() > 0) return;
     sx = ev.clientX;
@@ -959,7 +1349,7 @@ else linkify(tx, m.text);
   row.addEventListener("dblclick", function () {
     if (selCount() === 0) ensureSelected(m.id);
   });
-      row.addEventListener("click", function (ev) {
+  row.addEventListener("click", function (ev) {
     if (ev.detail > 1) return;
     if (Date.now() < ignoreClickUntil) return;
     if (selCount() > 0) toggleSelect(m.id);
@@ -1015,6 +1405,7 @@ function updateDown() {
 msgs.addEventListener("scroll", function () {
   updateDown();
   if (msgs.scrollTop < 60 && hasOlder && !loadingOlder) loadOlder();
+  if (unreadFrom && unreadAt && Date.now() - unreadAt > 3000 && isNearBottom()) clearUnread();
 });
 
 downBtn.onclick = function () {
@@ -1029,15 +1420,14 @@ async function loadOlder(fromIso) {
   loadingOlder = true;
   var got = 0;
   try {
-    var url = "/api/chats/" + chatId + "/messages?before=" + messages[0].id;
-    if (fromIso) url += "&from=" + encodeURIComponent(fromIso);
-    var res = await fetch(url, { headers: { Authorization: "Bearer " + token } });
-    if (res.status === 401) { logout(); return 0; }
-    var data = await res.json();
-    if (res.ok) {
-      got = (data.messages || []).length;
-      addMessages(data.messages || []);
-      hasOlder = !!data.has_older;
+    var path = "/" + chatId + "/messages?before=" + messages[0].id;
+    if (fromIso) path += "&from=" + encodeURIComponent(fromIso);
+    var r = await api("GET", path);
+    if (r.ok) {
+      mergeStarred(r.data.starred);
+      got = (r.data.messages || []).length;
+      addMessages(r.data.messages || []);
+      hasOlder = !!r.data.has_older;
       render("keep");
     }
   } catch (e) {
@@ -1045,6 +1435,30 @@ async function loadOlder(fromIso) {
   }
   loadingOlder = false;
   return got;
+}
+
+// Load the newest messages again (after "clear chat")
+async function reloadMessages() {
+  try {
+    var r = await api("GET", "/" + chatId + "/messages");
+    if (!r.ok) return;
+    messages = [];
+    byId = {};
+    starred = {};
+    selected = {};
+    mergeStarred(r.data.starred);
+    addMessages(r.data.messages || []);
+    hasOlder = !!r.data.has_older;
+    pins = r.data.pins || [];
+    iBlocked = !!r.data.blocked;
+    unreadFrom = 0;
+    paintPins();
+    applyBlock();
+    render("bottom");
+    updateSelUI();
+  } catch (e) {
+    showErr("Cannot reach the server");
+  }
 }
 
 function jumpTo(id) {
@@ -1060,6 +1474,21 @@ function jumpTo(id) {
   setTimeout(function () { el.classList.remove("flash"); }, 1500);
 }
 
+// jump to any message, loading older pages first when needed
+async function goToMessage(id, at) {
+  id = Number(id);
+  var tries = 0;
+  while (!byId[id] && hasOlder && tries < 30) {
+    tries++;
+    var iso = "";
+    if (at) { var dd = new Date(at); if (!isNaN(dd.getTime())) iso = dd.toISOString(); }
+    var got = await loadOlder(iso || undefined);
+    if (!got) break;
+  }
+  if (!byId[id]) { toast("Message not available"); return; }
+  jumpTo(id);
+}
+
 async function jumpToDate(val) {
   var parts = String(val).split("-");
   var start = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 0, 0, 0, 0);
@@ -1068,11 +1497,8 @@ async function jumpToDate(val) {
 
   var first = null;
   try {
-    var res = await fetch("/api/chats/" + chatId + "/messages?first=1&from=" + encodeURIComponent(start.toISOString()),
-      { headers: { Authorization: "Bearer " + token } });
-    if (res.status === 401) { logout(); return; }
-    var d = await res.json();
-    if (res.ok) first = d.first;
+    var r = await api("GET", "/" + chatId + "/messages?first=1&from=" + encodeURIComponent(start.toISOString()));
+    if (r.ok) first = r.data.first;
   } catch (e) {
     toast("Cannot reach the server");
     return;
@@ -1111,6 +1537,64 @@ $("dateInp").onchange = function () {
   $("dateInp").value = "";
   if (v) jumpToDate(v);
 };
+
+/* ---------- Pinned messages ---------- */
+function pinText(p) {
+  var m = byId[Number(p.message_id)];
+  var t = String(p.text || "");
+  if (!t && m) t = snippet(m);
+  return t || "Message";
+}
+function paintPins() {
+  var bar = $("pinbar");
+  if (!pins.length) { bar.style.display = "none"; return; }
+  if (pinIdx >= pins.length) pinIdx = 0;
+  var p = pins[pinIdx];
+  $("pinLabel").textContent = pins.length > 1 ? "Pinned message " + (pinIdx + 1) + " of " + pins.length : "Pinned message";
+  $("pinText").textContent = pinText(p);
+  bar.style.display = "flex";
+}
+async function loadPins() {
+  var r = await api("GET", "/" + chatId + "/pins");
+  if (!r.ok) return;
+  pins = r.data.pins || [];
+  paintPins();
+}
+$("pinbar").onclick = function () {
+  if (!pins.length) return;
+  var p = pins[pinIdx] || pins[0];
+  goToMessage(p.message_id, p.created_at);
+  pinIdx = (pinIdx + 1) % pins.length;
+  paintPins();
+};
+$("pinX").onclick = async function (ev) {
+  ev.stopPropagation();
+  if (!pins.length) return;
+  var p = pins[pinIdx] || pins[0];
+  var r = await api("POST", "/" + chatId + "/pins", { messageId: Number(p.message_id), pinned: false });
+  if (!r.ok) { toast(r.data.error || "Could not unpin"); return; }
+  loadPins();
+};
+
+/* ---------- Blocked contact ---------- */
+function applyBlock() {
+  $("inputbar").style.display = iBlocked ? "none" : "";
+  $("noSend").style.display = iBlocked ? "flex" : "none";
+  if (iBlocked) { $("plusMenu").style.display = "none"; closeEmoji(); }
+}
+async function setBlock(on) {
+  var r = await apiAt("/api/chats", "POST", "/block-user", { userId: otherId, blocked: on });
+  if (!r.ok) { toast(r.data.error || "Could not change"); return; }
+  iBlocked = on;
+  applyBlock();
+  toast(on ? "Blocked " + otherName : "Unblocked " + otherName);
+}
+function toggleBlock() {
+  if (!otherId) return;
+  if (!iBlocked && !confirm("Block " + otherName + "? You will not get messages from this contact.")) return;
+  setBlock(!iBlocked);
+}
+$("unblockBtn").onclick = function () { setBlock(false); };
 
 /* ---------- Selection ---------- */
 function selectedIds() {
@@ -1172,8 +1656,8 @@ function showReactBar(m) {
     openEmoji();
   };
   rb.appendChild(plus);
-   if (window.twemoji) twemoji.parse(rb);
-   rb.style.display = "flex";
+  if (window.twemoji) twemoji.parse(rb);
+  rb.style.display = "flex";
   var srow = msgs.querySelector('.mrow[data-id="' + m.id + '"]');
   if (srow) {
     var ar = app.getBoundingClientRect();
@@ -1190,21 +1674,32 @@ function showReactBar(m) {
 }
 function updateSelUI() {
   var ids = selectedIds();
-  var n = ids.length;  $("normalbar").style.display = (n > 0 || searching) ? "none" : "flex";
+  var n = ids.length;
+  $("normalbar").style.display = (n > 0 || searching) ? "none" : "flex";
   $("selbar").style.display = n > 0 ? "flex" : "none";
   $("selCount").textContent = String(n);
 
   var sel = ids.map(function (id) { return byId[id]; }).filter(Boolean);
   var anyDeleted = sel.some(function (m) { return m.deleted; });
   var one = n === 1 ? sel[0] : null;
+  var plain = !!(one && !one.poll && !hasLoc(one));
 
   $("selReply").style.display = (one && !one.deleted) ? "block" : "none";
-  $("selEdit").style.display = (one && !one.deleted && one.sender_id === myId) ? "block" : "none";
-    var onePhoto = !!(one && !one.deleted && one.image_url && !one.text);
+  $("selStar").style.display = (n > 0 && !anyDeleted) ? "block" : "none";
+  var allStar = n > 0 && sel.every(function (m) { return m.starred; });
+  $("selStar").innerHTML = allStar
+    ? icon(P.star).replace('fill="none"', 'fill="#e0a800"').replace('stroke="currentColor"', 'stroke="#e0a800"')
+    : icon(P.star);
+  $("selPin").style.display = (one && !one.deleted) ? "block" : "none";
+  var isPinned = !!(one && pins.some(function (p) { return Number(p.message_id) === one.id; }));
+  $("selPin").setAttribute("aria-label", isPinned ? "Unpin" : "Pin");
+  $("selPin").style.color = isPinned ? "var(--accent)" : "";
+  $("selEdit").style.display = (one && !one.deleted && one.sender_id === myId && plain) ? "block" : "none";
+  var onePhoto = !!(one && !one.deleted && one.image_url && !one.text);
   $("selCopy").style.display = (n > 0 && !anyDeleted && !onePhoto) ? "block" : "none";
   $("selDown").style.display = onePhoto ? "block" : "none";
   $("selFwd").style.display = (n > 0 && !anyDeleted) ? "block" : "none";
-   $("selDel").style.display = n > 0 ? "block" : "none";
+  $("selDel").style.display = n > 0 ? "block" : "none";
   $("selRemind").style.display = (one && !one.deleted) ? "block" : "none";
 
   if (one && !one.deleted && pickMode !== "react") showReactBar(one);
@@ -1270,8 +1765,11 @@ $("selCopy").onclick = function () {
     return;
   }
 
-  var text = list.map(function (m) { return m.text || m.image_url || m.media_url || ""; })
-    .filter(Boolean).join("\n");
+  var text = list.map(function (m) {
+    if (m.poll) return "\uD83D\uDCCA " + m.poll.question;
+    if (hasLoc(m)) return mapsUrl(m);
+    return m.text || m.image_url || m.media_url || "";
+  }).filter(Boolean).join("\n");
   if (!text) return;
   copyText(text).then(function (ok) { toast(ok ? "Copied" : "Could not copy"); });
   clearSelection();
@@ -1291,13 +1789,46 @@ $("selDown").onclick = function () {
   clearSelection();
 };
 
+/* ---------- Star and pin a message ---------- */
+$("selStar").onclick = async function () {
+  var list = selectedIds().map(function (id) { return byId[id]; }).filter(function (m) { return m && !m.deleted; });
+  if (!list.length) return;
+  var want = !list.every(function (m) { return m.starred; });
+  clearSelection();
+  var okAll = true;
+  for (var i = 0; i < list.length; i++) {
+    var r = await api("POST", "/" + chatId + "/messages/" + list[i].id + "/star", { starred: want });
+    if (r.ok) {
+      list[i].starred = want;
+      if (want) starred[list[i].id] = true;
+      else delete starred[list[i].id];
+    } else {
+      okAll = false;
+    }
+  }
+  render("keep");
+  toast(okAll ? (want ? "Starred" : "Removed from starred") : "Could not star some messages");
+};
+$("selPin").onclick = async function () {
+  var ids = selectedIds();
+  if (ids.length !== 1) return;
+  var m = byId[ids[0]];
+  if (!m || m.deleted) return;
+  var isPinned = pins.some(function (p) { return Number(p.message_id) === m.id; });
+  clearSelection();
+  var r = await api("POST", "/" + chatId + "/pins", { messageId: m.id, pinned: !isPinned });
+  if (!r.ok) { toast(r.data.error || "Could not pin"); return; }
+  toast(isPinned ? "Unpinned" : "Pinned");
+  loadPins();
+};
+
 /* ---------- Busy picture, Remind me, logout and panic ---------- */
 var busyPic = 0;
 function loadBusyPic() {
   fetch("/api/busy", { headers: { Authorization: "Bearer " + token } })
     .then(function (r) { return r.json(); })
     .then(function (d) {
-            var g = d && d.gender;
+      var g = d && d.gender;
       var n = 0;
       if (g === "girl") n = (busyPic >= 1 && busyPic <= 6) ? busyPic : 1 + Math.floor(Math.random() * 6);
       else if (g === "boy") n = (busyPic >= 7 && busyPic <= 12) ? busyPic : 7 + Math.floor(Math.random() * 6);
@@ -1309,7 +1840,6 @@ function loadBusyPic() {
 }
 loadBusyPic();
 
-$("selRemind").innerHTML = icon('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
 var IST_OFF = 330 * 60000;
 function istMs(y, mo, d, h, mi) { return Date.UTC(y, mo, d, h, mi) - IST_OFF; }
 function fmtIst(ms) {
@@ -1331,14 +1861,7 @@ function openRemind(m) {
   function close() { ov.remove(); }
   ov.onclick = function (e) { if (e.target === ov) close(); };
 
-  function btn(text, cls, fn) {
-    var b = document.createElement("button");
-    b.type = "button";
-    b.textContent = text;
-    if (cls) b.className = cls;
-    b.onclick = fn;
-    return b;
-  }
+  function btn(text, cls, fn) { return mkBtn(text, cls, fn); }
   function title(t) { var h = document.createElement("h3"); h.textContent = t; return h; }
   function line(cls, t) { var x = document.createElement("div"); x.className = cls; x.textContent = t; return x; }
 
@@ -1346,14 +1869,14 @@ function openRemind(m) {
     box.innerHTML = "";
     box.appendChild(title("Turn on alerts first"));
     box.appendChild(line("remnote", "A reminder comes as a notification, so alerts must be on."));
-    var err = line("remerr", "");
-    box.appendChild(err);
+    var er = line("remerr", "");
+    box.appendChild(er);
     var bt = document.createElement("div");
     bt.className = "btns";
     bt.appendChild(btn("Turn on alerts", "main", async function () {
       try { if (window.MyChatAlerts && window.MyChatAlerts.start) await window.MyChatAlerts.start(); } catch (e) {}
       if (alertsOn()) drawPick();
-      else err.textContent = "Alerts are blocked. Allow them in your browser settings.";
+      else er.textContent = "Alerts are blocked. Allow them in your browser settings.";
     }));
     bt.appendChild(btn("Cancel", "", close));
     box.appendChild(bt);
@@ -1363,7 +1886,7 @@ function openRemind(m) {
     box.innerHTML = "";
     box.appendChild(title("Remind me"));
     box.appendChild(line("remprev", snippet(m)));
-    var err = line("remerr", "");
+    var er = line("remerr", "");
     var bt = document.createElement("div");
     bt.className = "btns";
     var now = Date.now();
@@ -1375,7 +1898,7 @@ function openRemind(m) {
     opts.push(["Tomorrow, 9:00 AM", istMs(y, mo, dd + 1, 9, 0)]);
     opts.forEach(function (o) { bt.appendChild(btn(o[0], "", function () { save(o[1]); })); });
     box.appendChild(bt);
-       box.appendChild(line("remnote", "Or pick a day and time (India time)"));
+    box.appendChild(line("remnote", "Or pick a day and time (India time)"));
     box.appendChild(line("remnote", "Day"));
     var dayInp = document.createElement("input");
     dayInp.type = "date";
@@ -1387,22 +1910,22 @@ function openRemind(m) {
     timeInp.type = "time";
     timeInp.className = "reminp";
     box.appendChild(timeInp);
-    box.appendChild(err);
+    box.appendChild(er);
     var bt2 = document.createElement("div");
     bt2.className = "btns";
     bt2.appendChild(btn("Set reminder", "main", function () {
       var dp = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dayInp.value);
       var tp = /^(\d{2}):(\d{2})$/.exec(timeInp.value);
-      if (!dp) { err.textContent = "Pick a day"; return; }
-      if (!tp) { err.textContent = "Pick a time"; return; }
+      if (!dp) { er.textContent = "Pick a day"; return; }
+      if (!tp) { er.textContent = "Pick a time"; return; }
       save(istMs(+dp[1], +dp[2] - 1, +dp[3], +tp[1], +tp[2]));
     }));
     bt2.appendChild(btn("Cancel", "", close));
     box.appendChild(bt2);
 
     async function save(ms) {
-      err.textContent = "";
-      if (ms < Date.now() + 60000) { err.textContent = "Pick a time in the future"; return; }
+      er.textContent = "";
+      if (ms < Date.now() + 60000) { er.textContent = "Pick a time in the future"; return; }
       try {
         var res = await fetch("/api/reminders", {
           method: "POST",
@@ -1413,14 +1936,14 @@ function openRemind(m) {
         var d2 = await res.json().catch(function () { return {}; });
         if (!res.ok) {
           if (d2.code === "alerts_off") { drawOff(); return; }
-          err.textContent = d2.error || "Could not set the reminder";
+          er.textContent = d2.error || "Could not set the reminder";
           return;
         }
         close();
         clearSelection();
         toast("Reminder set for " + fmtIst(ms));
       } catch (e) {
-        err.textContent = "Cannot reach the server";
+        er.textContent = "Cannot reach the server";
       }
     }
   }
@@ -1490,8 +2013,9 @@ function updateFwdBtn() {
 }
 
 $("selFwd").onclick = async function () {
-  fwdIds = selectedIds().filter(function (id) { return byId[id] && !byId[id].deleted; });
-  if (fwdIds.length === 0) return;
+  // polls cannot be forwarded
+  fwdIds = selectedIds().filter(function (id) { return byId[id] && !byId[id].deleted && !byId[id].poll; });
+  if (fwdIds.length === 0) { toast("Polls cannot be forwarded"); return; }
   fwdSel = {};
   updateFwdBtn();
   var listEl = $("fwdList");
@@ -1536,13 +2060,14 @@ $("selFwd").onclick = async function () {
 };
 $("fwdCancel").onclick = function () { $("fwdModal").style.display = "none"; };
 
-function emitSend(cid, text, image, media) {
+function emitSend(cid, text, image, media, loc) {
   return new Promise(function (resolve) {
     if (!socket) { resolve(false); return; }
     var done = false;
     var t = setTimeout(function () { if (!done) { done = true; resolve(false); } }, 8000);
     var payload = { chatId: cid, text: text, image: image || "", forwarded: true };
     if (media) payload.media = media;
+    if (loc) payload.location = loc;
     socket.emit("send_message", payload, function (r) {
       if (done) return;
       done = true;
@@ -1562,7 +2087,8 @@ $("fwdSend").onclick = async function () {
       var m = byId[fwdIds[j]];
       if (!m) continue;
       var med = m.media_url ? { url: m.media_url, type: m.media_type, name: m.media_name } : null;
-      var ok = await emitSend(targets[i], m.text, m.image_url, med);
+      var loc = hasLoc(m) ? { lat: m.lat, lng: m.lng, label: m.loc_label } : null;
+      var ok = await emitSend(targets[i], m.text, m.image_url, med, loc);
       if (!ok) okAll = false;
     }
   }
@@ -1572,11 +2098,11 @@ $("fwdSend").onclick = async function () {
 };
 
 var EMOJI_CATS = [
-  ["\uD83D\uDE00", "\uD83D\uDE00\uD83D\uDE03\uD83D\uDE04\uD83D\uDE01\uD83D\uDE06\uD83D\uDE05\uD83D\uDE02\uD83E\uDD23\uD83D\uDE42\uD83D\uDE43\uD83D\uDE09\uD83D\uDE0A\uD83D\uDE07\uD83E\uDD70\uD83D\uDE0D\uD83E\uDD29\uD83D\uDE18\uD83D\uDE17\uD83D\uDE1A\uD83D\uDE19\uD83D\uDE0B\uD83D\uDE1B\uD83D\uDE1C\uD83E\uDD2A\uD83D\uDE1D\uD83E\uDD11\uD83E\uDD17\uD83E\uDD2D\uD83E\uDD2B\uD83E\uDD14\uD83E\uDD10\uD83D\uDE10\uD83D\uDE11\uD83D\uDE36\uD83D\uDE0F\uD83D\uDE12\uD83D\uDE44\uD83D\uDE2C\uD83D\uDE0C\uD83D\uDE14\uD83D\uDE2A\uD83D\uDE34\uD83D\uDE37\uD83E\uDD12\uD83E\uDD15\uD83E\uDD22\uD83E\uDD2E\uD83E\uDD75\uD83E\uDD76\uD83D\uDE35\uD83E\uDD2F\uD83E\uDD20\uD83D\uDE0E\uD83E\uDD13\uD83E\uDDD0\uD83D\uDE15\uD83D\uDE1F\uD83D\uDE41\uD83D\uDE2E\uD83D\uDE2F\uD83D\uDE32\uD83D\uDE33\uD83E\uDD7A\uD83D\uDE26\uD83D\uDE27\uD83D\uDE28\uD83D\uDE30\uD83D\uDE25\uD83D\uDE22\uD83D\uDE2D\uD83D\uDE31\uD83D\uDE16\uD83D\uDE23\uD83D\uDE1E\uD83D\uDE13\uD83D\uDE29\uD83D\uDE2B\uD83E\uDD71\uD83D\uDE24\uD83D\uDE21\uD83D\uDE20\uD83E\uDD2C"],
-  ["\uD83D\uDC4D", "\uD83D\uDC4D\uD83D\uDC4E\uD83D\uDC4A\u270A\uD83E\uDD1B\uD83E\uDD1C\uD83D\uDC4F\uD83D\uDE4C\uD83D\uDC50\uD83E\uDD32\uD83E\uDD1D\uD83D\uDE4F\uD83D\uDCAA\uD83D\uDC4C\uD83E\uDD1E\uD83E\uDD1F\uD83E\uDD18\uD83E\uDD19\uD83D\uDC48\uD83D\uDC49\uD83D\uDC46\uD83D\uDC47\uD83D\uDC4B\uD83E\uDD1A\u270B\uD83D\uDD96\uD83D\uDC40\uD83D\uDC45\uD83D\uDC44\uD83E\uDDE0\uD83D\uDC76\uD83E\uDDD2\uD83D\uDC66\uD83D\uDC67\uD83D\uDC68\uD83D\uDC69\uD83E\uDDD3\uD83D\uDC74\uD83D\uDC75\uD83D\uDE4B\uD83D\uDE46\uD83D\uDE45\uD83E\uDD37\uD83E\uDD26\uD83D\uDC81\uD83D\uDE47\uD83D\uDC83\uD83D\uDD7A"],
-  ["\u2764\uFE0F", "\u2764\uFE0F\uD83E\uDDE1\uD83D\uDC9B\uD83D\uDC9A\uD83D\uDC99\uD83D\uDC9C\uD83D\uDDA4\uD83E\uDD0D\uD83E\uDD0E\uD83D\uDC94\uD83D\uDC95\uD83D\uDC9E\uD83D\uDC93\uD83D\uDC97\uD83D\uDC96\uD83D\uDC98\uD83D\uDC9D\uD83D\uDC9F\uD83D\uDD25\u2728\u2B50\uD83C\uDF1F\uD83D\uDCAB\uD83D\uDCA5\uD83D\uDCAF\u2705\u274C\u26A1\uD83C\uDF89\uD83C\uDF8A\uD83C\uDF81\uD83C\uDF82\uD83C\uDFC6\uD83E\uDD47\uD83C\uDF88"],
-  ["\uD83D\uDC36", "\uD83D\uDC36\uD83D\uDC31\uD83D\uDC2D\uD83D\uDC39\uD83D\uDC30\uD83E\uDD8A\uD83D\uDC3B\uD83D\uDC3C\uD83D\uDC28\uD83D\uDC2F\uD83E\uDD81\uD83D\uDC2E\uD83D\uDC37\uD83D\uDC38\uD83D\uDC35\uD83D\uDC14\uD83D\uDC27\uD83D\uDC26\uD83E\uDD86\uD83E\uDD89\uD83D\uDC34\uD83E\uDD84\uD83D\uDC1D\uD83E\uDD8B\uD83D\uDC0C\uD83D\uDC22\uD83D\uDC0D\uD83D\uDC19\uD83D\uDC2C\uD83D\uDC33\uD83C\uDF38\uD83C\uDF39\uD83C\uDF3B\uD83C\uDF34\uD83C\uDF40\uD83C\uDF41\uD83C\uDF4E\uD83C\uDF4C\uD83C\uDF49\uD83C\uDF47\uD83C\uDF53\uD83C\uDF51\uD83C\uDF4D\uD83E\uDD6D\uD83C\uDF45\uD83E\uDD55\uD83C\uDF3D\uD83C\uDF55\uD83C\uDF54\uD83C\uDF5F\uD83C\uDF2D\uD83C\uDF7F\uD83C\uDF69\uD83C\uDF6A\uD83C\uDF6B\uD83C\uDF66\u2615\uD83C\uDF75\uD83C\uDF7A\uD83E\uDD64"],
-  ["\u26BD", "\u26BD\uD83C\uDFC0\uD83C\uDFCF\uD83C\uDFBE\uD83C\uDFAE\uD83C\uDFA7\uD83C\uDFB5\uD83C\uDFB6\uD83C\uDFAC\uD83D\uDCF1\uD83D\uDCBB\uD83D\uDCF7\uD83D\uDE97\uD83D\uDE8C\uD83D\uDE80\uD83C\uDFE0\uD83C\uDF0D\u23F0\uD83D\uDCB0\uD83D\uDCA1\uD83D\uDCCC\uD83D\uDCCD\uD83D\uDD14\uD83D\uDD12\uD83D\uDD11\uD83D\uDCDA\uD83C\uDF93\uD83D\uDCBC\uD83D\uDED2\uD83C\uDF08\uD83C\uDF19\uD83C\uDF1E\uD83C\uDFA4"]
+  ["😀", "😀😃😄😁😆😅😂🤣🙂🙃😉😊😇🥰😍🤩😘😗😚😙😋😛😜🤪😝🤑🤗🤭🤫🤔🤐😐😑😶😏😒🙄😬😌😔😪😴😷🤒🤕🤢🤮🥵🥶😵🤯🤠😎🤓🧐😕😟🙁😮😯😲😳🥺😦😧😨😰😥😢😭😱😖😣😞😓😩😫🥱😤😡😠🤬"],
+  ["👍", "👍👎👊✊🤛🤜👏🙌👐🤲🤝🙏💪👌🤞🤟🤘🤙👈👉👆👇👋🤚✋🖖👀👅👄🧠👶🧒👦👧👨👩🧓👴👵🙋🙆🙅🤷🤦💁🙇💃🕺"],
+  ["❤️", "❤️🧡💛💚💙💜🖤🤍🤎💔💕💞💓💗💖💘💝💟🔥✨⭐🌟💫💥💯✅❌⚡🎉🎊🎁🎂🏆🥇🎈"],
+  ["🐶", "🐶🐱🐭🐹🐰🦊🐻🐼🐨🐯🦁🐮🐷🐸🐵🐔🐧🐦🦆🦉🐴🦄🐝🦋🐌🐢🐍🐙🐬🐳🌸🌹🌻🌴🍀🍁🍎🍌🍉🍇🍓🍑🍍🥭🍅🥕🌽🍕🍔🍟🌭🍿🍩🍪🍫🍦☕🍵🍺🥤"],
+  ["⚽", "⚽🏀🏏🎾🎮🎧🎵🎶🎬📱💻📷🚗🚌🚀🏠🌍⏰💰💡📌📍🔔🔒🔑📚🎓💼🛒🌈🌙🌞🎤"]
 ];
 
 function splitEmoji(s) {
@@ -1613,7 +2139,7 @@ function showCat(i) {
     b.onclick = function () { showCat(i); };
     tabs.appendChild(b);
   });
-   showCat(0);
+  showCat(0);
   if (window.twemoji) twemoji.parse(tabs);
 })();
 
@@ -1697,6 +2223,308 @@ $("rbClose").onclick = function () {
   else { replyTo = null; updateReplyBar(); }
 };
 
+/* ---------- Header 3 dots menu ---------- */
+async function openStarred() {
+  var bx = openBox("Starred messages");
+  var list = document.createElement("div");
+  list.className = "memlist";
+  list.appendChild(noteLine("Loading..."));
+  bx.box.appendChild(list);
+  bx.box.appendChild(btnRow([mkBtn("Close", "", bx.close)]));
+  var r = await api("GET", "/" + chatId + "/starred");
+  list.innerHTML = "";
+  if (!r.ok) { list.appendChild(noteLine(r.data.error || "Could not load")); return; }
+  var items = r.data.messages || [];
+  if (!items.length) { list.appendChild(noteLine("No starred messages")); return; }
+  items.forEach(function (raw) {
+    var m = norm(raw);
+    var row = document.createElement("div");
+    row.className = "starrow";
+    var sh = document.createElement("div");
+    sh.className = "sh";
+    var a = document.createElement("span");
+    a.textContent = senderName(m.sender_id);
+    var b = document.createElement("span");
+    b.textContent = shortDate(m.created_at);
+    sh.appendChild(a);
+    sh.appendChild(b);
+    var sb = document.createElement("div");
+    sb.className = "sb";
+    sb.textContent = snippet(m);
+    row.appendChild(sh);
+    row.appendChild(sb);
+    row.onclick = function () {
+      bx.close();
+      goToMessage(m.id, m.created_at);
+    };
+    list.appendChild(row);
+  });
+}
+
+/* media, links and docs */
+var GAL_NAMES = { media: "Media", links: "Links", docs: "Docs" };
+function firstUrl(text) {
+  var mt = /(https?:\/\/[^\s<]+|www\.[^\s<]+)/i.exec(String(text || ""));
+  if (!mt) return "";
+  var u = mt[0].replace(/[.,!?;:)\]]+$/, "");
+  return /^www\./i.test(u) ? "https://" + u : u;
+}
+async function galLoad(tab, more, redraw) {
+  if (gal.busy[tab]) return;
+  gal.busy[tab] = true;
+  var cur = gal[tab];
+  var path = "/" + chatId + "/media?type=" + tab;
+  if (more && cur && cur.items.length) path += "&before=" + cur.items[cur.items.length - 1].id;
+  var r = await api("GET", path);
+  gal.busy[tab] = false;
+  if (!r.ok) {
+    if (!cur) gal[tab] = { items: [], more: false, error: r.data.error || "Could not load" };
+    redraw();
+    return;
+  }
+  var items = r.data.items || [];
+  if (more && cur) {
+    cur.items = cur.items.concat(items);
+    cur.more = !!r.data.has_more;
+  } else {
+    gal[tab] = { items: items, more: !!r.data.has_more };
+  }
+  redraw();
+}
+function openGallery() {
+  gal.media = null;
+  gal.links = null;
+  gal.docs = null;
+  gal.tab = "media";
+  gal.busy = {};
+  var bx = openBox("Media, links and docs");
+  var tabs = document.createElement("div");
+  tabs.className = "gal-tabs";
+  var body = document.createElement("div");
+  body.className = "memlist";
+  bx.box.appendChild(tabs);
+  bx.box.appendChild(body);
+  bx.box.appendChild(btnRow([mkBtn("Close", "", bx.close)]));
+
+  function note(t) {
+    var d = document.createElement("div");
+    d.className = "gal-note";
+    d.textContent = t;
+    body.appendChild(d);
+  }
+  function openMsg(it) {
+    bx.close();
+    goToMessage(it.id, it.created_at);
+  }
+  function draw() {
+    tabs.innerHTML = "";
+    ["media", "links", "docs"].forEach(function (k) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = gal.tab === k ? "on" : "";
+      b.textContent = GAL_NAMES[k];
+      b.onclick = function () { gal.tab = k; draw(); };
+      tabs.appendChild(b);
+    });
+    body.innerHTML = "";
+    var cur = gal[gal.tab];
+    if (!cur) {
+      note("Loading...");
+      galLoad(gal.tab, false, draw);
+      return;
+    }
+    if (cur.error) { note(cur.error); return; }
+    if (!cur.items.length) { note("Nothing here yet"); return; }
+    if (gal.tab === "media") {
+      var grid = document.createElement("div");
+      grid.className = "gal-grid";
+      cur.items.forEach(function (it) {
+        var c = document.createElement("div");
+        c.className = "gal-cell";
+        if (it.image_url) c.style.backgroundImage = 'url("' + it.image_url.replace("/upload/", "/upload/w_300,h_300,c_fill/") + '")';
+        else c.textContent = "\uD83C\uDFA5";
+        c.onclick = function () { openMsg(it); };
+        grid.appendChild(c);
+      });
+      body.appendChild(grid);
+    } else {
+      cur.items.forEach(function (it) {
+        var r = document.createElement("div");
+        r.className = "gal-row";
+        var ic = document.createElement("div");
+        ic.className = "gi";
+        var tx = document.createElement("div");
+        tx.className = "gt";
+        var g1 = document.createElement("div");
+        g1.className = "g1";
+        var g2 = document.createElement("div");
+        g2.className = "g2";
+        g2.textContent = senderName(it.sender_id) + " \u00B7 " + shortDate(it.created_at);
+        if (gal.tab === "links") {
+          var u = firstUrl(it.text);
+          ic.textContent = "\uD83D\uDD17";
+          g1.textContent = u || it.text;
+          r.onclick = function () { if (u) window.open(u, "_blank", "noopener"); else openMsg(it); };
+        } else {
+          ic.textContent = it.media_type === "audio" ? "\uD83C\uDFA4" : "\uD83D\uDCCE";
+          g1.textContent = it.media_name || (it.media_type === "audio" ? "Audio" : "File");
+          r.onclick = function () { openMsg(it); };
+        }
+        tx.appendChild(g1);
+        tx.appendChild(g2);
+        r.appendChild(ic);
+        r.appendChild(tx);
+        body.appendChild(r);
+      });
+    }
+    if (cur.more) {
+      var mb = document.createElement("button");
+      mb.type = "button";
+      mb.className = "gi-more";
+      mb.textContent = "See more";
+      mb.onclick = function () { galLoad(gal.tab, true, draw); };
+      body.appendChild(mb);
+    }
+  }
+  draw();
+}
+
+async function exportChat() {
+  toast("Preparing the chat...");
+  try {
+    var res = await fetch("/api/chats/" + chatId + "/export", { headers: { Authorization: "Bearer " + token } });
+    if (res.status === 401) { logout(); return; }
+    if (!res.ok) { toast("Could not export the chat"); return; }
+    var txt = await res.text();
+    var blob = new Blob([txt], { type: "text/plain;charset=utf-8" });
+    var a = document.createElement("a");
+    var url = URL.createObjectURL(blob);
+    a.href = url;
+    a.download = ("MyChat chat with " + otherName + ".txt").replace(/[\\\/:*?"<>|]/g, "");
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    toast("Chat exported");
+  } catch (e) {
+    toast("Cannot reach the server");
+  }
+}
+
+async function clearChat() {
+  if (!confirm("Clear this chat for you? " + otherName + " keeps the messages.")) return;
+  var r = await api("POST", "/" + chatId + "/clear");
+  if (!r.ok) { toast(r.data.error || "Could not clear"); return; }
+  toast("Chat cleared");
+  reloadMessages();
+}
+
+function openMenu(ev) {
+  ev.stopPropagation();
+  var gm = $("gmenu");
+  if (gm.style.display === "flex") { gm.style.display = "none"; return; }
+  gm.innerHTML = "";
+  [
+    ["Starred messages", openStarred],
+    ["Media, links and docs", openGallery],
+    ["Export chat", exportChat],
+    [iBlocked ? "Unblock contact" : "Block contact", toggleBlock],
+    ["Clear chat", clearChat]
+  ].forEach(function (it) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.textContent = it[0];
+    b.onclick = function () { gm.style.display = "none"; it[1](); };
+    gm.appendChild(b);
+  });
+  gm.style.display = "flex";
+}
+document.addEventListener("click", function () { $("gmenu").style.display = "none"; });
+$("infoBtn").onclick = openMenu;
+
+/* ---------- Poll and location (attach menu) ---------- */
+function openPollMaker() {
+  var bx = openBox("Create poll");
+  bx.box.style.overflowY = "auto";
+  var q = document.createElement("input");
+  q.className = "fld";
+  q.placeholder = "Ask a question";
+  q.maxLength = 200;
+  bx.box.appendChild(q);
+  var optWrap = document.createElement("div");
+  bx.box.appendChild(optWrap);
+  var opts = [];
+  function addOpt() {
+    if (opts.length >= 6) { toast("Maximum 6 options"); return; }
+    var i = document.createElement("input");
+    i.className = "fld";
+    i.placeholder = "Option " + (opts.length + 1);
+    i.maxLength = 100;
+    opts.push(i);
+    optWrap.appendChild(i);
+  }
+  addOpt();
+  addOpt();
+  bx.box.appendChild(mkBtn("+ Add option", "addopt", addOpt));
+  var cl = document.createElement("label");
+  cl.className = "chk";
+  var cb = document.createElement("input");
+  cb.type = "checkbox";
+  cl.appendChild(cb);
+  cl.appendChild(document.createTextNode("Allow multiple answers"));
+  bx.box.appendChild(cl);
+  var er = document.createElement("div");
+  er.className = "remerr";
+  bx.box.appendChild(er);
+  var send = mkBtn("Send poll", "main", async function () {
+    var question = q.value.trim();
+    var list = opts.map(function (i) { return i.value.trim(); }).filter(Boolean);
+    if (!question) { er.textContent = "Type a question"; return; }
+    if (list.length < 2) { er.textContent = "Add at least 2 options"; return; }
+    send.disabled = true;
+    var payload = { chatId: chatId, question: question, options: list, multi: cb.checked };
+    if (replyTo) payload.replyTo = replyTo.id;
+    var r = await emitRes("poll_create", payload);
+    if (r && r.error) { er.textContent = r.error; send.disabled = false; return; }
+    if (replyTo) { replyTo = null; updateReplyBar(); }
+    bx.close();
+  });
+  bx.box.appendChild(btnRow([send, mkBtn("Cancel", "", bx.close)]));
+  q.focus();
+}
+function openLocationSender() {
+  if (!navigator.geolocation) { toast("Location is not supported on this device"); return; }
+  toast("Getting your location...");
+  navigator.geolocation.getCurrentPosition(function (pos) {
+    var lat = pos.coords.latitude, lng = pos.coords.longitude;
+    var bx = openBox("Send location");
+    var c = document.createElement("div");
+    c.className = "sub";
+    c.textContent = "\uD83D\uDCCD " + lat.toFixed(5) + ", " + lng.toFixed(5);
+    bx.box.appendChild(c);
+    var lb = document.createElement("input");
+    lb.className = "fld";
+    lb.placeholder = "Add a label (optional)";
+    lb.maxLength = 100;
+    bx.box.appendChild(lb);
+    var er = document.createElement("div");
+    er.className = "remerr";
+    bx.box.appendChild(er);
+    var send = mkBtn("Send", "main", async function () {
+      send.disabled = true;
+      var payload = { chatId: chatId, text: "", location: { lat: lat, lng: lng, label: lb.value.trim().slice(0, 100) } };
+      if (replyTo) payload.replyTo = replyTo.id;
+      var r = await emitRes("send_message", payload);
+      if (r && r.error) { er.textContent = r.error; send.disabled = false; return; }
+      if (replyTo) { replyTo = null; updateReplyBar(); }
+      bx.close();
+    });
+    bx.box.appendChild(btnRow([send, mkBtn("Cancel", "", bx.close)]));
+  }, function () {
+    toast("Could not get your location. Allow location access");
+  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+}
+
 /* ---------- Live connection ---------- */
 function tellSeen() {
   if (socket && document.visibilityState === "visible") {
@@ -1716,7 +2544,7 @@ function connectSocket() {
     }
   });
 
-    socket.on("connect", function () {
+  socket.on("connect", function () {
     showErr("");
     socket.emit("chat_open", { chatId: chatId });
     socket.emit("app_visible", { visible: document.visibilityState === "visible" });
@@ -1764,6 +2592,7 @@ function connectSocket() {
     m.edited = true;
     render("keep");
     updateReplyBar();
+    paintPins();
   });
 
   socket.on("messages_deleted", function (d) {
@@ -1775,6 +2604,11 @@ function connectSocket() {
         if (m) {
           m.deleted = true;
           m.text = "";
+          m.image_url = null;
+          m.media_url = null;
+          m.poll = null;
+          m.lat = null;
+          m.lng = null;
           m.reactions = [];
           m.edited = false;
         }
@@ -1789,12 +2623,12 @@ function connectSocket() {
       });
       messages = messages.filter(function (x) { return ids.indexOf(x.id) < 0; });
     }
-    if (replyTo && ids.indexOf(replyTo.id) >= 0 && !d.for_all) replyTo = null;
-    if (replyTo && d.for_all && ids.indexOf(replyTo.id) >= 0) replyTo = null;
+    if (replyTo && ids.indexOf(replyTo.id) >= 0) replyTo = null;
     if (editingId && ids.indexOf(editingId) >= 0) { endEdit(); }
     render("keep");
     updateReplyBar();
     updateSelUI();
+    loadPins();
   });
 
   socket.on("reaction_update", function (d) {
@@ -1805,7 +2639,24 @@ function connectSocket() {
     render("keep");
   });
 
-    socket.on("name_update", function (d) {
+  socket.on("poll_update", function (d) {
+    if (Number(d.chat_id) !== chatId) return;
+    var m = byId[Number(d.message_id)];
+    if (!m || !d.poll) return;
+    m.poll = d.poll;
+    m.poll.multi = !!Number(m.poll.multi);
+    m.poll.options = m.poll.options || [];
+    render("keep");
+  });
+
+  socket.on("chat_update", function (d) {
+    if (Number(d.chat_id) !== chatId) return;
+    if (d.action === "pins") loadPins();
+    else if (d.action === "blocked") { iBlocked = !!d.blocked; applyBlock(); }
+    else if (d.action === "cleared") reloadMessages();
+  });
+
+  socket.on("name_update", function (d) {
     if (Number(d.user_id) !== otherId) return;
     fetch("/api/chats", { headers: { Authorization: "Bearer " + token } })
       .then(function (r) { return r.json(); })
@@ -1824,7 +2675,7 @@ function connectSocket() {
   });
 
   socket.on("presence", function (p) {
-       if (p.user_id === otherId) showPresence(p);
+    if (p.user_id === otherId) showPresence(p);
   });
 
   socket.on("avatar_update", function (d) {
@@ -1832,7 +2683,7 @@ function connectSocket() {
     otherAvatar = d.avatar_url;
     setAv($("av"), d.avatar_url, otherName);
   });
-    socket.on("privacy_update", function () {
+  socket.on("privacy_update", function () {
     socket.emit("get_presence", { userId: otherId }, showPresence);
   });
   socket.on("typing", function (d) {
@@ -1851,24 +2702,41 @@ function connectSocket() {
 
 async function loadOld() {
   try {
-    var res = await fetch("/api/chats/" + chatId + "/messages", {
-      headers: { Authorization: "Bearer " + token }
-    });
-    if (res.status === 401) { logout(); return; }
-    var data = await res.json();
-    if (!res.ok) {
-      showErr(data.error || "Something went wrong");
+    var r = await api("GET", "/" + chatId + "/messages");
+    if (!r.ok) {
+      showErr(r.data.error || "Something went wrong");
       return;
     }
+    var data = r.data;
     myId = Number(data.me);
     otherId = data.other_id;
     otherName = data.name;
     $("nm").textContent = data.name;
-     setAv($("av"), data.other_avatar, data.name);
+    setAv($("av"), data.other_avatar, data.name);
     otherAvatar = data.other_avatar;
+    iBlocked = !!data.blocked;
+    pins = data.pins || [];
+    mergeStarred(data.starred);
     addMessages(data.messages || []);
     hasOlder = !!data.has_older;
-       render("bottom");
+
+    // first message from him that I have not read yet: the "unread" line goes above it
+    for (var i = 0; i < messages.length; i++) {
+      var x = messages[i];
+      if (x.sender_id !== myId && !x.seen && !x.deleted) { unreadFrom = x.id - 1; break; }
+    }
+
+    paintPins();
+    applyBlock();
+    render("bottom");
+    var ul = $("unreadLine");
+    if (ul) {
+      unreadAt = Date.now();
+      ul.scrollIntoView({ block: "start" });
+      updateDown();
+      setTimeout(function () { if (unreadFrom && isNearBottom()) clearUnread(); }, 4000);
+    }
+    updateSelUI();
     if (window.MyChatLook) window.MyChatLook.forChat(chatId);
     connectSocket();
   } catch (e) {
@@ -1908,6 +2776,7 @@ function sendMsg() {
     return;
   }
 
+  if (iBlocked) { showErr("You blocked this contact"); return; }
   stopTyping();
   var payload = { chatId: chatId, text: v };
   if (replyTo) payload.replyTo = replyTo.id;
@@ -1918,6 +2787,7 @@ function sendMsg() {
   updateReplyBar();
   inp.value = "";
   saveDraft("");
+  clearUnread();
   if ($("emojipanel").style.display !== "flex") inp.focus();
 }
 
@@ -1926,7 +2796,7 @@ function afterInputChange() {
   if (editingId) return;
   saveDraft(inp.value);
   if (!socket) return;
-    var nowT = Date.now();
+  var nowT = Date.now();
   if (!iAmTyping || nowT - lastTypingSent > 2000) {
     iAmTyping = true;
     lastTypingSent = nowT;
@@ -1980,6 +2850,8 @@ $("pmPhoto").onclick = function () { $("filePhoto").click(); };
 $("pmCam").onclick = function () { $("fileCam").click(); };
 $("pmAudio").onclick = function () { $("fileAudio").click(); };
 $("pmFile").onclick = function () { $("fileAny").click(); };
+$("pmPoll").onclick = openPollMaker;
+$("pmLoc").onclick = openLocationSender;
 $("imgClose").onclick = function () { $("imgView").style.display = "none"; $("imgBig").src = ""; };
 
 ["fileCam", "filePhoto", "fileAudio", "fileAny"].forEach(function (id) {
@@ -2002,12 +2874,11 @@ document.addEventListener("paste", function (e) {
 });
 
 /* ---------- View profile photo ---------- */
-var otherAvatar = null;
 function openAv() {
   var big = $("avBig");
   $("avName").textContent = otherName;
   if (otherAvatar) {
-       big.style.backgroundImage = 'url("' + otherAvatar.replace("/upload/", "/upload/w_800,q_auto/") + '")';
+    big.style.backgroundImage = 'url("' + otherAvatar.replace("/upload/", "/upload/w_800,q_auto/") + '")';
     big.style.backgroundColor = "transparent";
     big.textContent = "";
   } else {
@@ -2025,7 +2896,7 @@ $("nm").onclick = openAv;
 $("avClose").onclick = closeAv;
 $("avView").onclick = function (e) { if (e.target === this) closeAv(); };
 
-  $("avRename").onclick = async function () {
+$("avRename").onclick = async function () {
   var v = prompt("Name for this contact (empty = original name)", otherName);
   if (v === null) return;
   try {
@@ -2048,12 +2919,8 @@ $("avView").onclick = function (e) { if (e.target === this) closeAv(); };
     toast("Cannot reach the server");
   }
 };
-  /* ---------- Search in chat ---------- */
-$("srchBtn").innerHTML = icon('<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>');
-$("sClose").innerHTML = icon(P.back);
-$("sUp").innerHTML = icon('<polyline points="18 15 12 9 6 15"/>');
-$("sDn").innerHTML = icon(P.down);
 
+/* ---------- Search in chat ---------- */
 function highlightAll() {
   if (!searching || !searchTerm) return;
   var re = new RegExp(searchTerm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
@@ -2135,13 +3002,10 @@ async function runSearch(term) {
   curId = 0;
   if (!term) { $("sCnt").textContent = ""; render("keep"); return; }
   try {
-    var res = await fetch("/api/chats/" + chatId + "/messages?search=" + encodeURIComponent(term),
-      { headers: { Authorization: "Bearer " + token } });
-    if (res.status === 401) { logout(); return; }
-    var d = await res.json();
+    var r = await api("GET", "/" + chatId + "/messages?search=" + encodeURIComponent(term));
     if (seq !== searchSeq) return;
-    if (!res.ok) { $("sCnt").textContent = "Error"; return; }
-    matchList = d.matches || [];
+    if (!r.ok) { $("sCnt").textContent = "Error"; return; }
+    matchList = r.data.matches || [];
   } catch (e) {
     $("sCnt").textContent = "Offline";
     return;
