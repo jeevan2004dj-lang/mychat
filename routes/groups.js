@@ -47,7 +47,7 @@ function ensureSchema() {
         "PRIMARY KEY (message_id, user_id))"
       );
 
-      // NEW: my own settings for each group (pin, mute, hide and lock, delete for me, my look)
+      // my own settings for each group (pin, mute, hide and lock, delete for me, my look)
       await db.query(
         "CREATE TABLE IF NOT EXISTS group_prefs (" +
         "group_id INT NOT NULL, user_id INT NOT NULL, " +
@@ -58,18 +58,25 @@ function ensureSchema() {
         "appearance MEDIUMTEXT NULL, " +
         "PRIMARY KEY (group_id, user_id))"
       );
-      // NEW: specific people the admin allowed to get older messages
+      // specific people the admin allowed to get older messages
       await db.query(
         "CREATE TABLE IF NOT EXISTS group_older_allowed (" +
         "group_id INT NOT NULL, user_id INT NOT NULL, " +
         "PRIMARY KEY (group_id, user_id))"
       );
-      // NEW: first message id a member can see (0 = everything; old members keep 0)
+      // first message id a member can see (0 = everything; old members keep 0)
       await addCol("group_members", "visible_from", "INT NOT NULL DEFAULT 0");
-      // NEW: admin switches for older messages and the group's default look
+      // admin switches for older messages and the group's default look
       await addCol("chat_groups", "older_allowed", "TINYINT NOT NULL DEFAULT 0");
       await addCol("chat_groups", "older_mode", "VARCHAR(10) NOT NULL DEFAULT 'all'");
       await addCol("chat_groups", "appearance_default", "MEDIUMTEXT NULL");
+
+      // STEP 1: extra admins, system notices, description, original creator
+      await addCol("group_members", "is_admin", "TINYINT NOT NULL DEFAULT 0");
+      await addCol("group_messages", "is_system", "TINYINT NOT NULL DEFAULT 0");
+      await addCol("chat_groups", "description", "VARCHAR(500) NULL");
+      await addCol("chat_groups", "original_creator", "INT NULL");
+      await db.query("UPDATE chat_groups SET original_creator = created_by WHERE original_creator IS NULL");
     })().catch(function (e) {
       schemaReady = null;
       console.error("Group schema error", e);
@@ -155,12 +162,62 @@ async function findUser(text) {
 
 async function getGroup(gid) {
   const [rows] = await db.query(
-    "SELECT id, name, avatar_url, created_by AS creator_id, created_at, older_allowed, older_mode, " +
+    "SELECT id, name, avatar_url, description, original_creator, created_by AS creator_id, created_at, older_allowed, older_mode, " +
     "(appearance_default IS NOT NULL AND appearance_default <> '') AS has_default_look " +
     "FROM chat_groups WHERE id = ?",
     [gid]
   );
   return rows.length ? rows[0] : null;
+}
+
+// Owner (created_by) or a member with is_admin = 1
+async function isAdminOf(gid, uid) {
+  const [r] = await db.query(
+    "SELECT 1 FROM chat_groups g WHERE g.id = ? AND (g.created_by = ? OR EXISTS " +
+    "(SELECT 1 FROM group_members m WHERE m.group_id = g.id AND m.user_id = ? AND m.is_admin = 1))",
+    [gid, uid, uid]
+  );
+  return r.length > 0;
+}
+
+async function userName(uid) {
+  const [r] = await db.query("SELECT username FROM users WHERE id = ?", [uid]);
+  return r.length ? r[0].username : "Someone";
+}
+
+// A system notice ("X added Y") saved as a message and sent to every member
+async function addNotice(gid, actorId, text) {
+  try {
+    const [ins] = await db.query(
+      "INSERT INTO group_messages (group_id, sender_id, text, is_system) VALUES (?, ?, ?, 1)",
+      [gid, actorId, text]
+    );
+    const ids = await memberIds(gid);
+    tell(ids, "new_group_message", {
+      id: ins.insertId,
+      group_id: gid,
+      sender_id: actorId,
+      sender_name: "",
+      text: text,
+      created_at: new Date().toISOString(),
+      edited: 0,
+      deleted: 0,
+      forwarded: 0,
+      reply_to: null,
+      reply_text: null,
+      reply_sender: null,
+      reply_sender_name: "",
+      reply_deleted: 0,
+      image_url: null,
+      media_url: null,
+      media_type: null,
+      media_name: null,
+      reactions: [],
+      is_system: 1
+    });
+  } catch (e) {
+    console.error("Could not add notice", e);
+  }
 }
 
 async function memberIds(gid) {
@@ -293,7 +350,7 @@ async function buildList(me, lockedFlag) {
     "(SELECT " + LASTTXT + " FROM group_messages gm WHERE gm.group_id = g.id AND gm.id > " + LOW + notHidden("gm") + " ORDER BY gm.id DESC LIMIT 1) AS last_text, " +
     "(SELECT gm.created_at FROM group_messages gm WHERE gm.group_id = g.id AND gm.id > " + LOW + notHidden("gm") + " ORDER BY gm.id DESC LIMIT 1) AS last_at, " +
     "(SELECT u.username FROM group_messages gm JOIN users u ON u.id = gm.sender_id WHERE gm.group_id = g.id AND gm.id > " + LOW + notHidden("gm") + " ORDER BY gm.id DESC LIMIT 1) AS last_sender, " +
-    "(SELECT COUNT(*) FROM group_messages gu WHERE gu.group_id = g.id AND gu.sender_id <> ? AND gu.deleted = 0 AND gu.id > " + LOW + notHidden("gu") +
+    "(SELECT COUNT(*) FROM group_messages gu WHERE gu.group_id = g.id AND gu.sender_id <> ? AND gu.deleted = 0 AND gu.is_system = 0 AND gu.id > " + LOW + notHidden("gu") +
     " AND gu.id > COALESCE((SELECT r.last_read_id FROM group_reads r WHERE r.group_id = g.id AND r.user_id = ?), 0)) AS unread " +
     "FROM chat_groups g JOIN group_members m ON m.group_id = g.id AND m.user_id = ? " +
     "LEFT JOIN group_prefs p ON p.group_id = g.id AND p.user_id = ? " +
@@ -370,8 +427,8 @@ router.post("/", async function (req, res) {
     }
 
     const [ins] = await db.query(
-      "INSERT INTO chat_groups (name, created_by) VALUES (?, ?)",
-      [name, me]
+      "INSERT INTO chat_groups (name, created_by, original_creator) VALUES (?, ?, ?)",
+      [name, me, me]
     );
     const gid = ins.insertId;
     // creator first, so he is the oldest member
@@ -380,6 +437,7 @@ router.post("/", async function (req, res) {
     }
 
     tell(ids, "group_update", { group_id: gid, action: "created" });
+    await addNotice(gid, me, (await userName(me)) + ' created group "' + name + '"');
     res.json({ ok: true, id: gid, groupId: gid, name: name, group: { id: gid, name: name, creator_id: me } });
   } catch (e) {
     console.error(e);
@@ -423,7 +481,7 @@ router.get("/:id", async function (req, res) {
     if (limit > 100) limit = 100;
 
     let sql =
-      "SELECT u.id, u.username, u.avatar_url, m.joined_at " +
+      "SELECT u.id, u.username, u.avatar_url, m.joined_at, m.is_admin " +
       "FROM group_members m JOIN users u ON u.id = m.user_id " +
       "WHERE m.group_id = ? ORDER BY m.joined_at ASC, u.id ASC";
     const params = [gid];
@@ -439,11 +497,13 @@ router.get("/:id", async function (req, res) {
         username: r.username,
         avatar_url: r.avatar_url || null,
         joined_at: r.joined_at,
-        is_admin: Number(r.id) === Number(g.creator_id)
+        is_admin: Number(r.id) === Number(g.creator_id) || Number(r.is_admin) === 1,
+        is_owner: Number(r.id) === Number(g.creator_id)
       };
     });
 
-    const iAmAdmin = Number(g.creator_id) === me;
+    const iAmAdmin = await isAdminOf(gid, me);
+    const [cb] = await db.query("SELECT username FROM users WHERE id = ?", [g.original_creator || g.creator_id]);
 
     // my own settings
     const [pp] = await db.query(
@@ -465,6 +525,9 @@ router.get("/:id", async function (req, res) {
       id: Number(g.id),
       name: g.name,
       avatar_url: g.avatar_url || null,
+      description: g.description || "",
+      created_at: g.created_at,
+      created_by_name: cb.length ? cb[0].username : "",
       creator_id: Number(g.creator_id),
       admin_id: Number(g.creator_id),
       is_admin: iAmAdmin,
@@ -546,7 +609,7 @@ router.get("/:id/messages", async function (req, res) {
     const [rows] = await db.query(
       "SELECT * FROM (" +
       "SELECT gm.id, gm.group_id, gm.sender_id, u.username AS sender_name, gm.text, gm.created_at, " +
-      "gm.edited, gm.deleted, gm.forwarded, gm.reply_to, gm.image_url, gm.media_url, gm.media_type, gm.media_name, " +
+      "gm.edited, gm.deleted, gm.is_system, gm.forwarded, gm.reply_to, gm.image_url, gm.media_url, gm.media_type, gm.media_name, " +
       "IF(r.text = '' AND r.image_url IS NOT NULL, '📷 Photo', IF(r.text = '' AND r.media_url IS NOT NULL, '📎 File', LEFT(r.text, 200))) AS reply_text, " +
       "r.sender_id AS reply_sender, ru.username AS reply_sender_name, r.deleted AS reply_deleted " +
       "FROM group_messages gm " +
@@ -596,6 +659,7 @@ router.get("/:id/messages", async function (req, res) {
         created_at: r.created_at,
         edited: Number(r.edited) || 0,
         deleted: Number(r.deleted) || 0,
+        is_system: Number(r.is_system) || 0,
         forwarded: Number(r.forwarded) || 0,
         reply_to: r.reply_to ? Number(r.reply_to) : null,
         reply_text: r.reply_text || null,
@@ -618,6 +682,7 @@ router.get("/:id/messages", async function (req, res) {
     res.json({
       me: me,
       admin_id: g ? Number(g.creator_id) : 0,
+      is_admin: await isAdminOf(gid, me),
       name: g ? g.name : "",
       avatar_url: g ? (g.avatar_url || null) : null,
       has_older: hasOlder,
@@ -654,7 +719,7 @@ router.post("/:id/older", async function (req, res) {
   }
 });
 
-/* ---------- Older messages switch (admin only) ---------- */
+/* ---------- Older messages switch (admins) ---------- */
 // body: { allowed: true/false, mode: "all" | "some", userIds: [ids] }
 router.post("/:id/older-settings", async function (req, res) {
   try {
@@ -664,7 +729,7 @@ router.post("/:id/older-settings", async function (req, res) {
 
     const g = await getGroup(gid);
     if (!g) return res.status(404).json({ error: "Group not found" });
-    if (Number(g.creator_id) !== me) return res.status(403).json({ error: "Only the admin can change this" });
+    if (!(await isAdminOf(gid, me))) return res.status(403).json({ error: "Only admins can change this" });
 
     const b = req.body || {};
     const allowed = !!b.allowed;
@@ -734,7 +799,7 @@ router.post("/:id/read", async function (req, res) {
 });
 
 /* ---------- who got / read a message ---------- */
-// Sender: only for own messages. Admin: for any message.
+// Sender: only for own messages. Admins: for any message.
 // If my own read receipts are OFF, I do not see who read it (like chats).
 router.get("/:id/messages/:msgId/info", async function (req, res) {
   try {
@@ -747,7 +812,7 @@ router.get("/:id/messages/:msgId/info", async function (req, res) {
 
     const g = await getGroup(gid);
     if (!g) return res.status(404).json({ error: "Group not found" });
-    const iAmAdmin = Number(g.creator_id) === me;
+    const iAmAdmin = await isAdminOf(gid, me);
 
     const [mm] = await db.query(
       "SELECT sender_id FROM group_messages WHERE id = ? AND group_id = ?",
@@ -942,7 +1007,7 @@ router.get("/:id/appearance", async function (req, res) {
       own: own,
       default: def,
       effective: own || def || null,
-      is_admin: Number(g[0].created_by) === me
+      is_admin: await isAdminOf(gid, me)
     });
   } catch (e) {
     console.error(e);
@@ -973,7 +1038,7 @@ router.post("/:id/appearance", async function (req, res) {
   }
 });
 
-// Admin: "Apply my look to everyone in this group".
+// Admins: "Apply my look to everyone in this group".
 // body: { appearance: {...}, override: true/false }  (override = also replace members' own looks; null look removes the group look)
 router.post("/:id/appearance/default", async function (req, res) {
   try {
@@ -983,7 +1048,7 @@ router.post("/:id/appearance/default", async function (req, res) {
 
     const g = await getGroup(gid);
     if (!g) return res.status(404).json({ error: "Group not found" });
-    if (Number(g.creator_id) !== me) return res.status(403).json({ error: "Only the admin can do this" });
+    if (!(await isAdminOf(gid, me))) return res.status(403).json({ error: "Only admins can do this" });
 
     const b = req.body || {};
     const raw = typeof b.appearance !== "undefined" ? b.appearance : b.look;
@@ -1008,8 +1073,8 @@ router.post("/:id/appearance/default", async function (req, res) {
   }
 });
 
-/* ---------- change group name or photo (admin only) ---------- */
-// body: { name: "New name" } and/or { avatar_url: "https://res.cloudinary.com/..." } ("" removes the photo)
+/* ---------- change group name, photo or description (admins) ---------- */
+// body: { name } and/or { avatar_url } ("" removes the photo) and/or { description }
 router.post("/:id/edit", async function (req, res) {
   try {
     const me = Number(req.user.id);
@@ -1018,15 +1083,19 @@ router.post("/:id/edit", async function (req, res) {
 
     const g = await getGroup(gid);
     if (!g) return res.status(404).json({ error: "Group not found" });
-    if (Number(g.creator_id) !== me) return res.status(403).json({ error: "Only the admin can change this" });
+    if (!(await isAdminOf(gid, me))) return res.status(403).json({ error: "Only admins can change this" });
 
     const b = req.body || {};
     let name = g.name;
     let avatar = g.avatar_url || null;
+    let desc = g.description || "";
+    const notes = [];
+    const who = await userName(me);
 
     if (typeof b.name === "string") {
       name = b.name.trim().slice(0, 60);
       if (!name) return res.status(400).json({ error: "Type a group name" });
+      if (name !== g.name) notes.push(who + ' changed the group name to "' + name + '"');
     }
     if (typeof b.avatar_url === "string") {
       const u = b.avatar_url.trim();
@@ -1034,19 +1103,30 @@ router.post("/:id/edit", async function (req, res) {
         return res.status(400).json({ error: "Invalid image" });
       }
       avatar = u || null;
+      if ((avatar || "") !== (g.avatar_url || "")) {
+        notes.push(who + (avatar ? " changed the group photo" : " removed the group photo"));
+      }
+    }
+    if (typeof b.description === "string") {
+      desc = b.description.trim().slice(0, 500);
+      if (desc !== (g.description || "")) notes.push(who + " changed the group description");
     }
 
-    await db.query("UPDATE chat_groups SET name = ?, avatar_url = ? WHERE id = ?", [name, avatar, gid]);
+    await db.query(
+      "UPDATE chat_groups SET name = ?, avatar_url = ?, description = ? WHERE id = ?",
+      [name, avatar, desc || null, gid]
+    );
     const ids = await memberIds(gid);
     tell(ids, "group_update", { group_id: gid, action: "edited" });
-    res.json({ ok: true, name: name, avatar_url: avatar });
+    for (let i = 0; i < notes.length; i++) await addNotice(gid, me, notes[i]);
+    res.json({ ok: true, name: name, avatar_url: avatar, description: desc });
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: "Server error" });
   }
 });
 
-/* ---------- add a person (admin only) ---------- */
+/* ---------- add a person (admins) ---------- */
 // body: { username: "name or mobile" }
 // A new person sees only messages from now on (older ones only if the admin allows).
 router.post("/:id/members", async function (req, res) {
@@ -1057,7 +1137,7 @@ router.post("/:id/members", async function (req, res) {
 
     const g = await getGroup(gid);
     if (!g) return res.status(404).json({ error: "Group not found" });
-    if (Number(g.creator_id) !== me) return res.status(403).json({ error: "Only the admin can add people" });
+    if (!(await isAdminOf(gid, me))) return res.status(403).json({ error: "Only admins can add people" });
 
     const b = req.body || {};
     const txt = b.username || b.mobile || b.member || b.identifier || b.query || "";
@@ -1077,6 +1157,7 @@ router.post("/:id/members", async function (req, res) {
     );
     ids.push(u.id);
     tell(ids, "group_update", { group_id: gid, action: "added", user_id: u.id });
+    await addNotice(gid, me, (await userName(me)) + " added " + u.username);
     res.json({ ok: true, user: u });
   } catch (e) {
     console.error(e);
@@ -1084,7 +1165,7 @@ router.post("/:id/members", async function (req, res) {
   }
 });
 
-/* ---------- remove a person (admin only) ---------- */
+/* ---------- remove a person (admins) ---------- */
 router.delete("/:id/members/:userId", async function (req, res) {
   try {
     const me = Number(req.user.id);
@@ -1094,15 +1175,56 @@ router.delete("/:id/members/:userId", async function (req, res) {
 
     const g = await getGroup(gid);
     if (!g) return res.status(404).json({ error: "Group not found" });
-    if (Number(g.creator_id) !== me) return res.status(403).json({ error: "Only the admin can remove people" });
+    if (!(await isAdminOf(gid, me))) return res.status(403).json({ error: "Only admins can remove people" });
     if (uid === me) return res.status(400).json({ error: "Use Leave group to leave" });
+    if (uid === Number(g.creator_id)) return res.status(400).json({ error: "The owner cannot be removed" });
+    if ((await isAdminOf(gid, uid)) && Number(g.creator_id) !== me) {
+      return res.status(403).json({ error: "Only the owner can remove an admin" });
+    }
 
     const ids = await memberIds(gid);
     if (ids.indexOf(uid) < 0) return res.status(404).json({ error: "Not in this group" });
 
+    const rname = await userName(uid);
     await db.query("DELETE FROM group_members WHERE group_id = ? AND user_id = ?", [gid, uid]);
     await dropMemberStuff(gid, uid);
     tell(ids, "group_update", { group_id: gid, action: "removed", user_id: uid });
+    await addNotice(gid, me, (await userName(me)) + " removed " + rname);
+    res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+/* ---------- make or remove an admin ---------- */
+// body: { userId, admin: true/false }
+// Any admin can make a member an admin. Only the owner can remove another admin.
+router.post("/:id/admins", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const gid = toId(req.params.id);
+    const uid = toId(req.body && req.body.userId);
+    const make = !!(req.body && req.body.admin);
+    if (!gid || !uid) return res.status(400).json({ error: "Invalid request" });
+
+    const g = await getGroup(gid);
+    if (!g) return res.status(404).json({ error: "Group not found" });
+    if (!(await isAdminOf(gid, me))) return res.status(403).json({ error: "Only admins can do this" });
+    if (uid === Number(g.creator_id)) return res.status(400).json({ error: "The owner is always an admin" });
+    if (!(await isMemberOf(gid, uid))) return res.status(404).json({ error: "Not in this group" });
+    if (!make && uid !== me && Number(g.creator_id) !== me) {
+      return res.status(403).json({ error: "Only the owner can remove an admin" });
+    }
+
+    await db.query(
+      "UPDATE group_members SET is_admin = ? WHERE group_id = ? AND user_id = ?",
+      [make ? 1 : 0, gid, uid]
+    );
+    const who = await userName(me);
+    const name = await userName(uid);
+    tell(await memberIds(gid), "group_update", { group_id: gid, action: "admins" });
+    await addNotice(gid, me, make ? who + " made " + name + " an admin" : who + " removed " + name + " as admin");
     res.json({ ok: true });
   } catch (e) {
     console.error(e);
@@ -1123,6 +1245,7 @@ router.post("/:id/leave", async function (req, res) {
     const ids = await memberIds(gid);
     if (ids.indexOf(me) < 0) return res.status(403).json({ error: "Not allowed" });
 
+    const myName = await userName(me);
     await db.query("DELETE FROM group_members WHERE group_id = ? AND user_id = ?", [gid, me]);
     await dropMemberStuff(gid, me);
     const left = ids.filter(function (x) { return x !== me; });
@@ -1137,15 +1260,21 @@ router.post("/:id/leave", async function (req, res) {
       await db.query("DELETE FROM group_older_allowed WHERE group_id = ?", [gid]);
       await db.query("DELETE FROM group_messages WHERE group_id = ?", [gid]);
       await db.query("DELETE FROM chat_groups WHERE id = ?", [gid]);
-    } else if (Number(g.creator_id) === me) {
-      // admin left: the oldest member becomes admin
-      const [oldest] = await db.query(
-        "SELECT user_id FROM group_members WHERE group_id = ? ORDER BY joined_at ASC, user_id ASC LIMIT 1",
-        [gid]
-      );
-      if (oldest.length) {
-        await db.query("UPDATE chat_groups SET created_by = ? WHERE id = ?", [oldest[0].user_id, gid]);
+    } else {
+      let note = myName + " left";
+      if (Number(g.creator_id) === me) {
+        // owner left: an admin (oldest first) becomes owner, else the oldest member
+        const [nx] = await db.query(
+          "SELECT m.user_id, u.username FROM group_members m JOIN users u ON u.id = m.user_id " +
+          "WHERE m.group_id = ? ORDER BY m.is_admin DESC, m.joined_at ASC, m.user_id ASC LIMIT 1",
+          [gid]
+        );
+        if (nx.length) {
+          await db.query("UPDATE chat_groups SET created_by = ? WHERE id = ?", [nx[0].user_id, gid]);
+          note += ". " + nx[0].username + " is now the owner";
+        }
       }
+      await addNotice(gid, me, note);
     }
 
     tell(ids, "group_update", { group_id: gid, action: "left", user_id: me });
