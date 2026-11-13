@@ -1,1037 +1,17 @@
-require("dotenv").config();
 const express = require("express");
-const path = require("path");
-const http = require("http");
 const jwt = require("jsonwebtoken");
-const { Server } = require("socket.io");
-const db = require("./db");
+const db = require("../db");
 
-const app = express();
-app.use(express.json());
-app.use(express.static(path.join(__dirname, "public")));
+const router = express.Router();
+const MAX_MEMBERS = 50;
+let io = null;
 
-const pushRoutes = require("./routes/push");
-const tasksRoutes = require("./routes/tasks");
-const groupsRoutes = require("./routes/groups"); // GROUPS
-
-app.use("/api/auth", require("./routes/auth"));
-app.use("/api/chats", require("./routes/chats"));
-app.use("/api/push", pushRoutes);
-app.use("/api/tasks", tasksRoutes);
-app.use("/api/groups", groupsRoutes); // GROUPS
-app.use("/api/backup", require("./routes/backup"));
-
-app.get("/api/health", async (req, res) => {
-  try {
-    await db.query("SELECT 1");
-    res.json({ ok: true, database: "connected" });
-  } catch (e) {
-    res.status(500).json({ ok: false, database: "not connected" });
-  }
-});
-
-const server = http.createServer(app);
-
-// Check every 5 seconds, so "net off" is noticed fast
-const io = new Server(server, {
-  pingInterval: 5000,
-  pingTimeout: 5000
-});
-tasksRoutes.setIo(io);
-groupsRoutes.setIo(io); // GROUPS
-
-// userId -> number of open connections (phone + laptop = 2)
-const online = {};
-// chatId -> chat row (to avoid asking the database again and again)
-const chatCache = {};
-
-/* ---------- Privacy settings (read receipts, last seen, typing, photo) ---------- */
-const PRIV_COLUMNS = ["priv_receipts", "priv_lastseen", "priv_typing", "priv_photo"];
-const PRIV_DEFAULT = { receipts: true, lastseen: true, typing: true, photo: true };
-// userId -> privacy settings (cleared when the user changes them)
-const privCache = {};
-
-// Adds the 4 privacy columns to the users table (only the first time)
-async function ensurePrivacyColumns() {
-  try {
-    const [rows] = await db.query(
-      "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users'"
-    );
-    const have = {};
-    rows.forEach(function (r) { have[String(r.COLUMN_NAME).toLowerCase()] = true; });
-    for (let i = 0; i < PRIV_COLUMNS.length; i++) {
-      const col = PRIV_COLUMNS[i];
-      if (!have[col]) {
-        await db.query("ALTER TABLE users ADD COLUMN " + col + " TINYINT(1) NOT NULL DEFAULT 1");
-        console.log("Added column users." + col);
-      }
-    }
-  } catch (e) {
-    console.error("Could not check privacy columns", e);
-  }
-}
-// Hide and lock chat: adds the "locked" column and 2 tables (only the first time)
-async function ensureHideTables() {
-  try {
-    const [cols] = await db.query(
-      "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'chat_prefs' AND COLUMN_NAME = 'locked'"
-    );
-    if (cols.length === 0) {
-      await db.query("ALTER TABLE chat_prefs ADD COLUMN locked TINYINT(1) NOT NULL DEFAULT 0");
-      console.log("Added column chat_prefs.locked");
-    }
-    await db.query(
-      "CREATE TABLE IF NOT EXISTS chat_lock_codes (" +
-      "user_id INT NOT NULL PRIMARY KEY, " +
-      "code_hash VARCHAR(100) NOT NULL, " +
-      "tries INT NOT NULL DEFAULT 0, " +
-      "blocked_until DATETIME NULL)"
-    );
-    await db.query(
-      "CREATE TABLE IF NOT EXISTS chat_lock_resets (" +
-      "id INT AUTO_INCREMENT PRIMARY KEY, " +
-      "user_id INT NOT NULL, " +
-      "code_hash VARCHAR(100) NOT NULL, " +
-      "expires_at DATETIME NOT NULL, " +
-      "tries INT NOT NULL DEFAULT 0, " +
-      "INDEX (user_id))"
-    );
-  } catch (e) {
-    console.error("Could not set up hide and lock tables", e);
-  }
-}
-// Message notifications setting: 1 = name and message, 2 = name only, 3 = nothing (only the first time)
-async function ensureNotifColumn() {
-  try {
-    const [cols] = await db.query(
-      "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'msg_notif'"
-    );
-    if (cols.length === 0) {
-      await db.query("ALTER TABLE users ADD COLUMN msg_notif TINYINT NOT NULL DEFAULT 1");
-      console.log("Added column users.msg_notif");
-    }
-  } catch (e) {
-    console.error("Could not set up notification column", e);
-  }
-}
-
-// Panic button, Reminder and Busy mode: new columns and tables (only the first time)
-async function ensureFeatureTables() {
-  try {
-    // users: panic_cfg (JSON text), busy_cfg (JSON text), busy_on (1 = busy mode is armed)
-    const [ucols] = await db.query(
-      "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users'"
-    );
-    const haveU = {};
-    ucols.forEach(function (r) { haveU[String(r.COLUMN_NAME).toLowerCase()] = true; });
-    if (!haveU.panic_cfg) {
-      await db.query("ALTER TABLE users ADD COLUMN panic_cfg TEXT NULL");
-      console.log("Added column users.panic_cfg");
-    }
-    if (!haveU.busy_cfg) {
-      await db.query("ALTER TABLE users ADD COLUMN busy_cfg TEXT NULL");
-      console.log("Added column users.busy_cfg");
-    }
-    if (!haveU.busy_on) {
-      await db.query("ALTER TABLE users ADD COLUMN busy_on TINYINT NOT NULL DEFAULT 0");
-      console.log("Added column users.busy_on");
-    }
-
-    // messages: auto_reply (1 = sent by Busy mode)
-    const [mcols] = await db.query(
-      "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'messages' AND COLUMN_NAME = 'auto_reply'"
-    );
-    if (mcols.length === 0) {
-      await db.query("ALTER TABLE messages ADD COLUMN auto_reply TINYINT NOT NULL DEFAULT 0");
-      console.log("Added column messages.auto_reply");
-    }
-    const [pcols] = await db.query(
-      "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'messages' AND COLUMN_NAME = 'busy_pic'"
-    );
-    if (pcols.length === 0) {
-      await db.query("ALTER TABLE messages ADD COLUMN busy_pic TINYINT NULL");
-      console.log("Added column messages.busy_pic");
-    }
-
-    // Reminders (remind_ms = time in UTC milliseconds)
-    await db.query(
-      "CREATE TABLE IF NOT EXISTS reminders (" +
-      "id INT AUTO_INCREMENT PRIMARY KEY, " +
-      "user_id INT NOT NULL, " +
-      "chat_id INT NOT NULL, " +
-      "message_id INT NOT NULL, " +
-      "remind_ms BIGINT NOT NULL, " +
-      "status VARCHAR(10) NOT NULL DEFAULT 'pending', " +
-      "INDEX (status, remind_ms), " +
-      "INDEX (user_id, chat_id))"
-    );
-
-    // Busy mode: who was already answered in which busy period
-    await db.query(
-      "CREATE TABLE IF NOT EXISTS busy_replied (" +
-      "user_id INT NOT NULL, " +
-      "other_id INT NOT NULL, " +
-      "period_key VARCHAR(32) NOT NULL, " +
-      "PRIMARY KEY (user_id, other_id, period_key))"
-    );
-  } catch (e) {
-    console.error("Could not set up feature tables", e);
-  }
-}
-
-// GROUPS: 3 new tables for group chat (only the first time)
-async function ensureGroupTables() {
-  try {
-    await db.query(
-      "CREATE TABLE IF NOT EXISTS chat_groups (" +
-      "id INT AUTO_INCREMENT PRIMARY KEY, " +
-      "name VARCHAR(60) NOT NULL, " +
-      "creator_id INT NOT NULL, " +
-      "created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)"
-    );
-    await db.query(
-      "CREATE TABLE IF NOT EXISTS group_members (" +
-      "group_id INT NOT NULL, " +
-      "user_id INT NOT NULL, " +
-      "joined_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, " +
-      "PRIMARY KEY (group_id, user_id), " +
-      "INDEX (user_id))"
-    );
-    await db.query(
-      "CREATE TABLE IF NOT EXISTS group_messages (" +
-      "id INT AUTO_INCREMENT PRIMARY KEY, " +
-      "group_id INT NOT NULL, " +
-      "sender_id INT NOT NULL, " +
-      "text TEXT NOT NULL, " +
-      "created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, " +
-      "INDEX (group_id, id))"
-    );
-  } catch (e) {
-    console.error("Could not set up group tables", e);
-  }
-}
-
-async function getPriv(uid) {
-  uid = Number(uid);
-  if (privCache[uid]) return privCache[uid];
-  try {
-    const [rows] = await db.query(
-      "SELECT priv_receipts, priv_lastseen, priv_typing, priv_photo FROM users WHERE id = ?",
-      [uid]
-    );
-    if (rows.length === 0) return PRIV_DEFAULT;
-    const r = rows[0];
-    const p = {
-      receipts: Number(r.priv_receipts) !== 0,
-      lastseen: Number(r.priv_lastseen) !== 0,
-      typing: Number(r.priv_typing) !== 0,
-      photo: Number(r.priv_photo) !== 0
-    };
-    privCache[uid] = p;
-    return p;
-  } catch (e) {
-    console.error(e);
-    return PRIV_DEFAULT;
-  }
-}
-
-// Tell everyone that this user is online / offline.
-// If the user (or the person watching) hid last seen, only a "hidden" signal is sent.
-async function emitPresence(uid, isOnline, lastSeen) {
-  const p = await getPriv(uid);
-  const viewers = {};
-  io.sockets.sockets.forEach(function (s) {
-    if (s.user) viewers[s.user.id] = true;
-  });
-  const ids = Object.keys(viewers).map(Number);
-  for (let i = 0; i < ids.length; i++) {
-    const vid = ids[i];
-    const vp = vid === uid ? p : await getPriv(vid);
-    const hidden = !p.lastseen || !vp.lastseen;
-    const payload = hidden ? { user_id: uid, hidden: true } : { user_id: uid, online: isOnline };
-    if (!hidden && lastSeen) payload.last_seen = lastSeen;
-    io.to("user:" + vid).emit("presence", payload);
-  }
-}
-
-async function getChat(chatId) {
-  if (chatCache[chatId]) return chatCache[chatId];
-  const [rows] = await db.query(
-    "SELECT id, user1_id, user2_id FROM chats WHERE id = ?",
-    [chatId]
-  );
-  if (rows.length === 0) return null;
-  chatCache[chatId] = rows[0];
-  return rows[0];
-}
-
-function otherOf(chat, me) {
-  return chat.user1_id === me ? chat.user2_id : chat.user1_id;
-}
-
-function isMember(chat, me) {
-  return chat.user1_id === me || chat.user2_id === me;
-}
-
-function cleanIds(list) {
-  return (Array.isArray(list) ? list : [])
-    .map(Number)
-    .filter(function (x) { return x > 0; })
-    .slice(0, 100);
-}
-
-/* ---------- Notifications for normal messages ---------- */
-// Is this user looking at this exact chat right now (app visible + chat open)?
-function isViewing(uid, chatId) {
-  uid = Number(uid);
-  chatId = Number(chatId);
-  let yes = false;
-  io.sockets.sockets.forEach(function (s) {
-    if (s.user && Number(s.user.id) === uid && s.visible && s.openChat === chatId) yes = true;
-  });
-  return yes;
-}
-
-// Send a notification for a new message (unless he is looking at the same chat)
-async function notifyNew(msg, chat) {
-  try {
-    const to = otherOf(chat, Number(msg.sender_id));
-    if (isViewing(to, msg.chat_id)) return;
-    await pushRoutes.notifyMessage(to, msg);
-  } catch (e) {
-    console.error("Notify failed", e);
-  }
-}
-
-/* ---------- Busy mode (auto-reply) ---------- */
-// India time (IST) is UTC + 5:30. All busy times are in IST.
-const IST_MS = 330 * 60000;
-const BUSY_DEFAULT = {
-  enabled: false,
-  message: "",
-  start: "09:00",
-  end: "18:00",
-  repeat: "daily",
-  days: [1, 2, 3, 4, 5],
-  once_start: 0,
-  date: "",
-  stopped: "",
-  gender: ""
+router.setIo = function (socketIo) {
+  io = socketIo;
 };
-// userId -> key of the busy period that is active now (or null). Used to tell the phone when it starts or ends.
-const busyState = {};
 
-function parseCfg(s) {
-  try {
-    const c = JSON.parse(s || "null");
-    return c && typeof c === "object" ? c : null;
-  } catch (e) {
-    return null;
-  }
-}
-
-function parseHM(s) {
-  const m = /^([01]?[0-9]|2[0-3]):([0-5][0-9])$/.exec(String(s || ""));
-  return m ? Number(m[1]) * 60 + Number(m[2]) : -1;
-}
-
-function busyFull(cfg) {
-  return Object.assign({}, BUSY_DEFAULT, cfg || {});
-}
-
-// "2026-11-12" -> how many days from today (IST): 0 = today, 1 = tomorrow ... 30.
-// Returns null if the text is not a real date, or is not within today..30 days ahead.
-function dayOffsetIST(s, nowMs) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || ""));
-  if (!m) return null;
-  const y = Number(m[1]);
-  const mo = Number(m[2]);
-  const d = Number(m[3]);
-  const mid = Date.UTC(y, mo - 1, d);
-  const chk = new Date(mid);
-  if (chk.getUTCFullYear() !== y || chk.getUTCMonth() !== mo - 1 || chk.getUTCDate() !== d) return null;
-  const ist = new Date(nowMs + IST_MS);
-  const today = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate());
-  const diff = Math.round((mid - today) / 86400000);
-  return diff >= 0 && diff <= 30 ? diff : null;
-}
-
-// "Only once" with a chosen day: the start moment (UTC ms) of that day + start time (IST)
-function onceStartFromDate(dateStr, startHM) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || ""));
-  if (!m) return 0;
-  return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) + parseHM(startHM) * 60000 - IST_MS;
-}
-
-// The busy period (start key + end time) that covers "now" by schedule only
-function busyWindow(c, nowMs) {
-  const sm = parseHM(c.start);
-  const em = parseHM(c.end);
-  if (sm < 0 || em < 0 || sm === em) return null;
-  const dur = (em > sm ? em - sm : em + 1440 - sm) * 60000;
-
-  if (c.repeat === "once") {
-    const s = Number(c.once_start) || 0;
-    if (s && nowMs >= s && nowMs < s + dur) return { key: String(s), end: s + dur };
-    return null;
-  }
-
-  const ist = new Date(nowMs + IST_MS);
-  for (let back = 0; back <= 1; back++) {
-    const dayMid = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate() - back);
-    const wd = new Date(dayMid).getUTCDay();
-    if (c.repeat === "days" && (c.days || []).indexOf(wd) < 0) continue;
-    const s = dayMid + sm * 60000 - IST_MS;
-    if (nowMs >= s && nowMs < s + dur) return { key: String(s), end: s + dur };
-  }
-  return null;
-}
-
-// The busy period that is really ON now (armed, has a message, and not turned off for this period)
-function busyActive(c, nowMs) {
-  if (!c.enabled) return null;
-  if (!String(c.message || "").trim()) return null;
-  const w = busyWindow(c, nowMs);
-  if (!w) return null;
-  if (String(c.stopped || "") === w.key) return null;
-  return w;
-}
-
-// For "Only once" (no day chosen): the start of the busy period that is running now, or the next one
-function nextOnceStart(c, nowMs) {
-  const sm = parseHM(c.start);
-  const em = parseHM(c.end);
-  const dur = (em > sm ? em - sm : em + 1440 - sm) * 60000;
-  const ist = new Date(nowMs + IST_MS);
-  let s = 0;
-  for (let off = -1; off <= 1; off++) {
-    const dayMid = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate() + off);
-    s = dayMid + sm * 60000 - IST_MS;
-    if (s + dur > nowMs) return s;
-  }
-  return s;
-}
-
-// What the phone needs to draw the Busy mode page and the home banner
-function busyView(cfg, nowMs) {
-  const c = busyFull(cfg);
-  const w = busyActive(c, nowMs);
-  const raw = c.enabled ? busyWindow(c, nowMs) : null;
-  return {
-    enabled: !!c.enabled,
-    message: c.message,
-    start: c.start,
-    end: c.end,
-    repeat: c.repeat,
-    days: c.days,
-    date: c.date || "",
-    gender: c.gender || "",
-    active: !!w,
-    until: w ? w.end : null,
-    paused: !!(raw && !w && String(c.message || "").trim())
-  };
-}
-
-function tellBusy(uid) {
-  io.to("user:" + uid).emit("busy_update", {});
-}
-
-// Someone wrote to a busy user: send the auto-reply (only once per person per busy period)
-async function maybeAutoReply(msg, chat) {
-  try {
-    if (msg.auto_reply) return;
-    const sender = Number(msg.sender_id);
-    const busyId = Number(otherOf(chat, sender));
-    if (!busyId || busyId === sender) return;
-
-    const [us] = await db.query("SELECT busy_on, busy_cfg FROM users WHERE id = ?", [busyId]);
-    if (!us.length || Number(us[0].busy_on) !== 1) return;
-    const cfg = busyFull(parseCfg(us[0].busy_cfg));
-    const w = busyActive(cfg, Date.now());
-    if (!w) return;
-
-    const text = String(cfg.message || "").trim().slice(0, 2000);
-    if (!text) return;
-
-    // Only once per person in this busy period
-    const [ins] = await db.query(
-      "INSERT IGNORE INTO busy_replied (user_id, other_id, period_key) VALUES (?, ?, ?)",
-      [busyId, sender, w.key]
-    );
-    if (!ins.affectedRows) return;
-
-    const chatId = Number(msg.chat_id);
-    const [pc] = await db.query(
-      "SELECT COUNT(*) AS n FROM messages WHERE sender_id = ? AND auto_reply = 1",
-      [busyId]
-    );
-    const pn = Number(pc[0].n) % 6;
-    const pic = cfg.gender === "boy" ? 7 + pn : 1 + pn;
-    const [result] = await db.query(
-      "INSERT INTO messages (chat_id, sender_id, text, reply_to, forwarded, image_url, auto_reply, busy_pic) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-      [chatId, busyId, text, null, 0, null, 1, pic]
-    );
-    const base = {
-      id: result.insertId,
-      chat_id: chatId,
-      sender_id: busyId,
-      text: text,
-      image_url: null,
-      seen: 0,
-      delivered: false,
-      edited: 0,
-      deleted: 0,
-      forwarded: 0,
-      reply_to: null,
-      reply_text: null,
-      reply_sender: null,
-      reply_deleted: 0,
-      reactions: [],
-      created_at: new Date().toISOString()
-    };
-    // The busy person sees the label, the other person sees a normal message
-    io.to("user:" + sender).emit("new_message", Object.assign({}, base, { auto_reply: 1, busy_pic: pic }));
-    io.to("user:" + busyId).emit("new_message", Object.assign({}, base, { auto_reply: 1, busy_pic: pic }));
-    notifyNew(Object.assign({}, base, { auto_reply: 0 }), chat);
-  } catch (e) {
-    console.error("Auto-reply failed", e);
-  }
-}
-
-// Called after every new message: notification + Busy mode auto-reply
-function afterNew(msg, chat) {
-  notifyNew(msg, chat);
-  maybeAutoReply(msg, chat);
-}
-
-// Reply typed on a notification: sends a normal text message
-async function sendReply(me, chatId, text) {
-  me = Number(me);
-  chatId = Number(chatId);
-  text = String(text || "").trim();
-  if (!chatId || !text || text.length > 2000) return { error: "Invalid message", status: 400 };
-
-  const chat = await getChat(chatId);
-  if (!chat) return { error: "Chat not found", status: 404 };
-  if (!isMember(chat, me)) return { error: "Not allowed", status: 403 };
-
-  const [lk] = await db.query(
-    "SELECT locked FROM chat_prefs WHERE chat_id = ? AND user_id = ? AND locked = 1",
-    [chatId, me]
-  );
-  if (lk.length) return { error: "Not allowed", status: 403 };
-
-  const [result] = await db.query(
-    "INSERT INTO messages (chat_id, sender_id, text, reply_to, forwarded, image_url) VALUES (?, ?, ?, ?, ?, ?)",
-    [chatId, me, text, null, 0, null]
-  );
-
-  const msg = {
-    id: result.insertId,
-    chat_id: chatId,
-    sender_id: me,
-    text: text,
-    image_url: null,
-    seen: 0,
-    delivered: false,
-    edited: 0,
-    deleted: 0,
-    forwarded: 0,
-    reply_to: null,
-    reply_text: null,
-    reply_sender: null,
-    reply_deleted: 0,
-    reactions: [],
-    created_at: new Date().toISOString()
-  };
-
-  io.to("user:" + otherOf(chat, me)).emit("new_message", msg);
-  io.to("user:" + me).emit("new_message", msg);
-  afterNew(msg, chat);
-  return { ok: true };
-}
-app.set("sendReply", sendReply);
-
-// The phone got the notification: mark the message as delivered and tell the sender
-async function markDelivered(me, messageId) {
-  me = Number(me);
-  messageId = Number(messageId);
-  if (!messageId) return;
-  const [rows] = await db.query(
-    "SELECT id, chat_id, sender_id FROM messages WHERE id = ?",
-    [messageId]
-  );
-  if (!rows.length) return;
-  const m = rows[0];
-  const chat = await getChat(Number(m.chat_id));
-  if (!chat || !isMember(chat, me)) return;
-  if (Number(m.sender_id) === me) return;
-  await db.query("UPDATE messages SET delivered = 1 WHERE id = ?", [messageId]);
-  io.to("user:" + Number(m.sender_id)).emit("message_delivered", {
-    chat_id: Number(m.chat_id),
-    id: messageId
-  });
-}
-app.set("markDelivered", markDelivered);
-
-// When a user comes online, all messages waiting for him become "delivered"
-async function markPendingDelivered(me) {
-  const [rows] = await db.query(
-    `SELECT DISTINCT m.chat_id, m.sender_id
-     FROM messages m
-     JOIN chats c ON c.id = m.chat_id
-     WHERE m.delivered = 0 AND m.sender_id <> ?
-       AND (c.user1_id = ? OR c.user2_id = ?)`,
-    [me, me, me]
-  );
-  if (rows.length === 0) return;
-
-  await db.query(
-    `UPDATE messages m
-     JOIN chats c ON c.id = m.chat_id
-     SET m.delivered = 1
-     WHERE m.delivered = 0 AND m.sender_id <> ?
-       AND (c.user1_id = ? OR c.user2_id = ?)`,
-    [me, me, me]
-  );
-
-  rows.forEach(function (r) {
-    io.to("user:" + r.sender_id).emit("messages_delivered", { chat_id: r.chat_id });
-  });
-}
-
-// Check login token for every live connection
-io.use(function (socket, next) {
-  try {
-    const token = socket.handshake.auth && socket.handshake.auth.token;
-    socket.user = jwt.verify(token, process.env.JWT_SECRET);
-    next();
-  } catch (e) {
-    next(new Error("Please login again"));
-  }
-});
-
-io.on("connection", function (socket) {
-  const me = socket.user.id;
-
-  // What this screen is doing (used to decide about notifications)
-  socket.visible = true;
-  socket.openChat = null;
-
-  // Private room for this user
-  socket.join("user:" + me);
-
-  // Online
-  online[me] = (online[me] || 0) + 1;
-  if (online[me] === 1) {
-    emitPresence(me, true).catch(function (e) {
-      console.error(e);
-    });
-  }
-
-  markPendingDelivered(me).catch(function (e) {
-    console.error(e);
-  });
-
-  socket.on("disconnect", function () {
-    setTimeout(async function () {
-      online[me] = (online[me] || 1) - 1;
-      if (online[me] <= 0) {
-        delete online[me];
-        const now = new Date();
-        try {
-          await db.query("UPDATE users SET last_seen = ? WHERE id = ?", [now, me]);
-        } catch (e) {
-          console.error(e);
-        }
-        emitPresence(me, false, now.toISOString()).catch(function (e) {
-          console.error(e);
-        });
-      }
-    }, 4000);
-  });
-
-  // This screen opened (or closed) a chat
-  socket.on("chat_open", function (data) {
-    const id = Number(data && data.chatId);
-    socket.openChat = id > 0 ? id : null;
-  });
-
-  // This screen is visible or hidden (app in background)
-  socket.on("app_visible", function (data) {
-    socket.visible = !!(data && data.visible);
-  });
-
-  // Ask: is this user online? last seen?
-  socket.on("get_presence", async function (data, ack) {
-    try {
-      const uid = Number(data && data.userId);
-      if (!uid) return ack && ack({ error: "Invalid" });
-
-      // If either person hid last seen, nothing is shown (like WhatsApp)
-      if (uid !== me) {
-        const mine = await getPriv(me);
-        const theirs = await getPriv(uid);
-        if (!mine.lastseen || !theirs.lastseen) return ack && ack({ hidden: true });
-      }
-
-      if (online[uid]) return ack && ack({ online: true });
-      const [rows] = await db.query("SELECT last_seen FROM users WHERE id = ?", [uid]);
-      const ls = rows.length && rows[0].last_seen ? new Date(rows[0].last_seen).toISOString() : null;
-      if (ack) ack({ online: false, last_seen: ls });
-    } catch (e) {
-      console.error(e);
-      if (ack) ack({ error: "Server error" });
-    }
-  });
-
-  // My profile photo changed: tell everyone (unless I hid my photo)
-  socket.on("avatar_changed", async function () {
-    try {
-      const p = await getPriv(me);
-      const [r] = await db.query("SELECT avatar_url FROM users WHERE id = ?", [me]);
-      io.emit("avatar_update", {
-        user_id: me,
-        avatar_url: (r.length && p.photo) ? r[0].avatar_url : null
-      });
-    } catch (e) {
-      console.error(e);
-    }
-  });
-
-  // I changed my name: tell everyone to refresh the name
-  socket.on("name_changed", function () {
-    io.emit("name_update", { user_id: me });
-  });
-
-  // I changed my privacy settings: refresh the saved copy and tell everyone to refresh
-  socket.on("privacy_changed", async function () {
-    try {
-      delete privCache[me];
-      const p = await getPriv(me);
-      io.emit("privacy_update", { user_id: me });
-      const [r] = await db.query("SELECT avatar_url FROM users WHERE id = ?", [me]);
-      io.emit("avatar_update", {
-        user_id: me,
-        avatar_url: (r.length && p.photo) ? r[0].avatar_url : null
-      });
-    } catch (e) {
-      console.error(e);
-    }
-  });
-
-  // Typing indicator (not sent when I turned it off)
-  socket.on("typing", async function (data) {
-    try {
-      const chatId = Number(data && data.chatId);
-      const chat = await getChat(chatId);
-      if (!chat || !isMember(chat, me)) return;
-      const p = await getPriv(me);
-      if (!p.typing) return;
-      io.to("user:" + otherOf(chat, me)).emit("typing", {
-        chat_id: chatId,
-        typing: !!(data && data.typing)
-      });
-    } catch (e) {
-      console.error(e);
-    }
-  });
-
-  // Send message (also used for reply and forward)
-  socket.on("send_message", async function (data, ack) {
-    try {
-      const chatId = Number(data && data.chatId);
-      const text = String((data && data.text) || "").trim();
-      const image = String((data && data.image) || "").trim();
-      if (image && image.indexOf("https://res.cloudinary.com/t2npjdqf/") !== 0) {
-        return ack && ack({ error: "Invalid image" });
-      }
-      if (!chatId || (!text && !image) || text.length > 2000) {
-        return ack && ack({ error: "Invalid message" });
-      }
-
-      const chat = await getChat(chatId);
-      if (!chat) return ack && ack({ error: "Chat not found" });
-      if (!isMember(chat, me)) return ack && ack({ error: "Not allowed" });
-
-      // Reply: find the message being replied to (must be in the same chat)
-      let replyTo = Number(data && data.replyTo) || null;
-      let reply = null;
-      if (replyTo) {
-        const [rr] = await db.query(
-          "SELECT id, sender_id, text, deleted FROM messages WHERE id = ? AND chat_id = ?",
-          [replyTo, chatId]
-        );
-        if (rr.length) reply = rr[0];
-        else replyTo = null;
-      }
-      const forwarded = data && data.forwarded ? 1 : 0;
-
-      const [result] = await db.query(
-        "INSERT INTO messages (chat_id, sender_id, text, reply_to, forwarded, image_url) VALUES (?, ?, ?, ?, ?, ?)",
-        [chatId, me, text, replyTo, forwarded, image || null]
-      );
-
-      const otherId = otherOf(chat, me);
-
-      // delivered stays false until the other phone says "I got it"
-      const msg = {
-        id: result.insertId,
-        chat_id: chatId,
-        sender_id: me,
-        text: text,
-        image_url: image || null,
-        seen: 0,
-        delivered: false,
-        edited: 0,
-        deleted: 0,
-        forwarded: forwarded,
-        reply_to: replyTo,
-        reply_text: reply ? String(reply.text || "").slice(0, 200) : null,
-        reply_sender: reply ? reply.sender_id : null,
-        reply_deleted: reply ? reply.deleted : 0,
-        reactions: [],
-        created_at: new Date().toISOString()
-      };
-
-      io.to("user:" + otherId).emit("new_message", msg);
-      io.to("user:" + me).emit("new_message", msg);
-
-      afterNew(msg, chat);
-
-      if (ack) ack({ ok: true });
-    } catch (e) {
-      console.error(e);
-      if (ack) ack({ error: "Server error" });
-    }
-  });
-
-  // Edit my own message
-  socket.on("edit_message", async function (data, ack) {
-    try {
-      const chatId = Number(data && data.chatId);
-      const messageId = Number(data && data.messageId);
-      const text = String((data && data.text) || "").trim();
-      if (!chatId || !messageId || !text || text.length > 2000) {
-        return ack && ack({ error: "Invalid message" });
-      }
-      const chat = await getChat(chatId);
-      if (!chat || !isMember(chat, me)) return ack && ack({ error: "Not allowed" });
-
-      const [own] = await db.query(
-        "SELECT id FROM messages WHERE id = ? AND chat_id = ? AND sender_id = ? AND deleted = 0",
-        [messageId, chatId, me]
-      );
-      if (own.length === 0) return ack && ack({ error: "Cannot edit this message" });
-
-      await db.query("UPDATE messages SET text = ?, edited = 1 WHERE id = ?", [text, messageId]);
-
-      const payload = { chat_id: chatId, id: messageId, text: text, edited: 1 };
-      io.to("user:" + otherOf(chat, me)).emit("message_edited", payload);
-      io.to("user:" + me).emit("message_edited", payload);
-      if (ack) ack({ ok: true });
-    } catch (e) {
-      console.error(e);
-      if (ack) ack({ error: "Server error" });
-    }
-  });
-
-  // Delete messages: for me only, or for everyone (only my own messages)
-  socket.on("delete_messages", async function (data, ack) {
-    try {
-      const chatId = Number(data && data.chatId);
-      const ids = cleanIds(data && data.ids);
-      const forAll = !!(data && data.forAll);
-      if (!chatId || ids.length === 0) return ack && ack({ error: "Invalid" });
-
-      const chat = await getChat(chatId);
-      if (!chat || !isMember(chat, me)) return ack && ack({ error: "Not allowed" });
-
-      if (forAll) {
-        const [mine] = await db.query(
-          "SELECT id FROM messages WHERE chat_id = ? AND sender_id = ? AND id IN (?)",
-          [chatId, me, ids]
-        );
-        const okIds = mine.map(function (r) { return Number(r.id); });
-        if (okIds.length === 0) return ack && ack({ error: "Not allowed" });
-
-        await db.query(
-          "UPDATE messages SET deleted = 1, text = '', image_url = NULL, media_url = NULL WHERE chat_id = ? AND id IN (?)",
-          [chatId, okIds]
-        );
-        await db.query("DELETE FROM message_reactions WHERE message_id IN (?)", [okIds]);
-
-        const payload = { chat_id: chatId, ids: okIds, for_all: true };
-        io.to("user:" + otherOf(chat, me)).emit("messages_deleted", payload);
-        io.to("user:" + me).emit("messages_deleted", payload);
-      } else {
-        const [found] = await db.query(
-          "SELECT id FROM messages WHERE chat_id = ? AND id IN (?)",
-          [chatId, ids]
-        );
-        const okIds = found.map(function (r) { return Number(r.id); });
-        if (okIds.length > 0) {
-          await db.query(
-            "INSERT IGNORE INTO message_hidden (message_id, user_id) VALUES ?",
-            [okIds.map(function (id) { return [id, me]; })]
-          );
-        }
-        io.to("user:" + me).emit("messages_deleted", {
-          chat_id: chatId,
-          ids: okIds,
-          for_all: false
-        });
-      }
-      if (ack) ack({ ok: true });
-    } catch (e) {
-      console.error(e);
-      if (ack) ack({ error: "Server error" });
-    }
-  });
-
-  // React with an emoji (same emoji again removes it)
-  socket.on("react", async function (data, ack) {
-    try {
-      const chatId = Number(data && data.chatId);
-      const messageId = Number(data && data.messageId);
-      const emoji = String((data && data.emoji) || "").trim().slice(0, 16);
-      if (!chatId || !messageId || !emoji) return ack && ack({ error: "Invalid" });
-
-      const chat = await getChat(chatId);
-      if (!chat || !isMember(chat, me)) return ack && ack({ error: "Not allowed" });
-
-      const [m] = await db.query(
-        "SELECT id, text FROM messages WHERE id = ? AND chat_id = ? AND deleted = 0",
-        [messageId, chatId]
-      );
-      if (m.length === 0) return ack && ack({ error: "Message not found" });
-      let added = true;
-
-      const [cur] = await db.query(
-        "SELECT emoji FROM message_reactions WHERE message_id = ? AND user_id = ?",
-        [messageId, me]
-      );
-      if (cur.length && cur[0].emoji === emoji) {
-        added = false;
-        await db.query(
-          "DELETE FROM message_reactions WHERE message_id = ? AND user_id = ?",
-          [messageId, me]
-        );
-      } else {
-        await db.query(
-          "INSERT INTO message_reactions (message_id, user_id, emoji) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE emoji = VALUES(emoji)",
-          [messageId, me, emoji]
-        );
-      }
-
-      const [rx] = await db.query(
-        "SELECT user_id, emoji FROM message_reactions WHERE message_id = ?",
-        [messageId]
-      );
-      const payload = {
-        chat_id: chatId,
-        message_id: messageId,
-        reactions: rx,
-        by: me,
-        added: added,
-        emoji: emoji,
-        msg_text: String(m[0].text || "").slice(0, 40)
-      };
-      io.to("user:" + otherOf(chat, me)).emit("reaction_update", payload);
-      io.to("user:" + me).emit("reaction_update", payload);
-      if (ack) ack({ ok: true });
-    } catch (e) {
-      console.error(e);
-      if (ack) ack({ error: "Server error" });
-    }
-  });
-
-  // The receiver's phone got the message (2 ticks)
-  socket.on("delivered", async function (data) {
-    try {
-      const chatId = Number(data && data.chatId);
-      const messageId = Number(data && data.messageId);
-      const chat = await getChat(chatId);
-      if (!chat || !isMember(chat, me) || !messageId) return;
-
-      await db.query(
-        "UPDATE messages SET delivered = 1 WHERE id = ? AND chat_id = ? AND sender_id <> ?",
-        [messageId, chatId, me]
-      );
-
-      io.to("user:" + otherOf(chat, me)).emit("message_delivered", {
-        chat_id: chatId,
-        id: messageId
-      });
-    } catch (e) {
-      console.error(e);
-    }
-  });
-
-  // Mark messages as seen.
-  // The unread count always clears. Blue ticks are shown to the sender
-  // only when BOTH people have read receipts turned on (like WhatsApp).
-  socket.on("mark_seen", async function (data) {
-    try {
-      const chatId = Number(data && data.chatId);
-      const chat = await getChat(chatId);
-      if (!chat || !isMember(chat, me)) return;
-
-      await db.query(
-        "UPDATE messages SET seen = 1, delivered = 1 WHERE chat_id = ? AND sender_id <> ? AND seen = 0",
-        [chatId, me]
-      );
-
-      const otherId = otherOf(chat, me);
-      const mine = await getPriv(me);
-      const theirs = await getPriv(otherId);
-      if (mine.receipts && theirs.receipts) {
-        io.to("user:" + otherId).emit("messages_seen", { chat_id: chatId });
-      }
-      io.to("user:" + me).emit("unread_cleared", { chat_id: chatId });
-    } catch (e) {
-      console.error(e);
-    }
-  });
-
-  // GROUPS: send a text message to a group
-  socket.on("group_send", async function (data, ack) {
-    try {
-      const gid = Number(data && data.groupId);
-      const text = String((data && data.text) || "").trim();
-      if (!gid || !text || text.length > 2000) return ack && ack({ error: "Invalid message" });
-
-      const [mem] = await db.query("SELECT user_id FROM group_members WHERE group_id = ?", [gid]);
-      const ids = mem.map(function (r) { return Number(r.user_id); });
-      if (ids.indexOf(Number(me)) < 0) return ack && ack({ error: "Not allowed" });
-
-      const [result] = await db.query(
-        "INSERT INTO group_messages (group_id, sender_id, text) VALUES (?, ?, ?)",
-        [gid, me, text]
-      );
-      const [un] = await db.query("SELECT username FROM users WHERE id = ?", [me]);
-
-      const msg = {
-        id: result.insertId,
-        group_id: gid,
-        sender_id: Number(me),
-        sender_name: un.length ? un[0].username : "",
-        text: text,
-        created_at: new Date().toISOString()
-      };
-      ids.forEach(function (uid) {
-        io.to("user:" + uid).emit("new_group_message", msg);
-      });
-      if (ack) ack({ ok: true });
-    } catch (e) {
-      console.error(e);
-      if (ack) ack({ error: "Server error" });
-    }
-  });
-});
-
-/* ---------- Busy mode: settings API ---------- */
-function apiAuth(req, res, next) {
+// Check login token
+router.use(function (req, res, next) {
   try {
     const h = String(req.headers.authorization || "");
     const token = h.startsWith("Bearer ") ? h.slice(7) : "";
@@ -1040,234 +20,288 @@ function apiAuth(req, res, next) {
   } catch (e) {
     res.status(401).json({ error: "Please login again" });
   }
-}
-
-async function loadBusyCfg(uid) {
-  const [rows] = await db.query("SELECT busy_cfg FROM users WHERE id = ?", [uid]);
-  return rows.length ? parseCfg(rows[0].busy_cfg) : null;
-}
-
-// Read my Busy mode settings and whether it is on right now
-app.get("/api/busy", apiAuth, async function (req, res) {
-  try {
-    const cfg = await loadBusyCfg(Number(req.user.id));
-    res.json(busyView(cfg, Date.now()));
-  } catch (e) {
-    console.error(e);
-    res.status(500).json({ error: "Server error" });
-  }
 });
 
-// Save my Busy mode settings
-app.post("/api/busy", apiAuth, async function (req, res) {
+/* ---------- helpers ---------- */
+
+// Finds the mobile number column name in users table (only once)
+let mobileCol;
+async function getMobileCol() {
+  if (mobileCol !== undefined) return mobileCol;
+  mobileCol = null;
   try {
-    const me = Number(req.user.id);
-    const b = req.body || {};
-    const enabled = !!b.enabled;
-    const message = String(b.message || "").trim().slice(0, 500);
-    const start = String(b.start || "09:00");
-    const end = String(b.end || "18:00");
-    const repeat = ["once", "daily", "days"].indexOf(b.repeat) >= 0 ? b.repeat : "daily";
-    const gender = (b.gender === "girl" || b.gender === "boy") ? b.gender : "";
-    let days = (Array.isArray(b.days) ? b.days : []).map(Number).filter(function (n) {
-      return n >= 0 && n <= 6 && Math.floor(n) === n;
-    });
-    days = Array.from(new Set(days)).sort(function (a, c) { return a - c; });
-
-    // The chosen day (only used for "Only once"), like 2026-11-12
-    const dateRaw = String(b.date || "").trim();
-    const dateVal = (repeat === "once" && /^\d{4}-\d{2}-\d{2}$/.test(dateRaw)) ? dateRaw : "";
-
-    if (parseHM(start) < 0 || parseHM(end) < 0) {
-      return res.status(400).json({ error: "Pick a valid start and end time" });
-    }
-    if (enabled) {
-      if (!gender) return res.status(400).json({ error: "Select the gender first" });
-      if (!message) return res.status(400).json({ error: "Type your auto-reply message" });
-      if (start === end || parseHM(start) === parseHM(end)) {
-        return res.status(400).json({ error: "Start and end time cannot be the same" });
-      }
-      if (repeat === "days" && days.length === 0) {
-        return res.status(400).json({ error: "Pick at least one day" });
-      }
-      if (repeat === "once" && dateVal && dayOffsetIST(dateVal, Date.now()) === null) {
-        return res.status(400).json({ error: "Pick a day from today up to 30 days ahead" });
-      }
-    }
-
-    const prev = busyFull(await loadBusyCfg(me));
-    const same = prev.enabled && enabled && prev.start === start && prev.end === end &&
-      prev.repeat === repeat && JSON.stringify(prev.days) === JSON.stringify(days) &&
-      String(prev.date || "") === dateVal;
-
-    const c = {
-      enabled: enabled,
-      message: message,
-      start: start,
-      end: end,
-      repeat: repeat,
-      days: days,
-      once_start: same ? prev.once_start : 0,
-      date: dateVal,
-      stopped: same ? prev.stopped : "",
-      gender: gender
-    };
-    if (enabled && repeat === "once" && !c.once_start) {
-      if (dateVal) {
-        c.once_start = onceStartFromDate(dateVal, start);
-        const sm = parseHM(start);
-        const em = parseHM(end);
-        const dur = (em > sm ? em - sm : em + 1440 - sm) * 60000;
-        if (c.once_start + dur <= Date.now()) {
-          return res.status(400).json({ error: "That time has already passed. Pick a later time or day" });
-        }
-      } else {
-        c.once_start = nextOnceStart(c, Date.now());
-      }
-    }
-
-    await db.query("UPDATE users SET busy_cfg = ?, busy_on = ? WHERE id = ?", [
-      JSON.stringify(c), enabled ? 1 : 0, me
-    ]);
-    const w = busyActive(c, Date.now());
-    busyState[me] = w ? w.key : null;
-    tellBusy(me);
-    res.json(busyView(c, Date.now()));
-  } catch (e) {
-    console.error(e);
-    res.status(500).json({ error: "Server error" });
-  }
-});
-
-// "Turn off" on the home banner: stops Busy mode now
-app.post("/api/busy/stop", apiAuth, async function (req, res) {
-  try {
-    const me = Number(req.user.id);
-    const c = busyFull(await loadBusyCfg(me));
-    if (c.enabled) {
-      if (c.repeat === "once") {
-        c.enabled = false;
-      } else {
-        const w = busyWindow(c, Date.now());
-        if (w) c.stopped = w.key;
-      }
-      await db.query("UPDATE users SET busy_cfg = ?, busy_on = ? WHERE id = ?", [
-        JSON.stringify(c), c.enabled ? 1 : 0, me
-      ]);
-    }
-    const w2 = busyActive(c, Date.now());
-    busyState[me] = w2 ? w2.key : null;
-    tellBusy(me);
-    res.json(busyView(c, Date.now()));
-  } catch (e) {
-    console.error(e);
-    res.status(500).json({ error: "Server error" });
-  }
-});
-
-/* ---------- Reminders ("Remind me"): API ---------- */
-const REMIND_MAX = 3;
-
-function previewText(m) {
-  const t = String(m.text || "").trim();
-  if (t) return t.length > 120 ? t.slice(0, 120) + "..." : t;
-  if (m.image_url) return "Photo";
-  if (m.media_type === "video") return "Video";
-  if (m.media_type === "audio") return "Voice message";
-  if (m.media_url) return "File";
-  return "Message";
-}
-
-// My pending reminders in one chat
-app.get("/api/reminders", apiAuth, async function (req, res) {
-  try {
-    const me = Number(req.user.id);
-    const chatId = Number(req.query.chatId);
-    if (!chatId) return res.status(400).json({ error: "Invalid chat" });
-    const chat = await getChat(chatId);
-    if (!chat || !isMember(chat, me)) return res.status(403).json({ error: "Not allowed" });
-
     const [rows] = await db.query(
-      "SELECT r.id, r.message_id, r.remind_ms, m.text, m.image_url, m.media_url, m.media_type, m.deleted " +
-      "FROM reminders r LEFT JOIN messages m ON m.id = r.message_id " +
-      "WHERE r.user_id = ? AND r.chat_id = ? AND r.status = 'pending' " +
-      "ORDER BY r.remind_ms ASC, r.id ASC",
-      [me, chatId]
+      "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users'"
     );
-    const items = rows.map(function (r) {
-      return {
-        id: Number(r.id),
-        message_id: Number(r.message_id),
-        remind_ms: Number(r.remind_ms),
-        preview: (!r.text && !r.image_url && !r.media_url && Number(r.deleted) !== 0) || Number(r.deleted) === 1
-          ? "This message was deleted"
-          : previewText(r)
-      };
-    });
-    res.json({ items: items, max: REMIND_MAX });
+    const have = {};
+    rows.forEach(function (r) { have[String(r.COLUMN_NAME).toLowerCase()] = true; });
+    const options = ["mobile", "phone", "mobile_number", "phone_number", "mobile_no"];
+    for (let i = 0; i < options.length; i++) {
+      if (have[options[i]]) {
+        mobileCol = options[i];
+        break;
+      }
+    }
   } catch (e) {
     console.error(e);
-    res.status(500).json({ error: "Server error" });
   }
-});
+  return mobileCol;
+}
 
-// Set a reminder on one message
-app.post("/api/reminders", apiAuth, async function (req, res) {
+// Find a user by username or mobile number
+async function findUser(text) {
+  const clean = String(text || "").trim();
+  if (!clean) return null;
+  const digits = clean.replace(/[^0-9]/g, "");
+  const col = await getMobileCol();
+  let rows;
+  if (col && digits) {
+    [rows] = await db.query(
+      "SELECT id, username FROM users WHERE LOWER(username) = LOWER(?) OR `" + col + "` = ? OR `" + col + "` = ? LIMIT 1",
+      [clean, clean, digits]
+    );
+  } else {
+    [rows] = await db.query(
+      "SELECT id, username FROM users WHERE LOWER(username) = LOWER(?) LIMIT 1",
+      [clean]
+    );
+  }
+  return rows.length ? { id: Number(rows[0].id), username: rows[0].username } : null;
+}
+
+async function getGroup(gid) {
+  const [rows] = await db.query(
+    "SELECT id, name, creator_id, created_at FROM chat_groups WHERE id = ?",
+    [gid]
+  );
+  return rows.length ? rows[0] : null;
+}
+
+async function memberIds(gid) {
+  const [rows] = await db.query("SELECT user_id FROM group_members WHERE group_id = ?", [gid]);
+  return rows.map(function (r) { return Number(r.user_id); });
+}
+
+function tell(ids, event, payload) {
+  if (!io) return;
+  ids.forEach(function (id) {
+    io.to("user:" + id).emit(event, payload);
+  });
+}
+
+function toId(v) {
+  const n = Number(v);
+  return n > 0 && Math.floor(n) === n ? n : 0;
+}
+
+/* ---------- create a group ---------- */
+// body: { name: "Family", members: ["username or mobile", ...] }
+router.post("/", async function (req, res) {
   try {
     const me = Number(req.user.id);
-    const chatId = Number(req.body && req.body.chatId);
-    const messageId = Number(req.body && req.body.messageId);
-    const at = new Date(req.body && req.body.remindAt).getTime();
-    if (!chatId || !messageId || isNaN(at)) return res.status(400).json({ error: "Invalid request" });
+    const name = String((req.body && req.body.name) || "").trim().slice(0, 60);
+    if (!name) return res.status(400).json({ error: "Type a group name" });
 
-    const chat = await getChat(chatId);
-    if (!chat || !isMember(chat, me)) return res.status(403).json({ error: "Not allowed" });
+    let list = req.body && (req.body.members || req.body.usernames || []);
+    if (!Array.isArray(list)) list = [];
 
-    // My alerts must be on
-    const [subs] = await db.query("SELECT COUNT(*) AS n FROM push_subs WHERE user_id = ?", [me]);
-    if (!Number(subs[0].n)) {
-      return res.status(400).json({ error: "Turn on alerts first", code: "alerts_off" });
+    const ids = [me];
+    for (let i = 0; i < list.length; i++) {
+      const raw = list[i];
+      const txt = raw && typeof raw === "object" ? (raw.username || raw.mobile || raw.id) : raw;
+      if (!String(txt || "").trim()) continue;
+      const u = await findUser(txt);
+      if (!u) return res.status(400).json({ error: "User not found: " + String(txt).trim() });
+      if (ids.indexOf(u.id) < 0) ids.push(u.id);
     }
-
-    const now = Date.now();
-    if (at < now + 30000) return res.status(400).json({ error: "Pick a time in the future" });
-    if (at > now + 366 * 86400000) return res.status(400).json({ error: "Pick a time within one year" });
-
-    const [m] = await db.query(
-      "SELECT id, deleted FROM messages WHERE id = ? AND chat_id = ?",
-      [messageId, chatId]
-    );
-    if (!m.length) return res.status(404).json({ error: "Message not found" });
-    if (Number(m[0].deleted) === 1) return res.status(400).json({ error: "This message was deleted" });
-
-    const [cnt] = await db.query(
-      "SELECT COUNT(*) AS n FROM reminders WHERE user_id = ? AND chat_id = ? AND status = 'pending'",
-      [me, chatId]
-    );
-    if (Number(cnt[0].n) >= REMIND_MAX) {
-      return res.status(400).json({ error: "You can set only " + REMIND_MAX + " reminders in this chat", code: "limit" });
+    if (ids.length > MAX_MEMBERS) {
+      return res.status(400).json({ error: "A group can have only " + MAX_MEMBERS + " members" });
     }
 
     const [ins] = await db.query(
-      "INSERT INTO reminders (user_id, chat_id, message_id, remind_ms, status) VALUES (?, ?, ?, ?, 'pending')",
-      [me, chatId, messageId, at]
+      "INSERT INTO chat_groups (name, creator_id) VALUES (?, ?)",
+      [name, me]
     );
-    res.json({ ok: true, id: ins.insertId });
+    const gid = ins.insertId;
+    // creator first, so he is the oldest member
+    for (let i = 0; i < ids.length; i++) {
+      await db.query("INSERT IGNORE INTO group_members (group_id, user_id) VALUES (?, ?)", [gid, ids[i]]);
+    }
+
+    tell(ids, "group_update", { group_id: gid, action: "created" });
+    res.json({ ok: true, id: gid, name: name, group: { id: gid, name: name, creator_id: me } });
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: "Server error" });
   }
 });
 
-// Cancel one of my reminders
-app.delete("/api/reminders/:id", apiAuth, async function (req, res) {
+/* ---------- my groups (for the chat list) ---------- */
+router.get("/", async function (req, res) {
   try {
-    const id = Number(req.params.id);
-    if (!id) return res.status(400).json({ error: "Invalid request" });
-    await db.query(
-      "DELETE FROM reminders WHERE id = ? AND user_id = ? AND status = 'pending'",
-      [id, Number(req.user.id)]
+    const me = Number(req.user.id);
+    const [rows] = await db.query(
+      "SELECT g.id, g.name, g.creator_id, g.created_at, " +
+      "(SELECT COUNT(*) FROM group_members m2 WHERE m2.group_id = g.id) AS member_count, " +
+      "(SELECT gm.text FROM group_messages gm WHERE gm.group_id = g.id ORDER BY gm.id DESC LIMIT 1) AS last_text, " +
+      "(SELECT gm.created_at FROM group_messages gm WHERE gm.group_id = g.id ORDER BY gm.id DESC LIMIT 1) AS last_at, " +
+      "(SELECT u.username FROM group_messages gm JOIN users u ON u.id = gm.sender_id WHERE gm.group_id = g.id ORDER BY gm.id DESC LIMIT 1) AS last_sender " +
+      "FROM chat_groups g JOIN group_members m ON m.group_id = g.id AND m.user_id = ?",
+      [me]
     );
+    const groups = rows.map(function (r) {
+      return {
+        id: Number(r.id),
+        name: r.name,
+        creator_id: Number(r.creator_id),
+        is_admin: Number(r.creator_id) === me,
+        member_count: Number(r.member_count),
+        last_text: r.last_text || "",
+        last_sender: r.last_sender || "",
+        last_at: r.last_at || r.created_at,
+        is_group: true
+      };
+    });
+    groups.sort(function (a, b) {
+      return new Date(b.last_at).getTime() - new Date(a.last_at).getTime();
+    });
+    res.json({ groups: groups });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+/* ---------- group info (members) ---------- */
+router.get("/:id", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const gid = toId(req.params.id);
+    if (!gid) return res.status(400).json({ error: "Invalid group" });
+
+    const g = await getGroup(gid);
+    if (!g) return res.status(404).json({ error: "Group not found" });
+
+    const [rows] = await db.query(
+      "SELECT u.id, u.username, u.avatar_url, m.joined_at " +
+      "FROM group_members m JOIN users u ON u.id = m.user_id " +
+      "WHERE m.group_id = ? ORDER BY m.joined_at ASC, u.id ASC",
+      [gid]
+    );
+    const members = rows.map(function (r) {
+      return {
+        id: Number(r.id),
+        user_id: Number(r.id),
+        username: r.username,
+        avatar_url: r.avatar_url || null,
+        joined_at: r.joined_at,
+        is_admin: Number(r.id) === Number(g.creator_id)
+      };
+    });
+    const isMember = members.some(function (m) { return m.id === me; });
+    if (!isMember) return res.status(403).json({ error: "Not allowed" });
+
+    res.json({
+      id: Number(g.id),
+      name: g.name,
+      creator_id: Number(g.creator_id),
+      admin_id: Number(g.creator_id),
+      is_admin: Number(g.creator_id) === me,
+      max_members: MAX_MEMBERS,
+      members: members
+    });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+/* ---------- messages of a group ---------- */
+router.get("/:id/messages", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const gid = toId(req.params.id);
+    if (!gid) return res.status(400).json({ error: "Invalid group" });
+
+    const ids = await memberIds(gid);
+    if (ids.indexOf(me) < 0) return res.status(403).json({ error: "Not allowed" });
+
+    const [rows] = await db.query(
+      "SELECT * FROM (" +
+      "SELECT gm.id, gm.group_id, gm.sender_id, u.username AS sender_name, gm.text, gm.created_at " +
+      "FROM group_messages gm LEFT JOIN users u ON u.id = gm.sender_id " +
+      "WHERE gm.group_id = ? ORDER BY gm.id DESC LIMIT 200" +
+      ") t ORDER BY t.id ASC",
+      [gid]
+    );
+    const messages = rows.map(function (r) {
+      return {
+        id: Number(r.id),
+        group_id: Number(r.group_id),
+        sender_id: Number(r.sender_id),
+        sender_name: r.sender_name || "",
+        text: r.text,
+        created_at: r.created_at
+      };
+    });
+    res.json({ messages: messages });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+/* ---------- add a person (admin only) ---------- */
+// body: { username: "name or mobile" }
+router.post("/:id/members", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const gid = toId(req.params.id);
+    if (!gid) return res.status(400).json({ error: "Invalid group" });
+
+    const g = await getGroup(gid);
+    if (!g) return res.status(404).json({ error: "Group not found" });
+    if (Number(g.creator_id) !== me) return res.status(403).json({ error: "Only the admin can add people" });
+
+    const b = req.body || {};
+    const txt = b.username || b.mobile || b.member || b.identifier || b.query || "";
+    const u = await findUser(txt);
+    if (!u) return res.status(404).json({ error: "User not found" });
+
+    const ids = await memberIds(gid);
+    if (ids.indexOf(u.id) >= 0) return res.status(400).json({ error: u.username + " is already in the group" });
+    if (ids.length >= MAX_MEMBERS) {
+      return res.status(400).json({ error: "A group can have only " + MAX_MEMBERS + " members" });
+    }
+
+    await db.query("INSERT INTO group_members (group_id, user_id) VALUES (?, ?)", [gid, u.id]);
+    ids.push(u.id);
+    tell(ids, "group_update", { group_id: gid, action: "added", user_id: u.id });
+    res.json({ ok: true, user: u });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+/* ---------- remove a person (admin only) ---------- */
+router.delete("/:id/members/:userId", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const gid = toId(req.params.id);
+    const uid = toId(req.params.userId);
+    if (!gid || !uid) return res.status(400).json({ error: "Invalid request" });
+
+    const g = await getGroup(gid);
+    if (!g) return res.status(404).json({ error: "Group not found" });
+    if (Number(g.creator_id) !== me) return res.status(403).json({ error: "Only the admin can remove people" });
+    if (uid === me) return res.status(400).json({ error: "Use Leave group to leave" });
+
+    const ids = await memberIds(gid);
+    if (ids.indexOf(uid) < 0) return res.status(404).json({ error: "Not in this group" });
+
+    await db.query("DELETE FROM group_members WHERE group_id = ? AND user_id = ?", [gid, uid]);
+    tell(ids, "group_update", { group_id: gid, action: "removed", user_id: uid });
     res.json({ ok: true });
   } catch (e) {
     console.error(e);
@@ -1275,226 +309,43 @@ app.delete("/api/reminders/:id", apiAuth, async function (req, res) {
   }
 });
 
-/* ---------- Scheduled messages: send the ones that are due ---------- */
-let schedBusy = false;
-
-async function deliverDueScheduled() {
-  if (schedBusy) return;
-  schedBusy = true;
+/* ---------- leave the group ---------- */
+router.post("/:id/leave", async function (req, res) {
   try {
-    const [due] = await db.query(
-      "SELECT id, chat_id, sender_id, text, media_url, media_type, media_name " +
-      "FROM scheduled_messages " +
-      "WHERE status = 'pending' AND send_at <= UTC_TIMESTAMP() " +
-      "ORDER BY send_at ASC, id ASC LIMIT 50"
-    );
+    const me = Number(req.user.id);
+    const gid = toId(req.params.id);
+    if (!gid) return res.status(400).json({ error: "Invalid group" });
 
-    for (let i = 0; i < due.length; i++) {
-      const s = due[i];
-      try {
-        // Claim it first, so it can never be sent twice or after a cancel
-        const [claim] = await db.query(
-          "UPDATE scheduled_messages SET status = 'sent' WHERE id = ? AND status = 'pending'",
-          [s.id]
-        );
-        if (!claim.affectedRows) continue;
+    const g = await getGroup(gid);
+    if (!g) return res.status(404).json({ error: "Group not found" });
 
-        const chat = await getChat(Number(s.chat_id));
-        if (!chat || !isMember(chat, Number(s.sender_id))) continue;
+    const ids = await memberIds(gid);
+    if (ids.indexOf(me) < 0) return res.status(403).json({ error: "Not allowed" });
 
-        // Photos use image_url. Video and audio use media_url + media_type.
-        const isImage = s.media_type === "image";
-        const imageUrl = isImage ? s.media_url : null;
-        const mediaUrl = !isImage && s.media_url ? s.media_url : null;
-        const mediaType = !isImage && s.media_url ? s.media_type : null;
-        const mediaName = s.media_url ? (s.media_name || null) : null;
-        const text = String(s.text || "");
+    await db.query("DELETE FROM group_members WHERE group_id = ? AND user_id = ?", [gid, me]);
+    const left = ids.filter(function (x) { return x !== me; });
 
-        const [result] = await db.query(
-          "INSERT INTO messages (chat_id, sender_id, text, image_url, media_url, media_type, media_name) VALUES (?, ?, ?, ?, ?, ?, ?)",
-          [s.chat_id, s.sender_id, text, imageUrl, mediaUrl, mediaType, mediaName]
-        );
-
-        const msg = {
-          id: result.insertId,
-          chat_id: Number(s.chat_id),
-          sender_id: Number(s.sender_id),
-          text: text,
-          image_url: imageUrl,
-          media_url: mediaUrl,
-          media_type: mediaType,
-          media_name: mediaName,
-          seen: 0,
-          delivered: false,
-          edited: 0,
-          deleted: 0,
-          forwarded: 0,
-          reply_to: null,
-          reply_text: null,
-          reply_sender: null,
-          reply_deleted: 0,
-          reactions: [],
-          created_at: new Date().toISOString()
-        };
-
-        const otherId = otherOf(chat, Number(s.sender_id));
-        io.to("user:" + otherId).emit("new_message", msg);
-        io.to("user:" + s.sender_id).emit("new_message", msg);
-        io.to("user:" + s.sender_id).emit("scheduled_sent", {
-          chat_id: Number(s.chat_id),
-          id: Number(s.id)
-        });
-
-        afterNew(msg, chat);
-      } catch (e) {
-        console.error("Scheduled send failed", s.id, e);
+    if (left.length === 0) {
+      // last person left: remove the group
+      await db.query("DELETE FROM group_messages WHERE group_id = ?", [gid]);
+      await db.query("DELETE FROM chat_groups WHERE id = ?", [gid]);
+    } else if (Number(g.creator_id) === me) {
+      // admin left: the oldest member becomes admin
+      const [oldest] = await db.query(
+        "SELECT user_id FROM group_members WHERE group_id = ? ORDER BY joined_at ASC, user_id ASC LIMIT 1",
+        [gid]
+      );
+      if (oldest.length) {
+        await db.query("UPDATE chat_groups SET creator_id = ? WHERE id = ?", [oldest[0].user_id, gid]);
       }
     }
+
+    tell(ids, "group_update", { group_id: gid, action: "left", user_id: me });
+    res.json({ ok: true });
   } catch (e) {
-    console.error("Scheduled check failed", e);
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
   }
-  schedBusy = false;
-}
-
-/* ---------- Reminders: send the ones that are due ---------- */
-let remBusy = false;
-
-async function deliverDueReminders() {
-  if (remBusy) return;
-  remBusy = true;
-  try {
-    const [due] = await db.query(
-      "SELECT id, user_id, chat_id, message_id FROM reminders " +
-      "WHERE status = 'pending' AND remind_ms <= ? " +
-      "ORDER BY remind_ms ASC, id ASC LIMIT 50",
-      [Date.now()]
-    );
-
-    for (let i = 0; i < due.length; i++) {
-      const r = due[i];
-      try {
-        // Claim it first, so it can never fire twice or after a cancel
-        const [claim] = await db.query(
-          "UPDATE reminders SET status = 'sent' WHERE id = ? AND status = 'pending'",
-          [r.id]
-        );
-        if (!claim.affectedRows) continue;
-
-        const uid = Number(r.user_id);
-        const cid = Number(r.chat_id);
-        const chat = await getChat(cid);
-        if (!chat || !isMember(chat, uid)) continue;
-
-        const [pr] = await db.query(
-          "SELECT locked, nickname FROM chat_prefs WHERE chat_id = ? AND user_id = ?",
-          [cid, uid]
-        );
-        const p = pr.length ? pr[0] : {};
-        const locked = Number(p.locked) === 1;
-
-        let payload;
-        if (locked) {
-          // Hidden or locked chat: private notification, no text, tap does not open the chat
-          payload = {
-            kind: "reminder",
-            title: "Reminder",
-            body: "",
-            tag: "rem-" + r.id,
-            chatId: 0
-          };
-        } else {
-          const [mm] = await db.query(
-            "SELECT text, image_url, media_url, media_type, deleted FROM messages WHERE id = ?",
-            [r.message_id]
-          );
-          const [hid] = await db.query(
-            "SELECT 1 AS x FROM message_hidden WHERE message_id = ? AND user_id = ?",
-            [r.message_id, uid]
-          );
-          let body;
-          if (!mm.length || Number(mm[0].deleted) === 1 || hid.length) body = "This message was deleted";
-          else body = previewText(mm[0]);
-
-          let name = String(p.nickname || "").trim();
-          if (!name) {
-            const [su] = await db.query("SELECT username FROM users WHERE id = ?", [otherOf(chat, uid)]);
-            name = su.length ? String(su[0].username) : "";
-          }
-          payload = {
-            kind: "reminder",
-            title: name ? "Reminder: " + name : "Reminder",
-            body: body,
-            tag: "rem-" + r.id,
-            chatId: cid
-          };
-        }
-
-        if (pushRoutes.notifyReminder) await pushRoutes.notifyReminder(uid, payload);
-        io.to("user:" + uid).emit("reminder_sent", { chat_id: cid, id: Number(r.id) });
-      } catch (e) {
-        console.error("Reminder failed", r.id, e);
-      }
-    }
-  } catch (e) {
-    console.error("Reminder check failed", e);
-  }
-  remBusy = false;
-}
-
-/* ---------- Busy mode: tell phones when a busy period starts or ends ---------- */
-let busyTimerBusy = false;
-
-async function checkBusy() {
-  if (busyTimerBusy) return;
-  busyTimerBusy = true;
-  try {
-    const now = Date.now();
-    const [rows] = await db.query("SELECT id, busy_cfg FROM users WHERE busy_on = 1");
-    const seen = {};
-    for (let i = 0; i < rows.length; i++) {
-      const uid = Number(rows[i].id);
-      seen[uid] = true;
-      const c = busyFull(parseCfg(rows[i].busy_cfg));
-
-      // "Only once": after the busy period is over, switch it off for good
-      if (c.repeat === "once" && c.enabled && Number(c.once_start)) {
-        const sm = parseHM(c.start);
-        const em = parseHM(c.end);
-        if (sm >= 0 && em >= 0 && sm !== em) {
-          const dur = (em > sm ? em - sm : em + 1440 - sm) * 60000;
-          if (now >= Number(c.once_start) + dur) {
-            c.enabled = false;
-            await db.query("UPDATE users SET busy_cfg = ?, busy_on = 0 WHERE id = ?", [JSON.stringify(c), uid]);
-            busyState[uid] = null;
-            tellBusy(uid);
-            continue;
-          }
-        }
-      }
-
-      const w = busyActive(c, now);
-      const key = w ? w.key : null;
-      if ((busyState[uid] || null) !== key) {
-        busyState[uid] = key;
-        tellBusy(uid);
-      }
-    }
-    Object.keys(busyState).forEach(function (k) {
-      if (!seen[k]) delete busyState[k];
-    });
-  } catch (e) {
-    console.error("Busy check failed", e);
-  }
-  busyTimerBusy = false;
-}
-
-const PORT = process.env.PORT || 3000;
-ensurePrivacyColumns().then(ensureHideTables).then(ensureNotifColumn).then(ensureFeatureTables).then(ensureGroupTables).then(tasksRoutes.ensureTables).then(function () {
-  server.listen(PORT, () => {
-    console.log("MyChat running on http://localhost:" + PORT);
-    setInterval(deliverDueScheduled, 15 * 1000);
-    setInterval(deliverDueReminders, 15 * 1000);
-    setInterval(checkBusy, 15 * 1000);
-        setInterval(tasksRoutes.runReminders, 15 * 1000);
-  });
 });
+
+module.exports = router;
