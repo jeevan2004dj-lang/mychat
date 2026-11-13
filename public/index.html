@@ -482,7 +482,7 @@ function groupRow(g) {
   };
   var av = document.createElement("div");
   av.className = "avatar";
-  av.textContent = String(g.name || "").slice(0, 2).toUpperCase();
+  setAv(av, g.avatar_url, g.name);
 
   var mid = document.createElement("div");
   mid.className = "mid";
