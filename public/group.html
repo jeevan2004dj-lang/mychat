@@ -84,8 +84,31 @@
   .itab .ct { font-size: 11px; color: var(--sub); }
   .irow { padding: 10px 16px; border-bottom: 1px solid var(--bd); }
   .irow .in { font-size: 14px; font-weight: 600; }
-  .irow .it { font-size: 12px; color: var(--sub); margin-top: 2px; }
-</style>
+    .irow .it { font-size: 12px; color: var(--sub); margin-top: 2px; }
+  .ipage { position: absolute; inset: 0; z-index: 60; background: var(--inb); color: var(--txt); display: flex; flex-direction: column; }
+  .ihead { flex: none; height: 56px; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-bottom: 1px solid var(--bd); }
+  .iback { border: 0; background: none; color: var(--txt); padding: 8px; cursor: pointer; display: flex; }
+  .ititle { font-size: 17px; font-weight: 600; }
+  .ibody { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .gi-top { text-align: center; padding: 20px 16px 14px; border-bottom: 1px solid var(--bd); }
+  .gi-bigwrap { position: relative; width: 96px; height: 96px; margin: 0 auto; }
+  .gi-big { width: 96px; height: 96px; border-radius: 50%; background: var(--accent) center/cover no-repeat; color: #fff; font-size: 30px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+  .gi-cam { position: absolute; right: -2px; bottom: -2px; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--bd); background: var(--inb); color: var(--txt); display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+  .gi-name { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; font-size: 20px; font-weight: 600; }
+  .gi-name span { overflow-wrap: anywhere; }
+  .gi-pen { border: 0; background: none; color: var(--accent); cursor: pointer; padding: 4px; display: flex; }
+  .gi-count { font-size: 13px; color: var(--sub); margin-top: 2px; }
+  .gi-link { border: 0; background: none; color: #b3402f; font-size: 13px; cursor: pointer; margin-top: 8px; padding: 4px 8px; }
+  .gi-sec { padding: 12px 16px 4px; font-size: 12px; color: var(--sub); }
+  .gi-row { display: flex; align-items: center; gap: 12px; padding: 8px 16px; }
+  .gi-av { width: 40px; height: 40px; border-radius: 50%; background: var(--bar); color: var(--sub); font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center; flex: none; }
+  .gi-av.adm { background: var(--accent); color: #fff; }
+  .gi-nm { flex: 1; min-width: 0; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gi-tag { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: #dff3e4; color: #1f6b40; font-weight: 600; }
+  .gi-rm { padding: 5px 10px; border: 1px solid #f0b4ae; border-radius: 14px; background: #fdeaea; color: #b3402f; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .gi-btns { display: flex; flex-direction: column; gap: 8px; padding: 14px 14px 24px; border-top: 1px solid var(--bd); margin-top: 8px; }
+  .gi-btn { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 11px; border: 1px solid var(--bd); border-radius: 22px; background: var(--inb); color: var(--txt); font-size: 14px; font-weight: 600; cursor: pointer; }
+  .gi-btn.danger { background: #fdeaea; color: #b3402f; border-color: #f0b4ae; }</style>
 </head>
 <body>
 <div class="app" id="app">
@@ -405,94 +428,245 @@ async function loadInfo() {
   adminId = Number(r.data.admin_id);
   paintStatus();
   if (infoOv) drawInfo();
+}/* ---------- Group info page (photo, name, admin, members) ---------- */
+var gavatar = null;
+var P_CAM = '<path d="M5 7h1a2 2 0 0 0 2 -2a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1a2 2 0 0 0 2 2h1a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2"/><path d="M9 13a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/>';
+var P_PEN = '<path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4"/><path d="M13.5 6.5l4 4"/>';
+var P_ADD = '<path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0"/><path d="M16 19h6"/><path d="M19 16v6"/><path d="M6 21v-2a4 4 0 0 1 4 -4h4"/>';
+var P_OUT = '<path d="M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2"/><path d="M9 12h12l-3 -3"/><path d="M18 15l3 -3"/>';
+function smallIcon(p, n) {
+  return icon(p).replace('width="22" height="22"', 'width="' + n + '" height="' + n + '"');
 }
-/* ---------- Group info (members, add, remove, leave) ---------- */
+function setAvEl(el, url, name) {
+  if (url) {
+    el.style.backgroundImage = 'url("' + url.replace("/upload/", "/upload/w_300,h_300,c_fill/") + '")';
+    el.style.backgroundSize = "cover";
+    el.style.backgroundPosition = "center";
+    el.textContent = "";
+  } else {
+    el.style.backgroundImage = "";
+    el.textContent = String(name || "").slice(0, 2).toUpperCase();
+  }
+}
+function paintHeader() {
+  $("nm").textContent = "\uD83D\uDC65 " + gname;
+  setAvEl($("av"), gavatar, gname);
+  document.title = gname + " - MyChat";
+}
+
+// hidden file chooser for the group photo
+var gFile = document.createElement("input");
+gFile.type = "file";
+gFile.accept = "image/*";
+gFile.style.display = "none";
+document.body.appendChild(gFile);
+gFile.onchange = async function () {
+  var f = this.files[0];
+  this.value = "";
+  if (!f) return;
+  if (!/^image\//.test(f.type) || f.size > 5 * 1024 * 1024) { alert("Choose a photo under 5 MB"); return; }
+  try {
+    var fd = new FormData();
+    fd.append("file", f);
+    fd.append("upload_preset", "mychat_upload");
+    var res = await fetch("https://api.cloudinary.com/v1_1/t2npjdqf/image/upload", { method: "POST", body: fd });
+    var data = await res.json();
+    if (!res.ok || !data.secure_url) { alert("Upload failed"); return; }
+    var r = await api("POST", "/" + gid + "/edit", { avatar_url: data.secure_url });
+    if (!r.ok) { alert(r.data.error || "Could not save photo"); return; }
+    gavatar = data.secure_url;
+    paintHeader();
+    drawInfo();
+  } catch (e) {
+    alert("Upload failed");
+  }
+};
+
+async function editName() {
+  var v = prompt("Group name", gname);
+  if (v === null) return;
+  v = v.trim();
+  if (!v) { alert("Type a group name"); return; }
+  if (v === gname) return;
+  var r = await api("POST", "/" + gid + "/edit", { name: v });
+  if (!r.ok) { alert(r.data.error || "Could not save name"); return; }
+  gname = r.data.name || v;
+  paintHeader();
+  drawInfo();
+}
+
+function giBtn(label, paths, cls, fn) {
+  var b = document.createElement("button");
+  b.type = "button";
+  b.className = "gi-btn" + (cls ? " " + cls : "");
+  b.innerHTML = smallIcon(paths, 18) + "<span></span>";
+  b.lastChild.textContent = label;
+  b.onclick = fn;
+  return b;
+}
+
+function memberRow(u, iAmAdmin, isAdminRow) {
+  var row = document.createElement("div");
+  row.className = "gi-row";
+  var av = document.createElement("div");
+  av.className = "gi-av" + (isAdminRow ? " adm" : "");
+  av.textContent = String(u.username || "").slice(0, 2).toUpperCase();
+  var nm = document.createElement("div");
+  nm.className = "gi-nm";
+  nm.textContent = Number(u.id) === myId ? u.username + " (You)" : u.username;
+  row.appendChild(av);
+  row.appendChild(nm);
+  if (isAdminRow) {
+    var tg = document.createElement("span");
+    tg.className = "gi-tag";
+    tg.textContent = "Admin";
+    row.appendChild(tg);
+  } else if (iAmAdmin) {
+    var rm = document.createElement("button");
+    rm.type = "button";
+    rm.className = "gi-rm";
+    rm.textContent = "Remove";
+    rm.onclick = async function () {
+      if (!confirm("Remove " + u.username + " from this group?")) return;
+      var r = await api("DELETE", "/" + gid + "/members/" + u.id);
+      if (!r.ok) alert(r.data.error || "Could not remove");
+      else loadInfo();
+    };
+    row.appendChild(rm);
+  }
+  return row;
+}
+
 function drawInfo() {
-  var box = infoOv.firstChild;
-  box.innerHTML = "";
-  var h = document.createElement("h3");
-  h.textContent = gname;
-  box.appendChild(h);
-  var sub = document.createElement("div");
-  sub.className = "sub";
-  sub.textContent = members.length + " members";
-  box.appendChild(sub);
-
-  var list = document.createElement("div");
-  list.className = "memlist";
+  if (!infoOv) return;
+  var oldBody = infoOv.querySelector(".ibody");
+  var keepTop = oldBody ? oldBody.scrollTop : 0;
+  infoOv.innerHTML = "";
   var iAmAdmin = myId === adminId;
-  members.forEach(function (u) {
-    var row = document.createElement("div");
-    row.className = "memrow";
-    var nm = document.createElement("div");
-    nm.className = "mn";
-    nm.textContent = Number(u.id) === myId ? u.username + " (You)" : u.username;
-    row.appendChild(nm);
-    if (Number(u.id) === adminId) {
-      var tg = document.createElement("span");
-      tg.className = "tag";
-      tg.textContent = "Admin";
-      row.appendChild(tg);
-    } else if (iAmAdmin) {
-      var rm = document.createElement("button");
-      rm.type = "button";
-      rm.className = "rm";
-      rm.textContent = "Remove";
-      rm.onclick = async function () {
-        if (!confirm("Remove " + u.username + " from this group?")) return;
-        var r = await api("DELETE", "/" + gid + "/members/" + u.id);
-        if (!r.ok) alert(r.data.error || "Could not remove");
-        else loadInfo();
-      };
-      row.appendChild(rm);
-    }
-    list.appendChild(row);
-  });
-  box.appendChild(list);
 
-  var bt = document.createElement("div");
-  bt.className = "btns";
+  // top bar
+  var head = document.createElement("div");
+  head.className = "ihead";
+  var back = document.createElement("button");
+  back.type = "button";
+  back.className = "iback";
+  back.setAttribute("aria-label", "Back");
+  back.innerHTML = icon('<line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>');
+  back.onclick = closeInfo;
+  var ht = document.createElement("div");
+  ht.className = "ititle";
+  ht.textContent = "Group info";
+  head.appendChild(back);
+  head.appendChild(ht);
+  infoOv.appendChild(head);
+
+  var body = document.createElement("div");
+  body.className = "ibody";
+
+  // photo, name, count
+  var top = document.createElement("div");
+  top.className = "gi-top";
+  var wrap = document.createElement("div");
+  wrap.className = "gi-bigwrap";
+  var big = document.createElement("div");
+  big.className = "gi-big";
+  setAvEl(big, gavatar, gname);
+  wrap.appendChild(big);
   if (iAmAdmin) {
-    var add = document.createElement("button");
-    add.type = "button";
-    add.className = "main";
-    add.textContent = "Add person";
-    add.onclick = async function () {
+    var cam = document.createElement("button");
+    cam.type = "button";
+    cam.className = "gi-cam";
+    cam.setAttribute("aria-label", "Change group photo");
+    cam.innerHTML = smallIcon(P_CAM, 16);
+    cam.onclick = function () { gFile.click(); };
+    wrap.appendChild(cam);
+  }
+  top.appendChild(wrap);
+
+  var nrow = document.createElement("div");
+  nrow.className = "gi-name";
+  var ntx = document.createElement("span");
+  ntx.textContent = gname;
+  nrow.appendChild(ntx);
+  if (iAmAdmin) {
+    var pen = document.createElement("button");
+    pen.type = "button";
+    pen.className = "gi-pen";
+    pen.setAttribute("aria-label", "Edit group name");
+    pen.innerHTML = smallIcon(P_PEN, 18);
+    pen.onclick = editName;
+    nrow.appendChild(pen);
+  }
+  top.appendChild(nrow);
+
+  var cnt = document.createElement("div");
+  cnt.className = "gi-count";
+  cnt.textContent = "Group \u00B7 " + members.length + (members.length === 1 ? " member" : " members");
+  top.appendChild(cnt);
+
+  if (iAmAdmin && gavatar) {
+    var rmp = document.createElement("button");
+    rmp.type = "button";
+    rmp.className = "gi-link";
+    rmp.textContent = "Remove photo";
+    rmp.onclick = async function () {
+      if (!confirm("Remove the group photo?")) return;
+      var r = await api("POST", "/" + gid + "/edit", { avatar_url: "" });
+      if (!r.ok) { alert(r.data.error || "Could not remove photo"); return; }
+      gavatar = null;
+      paintHeader();
+      drawInfo();
+    };
+    top.appendChild(rmp);
+  }
+  body.appendChild(top);
+
+  // admin first, then the other members
+  var adm = members.filter(function (u) { return Number(u.id) === adminId; });
+  var rest = members.filter(function (u) { return Number(u.id) !== adminId; });
+
+  var s1 = document.createElement("div");
+  s1.className = "gi-sec";
+  s1.textContent = "Admin";
+  body.appendChild(s1);
+  adm.forEach(function (u) { body.appendChild(memberRow(u, iAmAdmin, true)); });
+
+  if (rest.length) {
+    var s2 = document.createElement("div");
+    s2.className = "gi-sec";
+    s2.textContent = "Members (" + rest.length + ")";
+    body.appendChild(s2);
+    rest.forEach(function (u) { body.appendChild(memberRow(u, iAmAdmin, false)); });
+  }
+
+  // buttons
+  var bt = document.createElement("div");
+  bt.className = "gi-btns";
+  if (iAmAdmin) {
+    bt.appendChild(giBtn("Add person", P_ADD, "", async function () {
       var v = prompt("Username or mobile number of the person");
       if (v === null || !v.trim()) return;
       var r = await api("POST", "/" + gid + "/members", { username: v.trim() });
       if (!r.ok) alert(r.data.error || "Could not add");
       else loadInfo();
-    };
-    bt.appendChild(add);
+    }));
   }
-  var lv = document.createElement("button");
-  lv.type = "button";
-  lv.className = "danger";
-  lv.textContent = "Leave group";
-  lv.onclick = async function () {
+  bt.appendChild(giBtn("Leave group", P_OUT, "danger", async function () {
     if (!confirm("Leave this group?")) return;
     var r = await api("POST", "/" + gid + "/leave");
     if (!r.ok) { alert(r.data.error || "Could not leave"); return; }
     goHome();
-  };
-  bt.appendChild(lv);
-  var cl = document.createElement("button");
-  cl.type = "button";
-  cl.textContent = "Close";
-  cl.onclick = closeInfo;
-  bt.appendChild(cl);
-  box.appendChild(bt);
+  }));
+  body.appendChild(bt);
+
+  infoOv.appendChild(body);
+  body.scrollTop = keepTop;
 }
 
 function openInfo() {
   if (infoOv) return;
   infoOv = document.createElement("div");
-  infoOv.className = "overlay";
-  var box = document.createElement("div");
-  box.className = "box";
-  infoOv.appendChild(box);
-  infoOv.onclick = function (e) { if (e.target === infoOv) closeInfo(); };
+  infoOv.className = "ipage";
   app.appendChild(infoOv);
   drawInfo();
   loadInfo();
