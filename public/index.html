@@ -471,6 +471,7 @@ async function loadGroups() {
 window.loadGroups = loadGroups;
 
 function groupRow(g) {
+  var unread = Number(g.unread) || 0;
   var a = document.createElement("a");
   a.className = "row";
   a.href = "#";
@@ -489,9 +490,11 @@ function groupRow(g) {
   nm.className = "name";
   nm.textContent = "\uD83D\uDC65 " + g.name;
   var ls = document.createElement("p");
-  ls.className = "last";
+  ls.className = "last" + (unread > 0 ? " bold" : "");
   if (g.last_text) {
-    var who = Number(g.last_sender) === Number(myId) ? "You" : (g.last_sender_name || "");
+    var isMe = (typeof g.last_sender === "number" && g.last_sender === Number(myId)) ||
+      (g.last_sender_name && g.last_sender_name === myName);
+    var who = isMe ? "You" : (g.last_sender_name || "");
     ls.textContent = (who ? who + ": " : "") + g.last_text;
   } else {
     ls.textContent = "Group created";
@@ -505,6 +508,15 @@ function groupRow(g) {
   tm.className = "time";
   tm.textContent = fmtDay(g.last_time || g.created_at);
   rt.appendChild(tm);
+  if (unread > 0) {
+    var ic = document.createElement("div");
+    ic.className = "icons";
+    var bd = document.createElement("span");
+    bd.className = "badge";
+    bd.textContent = unread > 99 ? "99+" : unread;
+    ic.appendChild(bd);
+    rt.appendChild(ic);
+  }
 
   a.appendChild(av);
   a.appendChild(mid);
@@ -734,7 +746,10 @@ function chatBadge() {
   var total = 0;
   chats.forEach(function (c) {
     if (Number(c.muted) === 1) return;
-    if ((Number(c.unread) || 0) > 0) total += 1;
+       if ((Number(c.unread) || 0) > 0) total += 1;
+  });
+  groups.forEach(function (g) {
+    if ((Number(g.unread) || 0) > 0) total += 1;
   });
   if (total > 0) {
     el.textContent = total > 99 ? "99+" : String(total);
@@ -1042,14 +1057,20 @@ function connectSocket() {
   socket.on("busy_update", function () { loadBusy(); });
 
   // GROUPS: a new group message came in
-  socket.on("new_group_message", function (m) {
+    socket.on("new_group_message", function (m) {
     var g = getGroup(m.group_id);
     if (!g) { loadGroups(); return; }
     g.last_text = m.text;
     g.last_time = m.created_at;
     g.last_sender = m.sender_id;
     g.last_sender_name = m.sender_name;
+    if (Number(m.sender_id) !== Number(myId)) g.unread = (Number(g.unread) || 0) + 1;
     render();
+  });
+  // the group was opened and read: clear its number
+  socket.on("group_read", function (d) {
+    var g = getGroup(d.group_id);
+    if (g) { g.unread = 0; render(); }
   });
   // GROUPS: created, member added or removed, someone left
   socket.on("group_update", function () { loadGroups(); });
