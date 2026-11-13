@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Join group - MyChat</title>
+<link rel="manifest" href="/manifest.json">
+<script src="lock.js"></script>
+<script src="panic.js"></script>
+<link rel="stylesheet" href="style.css">
+<style>
+  html, body { height: 100%; }
+  .app { justify-content: center; }
+  .card { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 28px 22px; text-align: center; gap: 10px; }
+  .gbig { width: 120px; height: 120px; border-radius: 50%; background: var(--accent) center/cover no-repeat; color: #fff; font-size: 36px; font-weight: 600; display: flex; align-items: center; justify-content: center; margin-bottom: 8px; }
+  .gname { font-size: 22px; font-weight: 600; overflow-wrap: anywhere; max-width: 100%; }
+  .gsub { font-size: 14px; color: var(--sub); }
+  .gmsg { font-size: 15px; color: var(--txt); max-width: 320px; }
+  .gerr { font-size: 14px; color: #b3402f; min-height: 18px; }
+  .btn { margin-top: 10px; width: 100%; max-width: 320px; padding: 13px; border: none; border-radius: 24px; font-size: 16px; font-weight: 600; cursor: pointer; background: var(--accent); color: #fff; }
+  .btn.alt { background: var(--bar); color: var(--txt); }
+  .btn:disabled { opacity: 0.5; cursor: default; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="card" id="card"></div>
+</div>
+
+<script>
+(function () {
+/* ======================================================================
+   API CONTRACT (the backend file routes/groups.js must match this)
+   GET  /api/groups/join/:code -> { id, name, avatar_url, member_count,
+                                    approval (true/false), already_member (true/false), pending (true/false) }
+                                  404 { error } when the link is not valid
+   POST /api/groups/join/:code -> { ok:true, joined:true, id }      (added to the group)
+                              or  { ok:true, requested:true }       (admin must approve)
+                                  400 { error } for example when the group is full
+   ====================================================================== */
+var params = new URLSearchParams(window.location.search);
+var code = String(params.get("code") || "").trim();
+var token = localStorage.getItem("mychat_token");
+var card = document.getElementById("card");
+var info = null;
+
+function goLogin() {
+  try { localStorage.setItem("mychat_join_code", code); } catch (e) {}
+  window.location.href = "login.html";
+}
+function el(tag, cls, text) {
+  var x = document.createElement(tag);
+  if (cls) x.className = cls;
+  if (text !== undefined) x.textContent = text;
+  return x;
+}
+function btn(text, alt, fn) {
+  var b = el("button", "btn" + (alt ? " alt" : ""), text);
+  b.type = "button";
+  b.onclick = fn;
+  return b;
+}
+function openGroup(id, name) {
+  window.location.href = "group.html?id=" + encodeURIComponent(id) + "&name=" + encodeURIComponent(name || "Group");
+}
+function goHome() { window.location.href = "index.html"; }
+
+function avatar(url, name) {
+  var a = el("div", "gbig");
+  if (url && url.indexOf("https://res.cloudinary.com/t2npjdqf/") === 0) {
+    a.style.backgroundImage = 'url("' + url.replace("/upload/", "/upload/w_300,h_300,c_fill/") + '")';
+  } else {
+    a.textContent = String(name || "").slice(0, 2).toUpperCase();
+  }
+  return a;
+}
+
+function showMessage(title, text, withHome) {
+  card.innerHTML = "";
+  card.appendChild(el("div", "gname", title));
+  if (text) card.appendChild(el("div", "gmsg", text));
+  if (withHome) card.appendChild(btn("Go to chats", false, goHome));
+}
+
+function showPreview() {
+  card.innerHTML = "";
+  card.appendChild(avatar(info.avatar_url, info.name));
+  card.appendChild(el("div", "gname", info.name));
+  var n = Number(info.member_count) || 0;
+  card.appendChild(el("div", "gsub", "Group \u00B7 " + n + (n === 1 ? " member" : " members")));
+
+  if (info.already_member) {
+    card.appendChild(el("div", "gmsg", "You are already in this group."));
+    card.appendChild(btn("Open group", false, function () { openGroup(info.id, info.name); }));
+    card.appendChild(btn("Go to chats", true, goHome));
+    return;
+  }
+  if (info.pending) {
+    card.appendChild(el("div", "gmsg", "Your request is sent. An admin will let you in."));
+    card.appendChild(btn("Go to chats", true, goHome));
+    return;
+  }
+
+  var note = info.approval ? "An admin must accept you before you can join." : "";
+  if (note) card.appendChild(el("div", "gmsg", note));
+  var er = el("div", "gerr", "");
+  card.appendChild(er);
+  var join = btn(info.approval ? "Send join request" : "Join group", false, async function () {
+    join.disabled = true;
+    er.textContent = "";
+    try {
+      var res = await fetch("/api/groups/join/" + encodeURIComponent(code), {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }
+      });
+      if (res.status === 401) { goLogin(); return; }
+      var d = await res.json().catch(function () { return {}; });
+      if (!res.ok) {
+        er.textContent = d.error || "Could not join";
+        join.disabled = false;
+        return;
+      }
+      if (d.joined) { openGroup(d.id || info.id, info.name); return; }
+      showMessage("Request sent", "An admin will let you in. You will see the group in your chats after that.", true);
+    } catch (e) {
+      er.textContent = "Cannot reach the server";
+      join.disabled = false;
+    }
+  });
+  card.appendChild(join);
+  card.appendChild(btn("Not now", true, goHome));
+}
+
+async function load() {
+  if (!/^[A-Za-z0-9_-]{6,64}$/.test(code)) {
+    showMessage("Link not valid", "This invite link is broken or was reset. Ask the admin for a new link.", true);
+    return;
+  }
+  if (!token) { goLogin(); return; }
+  showMessage("Loading...", "", false);
+  try {
+    var res = await fetch("/api/groups/join/" + encodeURIComponent(code), {
+      headers: { Authorization: "Bearer " + token }
+    });
+    if (res.status === 401) { goLogin(); return; }
+    var d = await res.json().catch(function () { return {}; });
+    if (!res.ok) {
+      showMessage("Link not valid", d.error || "This invite link is broken or was reset. Ask the admin for a new link.", true);
+      return;
+    }
+    info = d;
+    showPreview();
+  } catch (e) {
+    showMessage("No connection", "Cannot reach the server. Check your net and open the link again.", true);
+  }
+}
+load();
+})();
+</script>
+</body>
+</html>
