@@ -72,6 +72,12 @@
     background: var(--inb); color: var(--txt); font-family: inherit;
   }
   .newbar input:focus { border-color: var(--accent); }
+  /* GROUPS: New group button */
+  .newbar .gbtn {
+    flex: none; padding: 0 14px; border: 1px solid var(--accent); border-radius: 22px;
+    background: var(--inb); color: var(--txt); font-size: 13px; font-weight: 600; cursor: pointer;
+    font-family: inherit; white-space: nowrap;
+  }
   .empty { padding: 30px 16px; text-align: center; color: var(--sub); font-size: 14px; }
   .last.bold { color: var(--txt); font-weight: 600; }
   .last.typingtxt { color: var(--accent); font-weight: 600; }
@@ -236,6 +242,7 @@ if (!localStorage.getItem("mychat_token")) {
 
     <div class="newbar">
       <input id="searchInp" type="text" placeholder="Search chats or type a username" autocomplete="off">
+      <button class="gbtn" id="newGroupBtn" type="button">+ New group</button>
     </div>
     <p class="errtext" id="err" style="display:none"></p>
 
@@ -309,6 +316,7 @@ var frame = document.getElementById("chatFrame");
 var placeholder = document.getElementById("placeholder");
 
 var chats = [];
+var groups = []; // GROUPS
 var onlineMap = {};
 var typingMap = {};
 var typingTimers = {};
@@ -417,6 +425,120 @@ function openChat(id, name) {
       "&name=" + encodeURIComponent(name);
   }
 }
+
+/* ---------- GROUPS ---------- */
+function getGroup(id) {
+  for (var i = 0; i < groups.length; i++) {
+    if (Number(groups[i].id) === Number(id)) return groups[i];
+  }
+  return null;
+}
+
+function visibleGroups() {
+  var q = searchQuery.trim().toLowerCase();
+  return groups.filter(function (g) {
+    if (!q) return true;
+    return String(g.name).toLowerCase().indexOf(q) >= 0 ||
+      String(g.last_text || "").toLowerCase().indexOf(q) >= 0;
+  });
+}
+
+function openGroup(id, name) {
+  var url = "group.html?id=" + encodeURIComponent(id) + "&name=" + encodeURIComponent(name);
+  if (isWide()) {
+    openChatId = null;
+    frame.removeAttribute("data-id");
+    frame.src = url + "&embed=1";
+    frame.style.display = "block";
+    placeholder.style.display = "none";
+    render();
+  } else {
+    window.location.href = url;
+  }
+}
+window.closeRight = closeRight;
+
+async function loadGroups() {
+  try {
+    var r = await fetch("/api/groups", { headers: { Authorization: "Bearer " + token } });
+    if (r.status === 401) { logout(); return; }
+    if (!r.ok) return;
+    var d = await r.json();
+    groups = d.groups || [];
+    render();
+  } catch (e) {}
+}
+window.loadGroups = loadGroups;
+
+function groupRow(g) {
+  var a = document.createElement("a");
+  a.className = "row";
+  a.href = "#";
+  a.draggable = false;
+  a.onclick = function (ev) {
+    ev.preventDefault();
+    openGroup(g.id, g.name);
+  };
+  var av = document.createElement("div");
+  av.className = "avatar";
+  av.textContent = String(g.name || "").slice(0, 2).toUpperCase();
+
+  var mid = document.createElement("div");
+  mid.className = "mid";
+  var nm = document.createElement("p");
+  nm.className = "name";
+  nm.textContent = "\uD83D\uDC65 " + g.name;
+  var ls = document.createElement("p");
+  ls.className = "last";
+  if (g.last_text) {
+    var who = Number(g.last_sender) === Number(myId) ? "You" : (g.last_sender_name || "");
+    ls.textContent = (who ? who + ": " : "") + g.last_text;
+  } else {
+    ls.textContent = "Group created";
+  }
+  mid.appendChild(nm);
+  mid.appendChild(ls);
+
+  var rt = document.createElement("div");
+  rt.className = "right";
+  var tm = document.createElement("span");
+  tm.className = "time";
+  tm.textContent = fmtDay(g.last_time || g.created_at);
+  rt.appendChild(tm);
+
+  a.appendChild(av);
+  a.appendChild(mid);
+  a.appendChild(rt);
+  return a;
+}
+
+async function newGroup() {
+  var name = prompt("Group name");
+  if (name === null) return;
+  name = name.trim();
+  if (!name) { showErr("Enter a group name"); return; }
+  var m = prompt("Add people: usernames or mobile numbers, separated by commas (you can add more later)", "");
+  if (m === null) return;
+  var members = m.split(",").map(function (x) { return x.trim(); }).filter(Boolean);
+  try {
+    var res = await fetch("/api/groups", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+      body: JSON.stringify({ name: name, members: members })
+    });
+    if (res.status === 401) { logout(); return; }
+    var data = await res.json();
+    if (!res.ok) { showErr(data.error || "Something went wrong"); return; }
+    if (data.notFound && data.notFound.length) {
+      alert("These people were not found: " + data.notFound.join(", "));
+    }
+    await loadGroups();
+    openGroup(data.groupId, data.name);
+  } catch (e) {
+    showErr("Cannot reach the server");
+  }
+}
+document.getElementById("newGroupBtn").onclick = newGroup;
 
 function sortChats() {
   chats.sort(function (a, b) {
@@ -639,10 +761,11 @@ function render() {
   var startUser = null;
   if (qRaw && validUsername(qRaw) && q !== myName.toLowerCase()) {
     var exact = chats.some(function (c) { return c.other_name.toLowerCase() === q; });
-    if (!exact) startUser = qRaw;
+    var exactG = groups.some(function (g) { return String(g.name).toLowerCase() === q; });
+    if (!exact && !exactG) startUser = qRaw;
   }
 
-  if (chats.length === 0 && !startUser) {
+  if (chats.length === 0 && groups.length === 0 && !startUser) {
     var e = document.createElement("p");
     e.className = "empty";
     e.textContent = "No chats yet. Type a username above to start one.";
@@ -653,7 +776,19 @@ function render() {
 
   var shownChats = visibleChats();
 
-  if (shownChats.length === 0 && !startUser) {
+  // GROUPS: chats and groups together, newest first (pinned chats on top)
+  var entries = shownChats.map(function (c) { return { c: c }; })
+    .concat(visibleGroups().map(function (g) { return { g: g }; }));
+  entries.sort(function (a, b) {
+    var pa = a.c ? Number(a.c.pinned) : 0;
+    var pb = b.c ? Number(b.c.pinned) : 0;
+    if (pb !== pa) return pb - pa;
+    var ta = a.c ? (a.c.last_time || a.c.created_at) : (a.g.last_time || a.g.created_at);
+    var tb = b.c ? (b.c.last_time || b.c.created_at) : (b.g.last_time || b.g.created_at);
+    return new Date(tb) - new Date(ta);
+  });
+
+  if (entries.length === 0 && !startUser) {
     var e2 = document.createElement("p");
     e2.className = "empty";
     e2.textContent = "No chats found.";
@@ -688,7 +823,9 @@ function render() {
     list.appendChild(sr);
   }
 
-  shownChats.forEach(function (c) {
+  entries.forEach(function (en) {
+    if (en.g) { list.appendChild(groupRow(en.g)); return; }
+    var c = en.c;
     var unread = Number(c.unread) || 0;
     var isSel = !!selected[c.id];
 
@@ -894,6 +1031,7 @@ function connectSocket() {
     socket.emit("chat_open", { chatId: openChatId || 0 });
     socket.emit("app_visible", { visible: document.visibilityState === "visible" });
     loadChats();
+    loadGroups(); // GROUPS
     loadBusy();
   });
   document.addEventListener("visibilitychange", function () {
@@ -902,6 +1040,19 @@ function connectSocket() {
 
   // Busy mode started, ended or changed
   socket.on("busy_update", function () { loadBusy(); });
+
+  // GROUPS: a new group message came in
+  socket.on("new_group_message", function (m) {
+    var g = getGroup(m.group_id);
+    if (!g) { loadGroups(); return; }
+    g.last_text = m.text;
+    g.last_time = m.created_at;
+    g.last_sender = m.sender_id;
+    g.last_sender_name = m.sender_name;
+    render();
+  });
+  // GROUPS: created, member added or removed, someone left
+  socket.on("group_update", function () { loadGroups(); });
 
   socket.on("new_message", function (m) {
     typingMap[m.chat_id] = false;
@@ -1184,6 +1335,17 @@ searchInp.onkeydown = async function (e) {
       String(c.last_text || "").toLowerCase().indexOf(q) >= 0;
   });
   var exact = chats.filter(function (c) { return c.other_name.toLowerCase() === q; });
+
+  // GROUPS: a group with exactly this name opens
+  var gExact = groups.filter(function (g) { return String(g.name).toLowerCase() === q; });
+  if (exact.length === 0 && gExact.length === 1) {
+    searchInp.value = "";
+    searchQuery = "";
+    openGroup(gExact[0].id, gExact[0].name);
+    render();
+    return;
+  }
+
   if (exact.length === 1) {
     searchInp.value = "";
     searchQuery = "";
@@ -1194,7 +1356,7 @@ searchInp.onkeydown = async function (e) {
     searchQuery = "";
     openChat(matches[0].id, matches[0].other_name);
     render();
-  } else if (matches.length === 0) {
+  } else if (matches.length === 0 && visibleGroups().length === 0) {
     startChat(searchInp.value);
   }
 };
@@ -1514,7 +1676,7 @@ window.MyChatImport = openImport;
 
 // When coming back with the Back button, refresh the list
 window.addEventListener("pageshow", function (ev) {
-  if (ev.persisted) { loadChats(); loadBusy(); }
+  if (ev.persisted) { loadChats(); loadGroups(); loadBusy(); }
 });
 (function () {
   var split = document.getElementById("split");
