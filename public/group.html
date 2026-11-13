@@ -1323,9 +1323,9 @@ $("fwdSend").onclick = async function () {
         if (m.media_url) gp.media = { url: m.media_url, type: m.media_type, name: m.media_name };
         ok = await emitAck("group_send", gp);
       } else {
-        // one-to-one chats take text and photos; other files go as a link
-        var t = m.text || (!m.image_url && m.media_url ? m.media_url : "");
-        ok = await emitAck("send_message", { chatId: tid, text: t, image: m.image_url || "", forwarded: true });
+                var cp = { chatId: tid, text: m.text, image: m.image_url || "", forwarded: true };
+        if (m.media_url) cp.media = { url: m.media_url, type: m.media_type, name: m.media_name };
+        ok = await emitAck("send_message", cp);
       }
       if (!ok) okAll = false;
     }
