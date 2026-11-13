@@ -276,10 +276,16 @@ function linkify(el, text) {
 
 function buildRow(m) {
   var mine = m.sender_id === myId;
-  var row = document.createElement("div");
+   var row = document.createElement("div");
   row.className = "mrow " + (mine ? "out" : "in");
+  row.style.display = "flex";
+  row.style.width = "100%";
+  row.style.justifyContent = mine ? "flex-end" : "flex-start";
   var col = document.createElement("div");
   col.className = "mcol";
+  col.style.alignItems = mine ? "flex-end" : "flex-start";
+  col.style.marginLeft = mine ? "auto" : "0";
+  col.style.marginRight = mine ? "0" : "auto";
   var b = document.createElement("div");
   b.className = "msg " + (mine ? "out" : "in");
 
