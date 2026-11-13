@@ -375,11 +375,15 @@
     </footer>
 
   <div class="plusmenu" id="plusMenu">
-    <button type="button" id="pmCam">📷 Camera</button>
     <button type="button" id="pmPhoto">🖼️ Photo</button>
+    <button type="button" id="pmCam">📷 Camera</button>
+    <button type="button" id="pmAudio">🎵 Audio</button>
+    <button type="button" id="pmFile">📎 File</button>
   </div>
   <input type="file" id="fileCam" accept="image/*" capture="environment" hidden>
-    <input type="file" id="filePhoto" accept="image/*,video/*" multiple hidden>
+  <input type="file" id="filePhoto" accept="image/*,video/*" multiple hidden>
+  <input type="file" id="fileAudio" accept="audio/*,.m4a,.mp3,.wav,.ogg,.aac,.amr,.opus,.flac" multiple hidden>
+  <input type="file" id="fileAny" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.rtf,.odt,.zip,.rar,.7z,application/pdf,application/msword,application/vnd.ms-excel,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/zip,text/plain" multiple hidden>
   <div class="imgview" id="imgView">
     <button class="x" id="imgClose" type="button">&#10005;</button>
     <img id="imgBig" alt="">
@@ -418,6 +422,7 @@
 </div>
 
 <script src="/socket.io/socket.io.js"></script>
+<script src="media.js"></script>
 <script>
 (function () {
 if (window.__redir) return;
@@ -606,10 +611,22 @@ function logout() {
   window.location.href = "login.html";
 }
 
+// Short label for a photo, video, audio or file message (used in reply bar and quotes)
+function mediaLabel(m) {
+  if (!m) return "";
+  if (m.image_url) return "\uD83D\uDCF7 Photo";
+  if (m.media_url) {
+    if (m.media_type === "video") return "\uD83C\uDFA5 Video";
+    if (m.media_type === "audio") return "\uD83C\uDFA4 Audio";
+    return "\uD83D\uDCCE File";
+  }
+  return "";
+}
+
 function snippet(m) {
   if (!m) return "";
   if (m.deleted) return "This message was deleted";
-  var t = String(m.text || (m.image_url ? "\uD83D\uDCF7 Photo" : ""));
+  var t = String(m.text || mediaLabel(m));
   return t.length > 100 ? t.slice(0, 100) + "..." : t;
 }
 
@@ -833,7 +850,7 @@ function buildRow(m) {
     qn.textContent = senderName(m.reply_sender);
     var qt = document.createElement("div");
     qt.className = "qt";
-    qt.textContent = m.reply_deleted ? "This message was deleted" : String(m.reply_text || "");
+    qt.textContent = m.reply_deleted ? "This message was deleted" : (String(m.reply_text || "") || mediaLabel(byId[m.reply_to]));
     q.appendChild(qn);
     q.appendChild(qt);
     q.onclick = function (ev) {
@@ -859,32 +876,8 @@ function buildRow(m) {
     };
     b.appendChild(im);
   }
-  if (m.media_url && !m.deleted) {
-    if (m.media_type === "video") {
-      var vd = document.createElement("video");
-      vd.className = "mimg";
-      vd.src = m.media_url;
-      vd.controls = true;
-      vd.preload = "metadata";
-      vd.setAttribute("playsinline", "");
-      b.appendChild(vd);
-    } else if (m.media_type === "audio") {
-      var au = document.createElement("audio");
-      au.src = m.media_url;
-      au.controls = true;
-      au.preload = "none";
-      au.style.cssText = "display:block;width:230px;max-width:100%;margin-bottom:3px;";
-      b.appendChild(au);
-    } else {
-      var fl = document.createElement("a");
-      fl.href = m.media_url;
-      fl.target = "_blank";
-      fl.rel = "noopener";
-      fl.textContent = "\uD83D\uDCCE " + (m.media_name || "File");
-      fl.style.cssText = "display:block;color:#1a56c4;margin-bottom:3px;word-break:break-all;";
-      fl.onclick = function (ev) { if (selCount() > 0) ev.preventDefault(); };
-      b.appendChild(fl);
-    }
+  if (m.media_url && !m.deleted && window.MyChatMedia) {
+    window.MyChatMedia.bubble(b, m, selCount);
   }
   var tx = document.createElement("span");
   tx.className = "mtext";
@@ -1277,7 +1270,7 @@ $("selCopy").onclick = function () {
     return;
   }
 
-  var text = list.map(function (m) { return m.text || m.image_url || ""; })
+  var text = list.map(function (m) { return m.text || m.image_url || m.media_url || ""; })
     .filter(Boolean).join("\n");
   if (!text) return;
   copyText(text).then(function (ok) { toast(ok ? "Copied" : "Could not copy"); });
@@ -1948,9 +1941,34 @@ else $("send").onclick = sendMsg;
 inp.onkeydown = function (e) { if (e.key === "Enter") sendMsg(); };
 inp.oninput = afterInputChange;
 
-/* ---------- Photo upload (Cloudinary) ---------- */
-var CLOUD = "t2npjdqf";
-var PRESET = "mychat_upload";
+/* ---------- Attach menu, preview and media (media.js) ---------- */
+// media.js calls this for each item after it is uploaded. It sends the message to the server.
+function mediaEmit(extra) {
+  return new Promise(function (resolve) {
+    if (!socket) { toast("Not connected yet"); resolve(false); return; }
+    var payload = { chatId: chatId, text: String((extra && extra.text) || "") };
+    if (extra && extra.image) payload.image = extra.image;
+    if (extra && extra.media) payload.media = extra.media;
+    if (replyTo) payload.replyTo = replyTo.id;
+    var done = false;
+    var t = setTimeout(function () { if (!done) { done = true; resolve(false); } }, 15000);
+    socket.emit("send_message", payload, function (r) {
+      if (done) return;
+      done = true;
+      clearTimeout(t);
+      resolve(!(r && r.error));
+    });
+    // the reply belongs to the first item only
+    if (replyTo) { replyTo = null; updateReplyBar(); }
+  });
+}
+if (window.MyChatMedia) window.MyChatMedia.setup({ app: app, emit: mediaEmit });
+
+function openPreview(files) {
+  if (!files || !files.length) return;
+  if (!window.MyChatMedia) { toast("Media tools did not load. Refresh the page"); return; }
+  window.MyChatMedia.preview(files);
+}
 
 $("plusBtn").onclick = function (e) {
   e.stopPropagation();
@@ -1958,53 +1976,26 @@ $("plusBtn").onclick = function (e) {
   pm.style.display = pm.style.display === "flex" ? "none" : "flex";
 };
 document.addEventListener("click", function () { $("plusMenu").style.display = "none"; });
-$("pmCam").onclick = function () { $("fileCam").click(); };
 $("pmPhoto").onclick = function () { $("filePhoto").click(); };
+$("pmCam").onclick = function () { $("fileCam").click(); };
+$("pmAudio").onclick = function () { $("fileAudio").click(); };
+$("pmFile").onclick = function () { $("fileAny").click(); };
 $("imgClose").onclick = function () { $("imgView").style.display = "none"; $("imgBig").src = ""; };
 
-async function sendUpload(file, note) {
-  if (!file) return false;
-  var kind = /^video\//.test(file.type) ? "video" : (/^image\//.test(file.type) ? "image" : "");
-  if (!kind) { toast("Only photos and videos allowed"); return false; }
-  var maxMB = kind === "image" ? 5 : 25;
-  if (file.size > maxMB * 1024 * 1024) { toast(file.name + " is larger than " + maxMB + " MB"); return false; }
-  if (!socket) { toast("Not connected yet"); return false; }
-  toast(note || ("Sending " + (kind === "image" ? "photo" : "video") + "..."));
-  try {
-    var fd = new FormData();
-    fd.append("file", file);
-    fd.append("upload_preset", PRESET);
-    var res = await fetch("https://api.cloudinary.com/v1_1/" + CLOUD + "/" + kind + "/upload", { method: "POST", body: fd });
-    var data = await res.json();
-    if (!res.ok || !data.secure_url) { toast("Upload failed"); return false; }
-    var payload = { chatId: chatId, text: "" };
-    if (kind === "image") payload.image = data.secure_url;
-    else payload.media = { url: data.secure_url, type: "video", name: file.name };
-    if (replyTo) payload.replyTo = replyTo.id;
-    socket.emit("send_message", payload, function (r) {
-      if (r && r.error) toast(r.error);
-    });
-    replyTo = null;
-    updateReplyBar();
-    return true;
-  } catch (e) {
-    toast("Upload failed");
-    return false;
-  }
-}
-function uploadPhoto(file) { return sendUpload(file); }
-async function sendMany(files) {
-  for (var i = 0; i < files.length; i++) {
-    await sendUpload(files[i], files.length > 1 ? "Sending " + (i + 1) + " of " + files.length + "..." : "");
-  }
-}
-$("fileCam").onchange = function () { var fs = Array.prototype.slice.call(this.files); this.value = ""; sendMany(fs); };
-$("filePhoto").onchange = function () { var fs = Array.prototype.slice.call(this.files); this.value = ""; sendMany(fs); };  document.addEventListener("paste", function (e) {
+["fileCam", "filePhoto", "fileAudio", "fileAny"].forEach(function (id) {
+  $(id).onchange = function () {
+    var fs = Array.prototype.slice.call(this.files);
+    this.value = "";
+    openPreview(fs);
+  };
+});
+
+document.addEventListener("paste", function (e) {
   var items = (e.clipboardData && e.clipboardData.items) || [];
   for (var i = 0; i < items.length; i++) {
     if (items[i].kind === "file" && /^image\//.test(items[i].type)) {
       var f = items[i].getAsFile();
-      if (f) { e.preventDefault(); uploadPhoto(f); }
+      if (f) { e.preventDefault(); openPreview([f]); }
       return;
     }
   }
