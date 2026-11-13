@@ -372,18 +372,18 @@ async function notifyGroupMessage(toId, msg) {
     );
     if (subs.length === 0) return;
 
-    // Muted or locked group
+        // Muted or locked group
     let pr = {};
     try {
       const [prefs] = await db.query(
-        "SELECT muted, locked FROM group_prefs WHERE group_id = ? AND user_id = ?",
+        "SELECT muted, muted_until, locked FROM group_prefs WHERE group_id = ? AND user_id = ?",
         [groupId, toId]
       );
       pr = prefs.length ? prefs[0] : {};
     } catch (e0) {
       pr = {};
     }
-    if (Number(pr.muted) === 1) return;
+    if (Number(pr.muted) === 1 && (!pr.muted_until || new Date(pr.muted_until).getTime() > Date.now())) return;
     const locked = Number(pr.locked) === 1;
 
     // His notification choice
