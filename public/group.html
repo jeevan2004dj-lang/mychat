@@ -286,11 +286,11 @@
     <button type="button" id="pmAudio">🎤 Audio</button>
     <button type="button" id="pmFile">📎 File</button>
   </div>
-  <input type="file" id="fileCam" accept="image/*" capture="environment" hidden>
-  <input type="file" id="filePhoto" accept="image/*" hidden>
-  <input type="file" id="fileVideo" accept="video/*" hidden>
-  <input type="file" id="fileAudio" accept="audio/*" hidden>
-  <input type="file" id="fileAny" hidden>
+    <input type="file" id="fileCam" accept="image/*" capture="environment" hidden>
+  <input type="file" id="filePhoto" accept="image/*" multiple hidden>
+  <input type="file" id="fileVideo" accept="video/*" multiple hidden>
+  <input type="file" id="fileAudio" accept="audio/*" multiple hidden>
+  <input type="file" id="fileAny" multiple hidden>
 
   <div class="imgview" id="imgView">
     <button class="x" id="imgClose" type="button">&#10005;</button>
@@ -2557,11 +2557,17 @@ async function sendUpload(file, kind) {
     toast("Upload failed");
   }
 }
-$("fileCam").onchange = function () { var f = this.files[0]; this.value = ""; sendUpload(f, "image"); };
-$("filePhoto").onchange = function () { var f = this.files[0]; this.value = ""; sendUpload(f, "image"); };
-$("fileVideo").onchange = function () { var f = this.files[0]; this.value = ""; sendUpload(f, "video"); };
-$("fileAudio").onchange = function () { var f = this.files[0]; this.value = ""; sendUpload(f, "audio"); };
-$("fileAny").onchange = function () { var f = this.files[0]; this.value = ""; sendUpload(f, "file"); };
+async function sendMany(files, kind) {
+  for (var i = 0; i < files.length; i++) {
+    if (files.length > 1) toast("Sending " + (i + 1) + " of " + files.length + "...");
+    await sendUpload(files[i], kind);
+  }
+}
+$("fileCam").onchange = function () { var fs = Array.prototype.slice.call(this.files); this.value = ""; sendMany(fs, "image"); };
+$("filePhoto").onchange = function () { var fs = Array.prototype.slice.call(this.files); this.value = ""; sendMany(fs, "image"); };
+$("fileVideo").onchange = function () { var fs = Array.prototype.slice.call(this.files); this.value = ""; sendMany(fs, "video"); };
+$("fileAudio").onchange = function () { var fs = Array.prototype.slice.call(this.files); this.value = ""; sendMany(fs, "audio"); };
+$("fileAny").onchange = function () { var fs = Array.prototype.slice.call(this.files); this.value = ""; sendMany(fs, "file"); };
 document.addEventListener("paste", function (e) {
   var items = (e.clipboardData && e.clipboardData.items) || [];
   for (var i = 0; i < items.length; i++) {
