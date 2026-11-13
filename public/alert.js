@@ -81,6 +81,8 @@
   }
   if (getTap()) setTap(getTap());
   window.MyChatAlerts = { isOn: isOn, start: startAlerts, stop: stopAlerts, getTap: getTap, setTap: setTap, pickTap: pickTap };
+  // group.html calls MyChatHideLock.run("group", groupId, afterLock)
+  window.MyChatHideLock = { run: function (kind, id, onDone) { return hideAndLock(kind, id, onDone); } };
 
   function pickTap() {
     if (document.getElementById("tapPop")) return;
@@ -590,8 +592,9 @@
   }
 
   /* ---------- Reminders (chat page): list panel ---------- */
-  function initReminders() {
-    var cid = Number(new URLSearchParams(location.search).get("id"));
+  function initReminders(groupId) {
+    var isG = Number(groupId) > 0;
+    var cid = isG ? Number(groupId) : Number(new URLSearchParams(location.search).get("id"));
     if (!cid) return;
     var items = [];
     var max = 3;
@@ -612,11 +615,14 @@
 
     async function load() {
       try {
-        var d = await rcall("GET", "/api/reminders?chatId=" + cid);
+        var d = await rcall("GET", "/api/reminders?chatId=" + cid + (isG ? "&isGroup=1" : ""));
         items = d.items || [];
         max = d.max || 3;
       } catch (e) { return; }
       if (ov) draw();
+      if (window.MyChatReminders && typeof window.MyChatReminders.onCount === "function") {
+        window.MyChatReminders.onCount(items.length);
+      }
     }
 
     function fmtIst(ms) {
@@ -687,20 +693,70 @@
       box.appendChild(body);
     }
 
-    window.MyChatReminders = { open: openPanel, refresh: load };
+    window.MyChatReminders = { open: openPanel, refresh: load, onCount: null };
     load();
   }
 
+  /* ---------- Group page: clock button opens the Reminders list ---------- */
+  function initGroupClock(gid) {
+    var cb = document.getElementById("calBtn");
+    if (!cb) return;
+    initReminders(gid);
+
+    var btn = mk("button", "position:relative;color:var(--txt)");
+    btn.className = "iconbtn";
+    btn.type = "button";
+    btn.setAttribute("aria-label", "Reminders");
+    btn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>';
+    var badge = mk("span", "position:absolute;top:2px;right:0;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#4caf7a;color:#fff;font-size:11px;font-weight:600;line-height:16px;text-align:center;box-sizing:border-box;display:none");
+    btn.appendChild(badge);
+    cb.parentNode.insertBefore(btn, cb.nextSibling);
+    btn.onclick = function (e) {
+      e.stopPropagation();
+      if (window.MyChatReminders) window.MyChatReminders.open();
+    };
+    if (window.MyChatReminders) {
+      window.MyChatReminders.onCount = function (n) {
+        badge.style.display = n ? "block" : "none";
+        badge.textContent = String(n);
+      };
+    }
+
+    // keep the number fresh
+    setInterval(function () {
+      if (document.visibilityState === "visible" && window.MyChatReminders) window.MyChatReminders.refresh();
+    }, 30000);
+    if (window.io) {
+      try {
+        var sk = io({ auth: { token: token } });
+        sk.on("reminder_sent", function (d) {
+          if (d && d.is_group && Number(d.chat_id) === gid && window.MyChatReminders) window.MyChatReminders.refresh();
+        });
+        if (window.MyChatPanic && window.MyChatPanic.registerSocket) window.MyChatPanic.registerSocket(sk);
+        window.addEventListener("pagehide", function () { try { sk.disconnect(); } catch (e) {} });
+        window.addEventListener("pageshow", function (ev) {
+          if (ev.persisted && localStorage.getItem("mychat_token")) { try { sk.connect(); } catch (e) {} }
+        });
+      } catch (e) {}
+    }
+  }
+
   var calBtn = document.getElementById("calBtn");
-  var isChat = !!calBtn;
+  // group.html sets window.MyChatGroupId. A group page must never be treated as a one-to-one chat.
+  var isGroup = Number(window.MyChatGroupId) > 0;
+  var isChat = !!calBtn && !isGroup;
   var clockBtn = null;
   if (isChat) {
     try { initSchedule(); } catch (e) {}
     try { initReminders(); } catch (e) {}
   }
+  if (isGroup) {
+    try { initGroupClock(Number(window.MyChatGroupId)); } catch (e) {}
+  }
 
   if (!("Notification" in window)) return;
   if (Notification.permission === "granted" && localStorage.getItem("mychat_alerts_off") !== "1") subscribe();
+  if (isGroup) return;
   if (isOn() && !getTap() && !isChat && window.self === window.top) setTimeout(pickTap, 800);
 
   /* ---- Home page: name + 3 dots at the right end ---- */
@@ -763,7 +819,7 @@
     };
         m.appendChild(ap);
     var hl = mk("button", "display:block;width:100%;border:none;background:none;padding:13px 20px;font-size:15px;color:#1f5a36;cursor:pointer;text-align:left;white-space:nowrap;border-top:1px solid #edf1ed", "Hide and lock");
-    hl.onclick = function () { m.remove(); hideAndLock(); };
+    hl.onclick = function () { m.remove(); hideAndLock("chat", chatId); };
     m.appendChild(hl);
     document.body.appendChild(m);
   };
@@ -795,11 +851,11 @@
     location.href = "index.html";
   }
 
-  async function doLock() {
+  async function doLock(kind, id, onDone) {
     try {
-      await lockApi("POST", "/api/chats/" + chatId + "/lock");
-      leaveChat();
-    } catch (e) { alert(e.message || "Could not lock this chat"); }
+      await lockApi("POST", "/api/" + (kind === "group" ? "groups" : "chats") + "/" + id + "/lock");
+      if (onDone) onDone(); else leaveChat();
+    } catch (e) { alert(e.message || "Could not lock this " + (kind === "group" ? "group" : "chat")); }
   }
 
   // Box to create the secret code (first time only)
@@ -836,13 +892,14 @@
     };
   }
 
-  async function hideAndLock() {
+  async function hideAndLock(kind, id, onDone) {
+    var what = kind === "group" ? "group" : "chat";
     try {
       var st = await lockApi("GET", "/api/chats/lock/status");
       if (st.hasCode) {
-        if (confirm("Hide and lock this chat? It will move to your locked page.")) doLock();
+        if (confirm("Hide and lock this " + what + "? It will move to your locked page.")) doLock(kind, id, onDone);
       } else {
-        askNewCode(doLock);
+        askNewCode(function () { doLock(kind, id, onDone); });
       }
     } catch (e) { alert(e.message || "Something went wrong"); }
   }
