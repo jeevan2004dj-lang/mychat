@@ -406,7 +406,7 @@ async function loadOld() {
     if (!r.ok) { showErr(r.data.error || "Something went wrong"); return; }
     myId = Number(r.data.me);
     adminId = Number(r.data.admin_id);
-    gname = r.data.name || gname;
+        gname = r.data.name || gname;
     $("nm").textContent = "\uD83D\uDC65 " + gname;
     $("av").textContent = gname.slice(0, 2).toUpperCase();
     document.title = gname + " - MyChat";
@@ -426,9 +426,13 @@ async function loadInfo() {
   if (!r.ok) return;
   members = r.data.members || [];
   adminId = Number(r.data.admin_id);
+  gname = r.data.name || gname;
+  gavatar = r.data.avatar_url || null;
+  paintHeader();
   paintStatus();
   if (infoOv) drawInfo();
-}/* ---------- Group info page (photo, name, admin, members) ---------- */
+}
+ /* ---------- Group info page (photo, name, admin, members) ---------- */
 var gavatar = null;
 var P_CAM = '<path d="M5 7h1a2 2 0 0 0 2 -2a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1a2 2 0 0 0 2 2h1a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2"/><path d="M9 13a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/>';
 var P_PEN = '<path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4"/><path d="M13.5 6.5l4 4"/>';
