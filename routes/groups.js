@@ -71,7 +71,7 @@ async function findUser(text) {
 
 async function getGroup(gid) {
   const [rows] = await db.query(
-    "SELECT id, name, creator_id, created_at FROM chat_groups WHERE id = ?",
+   "SELECT id, name, created_by AS creator_id, created_at FROM chat_groups WHERE id = ?",
     [gid]
   );
   return rows.length ? rows[0] : null;
@@ -119,7 +119,7 @@ router.post("/", async function (req, res) {
     }
 
     const [ins] = await db.query(
-      "INSERT INTO chat_groups (name, creator_id) VALUES (?, ?)",
+      "INSERT INTO chat_groups (name, created_by) VALUES (?, ?)",
       [name, me]
     );
     const gid = ins.insertId;
@@ -141,7 +141,7 @@ router.get("/", async function (req, res) {
   try {
     const me = Number(req.user.id);
     const [rows] = await db.query(
-      "SELECT g.id, g.name, g.creator_id, g.created_at, " +
+      "SELECT g.id, g.name, g.created_by AS creator_id, g.created_at, " +
       "(SELECT COUNT(*) FROM group_members m2 WHERE m2.group_id = g.id) AS member_count, " +
       "(SELECT gm.text FROM group_messages gm WHERE gm.group_id = g.id ORDER BY gm.id DESC LIMIT 1) AS last_text, " +
       "(SELECT gm.created_at FROM group_messages gm WHERE gm.group_id = g.id ORDER BY gm.id DESC LIMIT 1) AS last_at, " +
@@ -336,7 +336,7 @@ router.post("/:id/leave", async function (req, res) {
         [gid]
       );
       if (oldest.length) {
-        await db.query("UPDATE chat_groups SET creator_id = ? WHERE id = ?", [oldest[0].user_id, gid]);
+        await db.query("UPDATE chat_groups SET created_by = ? WHERE id = ?", [oldest[0].user_id, gid]);
       }
     }
 
