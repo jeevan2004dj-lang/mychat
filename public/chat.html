@@ -379,7 +379,7 @@
     <button type="button" id="pmPhoto">🖼️ Photo</button>
   </div>
   <input type="file" id="fileCam" accept="image/*" capture="environment" hidden>
-  <input type="file" id="filePhoto" accept="image/*" hidden>
+    <input type="file" id="filePhoto" accept="image/*,video/*" multiple hidden>
   <div class="imgview" id="imgView">
     <button class="x" id="imgClose" type="button">&#10005;</button>
     <img id="imgBig" alt="">
@@ -1959,33 +1959,44 @@ $("pmCam").onclick = function () { $("fileCam").click(); };
 $("pmPhoto").onclick = function () { $("filePhoto").click(); };
 $("imgClose").onclick = function () { $("imgView").style.display = "none"; $("imgBig").src = ""; };
 
-async function uploadPhoto(file) {
-  if (!file) return;
-  if (!/^image\//.test(file.type)) { toast("Only photos allowed"); return; }
-  if (file.size > 5 * 1024 * 1024) { toast("Photo is larger than 5 MB"); return; }
-  if (!socket) { toast("Not connected yet"); return; }
-  toast("Sending photo...");
+async function sendUpload(file, note) {
+  if (!file) return false;
+  var kind = /^video\//.test(file.type) ? "video" : (/^image\//.test(file.type) ? "image" : "");
+  if (!kind) { toast("Only photos and videos allowed"); return false; }
+  var maxMB = kind === "image" ? 5 : 25;
+  if (file.size > maxMB * 1024 * 1024) { toast(file.name + " is larger than " + maxMB + " MB"); return false; }
+  if (!socket) { toast("Not connected yet"); return false; }
+  toast(note || ("Sending " + (kind === "image" ? "photo" : "video") + "..."));
   try {
     var fd = new FormData();
     fd.append("file", file);
     fd.append("upload_preset", PRESET);
-    var res = await fetch("https://api.cloudinary.com/v1_1/" + CLOUD + "/image/upload", { method: "POST", body: fd });
+    var res = await fetch("https://api.cloudinary.com/v1_1/" + CLOUD + "/" + kind + "/upload", { method: "POST", body: fd });
     var data = await res.json();
-    if (!res.ok || !data.secure_url) { toast("Upload failed"); return; }
-    var payload = { chatId: chatId, text: "", image: data.secure_url };
+    if (!res.ok || !data.secure_url) { toast("Upload failed"); return false; }
+    var payload = { chatId: chatId, text: "" };
+    if (kind === "image") payload.image = data.secure_url;
+    else payload.media = { url: data.secure_url, type: "video", name: file.name };
     if (replyTo) payload.replyTo = replyTo.id;
     socket.emit("send_message", payload, function (r) {
       if (r && r.error) toast(r.error);
     });
     replyTo = null;
     updateReplyBar();
+    return true;
   } catch (e) {
     toast("Upload failed");
+    return false;
   }
 }
-$("fileCam").onchange = function () { var f = this.files[0]; this.value = ""; uploadPhoto(f); };
-$("filePhoto").onchange = function () { var f = this.files[0]; this.value = ""; uploadPhoto(f); };
-  document.addEventListener("paste", function (e) {
+function uploadPhoto(file) { return sendUpload(file); }
+async function sendMany(files) {
+  for (var i = 0; i < files.length; i++) {
+    await sendUpload(files[i], files.length > 1 ? "Sending " + (i + 1) + " of " + files.length + "..." : "");
+  }
+}
+$("fileCam").onchange = function () { var fs = Array.prototype.slice.call(this.files); this.value = ""; sendMany(fs); };
+$("filePhoto").onchange = function () { var fs = Array.prototype.slice.call(this.files); this.value = ""; sendMany(fs); };  document.addEventListener("paste", function (e) {
   var items = (e.clipboardData && e.clipboardData.items) || [];
   for (var i = 0; i < items.length; i++) {
     if (items[i].kind === "file" && /^image\//.test(items[i].type)) {
