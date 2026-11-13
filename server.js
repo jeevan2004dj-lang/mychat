@@ -597,10 +597,11 @@ io.on("connection", function (socket) {
     });
   }
 
-   markPendingDelivered(me).catch(function (e) {
+  markPendingDelivered(me).catch(function (e) {
     console.error(e);
   });
   markPendingGroupDelivered(me);
+
   socket.on("disconnect", function () {
     setTimeout(async function () {
       online[me] = (online[me] || 1) - 1;
@@ -774,9 +775,9 @@ io.on("connection", function (socket) {
     }
   });
 
-  // Edit my own message
-    // GROUPS
-    // GROUPS: typing indicator
+  /* ---------- GROUPS ---------- */
+
+  // GROUPS: typing indicator
   socket.on("group_typing", async function (data) {
     try {
       const gid = Number(data && data.groupId);
@@ -800,29 +801,94 @@ io.on("connection", function (socket) {
       console.error(e);
     }
   });
+
+  // GROUPS: helpers
+  async function gMembers(gid) {
+    const [mem] = await db.query("SELECT user_id FROM group_members WHERE group_id = ?", [gid]);
+    return mem.map(function (r) { return Number(r.user_id); });
+  }
+  async function gAdminId(gid) {
+    const [g] = await db.query("SELECT created_by FROM chat_groups WHERE id = ?", [gid]);
+    return g.length ? Number(g[0].created_by) : 0;
+  }
+
+  // GROUPS: send (text, photo, video, audio, file, reply, forward)
   socket.on("group_send", async function (data, ack) {
     try {
+      const CL = "https://res.cloudinary.com/t2npjdqf/";
       const groupId = Number(data && data.groupId);
       const text = String((data && data.text) || "").trim();
-      if (!groupId || !text || text.length > 2000) return ack && ack({ error: "Invalid message" });
-      const [mem] = await db.query("SELECT user_id FROM group_members WHERE group_id = ?", [groupId]);
-      const ids = mem.map(function (r) { return Number(r.user_id); });
+      const image = String((data && data.image) || "").trim();
+      const md = data && data.media;
+      let mediaUrl = null, mediaType = null, mediaName = null;
+
+      if (image && (image.indexOf(CL) !== 0 || image.length > 500)) return ack && ack({ error: "Invalid image" });
+      if (md && md.url) {
+        const u = String(md.url).trim();
+        const t = String(md.type || "").trim();
+        if (u.indexOf(CL) !== 0 || u.length > 500 || ["video", "audio", "file"].indexOf(t) < 0) {
+          return ack && ack({ error: "Invalid file" });
+        }
+        mediaUrl = u;
+        mediaType = t;
+        mediaName = String(md.name || "").slice(0, 200) || null;
+      }
+      if (!groupId || (!text && !image && !mediaUrl) || text.length > 2000) {
+        return ack && ack({ error: "Invalid message" });
+      }
+
+      const ids = await gMembers(groupId);
       if (ids.indexOf(Number(me)) < 0) return ack && ack({ error: "Not allowed" });
+
+      // reply: must be in the same group
+      let replyTo = Number(data && data.replyTo) || null;
+      let reply = null;
+      if (replyTo) {
+        const [rr] = await db.query(
+          "SELECT gm.id, gm.sender_id, gm.text, gm.deleted, gm.image_url, gm.media_url, u.username " +
+          "FROM group_messages gm LEFT JOIN users u ON u.id = gm.sender_id WHERE gm.id = ? AND gm.group_id = ?",
+          [replyTo, groupId]
+        );
+        if (rr.length) reply = rr[0];
+        else replyTo = null;
+      }
+      const forwarded = data && data.forwarded ? 1 : 0;
+
       const [result] = await db.query(
-        "INSERT INTO group_messages (group_id, sender_id, text) VALUES (?, ?, ?)",
-        [groupId, me, text]
+        "INSERT INTO group_messages (group_id, sender_id, text, reply_to, forwarded, image_url, media_url, media_type, media_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [groupId, me, text, replyTo, forwarded, image || null, mediaUrl, mediaType, mediaName]
       );
       const [u] = await db.query("SELECT username FROM users WHERE id = ?", [me]);
+
+      let replyText = null;
+      if (reply) {
+        const rt = String(reply.text || "");
+        replyText = rt ? rt.slice(0, 200) : (reply.image_url ? "\uD83D\uDCF7 Photo" : (reply.media_url ? "\uD83D\uDCCE File" : ""));
+      }
       const msg = {
         id: result.insertId,
         group_id: groupId,
         sender_id: Number(me),
         sender_name: u.length ? u[0].username : "",
         text: text,
-        created_at: new Date().toISOString()
+        created_at: new Date().toISOString(),
+        edited: 0,
+        deleted: 0,
+        forwarded: forwarded,
+        reply_to: replyTo,
+        reply_text: replyText,
+        reply_sender: reply ? Number(reply.sender_id) : null,
+        reply_sender_name: reply ? (reply.username || "") : "",
+        reply_deleted: reply ? Number(reply.deleted) : 0,
+        image_url: image || null,
+        media_url: mediaUrl,
+        media_type: mediaType,
+        media_name: mediaName,
+        reactions: []
       };
-          ids.forEach(function (id) { io.to("user:" + id).emit("new_group_message", msg); });
+      ids.forEach(function (id) { io.to("user:" + id).emit("new_group_message", msg); });
       if (ack) ack({ ok: true });
+
       try {
         const nowD = new Date();
         for (let i = 0; i < ids.length; i++) {
@@ -842,6 +908,136 @@ io.on("connection", function (socket) {
       if (ack) ack({ error: "Server error" });
     }
   });
+
+  // GROUPS: edit my own message
+  socket.on("group_edit", async function (data, ack) {
+    try {
+      const groupId = Number(data && data.groupId);
+      const messageId = Number(data && data.messageId);
+      const text = String((data && data.text) || "").trim();
+      if (!groupId || !messageId || !text || text.length > 2000) return ack && ack({ error: "Invalid message" });
+      const ids = await gMembers(groupId);
+      if (ids.indexOf(Number(me)) < 0) return ack && ack({ error: "Not allowed" });
+
+      const [own] = await db.query(
+        "SELECT id FROM group_messages WHERE id = ? AND group_id = ? AND sender_id = ? AND deleted = 0",
+        [messageId, groupId, me]
+      );
+      if (own.length === 0) return ack && ack({ error: "Cannot edit this message" });
+
+      await db.query("UPDATE group_messages SET text = ?, edited = 1 WHERE id = ?", [text, messageId]);
+      const payload = { group_id: groupId, id: messageId, text: text, edited: 1 };
+      ids.forEach(function (id) { io.to("user:" + id).emit("group_message_edited", payload); });
+      if (ack) ack({ ok: true });
+    } catch (e) {
+      console.error(e);
+      if (ack) ack({ error: "Server error" });
+    }
+  });
+
+  // GROUPS: delete. For everyone: my own messages, or any message if I am the admin.
+  socket.on("group_delete", async function (data, ack) {
+    try {
+      const groupId = Number(data && data.groupId);
+      const dids = cleanIds(data && data.ids);
+      const forAll = !!(data && data.forAll);
+      if (!groupId || dids.length === 0) return ack && ack({ error: "Invalid" });
+      const ids = await gMembers(groupId);
+      if (ids.indexOf(Number(me)) < 0) return ack && ack({ error: "Not allowed" });
+
+      if (forAll) {
+        const adminId = await gAdminId(groupId);
+        let rows;
+        if (adminId === Number(me)) {
+          [rows] = await db.query(
+            "SELECT id FROM group_messages WHERE group_id = ? AND id IN (?)",
+            [groupId, dids]
+          );
+        } else {
+          [rows] = await db.query(
+            "SELECT id FROM group_messages WHERE group_id = ? AND sender_id = ? AND id IN (?)",
+            [groupId, me, dids]
+          );
+        }
+        const okIds = rows.map(function (r) { return Number(r.id); });
+        if (okIds.length === 0) return ack && ack({ error: "Not allowed" });
+
+        await db.query(
+          "UPDATE group_messages SET deleted = 1, text = '', image_url = NULL, media_url = NULL, media_type = NULL, media_name = NULL WHERE group_id = ? AND id IN (?)",
+          [groupId, okIds]
+        );
+        await db.query("DELETE FROM group_message_reactions WHERE message_id IN (?)", [okIds]);
+        const payload = { group_id: groupId, ids: okIds, for_all: true };
+        ids.forEach(function (id) { io.to("user:" + id).emit("group_messages_deleted", payload); });
+      } else {
+        const [found] = await db.query(
+          "SELECT id FROM group_messages WHERE group_id = ? AND id IN (?)",
+          [groupId, dids]
+        );
+        const okIds = found.map(function (r) { return Number(r.id); });
+        if (okIds.length > 0) {
+          await db.query(
+            "INSERT IGNORE INTO group_message_hidden (message_id, user_id) VALUES ?",
+            [okIds.map(function (id) { return [id, me]; })]
+          );
+        }
+        io.to("user:" + me).emit("group_messages_deleted", { group_id: groupId, ids: okIds, for_all: false });
+      }
+      if (ack) ack({ ok: true });
+    } catch (e) {
+      console.error(e);
+      if (ack) ack({ error: "Server error" });
+    }
+  });
+
+  // GROUPS: react (same emoji again removes it)
+  socket.on("group_react", async function (data, ack) {
+    try {
+      const groupId = Number(data && data.groupId);
+      const messageId = Number(data && data.messageId);
+      const emoji = String((data && data.emoji) || "").trim().slice(0, 16);
+      if (!groupId || !messageId || !emoji) return ack && ack({ error: "Invalid" });
+      const ids = await gMembers(groupId);
+      if (ids.indexOf(Number(me)) < 0) return ack && ack({ error: "Not allowed" });
+
+      const [m] = await db.query(
+        "SELECT id FROM group_messages WHERE id = ? AND group_id = ? AND deleted = 0",
+        [messageId, groupId]
+      );
+      if (m.length === 0) return ack && ack({ error: "Message not found" });
+
+      const [cur] = await db.query(
+        "SELECT emoji FROM group_message_reactions WHERE message_id = ? AND user_id = ?",
+        [messageId, me]
+      );
+      if (cur.length && cur[0].emoji === emoji) {
+        await db.query("DELETE FROM group_message_reactions WHERE message_id = ? AND user_id = ?", [messageId, me]);
+      } else {
+        await db.query(
+          "INSERT INTO group_message_reactions (message_id, user_id, emoji) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE emoji = VALUES(emoji)",
+          [messageId, me, emoji]
+        );
+      }
+      const [rx] = await db.query(
+        "SELECT user_id, emoji FROM group_message_reactions WHERE message_id = ?",
+        [messageId]
+      );
+      const payload = {
+        group_id: groupId,
+        message_id: messageId,
+        reactions: rx.map(function (r) { return { user_id: Number(r.user_id), emoji: r.emoji }; })
+      };
+      ids.forEach(function (id) { io.to("user:" + id).emit("group_reaction_update", payload); });
+      if (ack) ack({ ok: true });
+    } catch (e) {
+      console.error(e);
+      if (ack) ack({ error: "Server error" });
+    }
+  });
+
+  /* ---------- end GROUPS ---------- */
+
+  // Edit my own message
   socket.on("edit_message", async function (data, ack) {
     try {
       const chatId = Number(data && data.chatId);
@@ -1178,50 +1374,74 @@ function previewText(m) {
   return "Message";
 }
 
-// My pending reminders in one chat
+function reminderItems(rows) {
+  return rows.map(function (r) {
+    return {
+      id: Number(r.id),
+      message_id: Number(r.message_id),
+      remind_ms: Number(r.remind_ms),
+      preview: (!r.text && !r.image_url && !r.media_url && Number(r.deleted) !== 0) || Number(r.deleted) === 1
+        ? "This message was deleted"
+        : previewText(r)
+    };
+  });
+}
+
+// My pending reminders in one chat or group (?isGroup=1 for groups)
 app.get("/api/reminders", apiAuth, async function (req, res) {
   try {
     const me = Number(req.user.id);
     const chatId = Number(req.query.chatId);
+    const isGroup = req.query.isGroup === "1" || req.query.isGroup === "true";
     if (!chatId) return res.status(400).json({ error: "Invalid chat" });
+
+    if (isGroup) {
+      const [gm] = await db.query("SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?", [chatId, me]);
+      if (!gm.length) return res.status(403).json({ error: "Not allowed" });
+      const [grows] = await db.query(
+        "SELECT r.id, r.message_id, r.remind_ms, m.text, m.image_url, m.media_url, m.media_type, m.deleted " +
+        "FROM reminders r LEFT JOIN group_messages m ON m.id = r.message_id " +
+        "WHERE r.user_id = ? AND r.chat_id = ? AND r.is_group = 1 AND r.status = 'pending' " +
+        "ORDER BY r.remind_ms ASC, r.id ASC",
+        [me, chatId]
+      );
+      return res.json({ items: reminderItems(grows), max: REMIND_MAX });
+    }
+
     const chat = await getChat(chatId);
     if (!chat || !isMember(chat, me)) return res.status(403).json({ error: "Not allowed" });
 
     const [rows] = await db.query(
       "SELECT r.id, r.message_id, r.remind_ms, m.text, m.image_url, m.media_url, m.media_type, m.deleted " +
       "FROM reminders r LEFT JOIN messages m ON m.id = r.message_id " +
-      "WHERE r.user_id = ? AND r.chat_id = ? AND r.status = 'pending' " +
+      "WHERE r.user_id = ? AND r.chat_id = ? AND r.is_group = 0 AND r.status = 'pending' " +
       "ORDER BY r.remind_ms ASC, r.id ASC",
       [me, chatId]
     );
-    const items = rows.map(function (r) {
-      return {
-        id: Number(r.id),
-        message_id: Number(r.message_id),
-        remind_ms: Number(r.remind_ms),
-        preview: (!r.text && !r.image_url && !r.media_url && Number(r.deleted) !== 0) || Number(r.deleted) === 1
-          ? "This message was deleted"
-          : previewText(r)
-      };
-    });
-    res.json({ items: items, max: REMIND_MAX });
+    res.json({ items: reminderItems(rows), max: REMIND_MAX });
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: "Server error" });
   }
 });
 
-// Set a reminder on one message
+// Set a reminder on one message (chat or group)
 app.post("/api/reminders", apiAuth, async function (req, res) {
   try {
     const me = Number(req.user.id);
     const chatId = Number(req.body && req.body.chatId);
     const messageId = Number(req.body && req.body.messageId);
+    const isGroup = !!(req.body && (req.body.isGroup === true || req.body.isGroup === 1 || req.body.isGroup === "1"));
     const at = new Date(req.body && req.body.remindAt).getTime();
     if (!chatId || !messageId || isNaN(at)) return res.status(400).json({ error: "Invalid request" });
 
-    const chat = await getChat(chatId);
-    if (!chat || !isMember(chat, me)) return res.status(403).json({ error: "Not allowed" });
+    if (isGroup) {
+      const [gm] = await db.query("SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?", [chatId, me]);
+      if (!gm.length) return res.status(403).json({ error: "Not allowed" });
+    } else {
+      const chat = await getChat(chatId);
+      if (!chat || !isMember(chat, me)) return res.status(403).json({ error: "Not allowed" });
+    }
 
     // My alerts must be on
     const [subs] = await db.query("SELECT COUNT(*) AS n FROM push_subs WHERE user_id = ?", [me]);
@@ -1233,24 +1453,23 @@ app.post("/api/reminders", apiAuth, async function (req, res) {
     if (at < now + 30000) return res.status(400).json({ error: "Pick a time in the future" });
     if (at > now + 366 * 86400000) return res.status(400).json({ error: "Pick a time within one year" });
 
-    const [m] = await db.query(
-      "SELECT id, deleted FROM messages WHERE id = ? AND chat_id = ?",
-      [messageId, chatId]
-    );
+    const [m] = isGroup
+      ? await db.query("SELECT id, deleted FROM group_messages WHERE id = ? AND group_id = ?", [messageId, chatId])
+      : await db.query("SELECT id, deleted FROM messages WHERE id = ? AND chat_id = ?", [messageId, chatId]);
     if (!m.length) return res.status(404).json({ error: "Message not found" });
     if (Number(m[0].deleted) === 1) return res.status(400).json({ error: "This message was deleted" });
 
     const [cnt] = await db.query(
-      "SELECT COUNT(*) AS n FROM reminders WHERE user_id = ? AND chat_id = ? AND status = 'pending'",
-      [me, chatId]
+      "SELECT COUNT(*) AS n FROM reminders WHERE user_id = ? AND chat_id = ? AND is_group = ? AND status = 'pending'",
+      [me, chatId, isGroup ? 1 : 0]
     );
     if (Number(cnt[0].n) >= REMIND_MAX) {
       return res.status(400).json({ error: "You can set only " + REMIND_MAX + " reminders in this chat", code: "limit" });
     }
 
     const [ins] = await db.query(
-      "INSERT INTO reminders (user_id, chat_id, message_id, remind_ms, status) VALUES (?, ?, ?, ?, 'pending')",
-      [me, chatId, messageId, at]
+      "INSERT INTO reminders (user_id, chat_id, message_id, remind_ms, status, is_group) VALUES (?, ?, ?, ?, 'pending', ?)",
+      [me, chatId, messageId, at, isGroup ? 1 : 0]
     );
     res.json({ ok: true, id: ins.insertId });
   } catch (e) {
@@ -1364,7 +1583,7 @@ async function deliverDueReminders() {
   remBusy = true;
   try {
     const [due] = await db.query(
-      "SELECT id, user_id, chat_id, message_id FROM reminders " +
+      "SELECT id, user_id, chat_id, message_id, is_group FROM reminders " +
       "WHERE status = 'pending' AND remind_ms <= ? " +
       "ORDER BY remind_ms ASC, id ASC LIMIT 50",
       [Date.now()]
@@ -1382,6 +1601,37 @@ async function deliverDueReminders() {
 
         const uid = Number(r.user_id);
         const cid = Number(r.chat_id);
+
+        // Group reminder
+        if (Number(r.is_group) === 1) {
+          const [gm] = await db.query("SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?", [cid, uid]);
+          if (!gm.length) continue;
+          const [gg] = await db.query("SELECT name FROM chat_groups WHERE id = ?", [cid]);
+          const [gmsg] = await db.query(
+            "SELECT text, image_url, media_url, media_type, deleted FROM group_messages WHERE id = ?",
+            [r.message_id]
+          );
+          const [ghid] = await db.query(
+            "SELECT 1 AS x FROM group_message_hidden WHERE message_id = ? AND user_id = ?",
+            [r.message_id, uid]
+          );
+          let gbody;
+          if (!gmsg.length || Number(gmsg[0].deleted) === 1 || ghid.length) gbody = "This message was deleted";
+          else gbody = previewText(gmsg[0]);
+          const gname = gg.length ? String(gg[0].name) : "";
+          const gpayload = {
+            kind: "reminder",
+            title: gname ? "Reminder: " + gname : "Reminder",
+            body: gbody,
+            tag: "rem-" + r.id,
+            chatId: 0,
+            groupId: cid
+          };
+          if (pushRoutes.notifyReminder) await pushRoutes.notifyReminder(uid, gpayload);
+          io.to("user:" + uid).emit("reminder_sent", { chat_id: cid, id: Number(r.id), is_group: true });
+          continue;
+        }
+
         const chat = await getChat(cid);
         if (!chat || !isMember(chat, uid)) continue;
 
@@ -1512,7 +1762,7 @@ async function ensureGroupTables() {
       "sender_id INT NOT NULL, " +
       "text TEXT NOT NULL, " +
       "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, " +
-           "INDEX (group_id))"
+      "INDEX (group_id))"
     );
     await db.query(
       "CREATE TABLE IF NOT EXISTS group_receipts (" +
@@ -1522,7 +1772,7 @@ async function ensureGroupTables() {
       "delivered_at DATETIME NULL, " +
       "read_at DATETIME NULL, " +
       "PRIMARY KEY (message_id, user_id), " +
-          "INDEX (group_id, user_id))"
+      "INDEX (group_id, user_id))"
     );
     const [gcols] = await db.query(
       "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'chat_groups' AND COLUMN_NAME = 'avatar_url'"
@@ -1530,6 +1780,16 @@ async function ensureGroupTables() {
     if (gcols.length === 0) {
       await db.query("ALTER TABLE chat_groups ADD COLUMN avatar_url VARCHAR(500) NULL");
       console.log("Added column chat_groups.avatar_url");
+    }
+    // new group message columns and tables (from routes/groups.js)
+    await groupsRoutes.ensureSchema();
+    // reminders can now belong to a group
+    const [rcols] = await db.query(
+      "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'reminders' AND COLUMN_NAME = 'is_group'"
+    );
+    if (rcols.length === 0) {
+      await db.query("ALTER TABLE reminders ADD COLUMN is_group TINYINT NOT NULL DEFAULT 0");
+      console.log("Added column reminders.is_group");
     }
   } catch (e) {
     console.error("Could not set up group tables", e);
@@ -1564,6 +1824,7 @@ async function markPendingGroupDelivered(uid) {
     console.error(e);
   }
 }
+
 const PORT = process.env.PORT || 3000;
 ensurePrivacyColumns().then(ensureHideTables).then(ensureNotifColumn).then(ensureFeatureTables).then(tasksRoutes.ensureTables).then(ensureGroupTables).then(function () {
   server.listen(PORT, () => {
@@ -1571,6 +1832,6 @@ ensurePrivacyColumns().then(ensureHideTables).then(ensureNotifColumn).then(ensur
     setInterval(deliverDueScheduled, 15 * 1000);
     setInterval(deliverDueReminders, 15 * 1000);
     setInterval(checkBusy, 15 * 1000);
-        setInterval(tasksRoutes.runReminders, 15 * 1000);
+    setInterval(tasksRoutes.runReminders, 15 * 1000);
   });
 });
