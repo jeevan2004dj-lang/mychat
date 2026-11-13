@@ -70,6 +70,7 @@ if (!localStorage.getItem("mychat_token")) { window.location.href = "login.html"
 <script src="/socket.io/socket.io.js"></script>
 <script>
 var token = localStorage.getItem("mychat_token");
+var myName = localStorage.getItem("mychat_user") || "";
 var code = "";
 try { code = sessionStorage.getItem("mychat_lockcode") || ""; } catch (e) {}
 if (!code) { window.location.href = "index.html"; }
@@ -79,10 +80,13 @@ try { myId = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g
 
 var socket = null;
 var chats = [];
+var groups = [];
 var typingMap = {};
+var groupTyping = {};
+var groupTypeTimers = {};
 var selected = {};
 var ignoreClickUntil = 0;
-var openChatId = null;
+var openKey = null;
 var list = document.getElementById("list");
 var err = document.getElementById("err");
 var frame = document.getElementById("chatFrame");
@@ -143,24 +147,28 @@ function getChat(id) {
   for (var i = 0; i < chats.length; i++) if (chats[i].id === id) return chats[i];
   return null;
 }
+function getGroup(id) {
+  for (var i = 0; i < groups.length; i++) if (Number(groups[i].id) === Number(id)) return groups[i];
+  return null;
+}
 function sortChats() {
   chats.sort(function (a, b) {
     return new Date(b.last_time || b.created_at) - new Date(a.last_time || a.created_at);
   });
 }
 
-/* ---------- Selection ---------- */
-function selectedIds() {
-  return Object.keys(selected).filter(function (k) { return selected[k]; }).map(Number);
+/* ---------- Selection (keys look like c12 for a chat, g5 for a group) ---------- */
+function selectedKeys() {
+  return Object.keys(selected).filter(function (k) { return selected[k]; });
 }
 function updateSelUI() {
-  var n = selectedIds().length;
+  var n = selectedKeys().length;
   document.getElementById("topbar").style.display = n > 0 ? "none" : "flex";
   document.getElementById("selbar").style.display = n > 0 ? "flex" : "none";
   document.getElementById("selCount").textContent = String(n);
 }
-function toggleSelect(id) {
-  if (selected[id]) delete selected[id]; else selected[id] = true;
+function toggleSelect(key) {
+  if (selected[key]) delete selected[key]; else selected[key] = true;
   updateSelUI();
   render();
 }
@@ -168,163 +176,248 @@ function clearSelection() { selected = {}; updateSelUI(); render(); }
 document.getElementById("selClose").onclick = clearSelection;
 document.getElementById("selNone").onclick = clearSelection;
 document.getElementById("selAll").onclick = function () {
-  chats.forEach(function (c) { selected[c.id] = true; });
+  chats.forEach(function (c) { selected["c" + c.id] = true; });
+  groups.forEach(function (g) { selected["g" + g.id] = true; });
   updateSelUI();
   render();
 };
 document.addEventListener("keydown", function (e) {
-  if (e.key === "Escape" && selectedIds().length > 0) clearSelection();
+  if (e.key === "Escape" && selectedKeys().length > 0) clearSelection();
 });
 
 document.getElementById("selUnlock").onclick = async function () {
-  var ids = selectedIds();
-  if (!ids.length) return;
+  var keys = selectedKeys();
+  if (!keys.length) return;
+  var ids = [], gids = [];
+  keys.forEach(function (k) {
+    var n = Number(k.slice(1));
+    if (k.charAt(0) === "g") gids.push(n); else ids.push(n);
+  });
   try {
     var res = await fetch("/api/chats/lock/unlock", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-      body: JSON.stringify({ code: code, ids: ids })
+      body: JSON.stringify({ code: code, ids: ids, groupIds: gids })
     });
     if (res.status === 401) { logout(); return; }
     var d = await res.json();
     if (!res.ok) { showErr(d.error || "Could not unlock"); return; }
-    if (openChatId !== null && ids.indexOf(openChatId) >= 0) closeRight();
+    if (openKey !== null && keys.indexOf(openKey) >= 0) closeRight();
     chats = chats.filter(function (c) { return ids.indexOf(c.id) < 0; });
+    groups = groups.filter(function (g) { return gids.indexOf(Number(g.id)) < 0; });
     clearSelection();
   } catch (e) { showErr("Cannot reach the server"); }
 };
 
-/* ---------- Open a chat (it stays locked) ---------- */
-function openRight(id, name) {
-  openChatId = Number(id);
-  if (frame.getAttribute("data-id") !== String(id)) {
-    frame.setAttribute("data-id", String(id));
-    frame.src = "chat.html?id=" + encodeURIComponent(id) + "&name=" + encodeURIComponent(name) + "&embed=1";
+/* ---------- Open a chat or group (it stays locked) ---------- */
+function openRight(key, url) {
+  openKey = key;
+  if (frame.getAttribute("data-id") !== key) {
+    frame.setAttribute("data-id", key);
+    frame.src = url + "&embed=1";
   }
   frame.style.display = "block";
   placeholder.style.display = "none";
   render();
 }
 function closeRight() {
-  openChatId = null;
+  openKey = null;
   frame.removeAttribute("data-id");
   frame.src = "about:blank";
   frame.style.display = "none";
   placeholder.style.display = "flex";
   render();
 }
+function chatUrl(id, name) {
+  return "chat.html?id=" + encodeURIComponent(id) + "&name=" + encodeURIComponent(name);
+}
+function groupUrl(id, name) {
+  return "group.html?id=" + encodeURIComponent(id) + "&name=" + encodeURIComponent(name);
+}
 function openChat(id, name) {
-  if (isWide()) openRight(id, name);
-  else window.location.href = "chat.html?id=" + encodeURIComponent(id) + "&name=" + encodeURIComponent(name);
+  if (isWide()) openRight("c" + id, chatUrl(id, name));
+  else window.location.href = chatUrl(id, name);
+}
+function openGroup(id, name) {
+  if (isWide()) openRight("g" + id, groupUrl(id, name));
+  else window.location.href = groupUrl(id, name);
+}
+// group.html (embedded) calls these when the group is leaving this page
+window.closeRight = closeRight;
+window.loadGroups = function () { loadChats(); };
+window.loadChats = function () { loadChats(); };
+
+/* ---------- Draw one row ---------- */
+function makeRow(o) {
+  var isSel = !!selected[o.key];
+  var a = document.createElement("a");
+  a.className = "row" + (isSel ? " sel" : "") + (openKey === o.key ? " active" : "");
+  a.href = "#";
+  a.draggable = false;
+
+  var pressTimer = null, sx = 0, sy = 0;
+  function pressStart(x, y) {
+    if (selectedKeys().length > 0) return;
+    sx = x; sy = y;
+    clearTimeout(pressTimer);
+    pressTimer = setTimeout(function () { ignoreClickUntil = Date.now() + 600; toggleSelect(o.key); }, 450);
+  }
+  function pressMove(x, y) { if (Math.abs(x - sx) > 10 || Math.abs(y - sy) > 10) clearTimeout(pressTimer); }
+  function pressEnd() { clearTimeout(pressTimer); }
+  a.addEventListener("pointerdown", function (ev) { if (ev.pointerType === "mouse") pressStart(ev.clientX, ev.clientY); });
+  a.addEventListener("pointermove", function (ev) { if (ev.pointerType === "mouse") pressMove(ev.clientX, ev.clientY); });
+  ["pointerup", "pointerleave"].forEach(function (n) {
+    a.addEventListener(n, function (ev) { if (ev.pointerType === "mouse") pressEnd(); });
+  });
+  a.addEventListener("touchstart", function (ev) { var t = ev.touches[0]; pressStart(t.clientX, t.clientY); }, { passive: true });
+  a.addEventListener("touchmove", function (ev) { var t = ev.touches[0]; pressMove(t.clientX, t.clientY); }, { passive: true });
+  a.addEventListener("touchend", pressEnd);
+  a.addEventListener("touchcancel", pressEnd);
+  a.addEventListener("contextmenu", function (ev) {
+    ev.preventDefault();
+    if (selectedKeys().length === 0) { ignoreClickUntil = Date.now() + 400; toggleSelect(o.key); }
+  });
+  a.onclick = function (ev) {
+    ev.preventDefault();
+    if (Date.now() < ignoreClickUntil) return;
+    if (selectedKeys().length > 0) toggleSelect(o.key);
+    else o.open();
+  };
+
+  var av = document.createElement("div");
+  av.className = "avatar";
+  setAv(av, o.avatar, o.name);
+  if (isSel) {
+    var ck = document.createElement("span");
+    ck.className = "chk";
+    ck.textContent = "\u2713";
+    av.appendChild(ck);
+  }
+
+  var mid = document.createElement("div");
+  mid.className = "mid";
+  var nm = document.createElement("p");
+  nm.className = "name";
+  nm.textContent = o.title;
+  mid.appendChild(nm);
+  mid.appendChild(o.lastEl);
+
+  var rt = document.createElement("div");
+  rt.className = "right";
+  var tm = document.createElement("span");
+  tm.className = "time";
+  tm.textContent = fmtDay(o.time);
+  rt.appendChild(tm);
+  var ic = document.createElement("div");
+  ic.className = "icons";
+  if (o.muted) {
+    var mu = document.createElement("span");
+    mu.textContent = "\uD83D\uDD07";
+    ic.appendChild(mu);
+  }
+  if (o.unread > 0) {
+    var b = document.createElement("span");
+    b.className = "badge" + (o.muted ? " muted" : "");
+    b.textContent = o.unread > 99 ? "99+" : o.unread;
+    ic.appendChild(b);
+  }
+  if (ic.childNodes.length > 0) rt.appendChild(ic);
+
+  a.appendChild(av);
+  a.appendChild(mid);
+  a.appendChild(rt);
+  return a;
+}
+
+function chatLast(c, unread) {
+  var ls = document.createElement("p");
+  if (typingMap[c.id]) {
+    ls.className = "last typingtxt";
+    ls.textContent = "typing...";
+  } else {
+    ls.className = "last" + (unread > 0 ? " bold" : "");
+    if (c.last_text && Number(c.last_sender) === myId) {
+      ls.appendChild(makeTick(Number(c.last_read) === 1, Number(c.last_delivered) === 1));
+    }
+    ls.appendChild(document.createTextNode(c.last_text || "Say hello"));
+  }
+  return ls;
+}
+
+function groupLast(g, unread) {
+  var ls = document.createElement("p");
+  var names = Object.keys(groupTyping[g.id] || {}).map(function (k) { return groupTyping[g.id][k]; });
+  if (names.length === 1) {
+    ls.className = "last typingtxt";
+    ls.textContent = names[0] + " is typing...";
+  } else if (names.length > 1) {
+    ls.className = "last typingtxt";
+    ls.textContent = names.length + " people are typing...";
+  } else {
+    ls.className = "last" + (unread > 0 ? " bold" : "");
+    if (g.last_text) {
+      var isMe = (typeof g.last_sender === "number" && g.last_sender === Number(myId)) ||
+        (g.last_sender_name && g.last_sender_name === myName);
+      var who = isMe ? "You" : (g.last_sender_name || "");
+      ls.textContent = (who ? who + ": " : "") + g.last_text;
+    } else {
+      ls.textContent = "Group created";
+    }
+  }
+  return ls;
 }
 
 /* ---------- Draw the list ---------- */
 function render() {
   var keepTop = list.scrollTop;
   list.innerHTML = "";
-  if (chats.length === 0) {
+  if (chats.length === 0 && groups.length === 0) {
     var e = document.createElement("p");
     e.className = "empty";
     e.textContent = "No hidden chats.";
     list.appendChild(e);
     return;
   }
-  chats.forEach(function (c) {
+
+  var entries = chats.map(function (c) { return { c: c, t: c.last_time || c.created_at }; })
+    .concat(groups.map(function (g) { return { g: g, t: g.last_time || g.last_at || g.created_at }; }));
+  entries.sort(function (a, b) { return new Date(b.t) - new Date(a.t); });
+
+  entries.forEach(function (en) {
+    if (en.g) {
+      var g = en.g;
+      var gu = Number(g.unread) || 0;
+      list.appendChild(makeRow({
+        key: "g" + g.id,
+        name: g.name,
+        title: "\uD83D\uDC65 " + g.name,
+        avatar: g.avatar_url,
+        lastEl: groupLast(g, gu),
+        time: en.t,
+        muted: g.muted === true || Number(g.muted) === 1,
+        unread: gu,
+        open: function () { openGroup(g.id, g.name); }
+      }));
+      return;
+    }
+    var c = en.c;
     var unread = Number(c.unread) || 0;
-    var isSel = !!selected[c.id];
-    var a = document.createElement("a");
-    a.className = "row" + (isSel ? " sel" : "") + (openChatId === c.id ? " active" : "");
-    a.href = "#";
-    a.draggable = false;
-
-    var pressTimer = null, sx = 0, sy = 0;
-    function pressStart(x, y) {
-      if (selectedIds().length > 0) return;
-      sx = x; sy = y;
-      clearTimeout(pressTimer);
-      pressTimer = setTimeout(function () { ignoreClickUntil = Date.now() + 600; toggleSelect(c.id); }, 450);
-    }
-    function pressMove(x, y) { if (Math.abs(x - sx) > 10 || Math.abs(y - sy) > 10) clearTimeout(pressTimer); }
-    function pressEnd() { clearTimeout(pressTimer); }
-    a.addEventListener("pointerdown", function (ev) { if (ev.pointerType === "mouse") pressStart(ev.clientX, ev.clientY); });
-    a.addEventListener("pointermove", function (ev) { if (ev.pointerType === "mouse") pressMove(ev.clientX, ev.clientY); });
-    ["pointerup", "pointerleave"].forEach(function (n) {
-      a.addEventListener(n, function (ev) { if (ev.pointerType === "mouse") pressEnd(); });
-    });
-    a.addEventListener("touchstart", function (ev) { var t = ev.touches[0]; pressStart(t.clientX, t.clientY); }, { passive: true });
-    a.addEventListener("touchmove", function (ev) { var t = ev.touches[0]; pressMove(t.clientX, t.clientY); }, { passive: true });
-    a.addEventListener("touchend", pressEnd);
-    a.addEventListener("touchcancel", pressEnd);
-    a.addEventListener("contextmenu", function (ev) {
-      ev.preventDefault();
-      if (selectedIds().length === 0) { ignoreClickUntil = Date.now() + 400; toggleSelect(c.id); }
-    });
-    a.onclick = function (ev) {
-      ev.preventDefault();
-      if (Date.now() < ignoreClickUntil) return;
-      if (selectedIds().length > 0) toggleSelect(c.id);
-      else openChat(c.id, c.other_name);
-    };
-
-    var av = document.createElement("div");
-    av.className = "avatar";
-    setAv(av, c.other_avatar, c.other_name);
-    if (isSel) {
-      var ck = document.createElement("span");
-      ck.className = "chk";
-      ck.textContent = "\u2713";
-      av.appendChild(ck);
-    }
-
-    var mid = document.createElement("div");
-    mid.className = "mid";
-    var nm = document.createElement("p");
-    nm.className = "name";
-    nm.textContent = c.other_name;
-    var ls = document.createElement("p");
-    if (typingMap[c.id]) {
-      ls.className = "last typingtxt";
-      ls.textContent = "typing...";
-    } else {
-      ls.className = "last" + (unread > 0 ? " bold" : "");
-      if (c.last_text && Number(c.last_sender) === myId) {
-        ls.appendChild(makeTick(Number(c.last_read) === 1, Number(c.last_delivered) === 1));
-      }
-      ls.appendChild(document.createTextNode(c.last_text || "Say hello"));
-    }
-    mid.appendChild(nm);
-    mid.appendChild(ls);
-
-    var rt = document.createElement("div");
-    rt.className = "right";
-    var tm = document.createElement("span");
-    tm.className = "time";
-    tm.textContent = fmtDay(c.last_time || c.created_at);
-    rt.appendChild(tm);
-    var ic = document.createElement("div");
-    ic.className = "icons";
-    if (Number(c.muted) === 1) {
-      var mu = document.createElement("span");
-      mu.textContent = "\uD83D\uDD07";
-      ic.appendChild(mu);
-    }
-    if (unread > 0) {
-      var b = document.createElement("span");
-      b.className = "badge" + (Number(c.muted) === 1 ? " muted" : "");
-      b.textContent = unread > 99 ? "99+" : unread;
-      ic.appendChild(b);
-    }
-    if (ic.childNodes.length > 0) rt.appendChild(ic);
-
-    a.appendChild(av);
-    a.appendChild(mid);
-    a.appendChild(rt);
-    list.appendChild(a);
+    list.appendChild(makeRow({
+      key: "c" + c.id,
+      name: c.other_name,
+      title: c.other_name,
+      avatar: c.other_avatar,
+      lastEl: chatLast(c, unread),
+      time: en.t,
+      muted: Number(c.muted) === 1,
+      unread: unread,
+      open: function () { openChat(c.id, c.other_name); }
+    }));
   });
   list.scrollTop = keepTop;
 }
 
-/* ---------- Load the locked chats ---------- */
+/* ---------- Load the locked chats and groups ---------- */
 async function loadChats() {
   try {
     var res = await fetch("/api/chats/lock/open", {
@@ -336,6 +429,7 @@ async function loadChats() {
     var d = await res.json();
     if (!d.ok) { goHome(); return; }
     chats = d.chats || [];
+    groups = d.groups || [];
     sortChats();
     render();
   } catch (e) { showErr("Cannot reach the server"); }
@@ -403,6 +497,42 @@ function connectSocket() {
     });
     if (changed) render();
   });
+
+  // GROUPS: only locked groups are on this page, so other groups are ignored
+  socket.on("new_group_message", function (m) {
+    var g = getGroup(m.group_id);
+    if (!g) return;
+    delete (groupTyping[g.id] || {})[m.sender_id];
+    g.last_text = m.text || (m.image_url ? "\uD83D\uDCF7 Photo" : (m.media_url ? "\uD83D\uDCCE File" : ""));
+    g.last_time = m.created_at;
+    g.last_sender = Number(m.sender_id);
+    g.last_sender_name = m.sender_name;
+    if (Number(m.sender_id) !== Number(myId)) g.unread = (Number(g.unread) || 0) + 1;
+    render();
+  });
+  socket.on("group_read", function (d) {
+    var g = getGroup(d.group_id);
+    if (g) { g.unread = 0; render(); }
+  });
+  socket.on("group_typing", function (d) {
+    var g = getGroup(d.group_id);
+    if (!g || Number(d.user_id) === Number(myId)) return;
+    if (!groupTyping[g.id]) groupTyping[g.id] = {};
+    var tk = g.id + ":" + d.user_id;
+    clearTimeout(groupTypeTimers[tk]);
+    if (d.typing) {
+      groupTyping[g.id][d.user_id] = d.name || "Someone";
+      groupTypeTimers[tk] = setTimeout(function () {
+        delete groupTyping[g.id][d.user_id];
+        render();
+      }, 5000);
+    } else {
+      delete groupTyping[g.id][d.user_id];
+    }
+    render();
+  });
+  // created, added, removed, left, locked or unlocked: load the page again
+  socket.on("group_update", function () { loadChats(); });
 }
 
 window.addEventListener("pageshow", function (ev) { if (ev.persisted) loadChats(); });
