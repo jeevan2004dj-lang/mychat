@@ -42,22 +42,58 @@
     overscroll-behavior: contain; overflow-anchor: none;
   }
   .emptynote { align-self: center; margin-top: 30px; color: var(--sub); font-size: 14px; }
-  .olderrow { align-self: center; padding: 6px 12px; font-size: 12px; color: var(--sub); cursor: pointer; }
-  .dayline { align-self: center; margin: 10px 0 6px; }
-  .dayline span {
-    display: inline-block; background: var(--inb); border: 1px solid var(--bd); color: var(--sub);
-    font-size: 12px; padding: 4px 10px; border-radius: 10px; box-shadow: 0 1px 1px rgba(0,0,0,0.05);
-  }
-  .unreadline { align-self: stretch; margin: 10px 0 6px; text-align: center; background: rgba(128,128,128,0.18); color: var(--txt); font-size: 12px; font-weight: 600; padding: 5px 10px; }
+    /* Poll Creator Modal & Full Rich Controls */
+  .poll-cr-box { max-height: 90% !important; overflow-y: auto !important; }
+  .cr-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+  .cr-row .fld { margin-bottom: 0 !important; }
+  .cr-x { width: 36px; height: 38px; border: 1px solid var(--bd); border-radius: 8px; background: var(--bar); color: var(--sub); cursor: pointer; font-size: 15px; flex: none; }
+  .cr-x:hover { background: #fee2e2; color: #ef4444; border-color: #fca5a5; }
+  .cr-add { font-size: 13.5px; font-weight: 600; color: var(--accent); margin: 4px 16px 12px; cursor: pointer; display: inline-block; }
+  .cr-add:hover { text-decoration: underline; }
+  
+  .cr-lbl { font-size: 11.5px; font-weight: 700; color: var(--sub); text-transform: uppercase; letter-spacing: 0.5px; margin: 12px 16px 6px; }
+  .cr-seg { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 16px 8px; }
+  .cr-seg button { flex: 1; min-width: 0; padding: 7px 4px; font-size: 12px; border-radius: 8px; border: 1.5px solid var(--bd); background: var(--inb); color: var(--txt); cursor: pointer; transition: all .12s; }
+  .cr-seg button.on { background: rgba(76,175,122,0.18); border-color: var(--accent); color: var(--accent); font-weight: 600; box-shadow: 0 0 0 2px rgba(76,175,122,0.2); }
+  
+  .cr-custom-time { display: flex; gap: 8px; align-items: center; margin: 0 16px 8px; }
+  .cr-date { flex: 1; min-width: 0; padding: 8px 10px; font-size: 13px; border-radius: 8px; border: 1px solid var(--bd); background: var(--inb); color: var(--txt); outline: none; }
+  .cr-tbtn { flex: 1; min-width: 0; text-align: left; padding: 8px 12px; font-size: 13px; border-radius: 8px; border: 1.5px solid var(--accent); background: rgba(76,175,122,0.12); color: var(--accent); font-weight: 600; cursor: pointer; }
+  
+  .cr-notice { margin: 0 16px 8px; font-size: 12px; color: var(--sub); font-style: italic; }
+  .cr-sum { margin: 2px 16px 10px; font-size: 12px; color: var(--sub); line-height: 1.4; }
+  
+  .cr-sw { display: flex; justify-content: space-between; align-items: center; margin: 12px 16px; font-size: 13.5px; }
+  .cr-sub { font-size: 11.5px; color: var(--sub); margin-top: 2px; }
+  .cr-tg { width: 42px; height: 23px; border-radius: 12px; background: #cbd5e1; position: relative; cursor: pointer; flex: none; transition: .15s; }
+  .cr-tg i { position: absolute; left: 2px; top: 2px; width: 19px; height: 19px; border-radius: 50%; background: #fff; transition: .15s; box-shadow: 0 1px 3px rgba(0,0,0,0.2); }
+  .cr-tg.on { background: var(--accent); }
+  .cr-tg.on i { left: 21px; }
 
-  .mrow {
-    display: flex; width: 100%; padding: 4px 8px;
-    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
-    -webkit-tap-highlight-color: transparent;
-  }
-  .mrow.out { justify-content: flex-end; }
-  .mrow.sel { background: rgba(128,128,128,0.25); }
-  .mcol { display: flex; flex-direction: column; max-width: 78%; min-width: 0; }
+  /* In-Modal Live Preview Card with Theme Colors */
+  .cr-pvw-bar { display: flex; justify-content: space-between; align-items: center; margin: 16px 16px 6px; font-size: 11.5px; font-weight: 700; color: var(--sub); text-transform: uppercase; letter-spacing: 0.5px; }
+  .cr-colors { display: flex; align-items: center; gap: 6px; text-transform: none; }
+  .cr-colors span { font-size: 11px; color: var(--sub); font-weight: 500; }
+  .cr-dot { width: 16px; height: 16px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; transition: transform .12s; }
+  .cr-dot:hover { transform: scale(1.15); }
+  .cr-dot.active { border-color: var(--accent); transform: scale(1.25); box-shadow: 0 0 0 2px var(--inb); }
+
+  .cr-pvw-box { margin: 0 16px 14px; border-radius: 12px; padding: 10px; transition: all .2s; }
+  .cr-pvw-box.cr-blue { background: #eff6ff; border: 1.5px solid #bfdbfe; }
+  .cr-pvw-box.cr-amber { background: #fffbeb; border: 1.5px solid #fde68a; }
+  .cr-pvw-box.cr-mint { background: #f0fdf4; border: 1.5px solid #bbf7d0; }
+  .cr-pvw-box.cr-purple { background: #faf5ff; border: 1.5px solid #e9d5ff; }
+  .cr-pvw-box.cr-rose { background: #fff1f2; border: 1.5px solid #fecdd3; }
+
+  .cr-pvw-bubble { background: var(--inb); border-radius: 10px; padding: 10px 12px; border: 1px solid rgba(0,0,0,0.06); box-shadow: 0 1px 4px rgba(0,0,0,0.05); }
+  .cr-pvw-q { font-size: 14px; font-weight: 700; color: var(--txt); margin-bottom: 2px; }
+  .cr-pvw-h { font-size: 11.5px; color: var(--sub); margin-bottom: 8px; }
+  .cr-pvw-row { background: var(--bar); border: 1px solid var(--bd); border-radius: 8px; padding: 7px 10px; margin-bottom: 5px; font-size: 13px; display: flex; align-items: center; gap: 8px; color: var(--txt); }
+  .cr-pvw-ck { width: 16px; height: 16px; border-radius: 50%; border: 1.8px solid var(--sub); flex: none; }
+  .cr-pvw-ck.sq { border-radius: 4px; }
+  .cr-pvw-t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .cr-pvw-member-add { border: 1.5px dashed var(--accent); border-radius: 8px; padding: 7px 10px; margin-top: 6px; font-size: 12px; color: var(--accent); font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
+  .cr-pvw-badge { font-size: 10px; font-weight: 600; background: rgba(76,175,122,0.18); color: var(--accent); padding: 1px 6px; border-radius: 6px; }
   .mrow.out .mcol { align-items: flex-end; }
   .mrow.in .mcol { align-items: flex-start; }
   @media (min-width: 700px) { .mcol { max-width: 65%; } }
@@ -2732,8 +2768,10 @@ $("infoBtn").onclick = openMenu;
 /* ---------- Poll and location (attach menu) ---------- */
 /* ---------- Poll Creation with Auto-close & Round Clock ---------- */
 var ckH = 6, ckM = 0, ckPm = true, ckMode = 'h', ckDn = false, ckNums = [], ckSaved = { h: 6, m: 0, pm: true };
+
 function drawClock() {
   var dial = $("ckDial"), R = 120;
+  if (!dial) return;
   ckNums.forEach(function (n) { n.remove(); }); ckNums = [];
   var val = ckMode === 'h' ? ckH : ckM, off = ckMode === 'm' && ckM % 5;
   for (var i = 1; i <= 12; i++) {
@@ -2748,13 +2786,18 @@ function drawClock() {
   }
   var an = (ckMode === 'h' ? (ckH % 12) / 12 : ckM / 60) * 2 * Math.PI - Math.PI / 2;
   var x = R + 94 * Math.cos(an), y = R + 94 * Math.sin(an);
-  $("ckHand").setAttribute("x2", x); $("ckHand").setAttribute("y2", y);
-  $("ckKnob").setAttribute("cx", x); $("ckKnob").setAttribute("cy", y);
-  $("ckH").textContent = pad(ckH); $("ckM").textContent = pad(ckM);
+  $("ckHand").setAttribute("x2", x);
+  $("ckHand").setAttribute("y2", y);
+  $("ckKnob").setAttribute("cx", x);
+  $("ckKnob").setAttribute("cy", y);
+  $("ckH").textContent = pad(ckH);
+  $("ckM").textContent = pad(ckM);
   $("ckH").className = "ck-btn" + (ckMode === 'h' ? " on" : "");
   $("ckM").className = "ck-btn" + (ckMode === 'm' ? " on" : "");
-  $("ckAm").className = ckPm ? "" : "on"; $("ckPm").className = ckPm ? "on" : "";
+  $("ckAm").className = ckPm ? "" : "on";
+  $("ckPm").className = ckPm ? "on" : "";
 }
+
 function pickClock(e) {
   var dial = $("ckDial"), r = dial.getBoundingClientRect();
   var a = Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) + Math.PI / 2;
@@ -2764,6 +2807,7 @@ function pickClock(e) {
   else { ckM = Math.round(f * 60) % 60; }
   drawClock();
 }
+
 (function setupClockEvents() {
   var dial = $("ckDial");
   if (!dial) return;
@@ -2776,19 +2820,378 @@ function pickClock(e) {
   $("ckPm").onclick = function () { ckPm = true; drawClock(); };
 })();
 
+function launchClockPicker(onSave) {
+  ckMode = 'h'; drawClock();
+  $("ckModal").classList.add("show");
+  $("ckOk").onclick = function () {
+    ckSaved = { h: ckH, m: ckM, pm: ckPm };
+    if (onSave) onSave(ckH, ckM, ckPm);
+    $("ckModal").classList.remove("show");
+  };
+  $("ckCancel").onclick = function () {
+    ckH = ckSaved.h; ckM = ckSaved.m; ckPm = ckSaved.pm;
+    $("ckModal").classList.remove("show");
+  };
+}
+
 function openPollMaker() {
   var bx = openBox("Create poll", 75);
   bx.box.classList.add("poll-cr-box");
+
+  // Question input
   var q = document.createElement("input");
   q.className = "fld";
-  q.placeholder = "Ask a question";
+  q.placeholder = "Ask a question...";
   q.maxLength = 200;
   bx.box.appendChild(q);
 
+  // Options list
   var optWrap = document.createElement("div");
   optWrap.style.margin = "0 14px";
   bx.box.appendChild(optWrap);
 
+  function addRow(val) {
+    if (optWrap.querySelectorAll(".cr-row").length >= 8) { toast("Maximum 8 options"); return; }
+    var r = document.createElement("div");
+    r.className = "cr-row";
+    var inp = document.createElement("input");
+    inp.className = "fld opt-in";
+    inp.placeholder = "Option " + (optWrap.querySelectorAll(".cr-row").length + 1);
+    inp.value = val || "";
+    inp.oninput = updateLivePreview;
+    var x = document.createElement("button");
+    x.className = "cr-x";
+    x.type = "button";
+    x.textContent = "\u2715";
+    x.onclick = function () {
+      if (optWrap.querySelectorAll(".cr-row").length > 2) {
+        r.remove();
+        updateLivePreview();
+      } else {
+        toast("A poll must have at least 2 options");
+      }
+    };
+    r.appendChild(inp);
+    r.appendChild(x);
+    optWrap.appendChild(r);
+    updateLivePreview();
+  }
+  addRow(); addRow();
+
+  var addBtn = document.createElement("span");
+  addBtn.className = "cr-add";
+  addBtn.textContent = "\uFF0B Add option";
+  addBtn.onclick = function () { addRow(); };
+  bx.box.appendChild(addBtn);
+
+  // Who can see the votes
+  var visLbl = document.createElement("div");
+  visLbl.className = "cr-lbl";
+  visLbl.textContent = "Who can see the votes";
+  bx.box.appendChild(visLbl);
+
+  var visSeg = document.createElement("div");
+  visSeg.className = "cr-seg";
+  var visVal = "everyone";
+  [["everyone", "Everyone"], ["admins", "Only me & admins"]].forEach(function (it) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.textContent = it[1];
+    if (it[0] === visVal) b.className = "on";
+    b.onclick = function () {
+      visSeg.querySelectorAll("button").forEach(function (x) { x.classList.remove("on"); });
+      b.classList.add("on");
+      visVal = it[0];
+    };
+    visSeg.appendChild(b);
+  });
+  bx.box.appendChild(visSeg);
+
+  // Auto Close Segment
+  var acLbl = document.createElement("div");
+  acLbl.className = "cr-lbl";
+  acLbl.textContent = "Auto close";
+  bx.box.appendChild(acLbl);
+
+  var acSeg = document.createElement("div");
+  acSeg.className = "cr-seg";
+  var acVal = "24h";
+  [["never", "Never"], ["1h", "1 hour"], ["24h", "24 hours"], ["1w", "1 week"], ["custom", "Custom"]].forEach(function (it) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.textContent = it[1];
+    if (it[0] === acVal) b.className = "on";
+    b.onclick = function () {
+      acSeg.querySelectorAll("button").forEach(function (x) { x.classList.remove("on"); });
+      b.classList.add("on");
+      acVal = it[0];
+      customAcWrap.style.display = it[0] === "custom" ? "flex" : "none";
+      updateReminderState();
+    };
+    acSeg.appendChild(b);
+  });
+  bx.box.appendChild(acSeg);
+
+  // Custom Auto Close (Date + Time)
+  var customAcWrap = document.createElement("div");
+  customAcWrap.className = "cr-custom-time";
+  customAcWrap.style.display = "none";
+  
+  var acDateInp = document.createElement("input");
+  acDateInp.type = "date";
+  acDateInp.className = "cr-date";
+  var dNext = new Date(Date.now() + 86400000);
+  acDateInp.value = dNext.getFullYear() + "-" + pad(dNext.getMonth() + 1) + "-" + pad(dNext.getDate());
+  
+  var acTimeBtn = document.createElement("button");
+  acTimeBtn.type = "button";
+  acTimeBtn.className = "cr-tbtn";
+  acTimeBtn.style.margin = "0";
+  acTimeBtn.textContent = "\uD83D\uDD52 6:00 PM";
+  var acTimeSaved = { h: 6, m: 0, pm: true };
+  acTimeBtn.onclick = function () {
+    ckH = acTimeSaved.h; ckM = acTimeSaved.m; ckPm = acTimeSaved.pm;
+    launchClockPicker(function (h, m, pm) {
+      acTimeSaved = { h: h, m: m, pm: pm };
+      acTimeBtn.textContent = "\uD83D\uDD52 " + h + ":" + pad(m) + " " + (pm ? "PM" : "AM");
+      updateReminderState();
+    });
+  };
+  customAcWrap.appendChild(acDateInp);
+  customAcWrap.appendChild(acTimeBtn);
+  bx.box.appendChild(customAcWrap);
+
+  // Remind people who have not voted
+  var remLbl = document.createElement("div");
+  remLbl.className = "cr-lbl";
+  remLbl.textContent = "Remind people who have not voted";
+  bx.box.appendChild(remLbl);
+
+  var remNotice = document.createElement("div");
+  remNotice.className = "cr-notice";
+  remNotice.textContent = "Choose an auto close time to use reminders";
+  remNotice.style.display = "none";
+  bx.box.appendChild(remNotice);
+
+  var remWrap = document.createElement("div");
+  var remSeg = document.createElement("div");
+  remSeg.className = "cr-seg";
+  var remVal = "custom";
+  [["now", "Now"], ["1h", "1 hr before"], ["end", "At closing"], ["custom", "Custom"]].forEach(function (it) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.textContent = it[1];
+    if (it[0] === remVal) b.className = "on";
+    b.onclick = function () {
+      remSeg.querySelectorAll("button").forEach(function (x) { x.classList.remove("on"); });
+      b.classList.add("on");
+      remVal = it[0];
+      updateReminderState();
+    };
+    remSeg.appendChild(b);
+  });
+  remWrap.appendChild(remSeg);
+
+  // Custom Reminder (Date + Time)
+  var customRemWrap = document.createElement("div");
+  customRemWrap.className = "cr-custom-time";
+  customRemWrap.style.display = "flex";
+
+  var remDateInp = document.createElement("input");
+  remDateInp.type = "date";
+  remDateInp.className = "cr-date";
+  remDateInp.value = acDateInp.value;
+  remDateInp.style.display = "none";
+
+  var remTimeBtn = document.createElement("button");
+  remTimeBtn.type = "button";
+  remTimeBtn.className = "cr-tbtn";
+  remTimeBtn.style.margin = "0";
+  remTimeBtn.textContent = "\uD83D\uDD52 6:00 PM";
+  var remTimeSaved = { h: 6, m: 0, pm: true };
+  remTimeBtn.onclick = function () {
+    ckH = remTimeSaved.h; ckM = remTimeSaved.m; ckPm = remTimeSaved.pm;
+    launchClockPicker(function (h, m, pm) {
+      remTimeSaved = { h: h, m: m, pm: pm };
+      remTimeBtn.textContent = "\uD83D\uDD52 " + h + ":" + pad(m) + " " + (pm ? "PM" : "AM");
+      updateReminderState();
+    });
+  };
+  customRemWrap.appendChild(remDateInp);
+  customRemWrap.appendChild(remTimeBtn);
+  remWrap.appendChild(customRemWrap);
+
+  // Dynamic Reminder summary note
+  var remSum = document.createElement("div");
+  remSum.className = "cr-sum";
+  remWrap.appendChild(remSum);
+  bx.box.appendChild(remWrap);
+
+  function getAutoCloseHours() {
+    if (acVal === "1h") return 1;
+    if (acVal === "24h") return 24;
+    if (acVal === "1w") return 168;
+    return 48;
+  }
+
+  function updateReminderState() {
+    var isNever = (acVal === "never");
+    remNotice.style.display = isNever ? "block" : "none";
+    remWrap.style.display = isNever ? "none" : "block";
+    if (isNever) return;
+
+    var hrs = getAutoCloseHours();
+    remDateInp.style.display = (hrs <= 24) ? "none" : "block";
+    customRemWrap.style.display = (remVal === "custom") ? "flex" : "none";
+
+    var tMap = {
+      now: "Reminder goes out right after you send the poll",
+      "1h": "Reminder 1 hour before the poll closes",
+      end: "Reminder at the moment the poll closes"
+    };
+    if (remVal === "custom") {
+      var dayWord = (hrs <= 24) ? "today" : "on the chosen day";
+      remSum.textContent = "Reminder " + dayWord + " at " + remTimeBtn.textContent.replace("\uD83D\uDD52", "").trim() + ". Sent personally, not in the chat.";
+    } else {
+      remSum.textContent = tMap[remVal] + ". Sent personally, not in the chat.";
+    }
+  }
+  updateReminderState();
+
+  // Allow Multiple Answers
+  var sw1 = document.createElement("div");
+  sw1.className = "cr-sw";
+  sw1.innerHTML = '<div><div style="font-weight:600">Allow multiple answers</div><div class="cr-sub">Voters can pick more than one option</div></div><span class="cr-tg"><i></i></span>';
+  var tg1 = sw1.querySelector(".cr-tg");
+  tg1.onclick = function () {
+    tg1.classList.toggle("on");
+    updateLivePreview();
+  };
+  bx.box.appendChild(sw1);
+
+  // Let members add options
+  var sw2 = document.createElement("div");
+  sw2.className = "cr-sw";
+  sw2.innerHTML = '<div><div style="font-weight:600">Let members add options</div><div class="cr-sub">Anyone in the group can suggest a new option</div></div><span class="cr-tg"><i></i></span>';
+  var tg2 = sw2.querySelector(".cr-tg");
+  tg2.onclick = function () {
+    tg2.classList.toggle("on");
+    updateLivePreview();
+  };
+  bx.box.appendChild(sw2);
+
+  // LIVE PREVIEW SECTION WITH COLOR HIGHLIGHT PICKER
+  var pvwHeader = document.createElement("div");
+  pvwHeader.className = "cr-pvw-bar";
+  pvwHeader.innerHTML = '<span>Preview</span><div class="cr-colors"><span>Theme:</span>' +
+    '<span class="cr-dot active" data-color="cr-blue" style="background:#bfdbfe" title="Sky Blue"></span>' +
+    '<span class="cr-dot" data-color="cr-amber" style="background:#fde68a" title="Amber Yellow"></span>' +
+    '<span class="cr-dot" data-color="cr-mint" style="background:#bbf7d0" title="Mint Green"></span>' +
+    '<span class="cr-dot" data-color="cr-purple" style="background:#e9d5ff" title="Lavender Purple"></span>' +
+    '<span class="cr-dot" data-color="cr-rose" style="background:#fecdd3" title="Rose Pink"></span>' +
+    '</div>';
+  bx.box.appendChild(pvwHeader);
+
+  var pvwCard = document.createElement("div");
+  pvwCard.className = "cr-pvw-box cr-blue";
+  pvwCard.innerHTML = '<div class="cr-pvw-bubble">' +
+    '<div class="cr-pvw-q">\uD83D\uDCCA <span id="crPvwQText">Your question</span></div>' +
+    '<div class="cr-pvw-h" id="crPvwSubText">Select one</div>' +
+    '<div id="crPvwOpts"></div>' +
+    '<div id="crPvwMemberAdd" class="cr-pvw-member-add" style="display:none">' +
+    '<span>\uFF0B Suggest / Add option</span><span class="cr-pvw-badge">Members can add</span>' +
+    '</div>' +
+    '</div>';
+  bx.box.appendChild(pvwCard);
+
+  // Color picker events
+  pvwHeader.querySelectorAll(".cr-dot").forEach(function (dot) {
+    dot.onclick = function () {
+      pvwHeader.querySelectorAll(".cr-dot").forEach(function (d) { d.classList.remove("active"); });
+      dot.classList.add("active");
+      var c = dot.getAttribute("data-color");
+      pvwCard.className = "cr-pvw-box " + c;
+    };
+  });
+
+  function updateLivePreview() {
+    var qText = q.value.trim() || "Your question";
+    var qEl = $("crPvwQText");
+    if (qEl) qEl.textContent = qText;
+    var isMulti = tg1.classList.contains("on");
+    var subEl = $("crPvwSubText");
+    if (subEl) subEl.textContent = isMulti ? "Select one or more" : "Select one";
+
+    var optsContainer = $("crPvwOpts");
+    if (optsContainer) {
+      optsContainer.innerHTML = "";
+      optWrap.querySelectorAll(".opt-in").forEach(function (inp, idx) {
+        var v = inp.value.trim() || ("Option " + (idx + 1));
+        var r = document.createElement("div");
+        r.className = "cr-pvw-row";
+        var ck = document.createElement("span");
+        ck.className = "cr-pvw-ck" + (isMulti ? " sq" : "");
+        var txt = document.createElement("span");
+        txt.className = "cr-pvw-t";
+        txt.textContent = v;
+        r.appendChild(ck);
+        r.appendChild(txt);
+        optsContainer.appendChild(r);
+      });
+    }
+
+    var canMemberAdd = tg2.classList.contains("on");
+    var maEl = $("crPvwMemberAdd");
+    if (maEl) maEl.style.display = canMemberAdd ? "flex" : "none";
+  }
+
+  q.oninput = updateLivePreview;
+
+  var er = document.createElement("div");
+  er.className = "remerr";
+  bx.box.appendChild(er);
+
+  var send = mkBtn("Send poll", "main", async function () {
+    var question = q.value.trim();
+    var list = [];
+    optWrap.querySelectorAll("input").forEach(function (i) {
+      if (i.value.trim()) list.push(i.value.trim());
+    });
+    if (!question) { er.textContent = "Type a question"; return; }
+    if (list.length < 2) { er.textContent = "Add at least 2 options"; return; }
+    send.disabled = true;
+
+    var closeAt = null;
+    if (acVal === "1h") closeAt = new Date(Date.now() + 3600000).toISOString();
+    else if (acVal === "24h") closeAt = new Date(Date.now() + 86400000).toISOString();
+    else if (acVal === "1w") closeAt = new Date(Date.now() + 7 * 86400000).toISOString();
+    else if (acVal === "custom") {
+      var targetH = acTimeSaved.pm ? (acTimeSaved.h % 12) + 12 : (acTimeSaved.h % 12);
+      var dp = acDateInp.value.split("-");
+      var cd = new Date(Number(dp[0]), Number(dp[1]) - 1, Number(dp[2]), targetH, acTimeSaved.m, 0, 0);
+      closeAt = cd.toISOString();
+    }
+
+    var payload = {
+      chatId: chatId,
+      question: question,
+      options: list,
+      multi: tg1.classList.contains("on"),
+      allowMemberAdd: tg2.classList.contains("on"),
+      visibility: visVal,
+      reminder: acVal === "never" ? "none" : remVal,
+      closeAt: closeAt
+    };
+    if (replyTo) payload.replyTo = replyTo.id;
+    var r = await emitRes("poll_create", payload);
+    if (r && r.error) { er.textContent = r.error; send.disabled = false; return; }
+    if (replyTo) { replyTo = null; updateReplyBar(); }
+    bx.close();
+  });
+
+  bx.box.appendChild(btnRow([send, mkBtn("Cancel", "", bx.close)]));
+  q.focus();
+}
   function addRow(val) {
     if (optWrap.querySelectorAll(".cr-row").length >= 8) { toast("Maximum 8 options"); return; }
     var r = document.createElement("div");
