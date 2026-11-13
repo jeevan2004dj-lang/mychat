@@ -128,6 +128,36 @@ var loadingOlder = false;
 var socket = null;
 var infoOv = null;
 
+// typing indicator
+var typers = {};
+var typeTimers = {};
+var lastTypingSent = 0;
+var typingStop = null;
+function paintStatus() {
+  var names = Object.keys(typers).map(function (k) { return typers[k]; });
+  if (names.length === 0) {
+    $("st").textContent = members.length + (members.length === 1 ? " member" : " members");
+  } else if (names.length === 1) {
+    $("st").textContent = names[0] + " is typing...";
+  } else {
+    $("st").textContent = names.length + " people are typing...";
+  }
+}
+function sendTyping(on) {
+  if (!socket) return;
+  socket.emit("group_typing", { groupId: gid, typing: on });
+  lastTypingSent = on ? Date.now() : 0;
+}
+function onTypingInput() {
+  clearTimeout(typingStop);
+  if (inp.value.trim() === "") {
+    if (lastTypingSent) sendTyping(false);
+    return;
+  }
+  if (Date.now() - lastTypingSent > 3000) sendTyping(true);
+  typingStop = setTimeout(function () { sendTyping(false); }, 2500);
+}
+
 $("nm").textContent = "\uD83D\uDC65 " + gname;
 $("av").textContent = gname.slice(0, 2).toUpperCase();
 document.title = gname + " - MyChat";
@@ -351,7 +381,8 @@ async function loadInfo() {
   if (!r.ok) return;
   members = r.data.members || [];
   adminId = Number(r.data.admin_id);
-  $("st").textContent = members.length + (members.length === 1 ? " member" : " members");
+     hasOlder = !!r.data.has_older;
+    render("bottom");
   if (infoOv) drawInfo();
 }
 
@@ -467,17 +498,36 @@ function connectSocket() {
     socket.emit("app_visible", { visible: document.visibilityState === "visible" });
   });
 
-  socket.on("new_group_message", function (m) {
+   socket.on("new_group_message", function (m) {
     if (Number(m.group_id) !== gid) return;
     var mine = Number(m.sender_id) === myId;
     var wasNear = isNearBottom();
     addMessages([m]);
     render(mine || wasNear ? "bottom" : "keep");
+    delete typers[m.sender_id];
+    paintStatus();
+    if (document.visibilityState === "visible") api("POST", "/" + gid + "/read");
+  });
+
+  socket.on("group_typing", function (d) {
+    if (Number(d.group_id) !== gid || Number(d.user_id) === myId) return;
+    clearTimeout(typeTimers[d.user_id]);
+    if (d.typing) {
+      typers[d.user_id] = d.name || "Someone";
+      typeTimers[d.user_id] = setTimeout(function () {
+        delete typers[d.user_id];
+        paintStatus();
+      }, 5000);
+    } else {
+      delete typers[d.user_id];
+    }
+    paintStatus();
   });
 
   socket.on("group_update", function (d) {
     if (Number(d.group_id) !== gid) return;
-    var gone = (d.kind === "removed" || d.kind === "left") && Number(d.user_id) === myId;
+    var kind = d.kind || d.action;
+    var gone = (kind === "removed" || kind === "left") && Number(d.user_id) === myId;
     if (gone) { goHome(); return; }
     loadInfo();
   });
@@ -498,7 +548,7 @@ function sendMsg() {
 if (window.MyChatPanic && window.MyChatPanic.attachDrag) window.MyChatPanic.attachDrag($("send"), sendMsg);
 else $("send").onclick = sendMsg;
 inp.onkeydown = function (e) { if (e.key === "Enter") sendMsg(); };
-inp.oninput = function () { showErr(""); };
+inp.oninput = function () { showErr(""); onTypingInput(); };
 
 window.addEventListener("pagehide", function () {
   try { if (socket) socket.disconnect(); } catch (e) {}
