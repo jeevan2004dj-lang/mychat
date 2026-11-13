@@ -1522,8 +1522,15 @@ async function ensureGroupTables() {
       "delivered_at DATETIME NULL, " +
       "read_at DATETIME NULL, " +
       "PRIMARY KEY (message_id, user_id), " +
-      "INDEX (group_id, user_id))"
+          "INDEX (group_id, user_id))"
     );
+    const [gcols] = await db.query(
+      "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'chat_groups' AND COLUMN_NAME = 'avatar_url'"
+    );
+    if (gcols.length === 0) {
+      await db.query("ALTER TABLE chat_groups ADD COLUMN avatar_url VARCHAR(500) NULL");
+      console.log("Added column chat_groups.avatar_url");
+    }
   } catch (e) {
     console.error("Could not set up group tables", e);
   }
