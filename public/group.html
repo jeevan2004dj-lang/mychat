@@ -35,6 +35,7 @@
   .msgs { flex: 1; min-height: 0; gap: 0; padding: 8px 2px; overscroll-behavior: contain; overflow-anchor: none; }
   .emptynote { align-self: center; margin-top: 30px; color: var(--sub); font-size: 14px; }
   .olderrow { align-self: center; padding: 6px 12px; font-size: 12px; color: var(--sub); cursor: pointer; }
+  .olderbtn { align-self: center; margin: 8px 0; padding: 8px 16px; border-radius: 18px; background: var(--bar); color: var(--txt); border: 1px solid var(--bd); font-size: 13px; font-weight: 600; cursor: pointer; }
   .dayline { align-self: center; margin: 10px 0 6px; }
   .dayline span {
     display: inline-block; background: var(--inb); border: 1px solid var(--bd); color: var(--sub);
@@ -72,7 +73,7 @@
   .quote .qn { font-weight: 600; color: var(--sub); font-size: 12px; }
   .quote .qt { color: var(--txt); opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .reacts { display: flex; gap: 3px; margin: -7px 6px 4px; position: relative; z-index: 1; }
-  .rp { background: var(--inb); border: 1px solid var(--bd); border-radius: 12px; padding: 1px 6px; font-size: 16px; box-shadow: 0 1px 2px rgba(0,0,0,0.12); }
+  .rp { background: var(--inb); border: 1px solid var(--bd); border-radius: 12px; padding: 1px 6px; font-size: 16px; box-shadow: 0 1px 2px rgba(0,0,0,0.12); cursor: pointer; }
   .rp.mine { border-color: var(--accent); background: var(--bar); }
   .mrow.flash .msg { animation: flashbox 1.4s ease-out; }
   @keyframes flashbox { 0%, 55% { box-shadow: 0 0 0 4px rgba(76,175,122,0.6); } 100% { box-shadow: 0 1px 0.5px rgba(0,0,0,0.08); } }
@@ -102,6 +103,11 @@
   }
   .reactbar button { background: none; border: none; font-size: 24px; padding: 1px 4px; cursor: pointer; border-radius: 50%; line-height: 1.2; color: var(--txt); }
   .reactbar button.mine { background: var(--bar); }
+
+  .gmenu { position: absolute; top: 62px; right: 8px; background: var(--inb); color: var(--txt); border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,0.25); z-index: 55; overflow: hidden; display: none; flex-direction: column; min-width: 170px; }
+  .gmenu button { background: none; border: none; padding: 13px 20px; font-size: 15px; text-align: left; cursor: pointer; color: var(--txt); white-space: nowrap; }
+  .gmenu button + button { border-top: 1px solid var(--bd); }
+  .gmenu button:hover { background: rgba(128,128,128,0.15); }
 
   .replybar { flex: none; display: none; align-items: center; gap: 8px; padding: 8px 12px; background: var(--inb); border-top: 1px solid var(--bd); }
   .replybar .rb { flex: 1; min-width: 0; border-left: 4px solid var(--accent); padding-left: 8px; }
@@ -134,6 +140,12 @@
   .irow { padding: 10px 16px; border-bottom: 1px solid var(--bd); }
   .irow .in { font-size: 14px; font-weight: 600; }
   .irow .it { font-size: 12px; color: var(--sub); margin-top: 2px; }
+  .rxrow { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--bd); }
+  .rxrow.mine { cursor: pointer; }
+  .rxrow .rn { flex: 1; min-width: 0; }
+  .rxrow .rnn { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rxrow .rns { font-size: 12px; color: var(--sub); margin-top: 1px; }
+  .rxrow .re { font-size: 22px; flex: none; }
   .fwdlist { overflow-y: auto; flex: 1; min-height: 60px; }
   .fwdsec { padding: 8px 16px 2px; font-size: 12px; color: var(--sub); }
   .fwdrow { display: flex; align-items: center; gap: 12px; padding: 10px 16px; cursor: pointer; }
@@ -185,9 +197,18 @@
   .gi-nm { flex: 1; min-width: 0; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .gi-tag { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: #dff3e4; color: #1f6b40; font-weight: 600; }
   .gi-rm { padding: 5px 10px; border: 1px solid #f0b4ae; border-radius: 14px; background: #fdeaea; color: #b3402f; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .gi-more { display: block; width: 100%; border: 0; background: none; color: var(--accent); font-size: 14px; font-weight: 600; padding: 12px 16px; cursor: pointer; text-align: center; }
+  .gi-sw { width: 44px; height: 26px; border-radius: 13px; position: relative; cursor: pointer; background: #b8c7bc; flex: none; }
+  .gi-sw i { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: left .15s; }
+  .gi-sw.on { background: var(--accent); }
+  .gi-sw.on i { left: 21px; }
+  .gi-seg { display: flex; gap: 8px; padding: 2px 16px 10px; }
+  .gi-seg button { flex: 1; padding: 9px 4px; border: 1px solid var(--bd); border-radius: 18px; background: var(--inb); color: var(--txt); font-size: 13px; font-weight: 600; cursor: pointer; }
+  .gi-seg button.on { border-color: var(--accent); background: var(--bar); }
   .gi-btns { display: flex; flex-direction: column; gap: 8px; padding: 14px 14px 24px; border-top: 1px solid var(--bd); margin-top: 8px; }
   .gi-btn { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 11px; border: 1px solid var(--bd); border-radius: 22px; background: var(--inb); color: var(--txt); font-size: 14px; font-weight: 600; cursor: pointer; }
   .gi-btn.danger { background: #fdeaea; color: #b3402f; border-color: #f0b4ae; }
+  .gi-totop { position: absolute; right: 16px; bottom: 18px; width: 42px; height: 42px; border-radius: 50%; background: var(--inb); color: var(--txt); border: 1px solid var(--bd); box-shadow: 0 2px 6px rgba(0,0,0,0.2); display: none; align-items: center; justify-content: center; cursor: pointer; padding: 0; z-index: 2; }
 </style>
 </head>
 <body>
@@ -202,7 +223,7 @@
     <button class="iconbtn" id="srchBtn" type="button" aria-label="Search in chat"></button>
     <button class="iconbtn" id="calBtn" type="button" aria-label="Jump to date"></button>
     <input class="dateinp" id="dateInp" type="date" tabindex="-1" aria-hidden="true">
-    <button class="iconbtn" id="infoBtn" type="button" aria-label="Group info"></button>
+    <button class="iconbtn" id="infoBtn" type="button" aria-label="Menu"></button>
   </header>
 
   <header class="chatbar" id="selbar" style="display:none">
@@ -227,6 +248,7 @@
     <button class="iconbtn" id="sDn" type="button" aria-label="Newer match"></button>
   </header>
   <div class="reactbar" id="reactbar"></div>
+  <div class="gmenu" id="gmenu"></div>
 
   <div class="mwrap">
     <main class="msgs" id="msgs"></main>
@@ -312,6 +334,8 @@ var gname = params.get("name") || "Group";
 var EMBED = params.get("embed") === "1" || window.self !== window.top;
 if (EMBED) document.documentElement.classList.add("embed");
 if (!gid) { window.location.href = "index.html"; return; }
+// alert.js reads this to know this is a GROUP page (not a one-to-one chat)
+window.MyChatGroupId = gid;
 
 function $(id) { return document.getElementById(id); }
 var app = $("app"), msgs = $("msgs"), inp = $("inp"), err = $("err");
@@ -320,12 +344,16 @@ var downBtn = $("downBtn"), dcount = $("dcount");
 /* ---------- State ---------- */
 var myId = null, adminId = null;
 var members = [];
+var memberTotal = 0;
+var infoData = {};
+var hiddenOlder = false;
 var messages = [];
 var byId = {};
 var hasOlder = false;
 var loadingOlder = false;
 var socket = null;
 var infoOv = null;
+var rxOv = null;
 var gavatar = null;
 var selected = {};
 var replyTo = null;
@@ -338,6 +366,14 @@ var ignoreClickUntil = 0;
 var toastTimer = null;
 var searching = false, searchTerm = "", matchList = [], matchPos = 0, curId = 0, searchSeq = 0, searchTimer = null;
 
+/* ---------- Group look (my look > admin's group look > my normal look) ---------- */
+function applyLook() {
+  try {
+    if (window.MyChatLook && window.MyChatLook.forGroup) window.MyChatLook.forGroup(gid);
+  } catch (e) {}
+}
+applyLook();
+
 /* ---------- Typing indicator ---------- */
 var typers = {};
 var typeTimers = {};
@@ -346,7 +382,8 @@ var typingStop = null;
 function paintStatus() {
   var names = Object.keys(typers).map(function (k) { return typers[k]; });
   if (names.length === 0) {
-    $("st").textContent = members.length + (members.length === 1 ? " member" : " members");
+    var cnt = memberTotal || members.length;
+    $("st").textContent = cnt + (cnt === 1 ? " member" : " members");
   } else if (names.length === 1) {
     $("st").textContent = names[0] + " is typing...";
   } else {
@@ -741,14 +778,12 @@ function buildRow(m, showName) {
       var pill = document.createElement("span");
       pill.className = "rp" + (em === mineEmoji ? " mine" : "");
       pill.textContent = em + (counts[em] > 1 ? " " + counts[em] : "");
-      if (em === mineEmoji) {
-        pill.style.cursor = "pointer";
-        pill.onclick = function (ev) {
-          if (selCount() > 0) return;
-          ev.stopPropagation();
-          sendReaction(m.id, em);
-        };
-      }
+      // tap a reaction: see who reacted with what
+      pill.onclick = function (ev) {
+        if (selCount() > 0) return;
+        ev.stopPropagation();
+        openReactors(m);
+      };
       rc.appendChild(pill);
     });
     col.appendChild(rc);
@@ -835,6 +870,14 @@ function render(mode) {
     older.onclick = function () { loadOlder(); };
     msgs.appendChild(older);
   }
+  // I joined later: older messages are hidden until the admin allows them
+  if (!hasOlder && hiddenOlder) {
+    var go = document.createElement("div");
+    go.className = "olderbtn";
+    go.textContent = "Get older messages";
+    go.onclick = function () { getOlder(); };
+    msgs.appendChild(go);
+  }
   if (messages.length === 0) {
     var e = document.createElement("p");
     e.className = "emptynote";
@@ -909,6 +952,42 @@ async function loadOlder(fromIso) {
   loadingOlder = false;
   return got;
 }
+
+// Load the newest messages again (after "older messages" or "delete for me")
+async function reloadMessages() {
+  try {
+    var r = await api("GET", "/" + gid + "/messages");
+    if (!r.ok) return;
+    messages = [];
+    byId = {};
+    selected = {};
+    addMessages(r.data.messages || []);
+    hasOlder = !!r.data.has_older;
+    hiddenOlder = !!r.data.has_hidden_older;
+    render("bottom");
+    updateSelUI();
+    api("POST", "/" + gid + "/read");
+  } catch (e) {
+    showErr("Cannot reach the server");
+  }
+}
+
+// "Get older messages": one tap gets all of them (only if the admin allowed)
+async function getOlder() {
+  var r = await api("POST", "/" + gid + "/older");
+  if (!r.ok) { toast(r.data.error || "Could not get older messages"); return; }
+  hiddenOlder = false;
+  toast("Getting older messages...");
+  if (messages.length) {
+    hasOlder = true;
+    render("keep");
+    await loadOlder();
+  } else {
+    await reloadMessages();
+  }
+  loadInfo();
+}
+
 function jumpTo(id) {
   var el = msgs.querySelector('.mrow[data-id="' + id + '"]');
   if (!el) { toast("Older message. Scroll up to load it"); return; }
@@ -1088,6 +1167,8 @@ $("selEdit").onclick = function () {
   editingId = m.id;
   replyTo = null;
   inp.value = m.text;
+  // photo, video, audio or file message: the box is for the caption
+  inp.placeholder = (m.image_url || m.media_url) ? "Add a caption" : "Type a message";
   clearSelection();
   updateReplyBar();
   inp.focus();
@@ -1339,12 +1420,100 @@ inp.addEventListener("focus", function () {
   if ($("emojipanel").style.display === "flex") closeEmoji();
 });
 
+/* ---------- Who reacted (tap a reaction) ---------- */
+function closeReactors() {
+  if (rxOv) { rxOv.remove(); rxOv = null; }
+}
+async function openReactors(m) {
+  if (rxOv) return;
+  rxOv = document.createElement("div");
+  rxOv.className = "overlay";
+  rxOv.style.display = "flex";
+  rxOv.style.zIndex = "80";
+  var box = document.createElement("div");
+  box.className = "box";
+  rxOv.appendChild(box);
+  rxOv.onclick = function (e) { if (e.target === rxOv) closeReactors(); };
+  app.appendChild(rxOv);
+
+  var h = document.createElement("h3");
+  h.textContent = "Reactions";
+  box.appendChild(h);
+  var list = document.createElement("div");
+  list.className = "memlist";
+  var note = document.createElement("div");
+  note.className = "sub";
+  note.style.padding = "14px 16px";
+  note.textContent = "Loading...";
+  list.appendChild(note);
+  box.appendChild(list);
+  var bt = document.createElement("div");
+  bt.className = "btns";
+  var cl = document.createElement("button");
+  cl.type = "button";
+  cl.textContent = "Close";
+  cl.onclick = closeReactors;
+  bt.appendChild(cl);
+  box.appendChild(bt);
+
+  var r = await api("GET", "/" + gid + "/messages/" + m.id + "/reactions");
+  if (!rxOv) return;
+  list.innerHTML = "";
+  if (!r.ok) {
+    note.textContent = r.data.error || "Could not load";
+    list.appendChild(note);
+    return;
+  }
+  var people = (r.data.people || []).slice().sort(function (a, b) {
+    var am = Number(a.user_id) === myId ? 0 : 1;
+    var bm = Number(b.user_id) === myId ? 0 : 1;
+    return am - bm;
+  });
+  if (!people.length) {
+    note.textContent = "No reactions";
+    list.appendChild(note);
+    return;
+  }
+  people.forEach(function (p) {
+    var mineRow = Number(p.user_id) === myId;
+    var row = document.createElement("div");
+    row.className = "rxrow" + (mineRow ? " mine" : "");
+    var rn = document.createElement("div");
+    rn.className = "rn";
+    var nn = document.createElement("div");
+    nn.className = "rnn";
+    nn.textContent = mineRow ? "You" : p.username;
+    rn.appendChild(nn);
+    if (mineRow) {
+      var ns = document.createElement("div");
+      ns.className = "rns";
+      ns.textContent = "Tap to remove";
+      rn.appendChild(ns);
+    }
+    var re = document.createElement("div");
+    re.className = "re";
+    re.textContent = p.emoji;
+    row.appendChild(rn);
+    row.appendChild(re);
+    if (mineRow) {
+      row.onclick = function () {
+        sendReaction(m.id, p.emoji);
+        closeReactors();
+      };
+    }
+    list.appendChild(row);
+  });
+  if (window.twemoji) twemoji.parse(list);
+}
+
 /* ---------- Reply / edit bar ---------- */
 function updateReplyBar() {
   var bar = $("replybar");
   if (editingId) {
-    $("rbLabel").textContent = "Editing message";
-    $("rbText").textContent = snippet(byId[editingId]);
+    var em = byId[editingId];
+    var withFile = !!(em && (em.image_url || em.media_url));
+    $("rbLabel").textContent = withFile ? "Editing caption" : "Editing message";
+    $("rbText").textContent = withFile && !em.text ? snippet(em) + " (add a caption)" : snippet(em);
     bar.style.display = "flex";
   } else if (replyTo) {
     $("rbLabel").textContent = "Replying to " + senderLabel(replyTo);
@@ -1358,6 +1527,7 @@ function updateReplyBar() {
 function endEdit() {
   editingId = null;
   inp.value = savedDraft;
+  inp.placeholder = "Type a message";
   savedDraft = "";
   updateReplyBar();
 }
@@ -1611,6 +1781,7 @@ async function loadOld() {
     paintHeader();
     addMessages(r.data.messages || []);
     hasOlder = !!r.data.has_older;
+    hiddenOlder = !!r.data.has_hidden_older;
     render("bottom");
     updateSelUI();
     api("POST", "/" + gid + "/read");
@@ -1620,16 +1791,35 @@ async function loadOld() {
     showErr("Cannot reach the server");
   }
 }
+// Group details. Members come 10 at a time (See more loads 10 more).
 async function loadInfo() {
-  var r = await api("GET", "/" + gid);
+  var keep = Math.max(10, members.length);
+  var r = await api("GET", "/" + gid + "?limit=" + keep + "&offset=0");
   if (!r.ok) return;
   members = r.data.members || [];
+  memberTotal = Number(r.data.member_total) || members.length;
   adminId = Number(r.data.admin_id);
   gname = r.data.name || gname;
   gavatar = r.data.avatar_url || null;
+  infoData = {
+    older_allowed: !!r.data.older_allowed,
+    older_mode: r.data.older_mode === "some" ? "some" : "all",
+    older_users: r.data.older_users || [],
+    has_hidden_older: !!r.data.has_hidden_older,
+    can_get_older: !!r.data.can_get_older
+  };
   paintHeader();
   paintStatus();
   if (infoOv) drawInfo();
+}
+async function loadMoreMembers() {
+  var r = await api("GET", "/" + gid + "?limit=10&offset=" + members.length);
+  if (!r.ok) return;
+  (r.data.members || []).forEach(function (u) {
+    if (!members.some(function (x) { return Number(x.id) === Number(u.id); })) members.push(u);
+  });
+  memberTotal = Number(r.data.member_total) || memberTotal;
+  drawInfo();
 }
 
 /* ---------- Group info page (photo, name, admin, members) ---------- */
@@ -1716,6 +1906,95 @@ function memberRow(u, iAmAdmin, isAdminRow) {
   }
   return row;
 }
+
+// Admin: save the "older messages" switch and who may get them
+async function saveOlder(allowed, mode, ids) {
+  var r = await api("POST", "/" + gid + "/older-settings", { allowed: allowed, mode: mode, userIds: ids });
+  if (!r.ok) { toast(r.data.error || "Could not save"); return false; }
+  infoData.older_allowed = !!r.data.older_allowed;
+  infoData.older_mode = r.data.older_mode === "some" ? "some" : "all";
+  infoData.older_users = r.data.older_users || [];
+  drawInfo();
+  return true;
+}
+function toggleOlder() {
+  var on = !infoData.older_allowed;
+  var mode = infoData.older_mode === "some" ? "some" : "all";
+  var ids = infoData.older_users || [];
+  if (mode === "some" && ids.length === 0) mode = "all";
+  saveOlder(on, mode, ids);
+}
+// Admin: tick the people who may get older messages
+async function pickOlderPeople() {
+  var r = await api("GET", "/" + gid);
+  if (!r.ok) { toast(r.data.error || "Could not load"); return; }
+  var all = (r.data.members || []).filter(function (u) { return Number(u.id) !== adminId; });
+  if (!all.length) { toast("No other members yet"); return; }
+  var sel = {};
+  (infoData.older_users || []).forEach(function (id) { sel[Number(id)] = true; });
+
+  var ov = document.createElement("div");
+  ov.className = "overlay";
+  ov.style.display = "flex";
+  ov.style.zIndex = "80";
+  var box = document.createElement("div");
+  box.className = "box";
+  ov.appendChild(box);
+  function close() { ov.remove(); }
+  ov.onclick = function (e) { if (e.target === ov) close(); };
+  var h = document.createElement("h3");
+  h.textContent = "Who can get older messages?";
+  box.appendChild(h);
+  var list = document.createElement("div");
+  list.className = "fwdlist";
+  all.forEach(function (u) {
+    var row = document.createElement("div");
+    row.className = "fwdrow" + (sel[Number(u.id)] ? " on" : "");
+    var av = document.createElement("div");
+    av.className = "avatar";
+    av.textContent = String(u.username || "").slice(0, 2).toUpperCase();
+    var fn = document.createElement("div");
+    fn.className = "fn";
+    fn.textContent = u.username;
+    var ck = document.createElement("div");
+    ck.className = "ck";
+    ck.textContent = "\u2713";
+    row.appendChild(av);
+    row.appendChild(fn);
+    row.appendChild(ck);
+    row.onclick = function () {
+      var k = Number(u.id);
+      if (sel[k]) delete sel[k];
+      else sel[k] = true;
+      row.classList.toggle("on", !!sel[k]);
+    };
+    list.appendChild(row);
+  });
+  box.appendChild(list);
+  var bt = document.createElement("div");
+  bt.className = "btns";
+  var save = document.createElement("button");
+  save.type = "button";
+  save.className = "main";
+  save.textContent = "Save";
+  save.onclick = async function () {
+    var ids = Object.keys(sel).map(Number);
+    if (!ids.length) { toast("Pick at least one person"); return; }
+    save.disabled = true;
+    var ok = await saveOlder(true, "some", ids);
+    if (ok) close();
+    else save.disabled = false;
+  };
+  var cn = document.createElement("button");
+  cn.type = "button";
+  cn.textContent = "Cancel";
+  cn.onclick = close;
+  bt.appendChild(save);
+  bt.appendChild(cn);
+  box.appendChild(bt);
+  app.appendChild(ov);
+}
+
 function drawInfo() {
   if (!infoOv) return;
   var oldBody = infoOv.querySelector(".ibody");
@@ -1776,9 +2055,10 @@ function drawInfo() {
   }
   top.appendChild(nrow);
 
+  var total = memberTotal || members.length;
   var cnt = document.createElement("div");
   cnt.className = "gi-count";
-  cnt.textContent = "Group \u00B7 " + members.length + (members.length === 1 ? " member" : " members");
+  cnt.textContent = "Group \u00B7 " + total + (total === 1 ? " member" : " members");
   top.appendChild(cnt);
 
   if (iAmAdmin && gavatar) {
@@ -1808,13 +2088,74 @@ function drawInfo() {
   if (rest.length) {
     var s2 = document.createElement("div");
     s2.className = "gi-sec";
-    s2.textContent = "Members (" + rest.length + ")";
+    s2.textContent = "Members (" + Math.max(total - adm.length, rest.length) + ")";
     body.appendChild(s2);
     rest.forEach(function (u) { body.appendChild(memberRow(u, iAmAdmin, false)); });
+  }
+  var remaining = total - members.length;
+  if (remaining > 0) {
+    var more = document.createElement("button");
+    more.type = "button";
+    more.className = "gi-more";
+    more.textContent = "See more (" + remaining + ")";
+    more.onclick = loadMoreMembers;
+    body.appendChild(more);
+  }
+
+  // Admin: older messages for people who join later
+  if (iAmAdmin) {
+    var s3 = document.createElement("div");
+    s3.className = "gi-sec";
+    s3.textContent = "Older messages";
+    body.appendChild(s3);
+
+    var orow = document.createElement("div");
+    orow.className = "gi-row";
+    var otx = document.createElement("div");
+    otx.style.cssText = "flex:1;min-width:0";
+    var ot1 = document.createElement("div");
+    ot1.style.cssText = "font-size:15px";
+    ot1.textContent = "Allow older messages";
+    var ot2 = document.createElement("div");
+    ot2.style.cssText = "font-size:12px;color:var(--sub);margin-top:2px";
+    ot2.textContent = "New members can get messages from before they joined";
+    otx.appendChild(ot1);
+    otx.appendChild(ot2);
+    var osw = document.createElement("div");
+    osw.className = "gi-sw" + (infoData.older_allowed ? " on" : "");
+    osw.innerHTML = "<i></i>";
+    osw.onclick = toggleOlder;
+    orow.appendChild(otx);
+    orow.appendChild(osw);
+    body.appendChild(orow);
+
+    if (infoData.older_allowed) {
+      var seg = document.createElement("div");
+      seg.className = "gi-seg";
+      var b1 = document.createElement("button");
+      b1.type = "button";
+      b1.className = infoData.older_mode === "all" ? "on" : "";
+      b1.textContent = "All members";
+      b1.onclick = function () { saveOlder(true, "all", []); };
+      var b2 = document.createElement("button");
+      b2.type = "button";
+      b2.className = infoData.older_mode === "some" ? "on" : "";
+      var nPick = (infoData.older_users || []).length;
+      b2.textContent = "Pick people" + (infoData.older_mode === "some" && nPick ? " (" + nPick + ")" : "");
+      b2.onclick = pickOlderPeople;
+      seg.appendChild(b1);
+      seg.appendChild(b2);
+      body.appendChild(seg);
+    }
   }
 
   var bt = document.createElement("div");
   bt.className = "gi-btns";
+  if (infoData.has_hidden_older) {
+    bt.appendChild(giBtn("Get older messages", P.down, "", async function () {
+      await getOlder();
+    }));
+  }
   if (iAmAdmin) {
     bt.appendChild(giBtn("Add person", P_ADD, "", async function () {
       var v = prompt("Username or mobile number of the person");
@@ -1832,7 +2173,20 @@ function drawInfo() {
   }));
   body.appendChild(bt);
   infoOv.appendChild(body);
+
+  // round go-to-top arrow (shows after scrolling down)
+  var topBtn = document.createElement("button");
+  topBtn.type = "button";
+  topBtn.className = "gi-totop";
+  topBtn.setAttribute("aria-label", "Go to top");
+  topBtn.innerHTML = icon(P.up);
+  topBtn.onclick = function () { body.scrollTo({ top: 0, behavior: "smooth" }); };
+  infoOv.appendChild(topBtn);
+  function paintTop() { topBtn.style.display = body.scrollTop > 250 ? "flex" : "none"; }
+  body.addEventListener("scroll", paintTop);
+
   body.scrollTop = keepTop;
+  paintTop();
 }
 function openInfo() {
   if (infoOv) return;
@@ -1845,7 +2199,35 @@ function openInfo() {
 function closeInfo() {
   if (infoOv) { infoOv.remove(); infoOv = null; }
 }
-$("infoBtn").onclick = openInfo;
+
+/* ---------- Header 3 dots menu ---------- */
+function openLook() {
+  location.href = "settings.html?group=" + gid + "&name=" + encodeURIComponent(gname) + (EMBED ? "&embed=1" : "");
+}
+function openReminders() {
+  if (window.MyChatReminders && window.MyChatReminders.open) window.MyChatReminders.open();
+  else toast("Please refresh the page");
+}
+function hideLock() {
+  if (window.MyChatHideLock && window.MyChatHideLock.run) window.MyChatHideLock.run("group", gid, goHome);
+  else toast("Please refresh the page");
+}
+function openMenu(ev) {
+  ev.stopPropagation();
+  var gm = $("gmenu");
+  if (gm.style.display === "flex") { gm.style.display = "none"; return; }
+  gm.innerHTML = "";
+  [["Group info", openInfo], ["Appearance", openLook], ["Reminders", openReminders], ["Hide and lock", hideLock]].forEach(function (it) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.textContent = it[0];
+    b.onclick = function () { gm.style.display = "none"; it[1](); };
+    gm.appendChild(b);
+  });
+  gm.style.display = "flex";
+}
+document.addEventListener("click", function () { $("gmenu").style.display = "none"; });
+$("infoBtn").onclick = openMenu;
 $("av").onclick = openInfo;
 $("who").onclick = openInfo;
 
@@ -1978,6 +2360,8 @@ function connectSocket() {
   socket.on("connect", function () {
     showErr("");
     socket.emit("app_visible", { visible: document.visibilityState === "visible" });
+    // tell the server which group is open (no notification while I am looking at it)
+    socket.emit("group_open", { groupId: gid });
   });
 
   socket.on("new_group_message", function (m) {
@@ -2067,6 +2451,14 @@ function connectSocket() {
     var kind = d.kind || d.action;
     var gone = (kind === "removed" || kind === "left") && Number(d.user_id) === myId;
     if (gone) { goHome(); return; }
+    // delete-for-me or older messages: load the messages again
+    if (kind === "cleared" || kind === "older") {
+      reloadMessages();
+      loadInfo();
+      return;
+    }
+    // somebody changed the group look
+    if (kind === "appearance") { applyLook(); return; }
     loadInfo().then(updateSelUI);
   });
 }
@@ -2074,12 +2466,14 @@ function connectSocket() {
 /* ---------- Sending ---------- */
 function sendMsg() {
   var v = inp.value.trim();
-  if (!v) { showErr("Type a message first"); return; }
-  if (!socket) { showErr("Not connected yet"); return; }
-  showErr("");
 
+  // Editing: a photo/video/file message may get a caption (or lose it)
   if (editingId) {
     var em = byId[editingId];
+    var withFile = !!(em && (em.image_url || em.media_url));
+    if (!v && !withFile) { showErr("Type a message first"); return; }
+    if (!socket) { showErr("Not connected yet"); return; }
+    showErr("");
     if (em && v !== em.text) {
       socket.emit("group_edit", { groupId: gid, messageId: editingId, text: v }, function (r) {
         if (r && r.error) showErr(r.error);
@@ -2088,6 +2482,10 @@ function sendMsg() {
     endEdit();
     return;
   }
+
+  if (!v) { showErr("Type a message first"); return; }
+  if (!socket) { showErr("Not connected yet"); return; }
+  showErr("");
 
   sendTyping(false);
   var payload = { groupId: gid, text: v };
