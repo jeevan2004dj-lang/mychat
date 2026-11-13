@@ -29,6 +29,63 @@ async function memberChat(me, chatId) {
   return c;
 }
 
+// GROUPS: which optional columns does group_prefs have? (checked once)
+let gpCols = null;
+async function groupPrefCols() {
+  if (gpCols) return gpCols;
+  const [r] = await db.query(
+    "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'group_prefs'"
+  );
+  const have = {};
+  r.forEach(function (x) { have[String(x.COLUMN_NAME).toLowerCase()] = true; });
+  if (r.length > 0) gpCols = have;
+  return have;
+}
+
+// GROUPS: my hidden and locked groups (for the locked page)
+async function lockedGroups(me) {
+  try {
+    const have = await groupPrefCols();
+    const cleared = have.cleared_upto ? "COALESCE(p.cleared_upto, 0)" : "0";
+    const muted = have.muted ? "COALESCE(p.muted, 0)" : "0";
+    const [rows] = await db.query(
+      `SELECT g.id, g.name, g.avatar_url, g.created_at,
+        ${muted} AS muted,
+        lm.id AS last_id,
+        CASE WHEN lm.deleted = 1 THEN '🚫 This message was deleted' WHEN lm.media_type = 'video' AND lm.text = '' THEN '🎥 Video' WHEN lm.media_type = 'audio' AND lm.text = '' THEN '🎤 Voice message' WHEN lm.media_type = 'file' AND lm.text = '' THEN '📎 File' WHEN lm.image_url IS NOT NULL AND lm.text = '' THEN '📷 Photo' ELSE lm.text END AS last_text,
+        lm.created_at AS last_time,
+        lm.sender_id AS last_sender,
+        lu.username AS last_sender_name,
+        (SELECT COUNT(*) FROM group_messages gm
+          WHERE gm.group_id = g.id AND gm.sender_id <> ? AND gm.deleted = 0
+            AND gm.id >= COALESCE(m.visible_from, 0) AND gm.id > ${cleared}
+            AND NOT EXISTS (SELECT 1 FROM group_receipts r WHERE r.message_id = gm.id AND r.user_id = ? AND r.read_at IS NOT NULL)
+            AND NOT EXISTS (SELECT 1 FROM group_message_hidden h WHERE h.message_id = gm.id AND h.user_id = ?)) AS unread
+       FROM chat_groups g
+       JOIN group_members m ON m.group_id = g.id AND m.user_id = ?
+       JOIN group_prefs p ON p.group_id = g.id AND p.user_id = ? AND p.locked = 1
+       LEFT JOIN (
+         SELECT gm2.group_id, MAX(gm2.id) AS mid
+         FROM group_messages gm2
+         LEFT JOIN group_message_hidden h2 ON h2.message_id = gm2.id AND h2.user_id = ?
+         WHERE h2.message_id IS NULL
+         GROUP BY gm2.group_id
+       ) lmx ON lmx.group_id = g.id
+       LEFT JOIN group_messages lm ON lm.id = lmx.mid
+         AND lm.id >= COALESCE(m.visible_from, 0) AND lm.id > ${cleared}
+       LEFT JOIN users lu ON lu.id = lm.sender_id`,
+      [me, me, me, me, me, me]
+    );
+    rows.sort(function (a, b) {
+      return new Date(b.last_time || b.created_at) - new Date(a.last_time || a.created_at);
+    });
+    return rows;
+  } catch (e) {
+    console.error("Could not load locked groups", e);
+    return [];
+  }
+}
+
 // My chats list (unread, last message, ticks info, pin, mute)
 async function sendChatList(req, res, locked) {
   try {
@@ -83,7 +140,9 @@ async function sendChatList(req, res, locked) {
       if (Number(b.pinned) !== Number(a.pinned)) return Number(b.pinned) - Number(a.pinned);
       return new Date(b.last_time || b.created_at) - new Date(a.last_time || a.created_at);
     });
-        res.json({ ok: true, chats: rows });
+    const out = { ok: true, chats: rows };
+    if (Number(locked) === 1) out.groups = await lockedGroups(me);
+    res.json(out);
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: "Server error" });
@@ -107,9 +166,20 @@ async function codeClashes(me, code) {
     [me, me, me, me]
   );
   const low = code.toLowerCase();
-  return rows.some(function (r) {
+  const chatClash = rows.some(function (r) {
     return String(r.username).toLowerCase() === low ||
       String(r.nickname || "").toLowerCase() === low;
+  });
+  if (chatClash) return true;
+
+  // GROUPS: a group name I am in would clash too (search opens a group by its exact name)
+  const [gr] = await db.query(
+    `SELECT g.name FROM chat_groups g
+     JOIN group_members m ON m.group_id = g.id AND m.user_id = ?`,
+    [me]
+  );
+  return gr.some(function (r) {
+    return String(r.name || "").toLowerCase() === low;
   });
 }
 
@@ -174,7 +244,7 @@ router.post("/lock/open", async (req, res) => {
   }
 });
 
-// Unlock one or many chats (from the locked page)
+// Unlock one or many chats or groups (from the locked page)
 router.post("/lock/unlock", async (req, res) => {
   try {
     const me = req.user.id;
@@ -182,11 +252,21 @@ router.post("/lock/unlock", async (req, res) => {
     if (!(await codeIsRight(me, code))) return res.status(403).json({ error: "Not allowed" });
     const ids = (Array.isArray(req.body.ids) ? req.body.ids : [])
       .map(Number).filter(function (x) { return x > 0; }).slice(0, 200);
-    if (ids.length === 0) return res.status(400).json({ error: "Nothing selected" });
-    await db.query(
-      "UPDATE chat_prefs SET locked = 0 WHERE user_id = ? AND chat_id IN (?)",
-      [me, ids]
-    );
+    const gids = (Array.isArray(req.body.groupIds) ? req.body.groupIds : [])
+      .map(Number).filter(function (x) { return x > 0; }).slice(0, 200);
+    if (ids.length === 0 && gids.length === 0) return res.status(400).json({ error: "Nothing selected" });
+    if (ids.length > 0) {
+      await db.query(
+        "UPDATE chat_prefs SET locked = 0 WHERE user_id = ? AND chat_id IN (?)",
+        [me, ids]
+      );
+    }
+    if (gids.length > 0) {
+      await db.query(
+        "UPDATE group_prefs SET locked = 0 WHERE user_id = ? AND group_id IN (?)",
+        [me, gids]
+      );
+    }
     res.json({ ok: true });
   } catch (e) {
     console.error(e);
