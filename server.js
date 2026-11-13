@@ -260,6 +260,32 @@ function isViewing(uid, chatId) {
   return yes;
 }
 
+// GROUPS EDIT 2: is this user looking at this exact group right now (app visible + group open)?
+function isViewingGroup(uid, groupId) {
+  uid = Number(uid);
+  groupId = Number(groupId);
+  let yes = false;
+  io.sockets.sockets.forEach(function (s) {
+    if (s.user && Number(s.user.id) === uid && s.visible && s.openGroup === groupId) yes = true;
+  });
+  return yes;
+}
+
+// GROUPS EDIT 2: send a notification for a new group message to every member
+// (not the sender, and not a member who is looking at this group right now)
+async function notifyNewGroup(msg, memberIds) {
+  try {
+    for (let i = 0; i < memberIds.length; i++) {
+      const uid = Number(memberIds[i]);
+      if (uid === Number(msg.sender_id)) continue;
+      if (isViewingGroup(uid, msg.group_id)) continue;
+      await pushRoutes.notifyGroupMessage(uid, msg);
+    }
+  } catch (e) {
+    console.error("Group notify failed", e);
+  }
+}
+
 // Send a notification for a new message (unless he is looking at the same chat)
 async function notifyNew(msg, chat) {
   try {
@@ -585,6 +611,7 @@ io.on("connection", function (socket) {
   // What this screen is doing (used to decide about notifications)
   socket.visible = true;
   socket.openChat = null;
+  socket.openGroup = null; // GROUPS EDIT 1
 
   // Private room for this user
   socket.join("user:" + me);
@@ -624,6 +651,12 @@ io.on("connection", function (socket) {
   socket.on("chat_open", function (data) {
     const id = Number(data && data.chatId);
     socket.openChat = id > 0 ? id : null;
+  });
+
+  // GROUPS EDIT 1: this screen opened (or closed) a group
+  socket.on("group_open", function (data) {
+    const id = Number(data && data.groupId);
+    socket.openGroup = id > 0 ? id : null;
   });
 
   // This screen is visible or hidden (app in background)
@@ -889,6 +922,9 @@ io.on("connection", function (socket) {
       ids.forEach(function (id) { io.to("user:" + id).emit("new_group_message", msg); });
       if (ack) ack({ ok: true });
 
+      // GROUPS EDIT 3: push notification (muted groups and the group he is looking at are skipped)
+      notifyNewGroup(msg, ids);
+
       try {
         const nowD = new Date();
         for (let i = 0; i < ids.length; i++) {
@@ -909,21 +945,25 @@ io.on("connection", function (socket) {
     }
   });
 
-  // GROUPS: edit my own message
+  // GROUPS: edit my own message (a photo, video or file message may get a caption, or lose it)
   socket.on("group_edit", async function (data, ack) {
     try {
       const groupId = Number(data && data.groupId);
       const messageId = Number(data && data.messageId);
       const text = String((data && data.text) || "").trim();
-      if (!groupId || !messageId || !text || text.length > 2000) return ack && ack({ error: "Invalid message" });
+      if (!groupId || !messageId || text.length > 2000) return ack && ack({ error: "Invalid message" });
       const ids = await gMembers(groupId);
       if (ids.indexOf(Number(me)) < 0) return ack && ack({ error: "Not allowed" });
 
       const [own] = await db.query(
-        "SELECT id FROM group_messages WHERE id = ? AND group_id = ? AND sender_id = ? AND deleted = 0",
+        "SELECT id, image_url, media_url FROM group_messages WHERE id = ? AND group_id = ? AND sender_id = ? AND deleted = 0",
         [messageId, groupId, me]
       );
       if (own.length === 0) return ack && ack({ error: "Cannot edit this message" });
+
+      // GROUPS EDIT 4: only a message with a photo or file may have an empty text
+      const hasFile = !!(own[0].image_url || own[0].media_url);
+      if (!text && !hasFile) return ack && ack({ error: "Invalid message" });
 
       await db.query("UPDATE group_messages SET text = ?, edited = 1 WHERE id = ?", [text, messageId]);
       const payload = { group_id: groupId, id: messageId, text: text, edited: 1 };
@@ -1606,27 +1646,53 @@ async function deliverDueReminders() {
         if (Number(r.is_group) === 1) {
           const [gm] = await db.query("SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?", [cid, uid]);
           if (!gm.length) continue;
-          const [gg] = await db.query("SELECT name FROM chat_groups WHERE id = ?", [cid]);
-          const [gmsg] = await db.query(
-            "SELECT text, image_url, media_url, media_type, deleted FROM group_messages WHERE id = ?",
-            [r.message_id]
-          );
-          const [ghid] = await db.query(
-            "SELECT 1 AS x FROM group_message_hidden WHERE message_id = ? AND user_id = ?",
-            [r.message_id, uid]
-          );
-          let gbody;
-          if (!gmsg.length || Number(gmsg[0].deleted) === 1 || ghid.length) gbody = "This message was deleted";
-          else gbody = previewText(gmsg[0]);
-          const gname = gg.length ? String(gg[0].name) : "";
-          const gpayload = {
-            kind: "reminder",
-            title: gname ? "Reminder: " + gname : "Reminder",
-            body: gbody,
-            tag: "rem-" + r.id,
-            chatId: 0,
-            groupId: cid
-          };
+
+          // GROUPS EDIT 5: is this group hidden and locked for him?
+          let gLocked = false;
+          try {
+            const [gp] = await db.query(
+              "SELECT locked FROM group_prefs WHERE group_id = ? AND user_id = ?",
+              [cid, uid]
+            );
+            gLocked = gp.length > 0 && Number(gp[0].locked) === 1;
+          } catch (e3) {
+            gLocked = false;
+          }
+
+          let gpayload;
+          if (gLocked) {
+            // Hidden or locked group: private notification, no text, tap does not open the group
+            gpayload = {
+              kind: "reminder",
+              title: "Reminder",
+              body: "",
+              tag: "rem-" + r.id,
+              chatId: 0,
+              groupId: 0
+            };
+          } else {
+            const [gg] = await db.query("SELECT name FROM chat_groups WHERE id = ?", [cid]);
+            const [gmsg] = await db.query(
+              "SELECT text, image_url, media_url, media_type, deleted FROM group_messages WHERE id = ?",
+              [r.message_id]
+            );
+            const [ghid] = await db.query(
+              "SELECT 1 AS x FROM group_message_hidden WHERE message_id = ? AND user_id = ?",
+              [r.message_id, uid]
+            );
+            let gbody;
+            if (!gmsg.length || Number(gmsg[0].deleted) === 1 || ghid.length) gbody = "This message was deleted";
+            else gbody = previewText(gmsg[0]);
+            const gname = gg.length ? String(gg[0].name) : "";
+            gpayload = {
+              kind: "reminder",
+              title: gname ? "Reminder: " + gname : "Reminder",
+              body: gbody,
+              tag: "rem-" + r.id,
+              chatId: 0,
+              groupId: cid
+            };
+          }
           if (pushRoutes.notifyReminder) await pushRoutes.notifyReminder(uid, gpayload);
           io.to("user:" + uid).emit("reminder_sent", { chat_id: cid, id: Number(r.id), is_group: true });
           continue;
@@ -1801,11 +1867,13 @@ async function markPendingGroupDelivered(uid) {
   try {
     const nowD = new Date();
     const since = new Date(Date.now() - 3 * 86400000);
+    // GROUPS EDIT 6: messages from before he joined (visible_from) are not his, so they are skipped
     const [rows] = await db.query(
       "SELECT gm.id, gm.group_id, gm.sender_id FROM group_messages gm " +
       "JOIN group_members m ON m.group_id = gm.group_id AND m.user_id = ? " +
       "LEFT JOIN group_receipts r ON r.message_id = gm.id AND r.user_id = ? " +
-      "WHERE gm.sender_id <> ? AND gm.created_at > ? AND r.message_id IS NULL",
+      "WHERE gm.sender_id <> ? AND gm.created_at > ? AND r.message_id IS NULL " +
+      "AND gm.id >= m.visible_from",
       [uid, uid, uid, since]
     );
     if (!rows.length) return;
