@@ -146,7 +146,7 @@ router.post("/", async function (req, res) {
     }
 
     tell(ids, "group_update", { group_id: gid, action: "created" });
-    res.json({ ok: true, id: gid, name: name, group: { id: gid, name: name, creator_id: me } });
+    res.json({ ok: true, id: gid, groupId: gid, name: name, group: { id: gid, name: name, creator_id: me } });
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: "Server error" });
@@ -175,7 +175,9 @@ router.get("/", async function (req, res) {
         creator_id: Number(r.creator_id),
         is_admin: Number(r.creator_id) === me,
         member_count: Number(r.member_count),
-        unread: Number(r.unread) || 0,
+              unread: Number(r.unread) || 0,
+        last_time: r.last_at || r.created_at,
+        last_sender_name: r.last_sender || "",
         last_text: r.last_text || "",
         last_sender: r.last_sender || "",
         last_at: r.last_at || r.created_at,
@@ -264,7 +266,14 @@ router.get("/:id/messages", async function (req, res) {
         created_at: r.created_at
       };
     });
-    res.json({ messages: messages });
+       const g = await getGroup(gid);
+    res.json({
+      me: me,
+      admin_id: g ? Number(g.creator_id) : 0,
+      name: g ? g.name : "",
+      has_older: false,
+      messages: messages
+    });
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: "Server error" });
