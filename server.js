@@ -37,6 +37,7 @@ const io = new Server(server, {
   pingInterval: 5000,
   pingTimeout: 5000
 });
+app.set("io", io);
 tasksRoutes.setIo(io);
 groupsRoutes.setIo(io); // GROUPS
 
