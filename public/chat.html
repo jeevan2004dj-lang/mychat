@@ -1543,12 +1543,14 @@ $("selFwd").onclick = async function () {
 };
 $("fwdCancel").onclick = function () { $("fwdModal").style.display = "none"; };
 
-function emitSend(cid, text, image) {
+function emitSend(cid, text, image, media) {
   return new Promise(function (resolve) {
     if (!socket) { resolve(false); return; }
     var done = false;
     var t = setTimeout(function () { if (!done) { done = true; resolve(false); } }, 8000);
-    socket.emit("send_message", { chatId: cid, text: text, image: image || "", forwarded: true }, function (r) {
+    var payload = { chatId: cid, text: text, image: image || "", forwarded: true };
+    if (media) payload.media = media;
+    socket.emit("send_message", payload, function (r) {
       if (done) return;
       done = true;
       clearTimeout(t);
@@ -1566,7 +1568,8 @@ $("fwdSend").onclick = async function () {
     for (var j = 0; j < fwdIds.length; j++) {
       var m = byId[fwdIds[j]];
       if (!m) continue;
-     var ok = await emitSend(targets[i], m.text, m.image_url);
+      var med = m.media_url ? { url: m.media_url, type: m.media_type, name: m.media_name } : null;
+      var ok = await emitSend(targets[i], m.text, m.image_url, med);
       if (!ok) okAll = false;
     }
   }
