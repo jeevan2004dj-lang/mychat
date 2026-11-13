@@ -157,14 +157,14 @@ router.post("/", async function (req, res) {
 router.get("/", async function (req, res) {
   try {
     const me = Number(req.user.id);
+    await ensureReads();
     const [rows] = await db.query(
       "SELECT g.id, g.name, g.created_by AS creator_id, g.created_at, " +
       "(SELECT COUNT(*) FROM group_members m2 WHERE m2.group_id = g.id) AS member_count, " +
       "(SELECT gm.text FROM group_messages gm WHERE gm.group_id = g.id ORDER BY gm.id DESC LIMIT 1) AS last_text, " +
       "(SELECT gm.created_at FROM group_messages gm WHERE gm.group_id = g.id ORDER BY gm.id DESC LIMIT 1) AS last_at, " +
-      "(SELECT u.username FROM group_messages gm JOIN users u ON u.id = gm.sender_id WHERE gm.group_id = g.id ORDER BY gm.id DESC LIMIT 1) AS last_sender " +
-            "(SELECT COUNT(*) FROM group_messages gu WHERE gu.group_id = g.id AND gu.sender_id <> ? AND gu.id > COALESCE((SELECT r.last_read_id FROM group_reads r WHERE r.group_id = g.id AND r.user_id = ?), 0)) AS unread, " +
-      "g.id AS gid " +
+      "(SELECT u.username FROM group_messages gm JOIN users u ON u.id = gm.sender_id WHERE gm.group_id = g.id ORDER BY gm.id DESC LIMIT 1) AS last_sender, " +
+      "(SELECT COUNT(*) FROM group_messages gu WHERE gu.group_id = g.id AND gu.sender_id <> ? AND gu.id > COALESCE((SELECT r.last_read_id FROM group_reads r WHERE r.group_id = g.id AND r.user_id = ?), 0)) AS unread " +
       "FROM chat_groups g JOIN group_members m ON m.group_id = g.id AND m.user_id = ?",
       [me, me, me]
     );
@@ -174,7 +174,7 @@ router.get("/", async function (req, res) {
         name: r.name,
         creator_id: Number(r.creator_id),
         is_admin: Number(r.creator_id) === me,
-               member_count: Number(r.member_count),
+        member_count: Number(r.member_count),
         unread: Number(r.unread) || 0,
         last_text: r.last_text || "",
         last_sender: r.last_sender || "",
@@ -195,10 +195,9 @@ router.get("/", async function (req, res) {
 /* ---------- group info (members) ---------- */
 router.get("/:id", async function (req, res) {
   try {
-       const me = Number(req.user.id);
-    await ensureReads();
-    const [rows] = await db.query(
-      "SELECT g.id, g.name, g.created_by AS creator_id, g.created_at, " +
+    const me = Number(req.user.id);
+    const gid = toId(req.params.id);
+    if (!gid) return res.status(400).json({ error: "Invalid group" });
 
     const g = await getGroup(gid);
     if (!g) return res.status(404).json({ error: "Group not found" });
