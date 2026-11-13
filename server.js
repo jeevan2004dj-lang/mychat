@@ -776,6 +776,30 @@ io.on("connection", function (socket) {
 
   // Edit my own message
     // GROUPS
+    // GROUPS: typing indicator
+  socket.on("group_typing", async function (data) {
+    try {
+      const gid = Number(data && data.groupId);
+      if (!gid) return;
+      const [mem] = await db.query("SELECT user_id FROM group_members WHERE group_id = ?", [gid]);
+      const ids = mem.map(function (r) { return Number(r.user_id); });
+      if (ids.indexOf(Number(me)) < 0) return;
+      const p = await getPriv(me);
+      if (!p.typing) return;
+      const [u] = await db.query("SELECT username FROM users WHERE id = ?", [me]);
+      ids.forEach(function (id) {
+        if (id === Number(me)) return;
+        io.to("user:" + id).emit("group_typing", {
+          group_id: gid,
+          user_id: Number(me),
+          name: u.length ? u[0].username : "",
+          typing: !!(data && data.typing)
+        });
+      });
+    } catch (e) {
+      console.error(e);
+    }
+  });
   socket.on("group_send", async function (data, ack) {
     try {
       const groupId = Number(data && data.groupId);
