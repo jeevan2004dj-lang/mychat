@@ -744,11 +744,24 @@ io.on("connection", function (socket) {
     try {
       const chatId = Number(data && data.chatId);
       const text = String((data && data.text) || "").trim();
-      const image = String((data && data.image) || "").trim();
-      if (image && image.indexOf("https://res.cloudinary.com/t2npjdqf/") !== 0) {
+            const image = String((data && data.image) || "").trim();
+      const CLM = "https://res.cloudinary.com/t2npjdqf/";
+      const md = data && data.media;
+      let mediaUrl = null, mediaType = null, mediaName = null;
+      if (image && (image.indexOf(CLM) !== 0 || image.length > 500)) {
         return ack && ack({ error: "Invalid image" });
       }
-      if (!chatId || (!text && !image) || text.length > 2000) {
+      if (md && md.url) {
+        const mu = String(md.url).trim();
+        const mt = String(md.type || "").trim();
+        if (mu.indexOf(CLM) !== 0 || mu.length > 500 || ["video", "audio", "file"].indexOf(mt) < 0) {
+          return ack && ack({ error: "Invalid file" });
+        }
+        mediaUrl = mu;
+        mediaType = mt;
+        mediaName = String(md.name || "").slice(0, 200) || null;
+      }
+      if (!chatId || (!text && !image && !mediaUrl) || text.length > 2000) {
         return ack && ack({ error: "Invalid message" });
       }
 
@@ -769,9 +782,9 @@ io.on("connection", function (socket) {
       }
       const forwarded = data && data.forwarded ? 1 : 0;
 
-      const [result] = await db.query(
-        "INSERT INTO messages (chat_id, sender_id, text, reply_to, forwarded, image_url) VALUES (?, ?, ?, ?, ?, ?)",
-        [chatId, me, text, replyTo, forwarded, image || null]
+            const [result] = await db.query(
+        "INSERT INTO messages (chat_id, sender_id, text, reply_to, forwarded, image_url, media_url, media_type, media_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [chatId, me, text, replyTo, forwarded, image || null, mediaUrl, mediaType, mediaName]
       );
 
       const otherId = otherOf(chat, me);
@@ -783,6 +796,9 @@ io.on("connection", function (socket) {
         sender_id: me,
         text: text,
         image_url: image || null,
+        media_url: mediaUrl,
+        media_type: mediaType,
+        media_name: mediaName,
         seen: 0,
         delivered: false,
         edited: 0,
