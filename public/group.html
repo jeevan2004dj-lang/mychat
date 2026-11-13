@@ -368,7 +368,8 @@ async function loadOld() {
     document.title = gname + " - MyChat";
     addMessages(r.data.messages || []);
     hasOlder = !!r.data.has_older;
-    render("bottom");
+        render("bottom");
+    api("POST", "/" + gid + "/read");
     loadInfo();
     connectSocket();
   } catch (e) {
@@ -381,11 +382,9 @@ async function loadInfo() {
   if (!r.ok) return;
   members = r.data.members || [];
   adminId = Number(r.data.admin_id);
-     hasOlder = !!r.data.has_older;
-    render("bottom");
+  paintStatus();
   if (infoOv) drawInfo();
 }
-
 /* ---------- Group info (members, add, remove, leave) ---------- */
 function drawInfo() {
   var box = infoOv.firstChild;
