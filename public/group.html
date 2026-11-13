@@ -9,6 +9,7 @@
 <script src="panic.js"></script>
 <link rel="stylesheet" href="style.css">
 <script src="appearance.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" rel="stylesheet">
 <style>
   html, body { position: fixed; inset: 0; width: 100%; overflow: hidden; }
   .app { position: absolute; top: 0; left: 50%; transform: translateX(-50%); height: 100%; }
@@ -24,8 +25,11 @@
   .chatbar .who { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; cursor: pointer; }
   .chatbar .who p { margin: 0 !important; padding: 0 !important; line-height: 1.25 !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .chatbar .iconbtn { padding: 6px 5px !important; flex: none; min-width: 0; }
+  .chatbar .count { flex: 1; font-size: 18px; font-weight: 600; }
   .iconbtn svg, .back svg { display: block; }
   .inputbar { flex: none; align-items: center; }
+  .inputbar .iconbtn { flex: none; }
+  .avatar.img { background-size: cover; background-position: center; color: transparent; }
 
   .mwrap { position: relative; flex: 1; min-height: 0; display: flex; }
   .msgs { flex: 1; min-height: 0; gap: 0; padding: 8px 2px; overscroll-behavior: contain; overflow-anchor: none; }
@@ -36,8 +40,13 @@
     display: inline-block; background: var(--inb); border: 1px solid var(--bd); color: var(--sub);
     font-size: 12px; padding: 4px 10px; border-radius: 10px; box-shadow: 0 1px 1px rgba(0,0,0,0.05);
   }
-  .mrow { display: flex; width: 100%; padding: 4px 8px; }
+  .mrow {
+    display: flex; width: 100%; padding: 4px 8px; position: relative; touch-action: pan-y;
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+  }
+  .mrow.in { justify-content: flex-start; }
   .mrow.out { justify-content: flex-end; }
+  .mrow.sel { background: rgba(128,128,128,0.25); }
   .mcol { display: flex; flex-direction: column; max-width: 78%; min-width: 0; }
   .mrow.out .mcol { align-items: flex-end; }
   .mrow.in .mcol { align-items: flex-start; }
@@ -50,33 +59,73 @@
   .mcol .msg.out { border-top-right-radius: 3px; }
   .msg::after { content: ""; display: block; clear: both; }
   .sname { font-size: 13px; font-weight: 600; margin-bottom: 2px; }
-  .mtext { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
+  .mtext { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; font-family: var(--font), "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif; }
   .mtext a { color: inherit; text-decoration: underline; }
-  .meta { float: right; margin: 7px 0 -3px 12px; font-size: 11px; color: var(--sub); line-height: 1; }
+  .msg.deleted .mtext { font-style: italic; color: var(--sub); }
+  .meta { float: right; margin: 7px 0 -3px 12px; font-size: 11px; color: var(--sub); display: inline-flex; align-items: center; gap: 3px; line-height: 1; }
+  .meta .edited { font-style: italic; }
+  .fwd { font-size: 12px; color: var(--sub); font-style: italic; margin-bottom: 2px; }
+  .quote {
+    background: rgba(128,128,128,0.15); border-left: 4px solid var(--accent); border-radius: 6px;
+    padding: 4px 8px; margin-bottom: 4px; cursor: pointer; font-size: 13px; min-width: 120px;
+  }
+  .quote .qn { font-weight: 600; color: var(--sub); font-size: 12px; }
+  .quote .qt { color: var(--txt); opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .reacts { display: flex; gap: 3px; margin: -7px 6px 4px; position: relative; z-index: 1; }
+  .rp { background: var(--inb); border: 1px solid var(--bd); border-radius: 12px; padding: 1px 6px; font-size: 16px; box-shadow: 0 1px 2px rgba(0,0,0,0.12); }
+  .rp.mine { border-color: var(--accent); background: var(--bar); }
+  .mrow.flash .msg { animation: flashbox 1.4s ease-out; }
+  @keyframes flashbox { 0%, 55% { box-shadow: 0 0 0 4px rgba(76,175,122,0.6); } 100% { box-shadow: 0 1px 0.5px rgba(0,0,0,0.08); } }
   .notice { align-self: center; margin: 6px 0; font-size: 12px; color: var(--sub); }
 
-  .overlay {
-    position: absolute; inset: 0; background: rgba(0,0,0,0.45); display: flex;
-    align-items: center; justify-content: center; z-index: 50; padding: 16px;
+  .downbtn {
+    position: absolute; right: 14px; bottom: 12px; width: 42px; height: 42px; border-radius: 50%;
+    background: var(--inb); border: 1px solid var(--bd); box-shadow: 0 2px 6px rgba(0,0,0,0.2); display: none;
+    align-items: center; justify-content: center; cursor: pointer; color: var(--txt); z-index: 5;
   }
-  .box {
-    background: var(--inb); color: var(--txt); border-radius: 14px; width: 100%; max-width: 360px; max-height: 85%;
-    display: flex; flex-direction: column; overflow: hidden;
+  .dcount {
+    position: absolute; top: -8px; right: -4px; background: var(--accent); color: #ffffff; font-size: 11px; font-weight: 600;
+    min-width: 18px; height: 18px; border-radius: 9px; padding: 0 5px; display: none; align-items: center; justify-content: center;
   }
+  .swarrow {
+    position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 32px; height: 32px; border-radius: 50%;
+    background: rgba(128,128,128,0.25); display: flex; align-items: center; justify-content: center; opacity: 0; color: var(--txt); pointer-events: none;
+  }
+  .reactbar button, .egrid button, .etabs button, .rp {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
+  }
+  img.emoji { height: 1.25em; width: 1.25em; vertical-align: -0.25em; margin: 0 1px; }
+  .reactbar img.emoji, .egrid img.emoji, .etabs img.emoji { height: 1em; width: 1em; vertical-align: middle; margin: 0; }
+  .reactbar {
+    position: absolute; top: 60px; left: 50%; transform: translateX(-50%); background: var(--inb); border-radius: 26px;
+    padding: 6px 8px; display: none; gap: 2px; box-shadow: 0 2px 12px rgba(0,0,0,0.25); z-index: 20;
+  }
+  .reactbar button { background: none; border: none; font-size: 24px; padding: 1px 4px; cursor: pointer; border-radius: 50%; line-height: 1.2; color: var(--txt); }
+  .reactbar button.mine { background: var(--bar); }
+
+  .replybar { flex: none; display: none; align-items: center; gap: 8px; padding: 8px 12px; background: var(--inb); border-top: 1px solid var(--bd); }
+  .replybar .rb { flex: 1; min-width: 0; border-left: 4px solid var(--accent); padding-left: 8px; }
+  .replybar .rl { font-size: 12px; font-weight: 600; color: var(--sub); }
+  .replybar .rt { font-size: 13px; color: var(--txt); opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .emojipanel { flex: none; height: 230px; background: var(--inb); border-top: 1px solid var(--bd); display: none; flex-direction: column; }
+  .etabs { display: flex; border-bottom: 1px solid var(--bd); }
+  .etabs button { flex: 1; background: none; border: none; font-size: 20px; padding: 8px 0; cursor: pointer; border-bottom: 2px solid transparent; }
+  .etabs button.on { border-bottom-color: var(--accent); }
+  .egrid { flex: 1; overflow-y: auto; padding: 6px; display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); align-content: start; }
+  .egrid button { background: none; border: none; font-size: 30px; padding: 4px; cursor: pointer; border-radius: 8px; }
+  .egrid button:hover { background: rgba(128,128,128,0.15); }
+
+  .overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.45); display: none; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
+  .box { background: var(--inb); color: var(--txt); border-radius: 14px; width: 100%; max-width: 360px; max-height: 85%; display: flex; flex-direction: column; overflow: hidden; }
   .box h3 { padding: 14px 16px 4px; font-size: 17px; color: var(--txt); }
   .box .sub { padding: 0 16px 8px; font-size: 13px; color: var(--sub); }
-  .memlist { overflow-y: auto; flex: 1; min-height: 60px; }
-  .memrow { display: flex; align-items: center; gap: 10px; padding: 10px 16px; }
-  .memrow .mn { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .memrow .tag { font-size: 11px; color: var(--accent); font-weight: 600; }
-  .memrow .rm { padding: 5px 10px; border: none; border-radius: 14px; background: #fdeaea; color: #b3402f; font-size: 12px; font-weight: 600; cursor: pointer; }
   .box .btns { display: flex; flex-direction: column; padding: 6px 10px 12px; gap: 6px; }
-  .box .btns button {
-    padding: 11px; border: none; border-radius: 20px; font-size: 14px;
-    cursor: pointer; background: var(--bar); color: var(--txt); font-weight: 600;
-  }
+  .box .btns button { padding: 11px; border: none; border-radius: 20px; font-size: 14px; cursor: pointer; background: var(--bar); color: var(--txt); font-weight: 600; }
   .box .btns button.danger { background: #fdeaea; color: #b3402f; }
   .box .btns button.main { background: var(--accent); color: #ffffff; }
+  .box .btns button:disabled { opacity: 0.5; cursor: default; }
+  .memlist { overflow-y: auto; flex: 1; min-height: 60px; }
   .itabs { display: flex; gap: 6px; padding: 4px 10px 10px; }
   .itab { flex: 1; min-width: 0; border: 1px solid var(--bd); border-radius: 14px; padding: 6px 2px; background: var(--inb); color: var(--txt); font-size: 12px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; }
   .itab.on { border-color: var(--accent); background: var(--bar); }
@@ -84,7 +133,37 @@
   .itab .ct { font-size: 11px; color: var(--sub); }
   .irow { padding: 10px 16px; border-bottom: 1px solid var(--bd); }
   .irow .in { font-size: 14px; font-weight: 600; }
-    .irow .it { font-size: 12px; color: var(--sub); margin-top: 2px; }
+  .irow .it { font-size: 12px; color: var(--sub); margin-top: 2px; }
+  .fwdlist { overflow-y: auto; flex: 1; min-height: 60px; }
+  .fwdsec { padding: 8px 16px 2px; font-size: 12px; color: var(--sub); }
+  .fwdrow { display: flex; align-items: center; gap: 12px; padding: 10px 16px; cursor: pointer; }
+  .fwdrow:hover { background: rgba(128,128,128,0.15); }
+  .fwdrow .avatar { width: 38px; height: 38px; font-size: 13px; }
+  .fwdrow .fn { font-size: 15px; font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fwdrow .ck { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--bd); color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 13px; flex: none; }
+  .fwdrow.on .ck { background: var(--accent); border-color: var(--accent); }
+  .fwdnote { padding: 16px; text-align: center; color: var(--sub); font-size: 14px; }
+
+  .toast { position: absolute; left: 50%; bottom: 80px; transform: translateX(-50%); background: rgba(30,40,35,0.92); color: #ffffff; font-size: 13px; padding: 8px 14px; border-radius: 16px; z-index: 90; display: none; max-width: 90%; text-align: center; }
+  .dateinp { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; right: 40px; top: 40px; }
+  .mimg { display: block; max-width: 100%; max-height: 300px; border-radius: 8px; margin-bottom: 3px; cursor: pointer; }
+  .imgview { position: absolute; inset: 0; background: #000; display: none; align-items: center; justify-content: center; z-index: 70; }
+  .imgview img { max-width: 100%; max-height: 100%; }
+  .imgview .x { position: absolute; top: 12px; right: 12px; width: 40px; height: 40px; border-radius: 50%; border: none; background: rgba(255,255,255,0.25); color: #fff; font-size: 20px; cursor: pointer; }
+  .plusmenu { position: absolute; left: 8px; bottom: 64px; background: var(--inb); border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,0.25); display: none; flex-direction: column; z-index: 30; overflow: hidden; }
+  .plusmenu button { background: none; border: none; padding: 12px 18px; font-size: 15px; text-align: left; cursor: pointer; color: var(--txt); }
+  .plusmenu button:hover { background: rgba(128,128,128,0.15); }
+  mark { background: #fde68a; color: #1c2a21; border-radius: 3px; padding: 0 1px; }
+  mark.cur { background: #f5a623; }
+  #sInp { flex: 1; min-width: 0; border: none; outline: none; background: transparent; color: var(--txt); font-family: inherit; font-size: 16px; padding: 0 6px; }
+  #sCnt { font-size: 12px; color: var(--sub); white-space: nowrap; }
+  #send { touch-action: none; }
+  .remprev { margin: 0 16px 8px; padding: 6px 10px; border-left: 3px solid var(--accent); background: rgba(128,128,128,0.12); border-radius: 6px; font-size: 13px; color: var(--txt); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .remnote { margin: 0 16px 8px; font-size: 12px; color: var(--sub); }
+  .remerr { margin: 0 16px 6px; font-size: 13px; color: #b3402f; min-height: 16px; }
+  .reminp { margin: 0 10px 6px; padding: 10px; border: 1px solid var(--bd); border-radius: 10px; font-size: 16px; background: var(--inb); color: var(--txt); font-family: inherit; width: calc(100% - 20px); }
+
+  /* group info page */
   .ipage { position: absolute; inset: 0; z-index: 60; background: var(--inb); color: var(--txt); display: flex; flex-direction: column; }
   .ihead { flex: none; height: 56px; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-bottom: 1px solid var(--bd); }
   .iback { border: 0; background: none; color: var(--txt); padding: 8px; cursor: pointer; display: flex; }
@@ -108,30 +187,117 @@
   .gi-rm { padding: 5px 10px; border: 1px solid #f0b4ae; border-radius: 14px; background: #fdeaea; color: #b3402f; font-size: 12px; font-weight: 600; cursor: pointer; }
   .gi-btns { display: flex; flex-direction: column; gap: 8px; padding: 14px 14px 24px; border-top: 1px solid var(--bd); margin-top: 8px; }
   .gi-btn { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 11px; border: 1px solid var(--bd); border-radius: 22px; background: var(--inb); color: var(--txt); font-size: 14px; font-weight: 600; cursor: pointer; }
-  .gi-btn.danger { background: #fdeaea; color: #b3402f; border-color: #f0b4ae; }</style>
+  .gi-btn.danger { background: #fdeaea; color: #b3402f; border-color: #f0b4ae; }
+</style>
 </head>
 <body>
 <div class="app" id="app">
-  <header class="chatbar">
+  <header class="chatbar" id="normalbar">
     <a class="back" id="backBtn" href="index.html" aria-label="Back"></a>
     <div class="avatar" id="av"></div>
     <div class="who" id="who">
       <p class="name" id="nm"></p>
       <p class="status" id="st"></p>
     </div>
+    <button class="iconbtn" id="srchBtn" type="button" aria-label="Search in chat"></button>
+    <button class="iconbtn" id="calBtn" type="button" aria-label="Jump to date"></button>
+    <input class="dateinp" id="dateInp" type="date" tabindex="-1" aria-hidden="true">
     <button class="iconbtn" id="infoBtn" type="button" aria-label="Group info"></button>
   </header>
 
+  <header class="chatbar" id="selbar" style="display:none">
+    <button class="iconbtn" id="selClose" type="button" aria-label="Cancel"></button>
+    <span class="count" id="selCount">1</span>
+    <button class="iconbtn" id="selAll" type="button" aria-label="Select all"></button>
+    <button class="iconbtn" id="selReply" type="button" aria-label="Reply"></button>
+    <button class="iconbtn" id="selEdit" type="button" aria-label="Edit"></button>
+    <button class="iconbtn" id="selCopy" type="button" aria-label="Copy"></button>
+    <button class="iconbtn" id="selDown" type="button" aria-label="Download"></button>
+    <button class="iconbtn" id="selInfo" type="button" aria-label="Message info"></button>
+    <button class="iconbtn" id="selFwd" type="button" aria-label="Forward"></button>
+    <button class="iconbtn" id="selRemind" type="button" aria-label="Remind me" style="display:none"></button>
+    <button class="iconbtn" id="selDel" type="button" aria-label="Delete"></button>
+  </header>
+
+  <header class="chatbar" id="sbar" style="display:none">
+    <button class="iconbtn" id="sClose" type="button" aria-label="Close search"></button>
+    <input id="sInp" type="text" placeholder="Search" autocomplete="off">
+    <span id="sCnt"></span>
+    <button class="iconbtn" id="sUp" type="button" aria-label="Older match"></button>
+    <button class="iconbtn" id="sDn" type="button" aria-label="Newer match"></button>
+  </header>
+  <div class="reactbar" id="reactbar"></div>
+
   <div class="mwrap">
     <main class="msgs" id="msgs"></main>
+    <button class="downbtn" id="downBtn" type="button" aria-label="Go to bottom">
+      <span id="downIcon"></span><span class="dcount" id="dcount"></span>
+    </button>
   </div>
 
   <p class="errtext" id="err" style="display:none"></p>
 
+  <div class="replybar" id="replybar">
+    <div class="rb">
+      <p class="rl" id="rbLabel"></p>
+      <p class="rt" id="rbText"></p>
+    </div>
+    <button class="iconbtn" id="rbClose" type="button" aria-label="Cancel"></button>
+  </div>
+
+  <div class="emojipanel" id="emojipanel">
+    <div class="etabs" id="etabs"></div>
+    <div class="egrid" id="egrid"></div>
+  </div>
+
   <footer class="inputbar">
+    <button class="iconbtn" id="plusBtn" type="button" aria-label="Attach"></button>
+    <button class="iconbtn" id="emojiBtn" type="button" aria-label="Emoji"></button>
     <input id="inp" type="text" placeholder="Type a message" autocomplete="off" maxlength="2000">
     <button class="send" id="send" type="button" aria-label="Send"></button>
   </footer>
+
+  <div class="plusmenu" id="plusMenu">
+    <button type="button" id="pmCam">📷 Camera</button>
+    <button type="button" id="pmPhoto">🖼️ Photo</button>
+    <button type="button" id="pmVideo">🎥 Video</button>
+    <button type="button" id="pmAudio">🎤 Audio</button>
+    <button type="button" id="pmFile">📎 File</button>
+  </div>
+  <input type="file" id="fileCam" accept="image/*" capture="environment" hidden>
+  <input type="file" id="filePhoto" accept="image/*" hidden>
+  <input type="file" id="fileVideo" accept="video/*" hidden>
+  <input type="file" id="fileAudio" accept="audio/*" hidden>
+  <input type="file" id="fileAny" hidden>
+
+  <div class="imgview" id="imgView">
+    <button class="x" id="imgClose" type="button">&#10005;</button>
+    <img id="imgBig" alt="">
+  </div>
+
+  <div class="overlay" id="delModal">
+    <div class="box">
+      <h3 id="delTitle">Delete message?</h3>
+      <div class="btns">
+        <button class="danger" id="delEveryone" type="button">Delete for everyone</button>
+        <button class="danger" id="delMe" type="button">Delete for me</button>
+        <button id="delCancel" type="button">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="fwdModal">
+    <div class="box">
+      <h3>Forward to</h3>
+      <div class="fwdlist" id="fwdList"></div>
+      <div class="btns">
+        <button class="main" id="fwdSend" type="button" disabled>Send</button>
+        <button id="fwdCancel" type="button">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
 </div>
 
 <script src="/socket.io/socket.io.js"></script>
@@ -149,7 +315,9 @@ if (!gid) { window.location.href = "index.html"; return; }
 
 function $(id) { return document.getElementById(id); }
 var app = $("app"), msgs = $("msgs"), inp = $("inp"), err = $("err");
+var downBtn = $("downBtn"), dcount = $("dcount");
 
+/* ---------- State ---------- */
 var myId = null, adminId = null;
 var members = [];
 var messages = [];
@@ -158,8 +326,19 @@ var hasOlder = false;
 var loadingOlder = false;
 var socket = null;
 var infoOv = null;
+var gavatar = null;
+var selected = {};
+var replyTo = null;
+var editingId = null;
+var savedDraft = "";
+var pickMode = "input";
+var reactTarget = null;
+var newCount = 0;
+var ignoreClickUntil = 0;
+var toastTimer = null;
+var searching = false, searchTerm = "", matchList = [], matchPos = 0, curId = 0, searchSeq = 0, searchTimer = null;
 
-// typing indicator
+/* ---------- Typing indicator ---------- */
 var typers = {};
 var typeTimers = {};
 var lastTypingSent = 0;
@@ -189,16 +368,82 @@ function onTypingInput() {
   typingStop = setTimeout(function () { sendTyping(false); }, 2500);
 }
 
-$("nm").textContent = "\uD83D\uDC65 " + gname;
-$("av").textContent = gname.slice(0, 2).toUpperCase();
-document.title = gname + " - MyChat";
+/* ---------- Header ---------- */
+function setAvEl(el, url, name) {
+  if (url) {
+    el.style.backgroundImage = 'url("' + url.replace("/upload/", "/upload/w_300,h_300,c_fill/") + '")';
+    el.style.backgroundSize = "cover";
+    el.style.backgroundPosition = "center";
+    el.textContent = "";
+  } else {
+    el.style.backgroundImage = "";
+    el.textContent = String(name || "").slice(0, 2).toUpperCase();
+  }
+}
+function paintHeader() {
+  $("nm").textContent = "\uD83D\uDC65 " + gname;
+  setAvEl($("av"), gavatar, gname);
+  document.title = gname + " - MyChat";
+}
+paintHeader();
 
 /* ---------- Icons ---------- */
 var IC = '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">';
 function icon(p) { return IC + p + '</svg>'; }
-$("backBtn").innerHTML = icon('<line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>');
-$("infoBtn").innerHTML = icon('<circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/>');
-$("send").innerHTML = icon('<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>').replace('width="22" height="22"', 'width="20" height="20"');
+function smallIcon(p, n) { return icon(p).replace('width="22" height="22"', 'width="' + n + '" height="' + n + '"'); }
+var P = {
+  back: '<line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>',
+  close: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+  reply: '<polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/>',
+  edit: '<path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>',
+  copy: '<rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  fwd: '<polyline points="15 14 20 9 15 4"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/>',
+  del: '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
+  cal: '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
+  smile: '<circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/>',
+  down: '<polyline points="6 9 12 15 18 9"/>',
+  send: '<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>',
+  selall: '<polyline points="3 7 5 9 9 5"/><polyline points="3 17 5 19 9 15"/><line x1="13" y1="7" x2="21" y2="7"/><line x1="13" y1="17" x2="21" y2="17"/>',
+  dots: '<circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/>',
+  search: '<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+  up: '<polyline points="18 15 12 9 6 15"/>',
+  plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
+  info: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+  bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>'
+};
+$("backBtn").innerHTML = icon(P.back);
+$("infoBtn").innerHTML = icon(P.dots);
+$("srchBtn").innerHTML = icon(P.search);
+$("calBtn").innerHTML = icon(P.cal);
+$("selClose").innerHTML = icon(P.close);
+$("selAll").innerHTML = icon(P.selall);
+$("selReply").innerHTML = icon(P.reply);
+$("selEdit").innerHTML = icon(P.edit);
+$("selCopy").innerHTML = icon(P.copy);
+$("selDown").innerHTML = icon(P.download);
+$("selInfo").innerHTML = icon(P.info);
+$("selFwd").innerHTML = icon(P.fwd);
+$("selRemind").innerHTML = icon(P.bell);
+$("selDel").innerHTML = icon(P.del);
+$("sClose").innerHTML = icon(P.back);
+$("sUp").innerHTML = icon(P.up);
+$("sDn").innerHTML = icon(P.down);
+$("emojiBtn").innerHTML = icon(P.smile);
+$("plusBtn").innerHTML = icon(P.plus);
+$("downIcon").innerHTML = icon(P.down);
+$("rbClose").innerHTML = icon(P.close);
+$("send").innerHTML = smallIcon(P.send, 20);
+
+/* ---------- Draft ---------- */
+var draftKey = "mychat_draft_" + (localStorage.getItem("mychat_user") || "") + "_g" + gid;
+function saveDraft(v) {
+  try {
+    if (v) localStorage.setItem(draftKey, v);
+    else localStorage.removeItem(draftKey);
+  } catch (e) {}
+}
+try { inp.value = localStorage.getItem(draftKey) || ""; } catch (e) {}
 
 /* ---------- Keyboard fix (phone page only) ---------- */
 function fit() {
@@ -225,6 +470,13 @@ function showErr(t) {
   err.textContent = t;
   err.style.display = t ? "block" : "none";
 }
+function toast(t) {
+  var el = $("toast");
+  el.textContent = t;
+  el.style.display = "block";
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { el.style.display = "none"; }, 2200);
+}
 function fmtTime(s) {
   return new Date(s).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
 }
@@ -236,6 +488,11 @@ function dayLabel(d) {
   var diff = (now.getTime() - d.getTime()) / 86400000;
   if (diff < 6) return d.toLocaleDateString("en-US", { weekday: "long" });
   return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+function pad(n) { return n < 10 ? "0" + n : "" + n; }
+function todayStr() {
+  var d = new Date();
+  return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
 }
 var COLORS = ["#e0457b", "#2f7de1", "#1f9d6b", "#d9822b", "#8f5fe0", "#c2410c", "#0e8f9c", "#b3402f"];
 function colorFor(name) {
@@ -273,13 +530,73 @@ function api(method, path, body) {
     return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, data: d }; });
   });
 }
+function snippet(m) {
+  if (!m) return "";
+  if (m.deleted) return "This message was deleted";
+  var t = String(m.text || "");
+  if (!t) {
+    if (m.image_url) t = "\uD83D\uDCF7 Photo";
+    else if (m.media_type === "video") t = "\uD83C\uDFA5 Video";
+    else if (m.media_type === "audio") t = "\uD83C\uDFA4 Voice message";
+    else if (m.media_url) t = "\uD83D\uDCCE " + (m.media_name || "File");
+  }
+  return t.length > 100 ? t.slice(0, 100) + "..." : t;
+}
+function senderLabel(m) {
+  return Number(m.sender_id) === myId ? "You" : (m.sender_name || "User");
+}
+function copyText(t) {
+  function fb() {
+    var ta = document.createElement("textarea");
+    ta.value = t;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand("copy"); } catch (e) {}
+    document.body.removeChild(ta);
+    return ok;
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    return navigator.clipboard.writeText(t).then(function () { return true; }, function () { return fb(); });
+  }
+  return Promise.resolve(fb());
+}
+function emitAck(ev, data) {
+  return new Promise(function (resolve) {
+    if (!socket) { resolve(false); return; }
+    var done = false;
+    var t = setTimeout(function () { if (!done) { done = true; resolve(false); } }, 8000);
+    socket.emit(ev, data, function (r) {
+      if (done) return;
+      done = true;
+      clearTimeout(t);
+      resolve(!(r && r.error));
+    });
+  });
+}
 
-/* ---------- Messages ---------- */
+/* ---------- Messages data ---------- */
+function norm(m) {
+  m.id = Number(m.id);
+  m.sender_id = Number(m.sender_id);
+  m.text = String(m.text || "");
+  m.edited = !!Number(m.edited);
+  m.deleted = !!Number(m.deleted);
+  m.forwarded = !!Number(m.forwarded);
+  m.reply_to = m.reply_to ? Number(m.reply_to) : null;
+  m.reply_deleted = !!Number(m.reply_deleted);
+  m.image_url = m.image_url || null;
+  m.media_url = m.media_url || null;
+  m.media_type = m.media_type || null;
+  m.media_name = m.media_name || null;
+  m.reactions = m.reactions || [];
+  return m;
+}
 function addMessages(list) {
-  list.forEach(function (m) {
-    m.id = Number(m.id);
-    m.sender_id = Number(m.sender_id);
-    m.text = String(m.text || "");
+  list.forEach(function (raw) {
+    var m = norm(raw);
     if (byId[m.id]) return;
     byId[m.id] = m;
     messages.push(m);
@@ -298,6 +615,7 @@ function linkify(el, text) {
     a.textContent = url;
     a.target = "_blank";
     a.rel = "noopener noreferrer";
+    a.onclick = function (ev) { if (selCount() > 0) ev.preventDefault(); };
     el.appendChild(a);
     last = mt.index + url.length;
     re.lastIndex = last;
@@ -305,54 +623,211 @@ function linkify(el, text) {
   if (last < text.length) el.appendChild(document.createTextNode(text.slice(last)));
 }
 
-function buildRow(m) {
+/* ---------- Drawing the chat ---------- */
+function buildRow(m, showName) {
   var mine = m.sender_id === myId;
-   var row = document.createElement("div");
-  row.className = "mrow " + (mine ? "out" : "in");
-  row.style.display = "flex";
-  row.style.width = "100%";
-  row.style.justifyContent = mine ? "flex-end" : "flex-start";
+  var row = document.createElement("div");
+  row.className = "mrow " + (mine ? "out" : "in") + (selected[m.id] ? " sel" : "");
+  row.setAttribute("data-id", String(m.id));
+
   var col = document.createElement("div");
   col.className = "mcol";
-  col.style.alignItems = mine ? "flex-end" : "flex-start";
-  col.style.marginLeft = mine ? "auto" : "0";
-  col.style.marginRight = mine ? "0" : "auto";
   var b = document.createElement("div");
-  b.className = "msg " + (mine ? "out" : "in");
+  b.className = "msg " + (mine ? "out" : "in") + (m.deleted ? " deleted" : "");
 
-  if (!mine) {
+  if (!mine && showName) {
     var sn = document.createElement("div");
     sn.className = "sname";
     sn.textContent = m.sender_name || "User";
     sn.style.color = colorFor(m.sender_name);
     b.appendChild(sn);
   }
+  if (!m.deleted && m.forwarded) {
+    var fw = document.createElement("div");
+    fw.className = "fwd";
+    fw.textContent = "\u21AA Forwarded";
+    b.appendChild(fw);
+  }
+  if (!m.deleted && m.reply_to) {
+    var q = document.createElement("div");
+    q.className = "quote";
+    var qn = document.createElement("div");
+    qn.className = "qn";
+    qn.textContent = Number(m.reply_sender) === myId ? "You" : (m.reply_sender_name || "User");
+    var qt = document.createElement("div");
+    qt.className = "qt";
+    qt.textContent = m.reply_deleted ? "This message was deleted" : String(m.reply_text || "");
+    q.appendChild(qn);
+    q.appendChild(qt);
+    q.onclick = function (ev) {
+      if (selCount() > 0) return;
+      ev.stopPropagation();
+      jumpTo(m.reply_to);
+    };
+    b.appendChild(q);
+  }
+  if (m.image_url && !m.deleted) {
+    var im = document.createElement("img");
+    im.className = "mimg";
+    im.src = m.image_url.replace("/upload/", "/upload/w_600,q_auto/");
+    im.onload = function () {
+      if (messages.length && m.id === messages[messages.length - 1].id) msgs.scrollTop = msgs.scrollHeight;
+    };
+    im.onclick = function (ev) {
+      if (selCount() > 0) return;
+      ev.stopPropagation();
+      $("imgBig").src = m.image_url;
+      $("imgView").style.display = "flex";
+    };
+    b.appendChild(im);
+  }
+  if (m.media_url && !m.deleted) {
+    if (m.media_type === "video") {
+      var vd = document.createElement("video");
+      vd.className = "mimg";
+      vd.src = m.media_url;
+      vd.controls = true;
+      vd.preload = "metadata";
+      vd.setAttribute("playsinline", "");
+      b.appendChild(vd);
+    } else if (m.media_type === "audio") {
+      var au = document.createElement("audio");
+      au.src = m.media_url;
+      au.controls = true;
+      au.preload = "none";
+      au.style.cssText = "display:block;width:230px;max-width:100%;margin-bottom:3px;";
+      b.appendChild(au);
+    } else {
+      var fl = document.createElement("a");
+      fl.href = m.media_url;
+      fl.target = "_blank";
+      fl.rel = "noopener";
+      fl.textContent = "\uD83D\uDCCE " + (m.media_name || "File");
+      fl.style.cssText = "display:block;color:#1a56c4;margin-bottom:3px;word-break:break-all;";
+      fl.onclick = function (ev) { if (selCount() > 0) ev.preventDefault(); };
+      b.appendChild(fl);
+    }
+  }
   var tx = document.createElement("span");
   tx.className = "mtext";
-  linkify(tx, m.text);
+  if (m.deleted) tx.textContent = "\uD83D\uDEAB This message was deleted";
+  else linkify(tx, m.text);
   b.appendChild(tx);
 
   var meta = document.createElement("span");
   meta.className = "meta";
-  meta.textContent = fmtTime(m.created_at);
-  b.appendChild(meta);
-
-  if (mine) {
-    b.style.cursor = "pointer";
-    b.onclick = function (e) {
-      if (e.target && e.target.tagName === "A") return;
-      openMsgInfo(m.id);
-    };
+  if (m.edited && !m.deleted) {
+    var ed = document.createElement("span");
+    ed.className = "edited";
+    ed.textContent = "edited";
+    meta.appendChild(ed);
   }
+  var tm = document.createElement("span");
+  tm.textContent = fmtTime(m.created_at);
+  meta.appendChild(tm);
+  b.appendChild(meta);
   col.appendChild(b);
+
+  if (!m.deleted && m.reactions && m.reactions.length) {
+    var counts = {}, order = [], mineEmoji = null;
+    m.reactions.forEach(function (r) {
+      if (!counts[r.emoji]) { counts[r.emoji] = 0; order.push(r.emoji); }
+      counts[r.emoji]++;
+      if (Number(r.user_id) === myId) mineEmoji = r.emoji;
+    });
+    var rc = document.createElement("div");
+    rc.className = "reacts";
+    order.forEach(function (em) {
+      var pill = document.createElement("span");
+      pill.className = "rp" + (em === mineEmoji ? " mine" : "");
+      pill.textContent = em + (counts[em] > 1 ? " " + counts[em] : "");
+      if (em === mineEmoji) {
+        pill.style.cursor = "pointer";
+        pill.onclick = function (ev) {
+          if (selCount() > 0) return;
+          ev.stopPropagation();
+          sendReaction(m.id, em);
+        };
+      }
+      rc.appendChild(pill);
+    });
+    col.appendChild(rc);
+  }
   row.appendChild(col);
+
+  // Long press (phone), right click or double click (laptop) selects the message
+  var timer = null;
+  var sx = 0, sy = 0;
+  row.addEventListener("pointerdown", function (ev) {
+    if (ev.button > 0) return;
+    if (selCount() > 0) return;
+    sx = ev.clientX;
+    sy = ev.clientY;
+    clearTimeout(timer);
+    timer = setTimeout(function () {
+      ignoreClickUntil = Date.now() + 600;
+      ensureSelected(m.id);
+    }, 450);
+  });
+  row.addEventListener("pointermove", function (ev) {
+    if (Math.abs(ev.clientX - sx) > 10 || Math.abs(ev.clientY - sy) > 10) clearTimeout(timer);
+  });
+  ["pointerup", "pointercancel", "pointerleave"].forEach(function (n) {
+    row.addEventListener(n, function () { clearTimeout(timer); });
+  });
+  row.addEventListener("contextmenu", function (ev) {
+    ev.preventDefault();
+    ignoreClickUntil = Date.now() + 400;
+    ensureSelected(m.id);
+  });
+  row.addEventListener("dblclick", function () {
+    if (selCount() === 0) ensureSelected(m.id);
+  });
+  row.addEventListener("click", function (ev) {
+    if (ev.detail > 1) return;
+    if (Date.now() < ignoreClickUntil) return;
+    if (selCount() > 0) toggleSelect(m.id);
+  });
+
+  // Swipe right to reply (phone)
+  var arrow = document.createElement("div");
+  arrow.className = "swarrow";
+  arrow.innerHTML = icon(P.reply);
+  row.appendChild(arrow);
+  var swX = 0, swY = 0, swing = false, swDx = 0;
+  row.addEventListener("pointerdown", function (ev) {
+    if (ev.pointerType === "mouse") return;
+    swX = ev.clientX; swY = ev.clientY; swing = false; swDx = 0;
+  });
+  row.addEventListener("pointermove", function (ev) {
+    if (ev.pointerType === "mouse" || m.deleted || selCount() > 0) return;
+    var dx = ev.clientX - swX, dy = ev.clientY - swY;
+    if (!swing) {
+      if (dx > 12 && Math.abs(dx) > Math.abs(dy) * 1.5) { swing = true; clearTimeout(timer); }
+      else return;
+    }
+    swDx = Math.max(0, Math.min(dx, 80));
+    col.style.transition = "none";
+    col.style.transform = "translateX(" + swDx + "px)";
+    arrow.style.opacity = String(Math.min(1, swDx / 60));
+  });
+  function endSwipe() {
+    if (swing) {
+      if (swDx >= 60) startReply(m);
+      col.style.transition = "transform .15s";
+      col.style.transform = "translateX(0)";
+      arrow.style.opacity = "0";
+    }
+    swing = false; swDx = 0;
+  }
+  row.addEventListener("pointerup", endSwipe);
+  row.addEventListener("pointercancel", endSwipe);
   return row;
 }
 
 function render(mode) {
   var distBottom = msgs.scrollHeight - msgs.scrollTop;
   msgs.innerHTML = "";
-
   if (hasOlder) {
     var older = document.createElement("div");
     older.className = "olderrow";
@@ -367,11 +842,13 @@ function render(mode) {
     msgs.appendChild(e);
   }
   var lastDay = "";
+  var prevM = null;
   messages.forEach(function (m) {
     var d = new Date(m.created_at);
     var key = d.toDateString();
     if (key !== lastDay) {
       lastDay = key;
+      prevM = null;
       var dl = document.createElement("div");
       dl.className = "dayline";
       var sp = document.createElement("span");
@@ -379,40 +856,763 @@ function render(mode) {
       dl.appendChild(sp);
       msgs.appendChild(dl);
     }
-    msgs.appendChild(buildRow(m));
+    var newGroup = !prevM || prevM.sender_id !== m.sender_id;
+    var rowEl = buildRow(m, newGroup);
+    rowEl.style.paddingTop = newGroup ? "10px" : "1px";
+    rowEl.style.paddingBottom = "1px";
+    prevM = m;
+    msgs.appendChild(rowEl);
   });
+  highlightAll();
+  if (window.twemoji) twemoji.parse(msgs);
   if (mode === "bottom") msgs.scrollTop = msgs.scrollHeight;
   else msgs.scrollTop = msgs.scrollHeight - distBottom;
+  updateDown();
 }
 
-async function loadOlder() {
-  if (loadingOlder || !hasOlder || messages.length === 0) return;
-  loadingOlder = true;
-  var r = await api("GET", "/" + gid + "/messages?before=" + messages[0].id);
-  if (r.ok) {
-    addMessages(r.data.messages || []);
-    hasOlder = !!r.data.has_older;
-    render("keep");
-  }
-  loadingOlder = false;
+/* ---------- Down arrow ---------- */
+function updateDown() {
+  var near = isNearBottom();
+  if (near) newCount = 0;
+  downBtn.style.display = near ? "none" : "flex";
+  dcount.style.display = newCount > 0 ? "flex" : "none";
+  dcount.textContent = newCount > 99 ? "99+" : String(newCount);
 }
 msgs.addEventListener("scroll", function () {
+  updateDown();
   if (msgs.scrollTop < 60 && hasOlder && !loadingOlder) loadOlder();
 });
+downBtn.onclick = function () {
+  newCount = 0;
+  msgs.scrollTo({ top: msgs.scrollHeight, behavior: "smooth" });
+  updateDown();
+};
 
+/* ---------- Older messages and jump to a date ---------- */
+async function loadOlder(fromIso) {
+  if (loadingOlder || !hasOlder || messages.length === 0) return 0;
+  loadingOlder = true;
+  var got = 0;
+  try {
+    var path = "/" + gid + "/messages?before=" + messages[0].id;
+    if (fromIso) path += "&from=" + encodeURIComponent(fromIso);
+    var r = await api("GET", path);
+    if (r.ok) {
+      got = (r.data.messages || []).length;
+      addMessages(r.data.messages || []);
+      hasOlder = !!r.data.has_older;
+      render("keep");
+    }
+  } catch (e) {
+    showErr("Cannot load older messages");
+  }
+  loadingOlder = false;
+  return got;
+}
+function jumpTo(id) {
+  var el = msgs.querySelector('.mrow[data-id="' + id + '"]');
+  if (!el) { toast("Older message. Scroll up to load it"); return; }
+  el.scrollIntoView({ block: "center" });
+  el.classList.remove("flash");
+  void el.offsetWidth;
+  el.classList.add("flash");
+  setTimeout(function () { el.classList.remove("flash"); }, 1500);
+}
+async function jumpToDate(val) {
+  var parts = String(val).split("-");
+  var start = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 0, 0, 0, 0);
+  if (isNaN(start.getTime())) return;
+  if (messages.length === 0) { toast("No messages yet"); return; }
+  var first = null;
+  try {
+    var r = await api("GET", "/" + gid + "/messages?first=1&from=" + encodeURIComponent(start.toISOString()));
+    if (r.ok) first = r.data.first;
+  } catch (e) { toast("Cannot reach the server"); return; }
+  if (!first) { toast("No messages after this date"); return; }
+  var fid = Number(first.id);
+  var ft = new Date(first.created_at);
+  var tries = 0;
+  while (!byId[fid] && hasOlder && tries < 30) {
+    tries++;
+    var got = await loadOlder(ft.toISOString());
+    if (!got) break;
+  }
+  if (!byId[fid]) { toast("Could not load that day"); return; }
+  jumpTo(fid);
+  if (ft.toDateString() !== start.toDateString()) {
+    var f = function (x) { return x.toLocaleDateString("en-GB", { day: "numeric", month: "short" }); };
+    toast("No chat on " + f(start) + ". Showing " + f(ft));
+  }
+}
+$("calBtn").onclick = function () {
+  var di = $("dateInp");
+  di.max = todayStr();
+  try {
+    if (di.showPicker) di.showPicker();
+    else di.click();
+  } catch (e) {
+    try { di.click(); } catch (e2) {}
+  }
+};
+$("dateInp").onchange = function () {
+  var v = $("dateInp").value;
+  $("dateInp").value = "";
+  if (v) jumpToDate(v);
+};
+
+/* ---------- Selection ---------- */
+function selectedIds() {
+  return Object.keys(selected).filter(function (k) { return selected[k]; })
+    .map(Number).sort(function (a, b) { return a - b; });
+}
+function selCount() { return selectedIds().length; }
+function setSelected(id, on) {
+  if (on) selected[id] = true;
+  else delete selected[id];
+  var el = msgs.querySelector('.mrow[data-id="' + id + '"]');
+  if (el) el.classList.toggle("sel", !!on);
+  updateSelUI();
+}
+function toggleSelect(id) { setSelected(id, !selected[id]); }
+function ensureSelected(id) { if (!selected[id]) setSelected(id, true); }
+function clearSelection() {
+  selected = {};
+  var rows = msgs.querySelectorAll(".mrow.sel");
+  for (var i = 0; i < rows.length; i++) rows[i].classList.remove("sel");
+  closeEmoji();
+  updateSelUI();
+}
+
+var QUICK = ["\uD83D\uDC4D", "\u2764\uFE0F", "\uD83D\uDE02", "\uD83D\uDE2E", "\uD83D\uDE22", "\uD83D\uDE4F"];
+function myReaction(m) {
+  for (var i = 0; i < m.reactions.length; i++) {
+    if (Number(m.reactions[i].user_id) === myId) return m.reactions[i].emoji;
+  }
+  return null;
+}
+function showReactBar(m) {
+  var rb = $("reactbar");
+  rb.innerHTML = "";
+  var mine = myReaction(m);
+  QUICK.forEach(function (em) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.textContent = em;
+    if (em === mine) b.className = "mine";
+    b.onclick = function () { sendReaction(m.id, em); clearSelection(); };
+    rb.appendChild(b);
+  });
+  var plus = document.createElement("button");
+  plus.type = "button";
+  plus.textContent = "+";
+  plus.style.fontSize = "24px";
+  plus.onclick = function () {
+    pickMode = "react";
+    reactTarget = m.id;
+    rb.style.display = "none";
+    openEmoji();
+  };
+  rb.appendChild(plus);
+  if (window.twemoji) twemoji.parse(rb);
+  rb.style.display = "flex";
+  var srow = msgs.querySelector('.mrow[data-id="' + m.id + '"]');
+  if (srow) {
+    var ar = app.getBoundingClientRect();
+    var rr = srow.getBoundingClientRect();
+    var t = rr.top - ar.top - rb.offsetHeight - 4;
+    var maxT = ar.height - rb.offsetHeight - 80;
+    if (t < 76) t = 76;
+    if (t > maxT) t = maxT;
+    rb.style.top = t + "px";
+    rb.style.transform = "none";
+    if (m.sender_id === myId) { rb.style.left = "auto"; rb.style.right = "12px"; }
+    else { rb.style.right = "auto"; rb.style.left = "12px"; }
+  }
+}
+function updateSelUI() {
+  var ids = selectedIds();
+  var n = ids.length;
+  $("normalbar").style.display = (n > 0 || searching) ? "none" : "flex";
+  $("selbar").style.display = n > 0 ? "flex" : "none";
+  $("selCount").textContent = String(n);
+
+  var iAmAdmin = myId !== null && myId === adminId;
+  var sel = ids.map(function (id) { return byId[id]; }).filter(Boolean);
+  var anyDeleted = sel.some(function (m) { return m.deleted; });
+  var one = n === 1 ? sel[0] : null;
+  var oneFile = !!(one && !one.deleted && (one.image_url || one.media_url) && !one.text);
+
+  $("selReply").style.display = (one && !one.deleted) ? "block" : "none";
+  $("selEdit").style.display = (one && !one.deleted && one.sender_id === myId) ? "block" : "none";
+  $("selCopy").style.display = (n > 0 && !anyDeleted && !oneFile) ? "block" : "none";
+  $("selDown").style.display = oneFile ? "block" : "none";
+  $("selInfo").style.display = (one && !one.deleted && (one.sender_id === myId || iAmAdmin)) ? "block" : "none";
+  $("selFwd").style.display = (n > 0 && !anyDeleted) ? "block" : "none";
+  $("selDel").style.display = n > 0 ? "block" : "none";
+  $("selRemind").style.display = (one && !one.deleted) ? "block" : "none";
+
+  if (one && !one.deleted && pickMode !== "react") showReactBar(one);
+  else if (!(pickMode === "react" && n > 0)) $("reactbar").style.display = "none";
+}
+$("selAll").onclick = function () {
+  messages.forEach(function (m) { selected[m.id] = true; });
+  render("keep");
+  updateSelUI();
+};
+$("selClose").onclick = clearSelection;
+document.addEventListener("keydown", function (e) {
+  if (e.key === "Escape" && selCount() > 0) clearSelection();
+});
+
+function startReply(m) {
+  if (!m || m.deleted) return;
+  if (editingId) endEdit();
+  replyTo = m;
+  updateReplyBar();
+  inp.focus();
+}
+$("selReply").onclick = function () {
+  var ids = selectedIds();
+  if (ids.length !== 1) return;
+  var m = byId[ids[0]];
+  if (!m || m.deleted) return;
+  clearSelection();
+  startReply(m);
+};
+$("selEdit").onclick = function () {
+  var ids = selectedIds();
+  if (ids.length !== 1) return;
+  var m = byId[ids[0]];
+  if (!m || m.deleted || m.sender_id !== myId) return;
+  if (!editingId) savedDraft = inp.value;
+  editingId = m.id;
+  replyTo = null;
+  inp.value = m.text;
+  clearSelection();
+  updateReplyBar();
+  inp.focus();
+};
+$("selCopy").onclick = function () {
+  var list = selectedIds().map(function (id) { return byId[id]; }).filter(function (m) { return m && !m.deleted; });
+  var text = list.map(function (m) { return m.text || m.image_url || m.media_url || ""; }).filter(Boolean).join("\n");
+  if (!text) return;
+  copyText(text).then(function (ok) { toast(ok ? "Copied" : "Could not copy"); });
+  clearSelection();
+};
+$("selDown").onclick = function () {
+  var ids = selectedIds();
+  var m = ids.length === 1 ? byId[ids[0]] : null;
+  var url = m ? (m.image_url || m.media_url) : "";
+  if (!url) return;
+  var a = document.createElement("a");
+  a.href = url.replace("/upload/", "/upload/fl_attachment/");
+  a.download = m.media_name || "file";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  toast("Downloading");
+  clearSelection();
+};
+$("selInfo").onclick = function () {
+  var ids = selectedIds();
+  if (ids.length !== 1) return;
+  var id = ids[0];
+  clearSelection();
+  openMsgInfo(id);
+};
+
+/* ---------- Delete (WhatsApp rules) ---------- */
+$("selDel").onclick = function () {
+  var ids = selectedIds();
+  if (ids.length === 0) return;
+  var iAmAdmin = myId === adminId;
+  var canAll = ids.every(function (id) {
+    var m = byId[id];
+    return m && !m.deleted && (m.sender_id === myId || iAmAdmin);
+  });
+  $("delEveryone").style.display = canAll ? "block" : "none";
+  $("delTitle").textContent = ids.length > 1 ? "Delete " + ids.length + " messages?" : "Delete message?";
+  $("delModal").style.display = "flex";
+};
+$("delCancel").onclick = function () { $("delModal").style.display = "none"; };
+function doDelete(forAll) {
+  var ids = selectedIds();
+  $("delModal").style.display = "none";
+  if (!socket || ids.length === 0) return;
+  socket.emit("group_delete", { groupId: gid, ids: ids, forAll: forAll }, function (r) {
+    if (r && r.error) toast(r.error);
+  });
+  clearSelection();
+}
+$("delEveryone").onclick = function () { doDelete(true); };
+$("delMe").onclick = function () { doDelete(false); };
+
+/* ---------- Forward (chats and groups) ---------- */
+var fwdIds = [];
+var fwdSel = {};
+function updateFwdBtn() {
+  var n = Object.keys(fwdSel).filter(function (k) { return fwdSel[k]; }).length;
+  $("fwdSend").disabled = n === 0;
+  $("fwdSend").textContent = n > 0 ? "Send (" + n + ")" : "Send";
+}
+function fwdAddRow(listEl, key, name, avatar) {
+  var r = document.createElement("div");
+  r.className = "fwdrow";
+  var av = document.createElement("div");
+  av.className = "avatar";
+  if (avatar) {
+    av.classList.add("img");
+    av.style.backgroundImage = 'url("' + avatar.replace("/upload/", "/upload/w_150,h_150,c_fill/") + '")';
+  } else {
+    av.textContent = String(name || "").slice(0, 2).toUpperCase();
+  }
+  var fn = document.createElement("div");
+  fn.className = "fn";
+  fn.textContent = name;
+  var ck = document.createElement("div");
+  ck.className = "ck";
+  ck.textContent = "\u2713";
+  r.appendChild(av);
+  r.appendChild(fn);
+  r.appendChild(ck);
+  r.onclick = function () {
+    if (fwdSel[key]) delete fwdSel[key];
+    else fwdSel[key] = true;
+    r.classList.toggle("on", !!fwdSel[key]);
+    updateFwdBtn();
+  };
+  listEl.appendChild(r);
+}
+function fwdSection(listEl, t) {
+  var s = document.createElement("div");
+  s.className = "fwdsec";
+  s.textContent = t;
+  listEl.appendChild(s);
+}
+$("selFwd").onclick = async function () {
+  fwdIds = selectedIds().filter(function (id) { return byId[id] && !byId[id].deleted; });
+  if (fwdIds.length === 0) return;
+  fwdSel = {};
+  updateFwdBtn();
+  var listEl = $("fwdList");
+  listEl.innerHTML = '<p class="fwdnote">Loading...</p>';
+  $("fwdModal").style.display = "flex";
+  try {
+    var h = { Authorization: "Bearer " + token };
+    var rc = await fetch("/api/chats", { headers: h });
+    if (rc.status === 401) { logout(); return; }
+    var dc = await rc.json().catch(function () { return {}; });
+    var rg = await fetch("/api/groups", { headers: h });
+    var dg = await rg.json().catch(function () { return {}; });
+    var chats = dc.chats || [];
+    var groups = dg.groups || [];
+    listEl.innerHTML = "";
+    if (!chats.length && !groups.length) {
+      listEl.innerHTML = '<p class="fwdnote">No chats found</p>';
+      return;
+    }
+    if (chats.length) {
+      fwdSection(listEl, "Chats");
+      chats.forEach(function (c) { fwdAddRow(listEl, "c" + c.id, c.other_name, c.other_avatar); });
+    }
+    if (groups.length) {
+      fwdSection(listEl, "Groups");
+      groups.forEach(function (g) { fwdAddRow(listEl, "g" + g.id, "\uD83D\uDC65 " + g.name, g.avatar_url); });
+    }
+  } catch (e) {
+    listEl.innerHTML = '<p class="fwdnote">Cannot load chats</p>';
+  }
+};
+$("fwdCancel").onclick = function () { $("fwdModal").style.display = "none"; };
+$("fwdSend").onclick = async function () {
+  var keys = Object.keys(fwdSel).filter(function (k) { return fwdSel[k]; });
+  if (keys.length === 0) return;
+  $("fwdSend").disabled = true;
+  var okAll = true;
+  for (var i = 0; i < keys.length; i++) {
+    var kind = keys[i].charAt(0);
+    var tid = Number(keys[i].slice(1));
+    for (var j = 0; j < fwdIds.length; j++) {
+      var m = byId[fwdIds[j]];
+      if (!m) continue;
+      var ok;
+      if (kind === "g") {
+        var gp = { groupId: tid, text: m.text, forwarded: true };
+        if (m.image_url) gp.image = m.image_url;
+        if (m.media_url) gp.media = { url: m.media_url, type: m.media_type, name: m.media_name };
+        ok = await emitAck("group_send", gp);
+      } else {
+        // one-to-one chats take text and photos; other files go as a link
+        var t = m.text || (!m.image_url && m.media_url ? m.media_url : "");
+        ok = await emitAck("send_message", { chatId: tid, text: t, image: m.image_url || "", forwarded: true });
+      }
+      if (!ok) okAll = false;
+    }
+  }
+  $("fwdModal").style.display = "none";
+  toast(okAll ? "Forwarded" : "Some messages were not forwarded");
+  clearSelection();
+};
+
+/* ---------- Emoji panel ---------- */
+var EMOJI_CATS = [
+  ["😀", "😀😃😄😁😆😅😂🤣🙂🙃😉😊😇🥰😍🤩😘😗😚😙😋😛😜🤪😝🤑🤗🤭🤫🤔🤐😐😑😶😏😒🙄😬😌😔😪😴😷🤒🤕🤢🤮🥵🥶😵🤯🤠😎🤓🧐😕😟🙁😮😯😲😳🥺😦😧😨😰😥😢😭😱😖😣😞😓😩😫🥱😤😡😠🤬"],
+  ["👍", "👍👎👊✊🤛🤜👏🙌👐🤲🤝🙏💪👌🤞🤟🤘🤙👈👉👆👇👋🤚✋🖖👀👅👄🧠👶🧒👦👧👨👩🧓👴👵🙋🙆🙅🤷🤦💁🙇💃🕺"],
+  ["❤️", "❤️🧡💛💚💙💜🖤🤍🤎💔💕💞💓💗💖💘💝💟🔥✨⭐🌟💫💥💯✅❌⚡🎉🎊🎁🎂🏆🥇🎈"],
+  ["🐶", "🐶🐱🐭🐹🐰🦊🐻🐼🐨🐯🦁🐮🐷🐸🐵🐔🐧🐦🦆🦉🐴🦄🐝🦋🐌🐢🐍🐙🐬🐳🌸🌹🌻🌴🍀🍁🍎🍌🍉🍇🍓🍑🍍🥭🍅🥕🌽🍕🍔🍟🌭🍿🍩🍪🍫🍦☕🍵🍺🥤"],
+  ["⚽", "⚽🏀🏏🎾🎮🎧🎵🎶🎬📱💻📷🚗🚌🚀🏠🌍⏰💰💡📌📍🔔🔒🔑📚🎓💼🛒🌈🌙🌞🎤"]
+];
+function splitEmoji(s) {
+  var out = [];
+  Array.from(s).forEach(function (ch) {
+    if (ch === "\uFE0F" && out.length) out[out.length - 1] += ch;
+    else out.push(ch);
+  });
+  return out;
+}
+function showCat(i) {
+  var tabs = $("etabs").children;
+  for (var t = 0; t < tabs.length; t++) tabs[t].className = t === i ? "on" : "";
+  var grid = $("egrid");
+  grid.innerHTML = "";
+  splitEmoji(EMOJI_CATS[i][1]).forEach(function (em) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.textContent = em;
+    b.onclick = function () { pickEmoji(em); };
+    grid.appendChild(b);
+  });
+  if (window.twemoji) twemoji.parse(grid);
+  grid.scrollTop = 0;
+}
+(function buildEmojiPanel() {
+  var tabs = $("etabs");
+  EMOJI_CATS.forEach(function (c, i) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.textContent = c[0];
+    b.onclick = function () { showCat(i); };
+    tabs.appendChild(b);
+  });
+  showCat(0);
+  if (window.twemoji) twemoji.parse(tabs);
+})();
+function openEmoji() {
+  $("emojipanel").style.display = "flex";
+  inp.blur();
+  if (isNearBottom()) msgs.scrollTop = msgs.scrollHeight;
+}
+function closeEmoji() {
+  $("emojipanel").style.display = "none";
+  pickMode = "input";
+  reactTarget = null;
+}
+function insertAtCursor(text) {
+  var s = inp.selectionStart;
+  var e = inp.selectionEnd;
+  if (typeof s !== "number") { s = e = inp.value.length; }
+  inp.value = inp.value.slice(0, s) + text + inp.value.slice(e);
+  var pos = s + text.length;
+  try { inp.setSelectionRange(pos, pos); } catch (x) {}
+  afterInputChange();
+}
+function pickEmoji(em) {
+  if (pickMode === "react" && reactTarget) {
+    sendReaction(reactTarget, em);
+    clearSelection();
+  } else {
+    insertAtCursor(em);
+  }
+}
+function sendReaction(messageId, emoji) {
+  if (!socket) return;
+  socket.emit("group_react", { groupId: gid, messageId: messageId, emoji: emoji }, function (r) {
+    if (r && r.error) toast(r.error);
+  });
+}
+$("emojiBtn").onclick = function () {
+  var open = $("emojipanel").style.display === "flex";
+  if (open) closeEmoji();
+  else { pickMode = "input"; reactTarget = null; openEmoji(); }
+};
+inp.addEventListener("focus", function () {
+  if ($("emojipanel").style.display === "flex") closeEmoji();
+});
+
+/* ---------- Reply / edit bar ---------- */
+function updateReplyBar() {
+  var bar = $("replybar");
+  if (editingId) {
+    $("rbLabel").textContent = "Editing message";
+    $("rbText").textContent = snippet(byId[editingId]);
+    bar.style.display = "flex";
+  } else if (replyTo) {
+    $("rbLabel").textContent = "Replying to " + senderLabel(replyTo);
+    $("rbText").textContent = snippet(replyTo);
+    bar.style.display = "flex";
+  } else {
+    bar.style.display = "none";
+  }
+  if (isNearBottom()) msgs.scrollTop = msgs.scrollHeight;
+}
+function endEdit() {
+  editingId = null;
+  inp.value = savedDraft;
+  savedDraft = "";
+  updateReplyBar();
+}
+$("rbClose").onclick = function () {
+  if (editingId) endEdit();
+  else { replyTo = null; updateReplyBar(); }
+};
+
+/* ---------- Remind me (India time) ---------- */
+var IST_OFF = 330 * 60000;
+function istMs(y, mo, d, h, mi) { return Date.UTC(y, mo, d, h, mi) - IST_OFF; }
+function fmtIst(ms) {
+  return new Date(ms).toLocaleString("en-GB", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
+}
+function alertsOn() {
+  return !(window.MyChatAlerts && window.MyChatAlerts.isOn && !window.MyChatAlerts.isOn());
+}
+function openRemind(m) {
+  var ov = document.createElement("div");
+  ov.className = "overlay";
+  ov.style.display = "flex";
+  var box = document.createElement("div");
+  box.className = "box";
+  box.style.overflowY = "auto";
+  ov.appendChild(box);
+  app.appendChild(ov);
+  function close() { ov.remove(); }
+  ov.onclick = function (e) { if (e.target === ov) close(); };
+  function btn(text, cls, fn) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.textContent = text;
+    if (cls) b.className = cls;
+    b.onclick = fn;
+    return b;
+  }
+  function title(t) { var h = document.createElement("h3"); h.textContent = t; return h; }
+  function line(cls, t) { var x = document.createElement("div"); x.className = cls; x.textContent = t; return x; }
+
+  function drawOff() {
+    box.innerHTML = "";
+    box.appendChild(title("Turn on alerts first"));
+    box.appendChild(line("remnote", "A reminder comes as a notification, so alerts must be on."));
+    var er = line("remerr", "");
+    box.appendChild(er);
+    var bt = document.createElement("div");
+    bt.className = "btns";
+    bt.appendChild(btn("Turn on alerts", "main", async function () {
+      try { if (window.MyChatAlerts && window.MyChatAlerts.start) await window.MyChatAlerts.start(); } catch (e) {}
+      if (alertsOn()) drawPick();
+      else er.textContent = "Alerts are blocked. Allow them in your browser settings.";
+    }));
+    bt.appendChild(btn("Cancel", "", close));
+    box.appendChild(bt);
+  }
+
+  function drawPick() {
+    box.innerHTML = "";
+    box.appendChild(title("Remind me"));
+    box.appendChild(line("remprev", snippet(m)));
+    var er = line("remerr", "");
+    var bt = document.createElement("div");
+    bt.className = "btns";
+    var now = Date.now();
+    var ist = new Date(now + IST_OFF);
+    var y = ist.getUTCFullYear(), mo = ist.getUTCMonth(), dd = ist.getUTCDate();
+    var opts = [["In 1 hour", now + 3600000], ["In 3 hours", now + 3 * 3600000]];
+    var tonight = istMs(y, mo, dd, 20, 0);
+    if (tonight > now + 600000) opts.push(["Tonight, 8:00 PM", tonight]);
+    opts.push(["Tomorrow, 9:00 AM", istMs(y, mo, dd + 1, 9, 0)]);
+    opts.forEach(function (o) { bt.appendChild(btn(o[0], "", function () { save(o[1]); })); });
+    box.appendChild(bt);
+    box.appendChild(line("remnote", "Or pick a day and time (India time)"));
+    box.appendChild(line("remnote", "Day"));
+    var dayInp = document.createElement("input");
+    dayInp.type = "date";
+    dayInp.className = "reminp";
+    dayInp.value = ist.toISOString().slice(0, 10);
+    box.appendChild(dayInp);
+    box.appendChild(line("remnote", "Time"));
+    var timeInp = document.createElement("input");
+    timeInp.type = "time";
+    timeInp.className = "reminp";
+    box.appendChild(timeInp);
+    box.appendChild(er);
+    var bt2 = document.createElement("div");
+    bt2.className = "btns";
+    bt2.appendChild(btn("Set reminder", "main", function () {
+      var dp = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dayInp.value);
+      var tp = /^(\d{2}):(\d{2})$/.exec(timeInp.value);
+      if (!dp) { er.textContent = "Pick a day"; return; }
+      if (!tp) { er.textContent = "Pick a time"; return; }
+      save(istMs(+dp[1], +dp[2] - 1, +dp[3], +tp[1], +tp[2]));
+    }));
+    bt2.appendChild(btn("Cancel", "", close));
+    box.appendChild(bt2);
+
+    async function save(ms) {
+      er.textContent = "";
+      if (ms < Date.now() + 60000) { er.textContent = "Pick a time in the future"; return; }
+      try {
+        var res = await fetch("/api/reminders", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+          body: JSON.stringify({ chatId: gid, isGroup: true, messageId: m.id, remindAt: new Date(ms).toISOString() })
+        });
+        if (res.status === 401) { logout(); return; }
+        var d2 = await res.json().catch(function () { return {}; });
+        if (!res.ok) {
+          if (d2.code === "alerts_off") { drawOff(); return; }
+          er.textContent = d2.error || "Could not set the reminder";
+          return;
+        }
+        close();
+        clearSelection();
+        toast("Reminder set for " + fmtIst(ms));
+      } catch (e) {
+        er.textContent = "Cannot reach the server";
+      }
+    }
+  }
+  if (alertsOn()) drawPick(); else drawOff();
+}
+$("selRemind").onclick = function () {
+  var ids = selectedIds();
+  if (ids.length !== 1) return;
+  var m = byId[ids[0]];
+  if (!m || m.deleted) return;
+  openRemind(m);
+};
+
+/* ---------- Search in chat ---------- */
+function highlightAll() {
+  if (!searching || !searchTerm) return;
+  var re = new RegExp(searchTerm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+  var els = msgs.querySelectorAll(".mtext");
+  for (var i = 0; i < els.length; i++) {
+    var el = els[i];
+    if (el.parentNode.classList.contains("deleted")) continue;
+    var nodes = [];
+    var w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) nodes.push(w.currentNode);
+    nodes.forEach(function (n) {
+      var t = n.nodeValue;
+      re.lastIndex = 0;
+      if (!re.test(t)) return;
+      re.lastIndex = 0;
+      var frag = document.createDocumentFragment();
+      var last = 0, mt;
+      while ((mt = re.exec(t)) !== null) {
+        if (mt.index > last) frag.appendChild(document.createTextNode(t.slice(last, mt.index)));
+        var mk = document.createElement("mark");
+        mk.textContent = mt[0];
+        frag.appendChild(mk);
+        last = mt.index + mt[0].length;
+      }
+      if (last < t.length) frag.appendChild(document.createTextNode(t.slice(last)));
+      n.parentNode.replaceChild(frag, n);
+    });
+  }
+  if (curId) {
+    var cm = msgs.querySelector('.mrow[data-id="' + curId + '"] mark');
+    if (cm) cm.className = "cur";
+  }
+}
+function openSearch() {
+  searching = true;
+  $("normalbar").style.display = "none";
+  $("sbar").style.display = "flex";
+  $("sInp").value = "";
+  $("sCnt").textContent = "";
+  $("sInp").focus();
+}
+function closeSearch() {
+  searching = false;
+  searchTerm = "";
+  matchList = [];
+  curId = 0;
+  searchSeq++;
+  $("sbar").style.display = "none";
+  $("normalbar").style.display = "flex";
+  render("keep");
+}
+async function gotoMatch(pos, seq) {
+  var mt = matchList[pos];
+  var id = Number(mt.id);
+  matchPos = pos;
+  curId = id;
+  $("sCnt").textContent = (pos + 1) + " of " + matchList.length;
+  var tries = 0;
+  while (!byId[id] && hasOlder && tries < 30) {
+    tries++;
+    var got = await loadOlder(new Date(mt.created_at).toISOString());
+    if (!got) break;
+    if (seq !== searchSeq) return;
+  }
+  if (seq !== searchSeq) return;
+  if (!byId[id]) { toast("Could not load that message"); return; }
+  render("keep");
+  jumpTo(id);
+}
+async function runSearch(term) {
+  var seq = ++searchSeq;
+  searchTerm = term;
+  matchList = [];
+  matchPos = 0;
+  curId = 0;
+  if (!term) { $("sCnt").textContent = ""; render("keep"); return; }
+  try {
+    var r = await api("GET", "/" + gid + "/messages?search=" + encodeURIComponent(term));
+    if (seq !== searchSeq) return;
+    if (!r.ok) { $("sCnt").textContent = "Error"; return; }
+    matchList = r.data.matches || [];
+  } catch (e) {
+    $("sCnt").textContent = "Offline";
+    return;
+  }
+  if (!matchList.length) { $("sCnt").textContent = "No results"; render("keep"); return; }
+  gotoMatch(0, seq);
+}
+function stepMatch(d) {
+  if (!matchList.length) return;
+  var p = matchPos + d;
+  if (p < 0) p = matchList.length - 1;
+  else if (p >= matchList.length) p = 0;
+  gotoMatch(p, searchSeq);
+}
+$("srchBtn").onclick = openSearch;
+$("sClose").onclick = closeSearch;
+$("sUp").onclick = function () { stepMatch(1); };
+$("sDn").onclick = function () { stepMatch(-1); };
+$("sInp").oninput = function () {
+  var v = this.value.trim();
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(function () { runSearch(v); }, 350);
+};
+$("sInp").onkeydown = function (e) {
+  if (e.key === "Enter") stepMatch(e.shiftKey ? -1 : 1);
+  if (e.key === "Escape") closeSearch();
+};
+
+/* ---------- Loading ---------- */
 async function loadOld() {
   try {
     var r = await api("GET", "/" + gid + "/messages");
     if (!r.ok) { showErr(r.data.error || "Something went wrong"); return; }
     myId = Number(r.data.me);
     adminId = Number(r.data.admin_id);
-        gname = r.data.name || gname;
-    $("nm").textContent = "\uD83D\uDC65 " + gname;
-    $("av").textContent = gname.slice(0, 2).toUpperCase();
-    document.title = gname + " - MyChat";
+    gname = r.data.name || gname;
+    gavatar = r.data.avatar_url || null;
+    paintHeader();
     addMessages(r.data.messages || []);
     hasOlder = !!r.data.has_older;
-        render("bottom");
+    render("bottom");
+    updateSelUI();
     api("POST", "/" + gid + "/read");
     loadInfo();
     connectSocket();
@@ -420,7 +1620,6 @@ async function loadOld() {
     showErr("Cannot reach the server");
   }
 }
-
 async function loadInfo() {
   var r = await api("GET", "/" + gid);
   if (!r.ok) return;
@@ -432,33 +1631,13 @@ async function loadInfo() {
   paintStatus();
   if (infoOv) drawInfo();
 }
- /* ---------- Group info page (photo, name, admin, members) ---------- */
-var gavatar = null;
+
+/* ---------- Group info page (photo, name, admin, members) ---------- */
 var P_CAM = '<path d="M5 7h1a2 2 0 0 0 2 -2a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1a2 2 0 0 0 2 2h1a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2"/><path d="M9 13a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/>';
 var P_PEN = '<path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4"/><path d="M13.5 6.5l4 4"/>';
 var P_ADD = '<path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0"/><path d="M16 19h6"/><path d="M19 16v6"/><path d="M6 21v-2a4 4 0 0 1 4 -4h4"/>';
 var P_OUT = '<path d="M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2"/><path d="M9 12h12l-3 -3"/><path d="M18 15l3 -3"/>';
-function smallIcon(p, n) {
-  return icon(p).replace('width="22" height="22"', 'width="' + n + '" height="' + n + '"');
-}
-function setAvEl(el, url, name) {
-  if (url) {
-    el.style.backgroundImage = 'url("' + url.replace("/upload/", "/upload/w_300,h_300,c_fill/") + '")';
-    el.style.backgroundSize = "cover";
-    el.style.backgroundPosition = "center";
-    el.textContent = "";
-  } else {
-    el.style.backgroundImage = "";
-    el.textContent = String(name || "").slice(0, 2).toUpperCase();
-  }
-}
-function paintHeader() {
-  $("nm").textContent = "\uD83D\uDC65 " + gname;
-  setAvEl($("av"), gavatar, gname);
-  document.title = gname + " - MyChat";
-}
 
-// hidden file chooser for the group photo
 var gFile = document.createElement("input");
 gFile.type = "file";
 gFile.accept = "image/*";
@@ -485,7 +1664,6 @@ gFile.onchange = async function () {
     alert("Upload failed");
   }
 };
-
 async function editName() {
   var v = prompt("Group name", gname);
   if (v === null) return;
@@ -498,7 +1676,6 @@ async function editName() {
   paintHeader();
   drawInfo();
 }
-
 function giBtn(label, paths, cls, fn) {
   var b = document.createElement("button");
   b.type = "button";
@@ -508,7 +1685,6 @@ function giBtn(label, paths, cls, fn) {
   b.onclick = fn;
   return b;
 }
-
 function memberRow(u, iAmAdmin, isAdminRow) {
   var row = document.createElement("div");
   row.className = "gi-row";
@@ -540,7 +1716,6 @@ function memberRow(u, iAmAdmin, isAdminRow) {
   }
   return row;
 }
-
 function drawInfo() {
   if (!infoOv) return;
   var oldBody = infoOv.querySelector(".ibody");
@@ -548,14 +1723,13 @@ function drawInfo() {
   infoOv.innerHTML = "";
   var iAmAdmin = myId === adminId;
 
-  // top bar
   var head = document.createElement("div");
   head.className = "ihead";
   var back = document.createElement("button");
   back.type = "button";
   back.className = "iback";
   back.setAttribute("aria-label", "Back");
-  back.innerHTML = icon('<line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>');
+  back.innerHTML = icon(P.back);
   back.onclick = closeInfo;
   var ht = document.createElement("div");
   ht.className = "ititle";
@@ -567,7 +1741,6 @@ function drawInfo() {
   var body = document.createElement("div");
   body.className = "ibody";
 
-  // photo, name, count
   var top = document.createElement("div");
   top.className = "gi-top";
   var wrap = document.createElement("div");
@@ -625,16 +1798,13 @@ function drawInfo() {
   }
   body.appendChild(top);
 
-  // admin first, then the other members
   var adm = members.filter(function (u) { return Number(u.id) === adminId; });
   var rest = members.filter(function (u) { return Number(u.id) !== adminId; });
-
   var s1 = document.createElement("div");
   s1.className = "gi-sec";
   s1.textContent = "Admin";
   body.appendChild(s1);
   adm.forEach(function (u) { body.appendChild(memberRow(u, iAmAdmin, true)); });
-
   if (rest.length) {
     var s2 = document.createElement("div");
     s2.className = "gi-sec";
@@ -643,7 +1813,6 @@ function drawInfo() {
     rest.forEach(function (u) { body.appendChild(memberRow(u, iAmAdmin, false)); });
   }
 
-  // buttons
   var bt = document.createElement("div");
   bt.className = "gi-btns";
   if (iAmAdmin) {
@@ -662,11 +1831,9 @@ function drawInfo() {
     goHome();
   }));
   body.appendChild(bt);
-
   infoOv.appendChild(body);
   body.scrollTop = keepTop;
 }
-
 function openInfo() {
   if (infoOv) return;
   infoOv = document.createElement("div");
@@ -715,7 +1882,7 @@ function drawMsgInfo() {
   var sub = document.createElement("div");
   sub.className = "sub";
   var mm = byId[miId];
-  sub.textContent = mm ? mm.text.slice(0, 60) : "";
+  sub.textContent = mm ? snippet(mm).slice(0, 60) : "";
   box.appendChild(sub);
 
   var g = miGroups();
@@ -786,6 +1953,7 @@ function openMsgInfo(id) {
   miPeople = [];
   miOv = document.createElement("div");
   miOv.className = "overlay";
+  miOv.style.display = "flex";
   var box = document.createElement("div");
   box.className = "box";
   miOv.appendChild(box);
@@ -812,15 +1980,66 @@ function connectSocket() {
     socket.emit("app_visible", { visible: document.visibilityState === "visible" });
   });
 
-   socket.on("new_group_message", function (m) {
+  socket.on("new_group_message", function (m) {
     if (Number(m.group_id) !== gid) return;
     var mine = Number(m.sender_id) === myId;
     var wasNear = isNearBottom();
     addMessages([m]);
     render(mine || wasNear ? "bottom" : "keep");
+    if (!mine && !wasNear) { newCount++; updateDown(); }
     delete typers[m.sender_id];
     paintStatus();
     if (document.visibilityState === "visible") api("POST", "/" + gid + "/read");
+  });
+
+  socket.on("group_message_edited", function (d) {
+    if (Number(d.group_id) !== gid) return;
+    var m = byId[Number(d.id)];
+    if (!m) return;
+    m.text = String(d.text || "");
+    m.edited = true;
+    render("keep");
+    updateReplyBar();
+  });
+
+  socket.on("group_messages_deleted", function (d) {
+    if (Number(d.group_id) !== gid) return;
+    var ids = (d.ids || []).map(Number);
+    if (d.for_all) {
+      ids.forEach(function (id) {
+        var m = byId[id];
+        if (m) {
+          m.deleted = true;
+          m.text = "";
+          m.image_url = null;
+          m.media_url = null;
+          m.reactions = [];
+          m.edited = false;
+        }
+      });
+      messages.forEach(function (x) {
+        if (x.reply_to && ids.indexOf(x.reply_to) >= 0) x.reply_deleted = true;
+      });
+    } else {
+      ids.forEach(function (id) {
+        delete byId[id];
+        delete selected[id];
+      });
+      messages = messages.filter(function (x) { return ids.indexOf(x.id) < 0; });
+    }
+    if (replyTo && ids.indexOf(replyTo.id) >= 0) replyTo = null;
+    if (editingId && ids.indexOf(editingId) >= 0) endEdit();
+    render("keep");
+    updateReplyBar();
+    updateSelUI();
+  });
+
+  socket.on("group_reaction_update", function (d) {
+    if (Number(d.group_id) !== gid) return;
+    var m = byId[Number(d.message_id)];
+    if (!m) return;
+    m.reactions = d.reactions || [];
+    render("keep");
   });
 
   socket.on("group_typing", function (d) {
@@ -848,7 +2067,7 @@ function connectSocket() {
     var kind = d.kind || d.action;
     var gone = (kind === "removed" || kind === "left") && Number(d.user_id) === myId;
     if (gone) { goHome(); return; }
-    loadInfo();
+    loadInfo().then(updateSelUI);
   });
 }
 
@@ -858,17 +2077,105 @@ function sendMsg() {
   if (!v) { showErr("Type a message first"); return; }
   if (!socket) { showErr("Not connected yet"); return; }
   showErr("");
-  socket.emit("group_send", { groupId: gid, text: v }, function (r) {
+
+  if (editingId) {
+    var em = byId[editingId];
+    if (em && v !== em.text) {
+      socket.emit("group_edit", { groupId: gid, messageId: editingId, text: v }, function (r) {
+        if (r && r.error) showErr(r.error);
+      });
+    }
+    endEdit();
+    return;
+  }
+
+  sendTyping(false);
+  var payload = { groupId: gid, text: v };
+  if (replyTo) payload.replyTo = replyTo.id;
+  socket.emit("group_send", payload, function (r) {
     if (r && r.error) showErr(r.error);
   });
+  replyTo = null;
+  updateReplyBar();
   inp.value = "";
-  inp.focus();
+  saveDraft("");
+  if ($("emojipanel").style.display !== "flex") inp.focus();
+}
+function afterInputChange() {
+  showErr("");
+  if (editingId) return;
+  saveDraft(inp.value);
+  onTypingInput();
 }
 if (window.MyChatPanic && window.MyChatPanic.attachDrag) window.MyChatPanic.attachDrag($("send"), sendMsg);
 else $("send").onclick = sendMsg;
 inp.onkeydown = function (e) { if (e.key === "Enter") sendMsg(); };
-inp.oninput = function () { showErr(""); onTypingInput(); };
+inp.oninput = afterInputChange;
 
+/* ---------- Photo, video, audio and file upload (Cloudinary) ---------- */
+var CLOUD = "t2npjdqf";
+var PRESET = "mychat_upload";
+
+$("plusBtn").onclick = function (e) {
+  e.stopPropagation();
+  var pm = $("plusMenu");
+  pm.style.display = pm.style.display === "flex" ? "none" : "flex";
+};
+document.addEventListener("click", function () { $("plusMenu").style.display = "none"; });
+$("pmCam").onclick = function () { $("fileCam").click(); };
+$("pmPhoto").onclick = function () { $("filePhoto").click(); };
+$("pmVideo").onclick = function () { $("fileVideo").click(); };
+$("pmAudio").onclick = function () { $("fileAudio").click(); };
+$("pmFile").onclick = function () { $("fileAny").click(); };
+$("imgClose").onclick = function () { $("imgView").style.display = "none"; $("imgBig").src = ""; };
+
+async function sendUpload(file, kind) {
+  if (!file) return;
+  if (kind === "image" && !/^image\//.test(file.type)) { toast("Only photos allowed"); return; }
+  if (kind === "video" && !/^video\//.test(file.type)) { toast("Choose a video file"); return; }
+  if (kind === "audio" && !/^audio\//.test(file.type)) { toast("Choose an audio file"); return; }
+  var maxMB = kind === "image" ? 5 : 25;
+  if (file.size > maxMB * 1024 * 1024) { toast("File is larger than " + maxMB + " MB"); return; }
+  if (!socket) { toast("Not connected yet"); return; }
+  toast("Sending " + (kind === "image" ? "photo" : kind) + "...");
+  try {
+    var resource = kind === "image" ? "image" : (kind === "file" ? "raw" : "video");
+    var fd = new FormData();
+    fd.append("file", file);
+    fd.append("upload_preset", PRESET);
+    var res = await fetch("https://api.cloudinary.com/v1_1/" + CLOUD + "/" + resource + "/upload", { method: "POST", body: fd });
+    var data = await res.json();
+    if (!res.ok || !data.secure_url) { toast("Upload failed"); return; }
+    var payload = { groupId: gid, text: "" };
+    if (kind === "image") payload.image = data.secure_url;
+    else payload.media = { url: data.secure_url, type: kind, name: file.name };
+    if (replyTo) payload.replyTo = replyTo.id;
+    socket.emit("group_send", payload, function (r) {
+      if (r && r.error) toast(r.error);
+    });
+    replyTo = null;
+    updateReplyBar();
+  } catch (e) {
+    toast("Upload failed");
+  }
+}
+$("fileCam").onchange = function () { var f = this.files[0]; this.value = ""; sendUpload(f, "image"); };
+$("filePhoto").onchange = function () { var f = this.files[0]; this.value = ""; sendUpload(f, "image"); };
+$("fileVideo").onchange = function () { var f = this.files[0]; this.value = ""; sendUpload(f, "video"); };
+$("fileAudio").onchange = function () { var f = this.files[0]; this.value = ""; sendUpload(f, "audio"); };
+$("fileAny").onchange = function () { var f = this.files[0]; this.value = ""; sendUpload(f, "file"); };
+document.addEventListener("paste", function (e) {
+  var items = (e.clipboardData && e.clipboardData.items) || [];
+  for (var i = 0; i < items.length; i++) {
+    if (items[i].kind === "file" && /^image\//.test(items[i].type)) {
+      var f = items[i].getAsFile();
+      if (f) { e.preventDefault(); sendUpload(f, "image"); }
+      return;
+    }
+  }
+});
+
+/* ---------- Page events ---------- */
 window.addEventListener("pagehide", function () {
   try { if (socket) socket.disconnect(); } catch (e) {}
 });
@@ -877,8 +2184,10 @@ window.addEventListener("pageshow", function (e) {
 });
 document.addEventListener("visibilitychange", function () {
   if (socket) socket.emit("app_visible", { visible: document.visibilityState === "visible" });
+  if (document.visibilityState === "visible" && socket) api("POST", "/" + gid + "/read");
 });
 
+updateSelUI();
 loadOld();
 })();
 </script>
