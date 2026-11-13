@@ -924,8 +924,9 @@ function pageSecret(b) {
 /* ---------- Appearance (themes, bubbles, wallpaper, font, size) ---------- */
 var LKQ = new URLSearchParams(window.location.search);
 var LKCHAT = Number(LKQ.get("chat")) || 0;
-var LKNAME = LKQ.get("name") || "this chat";
-var LK = { loaded: false, err: "", all: null, cd: null, ovr: false, timer: null, pgOpen: false };
+var LKGRP = Number(LKQ.get("group")) || 0;   // GROUPS: opened from a group menu
+var LKNAME = LKQ.get("name") || (LKGRP ? "this group" : "this chat");
+var LK = { loaded: false, err: "", all: null, cd: null, ovr: false, timer: null, pgOpen: false, gd: null, gOver: false };
 var LK_SIZES = [12, 13, 14, 15, 16, 17, 18, 20, 22, 24];
 
 (function () {
@@ -958,7 +959,7 @@ var LK_SIZES = [12, 13, 14, 15, 16, 17, 18, 20, 22, 24];
     ".lqck{width:18px;height:18px;border-radius:4px;border:2px solid var(--sub);display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff;flex:none}" +
     ".lqpr.on .lqck{background:var(--accent);border-color:var(--accent)}" +
     ".btn.soft.on{background:var(--accent);color:#fff}";
-  if (LKCHAT) {
+  if (LKCHAT || LKGRP) {
     css += ".menu{display:none!important}" +
       ".shell{height:100vh!important;height:100dvh!important;margin:0!important;max-width:none!important;border-radius:0!important;box-shadow:none!important}" +
       ".detail .backbtn{display:flex!important}";
@@ -982,6 +983,10 @@ function lkClone(o) { return JSON.parse(JSON.stringify(o)); }
 LK.all = lkNorm(null);
 
 function lkBack() {
+  if (LKGRP) {
+    window.location.href = "group.html?id=" + LKGRP + "&name=" + encodeURIComponent(LKNAME) + (EMBED ? "&embed=1" : "");
+    return;
+  }
   window.location.href = "chat.html?id=" + LKCHAT + "&name=" + encodeURIComponent(LKNAME) + (EMBED ? "&embed=1" : "");
 }
 
@@ -992,20 +997,40 @@ function lkFit() {
 }
 window.addEventListener("resize", lkFit);
 
+// only the look fields the server accepts
+function lkPick(t) {
+  var a = {};
+  ["theme", "font", "size", "bub", "wp", "custom", "dim"].forEach(function (k) {
+    if (t[k] !== undefined && t[k] !== null) a[k] = t[k];
+  });
+  return a;
+}
+
 async function loadLook() {
   try {
     var d = await api("GET", "/api/chats/me/appearance");
     LK.all = lkNorm(d.appearance);
-    if (LKCHAT) {
-      var c = await api("GET", "/api/chats/" + LKCHAT + "/appearance");
-      var a = c.appearance;
+    if (LKCHAT || LKGRP) {
+      var a = null, own = false;
+      if (LKGRP) {
+        // GROUPS: the server sends the look I should see ("effective"):
+        // my own group look > the admin's group look > my "all chats" look
+        var g = await api("GET", "/api/groups/" + LKGRP + "/appearance");
+        a = g.effective || g.appearance || null;
+        own = !!g.own;
+        LK.gd = { isAdmin: !!(g.isAdmin || g.is_admin || g.admin) };
+      } else {
+        var c = await api("GET", "/api/chats/" + LKCHAT + "/appearance");
+        a = c.appearance;
+        own = !!a;
+      }
       var m = lkClone(LK.all);
       delete m.pages;
       delete m.mode;
       if (a) {
         for (var k in a) { if (k !== "mode" && k !== "pages") m[k] = a[k]; }
       }
-      m.own = !!a;
+      m.own = own;
       LK.cd = m;
     }
     LK.loaded = true;
@@ -1019,13 +1044,10 @@ async function loadLook() {
 async function lkSave(over) {
   clearTimeout(LK.timer);
   try {
-    if (LKCHAT) {
+    if (LKCHAT || LKGRP) {
       var t = LK.cd;
-      var a = {};
-      ["theme", "font", "size", "bub", "wp", "custom", "dim"].forEach(function (k) {
-        if (t[k] !== undefined && t[k] !== null) a[k] = t[k];
-      });
-      await api("POST", "/api/chats/" + LKCHAT + "/appearance", { appearance: a });
+      var url = LKGRP ? "/api/groups/" + LKGRP + "/appearance" : "/api/chats/" + LKCHAT + "/appearance";
+      await api("POST", url, { appearance: lkPick(t) });
       t.own = true;
     } else {
       await api("POST", "/api/chats/me/appearance", { appearance: LK.all, overrideOwn: !!(over === true || LK.ovr) });
@@ -1052,7 +1074,7 @@ function pageLook(b) {
     }
     return;
   }
-  var chat = LKCHAT > 0;
+  var chat = LKCHAT > 0 || LKGRP > 0;
   if (chat) {
     var bk = document.querySelector("#detail .backbtn");
     if (bk) bk.onclick = lkBack;
@@ -1104,7 +1126,9 @@ function pageLook(b) {
 
   /* ----- Banner ----- */
   var ban = mk("div", "lqban");
-  ban.innerHTML = chat
+  ban.innerHTML = LKGRP
+    ? 'Opened from the group menu. Changes apply only to you, only in <b>' + esc(LKNAME) + '</b>.'
+    : chat
     ? 'Opened from the chat menu. Changes apply only to <b>' + esc(LKNAME) + '</b>.'
     : 'Opened from Home. Changes apply to all chats.';
   set.appendChild(ban);
@@ -1321,15 +1345,22 @@ function pageLook(b) {
     )]));
   }
 
-  /* ----- Chat only: go back to the default look ----- */
+  /* ----- Chat or group only: go back to the default look ----- */
   var rs = null;
   if (chat) {
-    rs = mk("button", "btn soft", "Use default look for this chat");
+    var what = LKGRP ? "group" : "chat";
+    rs = mk("button", "btn soft", "Use default look for this " + what);
     rs.type = "button";
     rs.onclick = async function () {
       clearTimeout(LK.timer);
       try {
-        await api("POST", "/api/chats/" + LKCHAT + "/appearance", { appearance: {} });
+        await api("POST", (LKGRP ? "/api/groups/" + LKGRP : "/api/chats/" + LKCHAT) + "/appearance", { appearance: {} });
+        if (LKGRP) {
+          // the server works out the new look (admin's group look or my all-chats look)
+          await loadLook();
+          toast("This group now uses the default look");
+          return;
+        }
         var c = lkClone(LK.all);
         delete c.pages;
         delete c.mode;
@@ -1342,6 +1373,38 @@ function pageLook(b) {
       }
     };
     set.appendChild(rs);
+
+    /* ----- Group admin only: give my look to everyone ----- */
+    if (LKGRP && LK.gd && LK.gd.isAdmin) {
+      set.appendChild(mk("div", "sec", "For everyone in this group (admin)"));
+      var apAll = mk("button", "btn soft", "Apply my look to everyone in this group");
+      apAll.type = "button";
+      apAll.onclick = async function () {
+        var ok = await ask("Apply your look to everyone?",
+          LK.gOver
+            ? "Every member will see this look, even members who set their own. Members can change their own look again later."
+            : "Members who have not set their own look will see this look. Members who already have their own look keep it.",
+          "Apply", false);
+        if (!ok) return;
+        clearTimeout(LK.timer);
+        try {
+          await api("POST", "/api/groups/" + LKGRP + "/appearance", {
+            appearance: lkPick(LK.cd), applyToAll: true, overrideOwn: !!LK.gOver
+          });
+          LK.cd.own = true;
+          toast("Applied to everyone in the group");
+        } catch (e) {
+          toast(e.message || "Could not apply");
+        }
+      };
+      set.appendChild(apAll);
+      set.appendChild(card([toggleRow(
+        "Also override members who already have their own look",
+        LK.gOver ? "On: members' own looks are replaced" : "Off: members with their own look keep it",
+        LK.gOver,
+        function (v) { LK.gOver = !!v; render(); }
+      )]));
+    }
   } else {
     lookReset(set);
   }
@@ -1405,7 +1468,7 @@ function lookReset(b) {
 }
 
 // Opened from a chat menu: show only this page, for that chat
-if (LKCHAT) S.page = "look";
+if (LKCHAT || LKGRP) S.page = "look";
 /* ---------- Busy mode (auto-reply, saved on your account) ---------- */
 var BUSY = {
   loaded: false, err: "", saving: false, dirty: false, msg: "",
