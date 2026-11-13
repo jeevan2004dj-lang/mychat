@@ -6,6 +6,23 @@ const router = express.Router();
 const MAX_MEMBERS = 50;
 let io = null;
 
+// remembers the last message each person has read
+let readsReady = null;
+function ensureReads() {
+  if (!readsReady) {
+    readsReady = db.query(
+      "CREATE TABLE IF NOT EXISTS group_reads (" +
+      "group_id INT NOT NULL, user_id INT NOT NULL, " +
+      "last_read_id INT NOT NULL DEFAULT 0, " +
+      "PRIMARY KEY (group_id, user_id))"
+    ).catch(function (e) {
+      readsReady = null;
+      console.error(e);
+    });
+  }
+  return readsReady;
+}
+
 router.setIo = function (socketIo) {
   io = socketIo;
 };
@@ -146,8 +163,10 @@ router.get("/", async function (req, res) {
       "(SELECT gm.text FROM group_messages gm WHERE gm.group_id = g.id ORDER BY gm.id DESC LIMIT 1) AS last_text, " +
       "(SELECT gm.created_at FROM group_messages gm WHERE gm.group_id = g.id ORDER BY gm.id DESC LIMIT 1) AS last_at, " +
       "(SELECT u.username FROM group_messages gm JOIN users u ON u.id = gm.sender_id WHERE gm.group_id = g.id ORDER BY gm.id DESC LIMIT 1) AS last_sender " +
+            "(SELECT COUNT(*) FROM group_messages gu WHERE gu.group_id = g.id AND gu.sender_id <> ? AND gu.id > COALESCE((SELECT r.last_read_id FROM group_reads r WHERE r.group_id = g.id AND r.user_id = ?), 0)) AS unread, " +
+      "g.id AS gid " +
       "FROM chat_groups g JOIN group_members m ON m.group_id = g.id AND m.user_id = ?",
-      [me]
+      [me, me, me]
     );
     const groups = rows.map(function (r) {
       return {
@@ -155,7 +174,8 @@ router.get("/", async function (req, res) {
         name: r.name,
         creator_id: Number(r.creator_id),
         is_admin: Number(r.creator_id) === me,
-        member_count: Number(r.member_count),
+               member_count: Number(r.member_count),
+        unread: Number(r.unread) || 0,
         last_text: r.last_text || "",
         last_sender: r.last_sender || "",
         last_at: r.last_at || r.created_at,
@@ -175,9 +195,10 @@ router.get("/", async function (req, res) {
 /* ---------- group info (members) ---------- */
 router.get("/:id", async function (req, res) {
   try {
-    const me = Number(req.user.id);
-    const gid = toId(req.params.id);
-    if (!gid) return res.status(400).json({ error: "Invalid group" });
+       const me = Number(req.user.id);
+    await ensureReads();
+    const [rows] = await db.query(
+      "SELECT g.id, g.name, g.created_by AS creator_id, g.created_at, " +
 
     const g = await getGroup(gid);
     if (!g) return res.status(404).json({ error: "Group not found" });
@@ -251,6 +272,30 @@ router.get("/:id/messages", async function (req, res) {
   }
 });
 
+/* ---------- mark group as read ---------- */
+router.post("/:id/read", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const gid = toId(req.params.id);
+    if (!gid) return res.status(400).json({ error: "Invalid group" });
+
+    const ids = await memberIds(gid);
+    if (ids.indexOf(me) < 0) return res.status(403).json({ error: "Not allowed" });
+
+    await ensureReads();
+    await db.query(
+      "INSERT INTO group_reads (group_id, user_id, last_read_id) " +
+      "SELECT ?, ?, COALESCE(MAX(id), 0) FROM group_messages WHERE group_id = ? " +
+      "ON DUPLICATE KEY UPDATE last_read_id = VALUES(last_read_id)",
+      [gid, me, gid]
+    );
+    if (io) io.to("user:" + me).emit("group_read", { group_id: gid });
+    res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
 /* ---------- add a person (admin only) ---------- */
 // body: { username: "name or mobile" }
 router.post("/:id/members", async function (req, res) {
