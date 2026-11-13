@@ -100,21 +100,85 @@
     100% { box-shadow: 0 1px 0.5px rgba(0,0,0,0.08); }
   }
 
-  /* poll and location bubbles */
-  .poll { min-width: 220px; max-width: 100%; }
-  .poll .pq { font-weight: 600; margin-bottom: 2px; overflow-wrap: anywhere; }
-  .poll .ph { font-size: 12px; color: var(--sub); margin-bottom: 6px; }
-  .popt { position: relative; padding: 7px 8px; margin-bottom: 5px; border-radius: 8px; background: rgba(128,128,128,0.12); cursor: pointer; overflow: hidden; }
-  .popt .pbar { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(76,175,122,0.28); width: 0; }
-  .popt .prow { position: relative; display: flex; align-items: center; gap: 8px; }
-  .popt .pck { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--sub); flex: none; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #fff; }
-  .poll.multi .popt .pck { border-radius: 4px; }
+    /* poll and location bubbles */
+  .poll { min-width: 250px; max-width: 100%; }
+  .poll .pq-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 4px; }
+  .poll .pq-row { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; }
+  .poll .pq { font-weight: 700; font-size: 15px; color: var(--txt); overflow-wrap: anywhere; }
+  .poll .leader-badge { background: #fef08a; border: 1px solid #fde047; color: #854d0e; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 10px; display: none; align-items: center; gap: 2px; white-space: nowrap; flex: none; }
+  .popt.leader .leader-badge { display: inline-flex; }
+  .poll .timer-pill { display: inline-flex; align-items: center; gap: 3px; background: rgba(128,128,128,0.12); border: 1px solid var(--bd); color: var(--sub); font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 12px; white-space: nowrap; flex: none; }
+  .poll .timer-pill.urgent { background: #fff1f2; border-color: #fecdd3; color: #e11d48; }
+  .poll .ph { font-size: 12px; color: var(--sub); margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+  
+  .popt { position: relative; padding: 8px 10px; margin-bottom: 6px; border-radius: 10px; border: 1.5px solid var(--bd); background: var(--inb); cursor: pointer; overflow: hidden; transition: border-color .15s, background .15s; }
+  .popt:hover { border-color: rgba(128,128,128,0.4); }
+  .popt.on { border-color: var(--accent); }
+  .popt .pbar { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(128,128,128,0.14); width: 0; transition: width .35s ease; z-index: 0; }
+  .popt.on .pbar { background: rgba(76,175,122,0.25); }
+  .popt.leader:not(.on) .pbar { background: rgba(59,130,246,0.15); }
+
+  .popt .prow { position: relative; z-index: 1; display: flex; align-items: center; gap: 9px; }
+  .popt .pck { width: 19px; height: 19px; border-radius: 50%; border: 2px solid var(--sub); background: var(--inb); flex: none; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #fff; transition: all .15s; }
+  .poll.multi .popt .pck { border-radius: 5px; }
   .popt.on .pck { background: var(--accent); border-color: var(--accent); }
-  .popt .pt { flex: 1; min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
-  .popt .pn { font-size: 13px; color: var(--sub); flex: none; }
-  .poll .pf { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--sub); margin-top: 2px; }
-  .poll .pv { border: 0; background: none; color: var(--accent); font-weight: 600; font-size: 12px; cursor: pointer; padding: 2px 0; }
-  .loc { min-width: 200px; }
+  
+  .popt .pt-wrap { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .popt .pt-row { display: flex; align-items: center; gap: 6px; }
+  .popt .pt { font-size: 14px; font-weight: 500; color: var(--txt); overflow-wrap: anywhere; }
+
+  /* 3 recent logos + 3 dots (no number) */
+  .popt .v-stack { display: flex; align-items: center; margin-top: 3px; }
+  .popt .v-av { width: 17px; height: 17px; border-radius: 50%; border: 1.5px solid var(--inb); margin-left: -4px; font-size: 8.5px; font-weight: 700; color: #fff; display: flex; align-items: center; justify-content: center; }
+  .popt .v-av:first-child { margin-left: 0; }
+  .popt .v-dots { color: var(--sub); font-size: 11px; font-weight: 900; letter-spacing: 1px; margin-left: 3px; line-height: 1; }
+
+  .popt .pn-col { text-align: right; flex: none; }
+  .popt .pn-pct { font-size: 13px; font-weight: 700; color: var(--txt); }
+  .popt .pn { font-size: 11px; color: var(--sub); font-weight: 500; }
+
+  .poll .p-add-opt { margin-top: 4px; padding: 7px 10px; border-radius: 8px; border: 1.5px dashed var(--accent); background: rgba(128,128,128,0.06); color: var(--accent); font-size: 12.5px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px; }
+  .poll .pf { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--sub); margin-top: 6px; padding-top: 4px; border-top: 1px solid var(--bd); }
+  .poll .pv { border: 0; background: none; color: var(--accent); font-weight: 600; font-size: 12.5px; cursor: pointer; padding: 2px 0; }
+  .poll .pv:hover { text-decoration: underline; }
+
+  /* Poll Creator Modal & Round Clock */
+  .poll-cr-box { max-height: 90% !important; overflow-y: auto !important; }
+  .cr-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+  .cr-row .fld { margin-bottom: 0 !important; }
+  .cr-x { width: 36px; height: 38px; border: 1px solid var(--bd); border-radius: 8px; background: var(--bar); color: var(--sub); cursor: pointer; font-size: 15px; flex: none; }
+  .cr-add { font-size: 13.5px; font-weight: 600; color: var(--accent); margin: 4px 16px 8px; cursor: pointer; display: inline-block; }
+  .cr-lbl { font-size: 12px; font-weight: 600; color: var(--sub); text-transform: uppercase; margin: 10px 16px 4px; }
+  .cr-seg { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 16px 8px; }
+  .cr-seg button { flex: 1; min-width: 0; padding: 7px 4px; font-size: 12px; border-radius: 8px; border: 1.5px solid var(--bd); background: var(--inb); color: var(--txt); cursor: pointer; }
+  .cr-seg button.on { background: rgba(76,175,122,0.18); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .cr-tbtn { width: calc(100% - 32px); margin: 0 16px 8px; text-align: left; padding: 9px 12px; font-size: 13.5px; border-radius: 8px; border: 1.5px solid var(--accent); background: rgba(76,175,122,0.12); color: var(--accent); font-weight: 600; cursor: pointer; }
+  .cr-sw { display: flex; justify-content: space-between; align-items: center; margin: 8px 16px; font-size: 13.5px; }
+  .cr-tg { width: 42px; height: 23px; border-radius: 12px; background: #cbd5e1; position: relative; cursor: pointer; flex: none; transition: .15s; }
+  .cr-tg i { position: absolute; left: 2px; top: 2px; width: 19px; height: 19px; border-radius: 50%; background: #fff; transition: .15s; }
+  .cr-tg.on { background: var(--accent); }
+  .cr-tg.on i { left: 21px; }
+
+  /* Clock Dial Overlay */
+  .ck-ov { position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 100; display: none; align-items: center; justify-content: center; }
+  .ck-ov.show { display: flex; }
+  .ck-card { background: var(--inb); color: var(--txt); border-radius: 20px; padding: 18px; width: 310px; box-shadow: 0 10px 30px rgba(0,0,0,0.4); }
+  .ck-hdr { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 32px; font-weight: 700; }
+  .ck-btn { width: 72px; height: 58px; border-radius: 12px; border: 1px solid var(--bd); background: var(--bar); font-size: 30px; font-weight: 700; color: var(--txt); cursor: pointer; }
+  .ck-btn.on { background: rgba(76,175,122,0.22); border-color: var(--accent); color: var(--accent); }
+  .ck-ap { display: flex; flex-direction: column; gap: 4px; margin-left: 8px; }
+  .ck-ap button { width: 44px; height: 27px; font-size: 12px; font-weight: 700; border-radius: 6px; border: 1px solid var(--bd); background: var(--bar); color: var(--txt); cursor: pointer; }
+  .ck-ap button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .ck-dial { position: relative; width: 240px; height: 240px; margin: 14px auto 10px; border-radius: 50%; background: var(--bar); touch-action: none; cursor: pointer; }
+  .ck-num { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; display: flex; align-items: center; justify-content: center; font-size: 14px; pointer-events: none; }
+  .ck-num.sel { color: var(--accent); font-weight: 700; }
+
+  /* View Votes Search & Expand */
+  .vv-search-wrap { margin: 4px 16px 10px; position: relative; }
+  .vv-search { width: 100%; padding: 8px 12px 8px 32px; font-size: 13.5px; border: 1px solid var(--bd); border-radius: 10px; background: var(--bar); color: var(--txt); outline: none; }
+  .vv-search-ic { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 13px; color: var(--sub); pointer-events: none; }
+  .vv-expand-btn { width: 100%; padding: 8px; border: none; border-top: 1px solid var(--bd); background: var(--bar); color: var(--accent); font-size: 12.5px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .vv-expand-btn:hover { background: rgba(128,128,128,0.15); }
   .loc .lt { font-weight: 600; overflow-wrap: anywhere; }
   .loc .lc { font-size: 12px; color: var(--sub); margin: 2px 0 4px; }
   .loc .la { display: inline-block; margin-right: 12px; font-size: 14px; color: var(--accent); font-weight: 600; text-decoration: underline; }
@@ -473,13 +537,34 @@
     </div>
   </div>
 
-  <div class="overlay" id="fwdModal">
+   <div class="overlay" id="fwdModal">
     <div class="box">
       <h3>Forward to</h3>
       <div class="fwdlist" id="fwdList"></div>
       <div class="btns">
         <button class="main" id="fwdSend" type="button" disabled>Send</button>
         <button id="fwdCancel" type="button">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Clock Dial Picker for Custom Time -->
+  <div class="ck-ov" id="ckModal">
+    <div class="ck-card">
+      <div class="ck-hdr">
+        <button type="button" class="ck-btn on" id="ckH">06</button>:<button type="button" class="ck-btn" id="ckM">00</button>
+        <div class="ck-ap"><button type="button" id="ckAm">AM</button><button type="button" id="ckPm" class="on">PM</button></div>
+      </div>
+      <div class="ck-dial" id="ckDial">
+        <svg width="240" height="240" style="position:absolute;left:0;top:0;pointer-events:none">
+          <line id="ckHand" x1="120" y1="120" x2="120" y2="120" stroke="#4caf7a" stroke-width="2"/>
+          <circle cx="120" cy="120" r="4" fill="#4caf7a"/>
+          <circle id="ckKnob" r="16" fill="rgba(76,175,122,0.35)"/>
+        </svg>
+      </div>
+      <div class="btns" style="flex-direction:row;justify-content:flex-end;margin-top:10px">
+        <button type="button" id="ckCancel" style="padding:8px 16px;border:none;border-radius:10px;background:var(--bar);color:var(--txt);cursor:pointer">Cancel</button>
+        <button type="button" id="ckOk" class="main" style="padding:8px 18px;border:none;border-radius:10px;background:var(--accent);color:#fff;cursor:pointer">OK</button>
       </div>
     </div>
   </div>
@@ -984,70 +1069,254 @@ function votePoll(m, optId) {
   });
 }
 function viewVotes(m) {
-  var bx = openBox("Votes");
+  var bx = openBox("Poll Votes", 80);
+  bx.box.style.maxHeight = "85%";
+  bx.box.style.display = "flex";
+  bx.box.style.flexDirection = "column";
+
+  // Search input at the top
+  var sWrap = document.createElement("div");
+  sWrap.className = "vv-search-wrap";
+  sWrap.innerHTML = '<span class="vv-search-ic">\uD83D\uDD0D</span><input type="text" class="vv-search" placeholder="Search voters by name...">';
+  bx.box.appendChild(sWrap);
+  var sInp = sWrap.querySelector(".vv-search");
+
   var list = document.createElement("div");
   list.className = "memlist";
-  m.poll.options.forEach(function (o) {
-    var h = document.createElement("div");
-    h.className = "gi-sec";
-    h.textContent = o.text + " (" + (o.voters || []).length + ")";
-    list.appendChild(h);
-    if (!(o.voters || []).length) {
-      var n = document.createElement("div");
-      n.className = "irow";
-      n.style.color = "var(--sub)";
-      n.textContent = "No votes";
-      list.appendChild(n);
-    }
-    (o.voters || []).forEach(function (v) {
-      var r = document.createElement("div");
-      r.className = "irow";
-      var nm = document.createElement("div");
-      nm.className = "in";
-      nm.textContent = Number(v.id) === myId ? "You" : v.name;
-      r.appendChild(nm);
-      list.appendChild(r);
-    });
-  });
+  list.style.flex = "1";
+  list.style.overflowY = "auto";
   bx.box.appendChild(list);
+
+  var expanded = {}; // Track options expanded past 10
+  var COLORS = ["#ef4444", "#8b5cf6", "#10b981", "#f59e0b", "#06b6d4", "#ec4899", "#2563eb"];
+
+  function renderList() {
+    list.innerHTML = "";
+    var query = (sInp.value || "").trim().toLowerCase();
+    var total = pollVoters(m);
+
+    m.poll.options.forEach(function (o) {
+      var allVoters = o.voters || [];
+      var filtered = allVoters.filter(function (v) {
+        var nm = Number(v.id) === myId ? "You" : (v.name || "");
+        return !query || nm.toLowerCase().indexOf(query) >= 0;
+      });
+
+      if (query && filtered.length === 0) return;
+
+      var sec = document.createElement("div");
+      sec.style.marginBottom = "14px";
+
+      var pct = total > 0 ? Math.round((allVoters.length / total) * 100) : 0;
+      var h = document.createElement("div");
+      h.className = "gi-sec";
+      h.style.display = "flex";
+      h.style.justifyContent = "space-between";
+      h.style.fontWeight = "700";
+      h.style.color = "var(--accent)";
+      h.innerHTML = "<span>" + o.text + " (" + allVoters.length + ")</span><span>" + pct + "%</span>";
+      sec.appendChild(h);
+
+      if (!filtered.length) {
+        var n = document.createElement("div");
+        n.className = "irow";
+        n.style.color = "var(--sub)";
+        n.textContent = "No votes yet";
+        sec.appendChild(n);
+      } else {
+        var isExp = !!expanded[o.id] || !!query;
+        // Default: only top 10 recent voters
+        var display = isExp ? filtered : filtered.slice(0, 10);
+
+        display.forEach(function (v, idx) {
+          var r = document.createElement("div");
+          r.className = "irow";
+          r.style.display = "flex";
+          r.style.alignItems = "center";
+          r.style.gap = "10px";
+
+          var av = document.createElement("span");
+          av.className = "v-av";
+          av.style.width = "26px";
+          av.style.height = "26px";
+          av.style.fontSize = "11px";
+          av.style.backgroundColor = COLORS[(v.id || idx) % COLORS.length];
+          av.textContent = (v.name || "U").slice(0, 1).toUpperCase();
+
+          var nm = document.createElement("div");
+          nm.className = "in";
+          nm.style.flex = "1";
+          nm.textContent = Number(v.id) === myId ? "You" : v.name;
+
+          r.appendChild(av);
+          r.appendChild(nm);
+          sec.appendChild(r);
+        });
+
+        // Up/Down Expand arrow button if > 10 voters
+        if (!query && filtered.length > 10) {
+          var rem = filtered.length - 10;
+          var expBtn = document.createElement("button");
+          expBtn.type = "button";
+          expBtn.className = "vv-expand-btn";
+          expBtn.innerHTML = isExp 
+            ? '<span>Show fewer voters</span> <span>\u25B2</span>' 
+            : '<span>Show ' + rem + ' older voters</span> <span>\u25BC</span>';
+          expBtn.onclick = function () {
+            expanded[o.id] = !expanded[o.id];
+            renderList();
+          };
+          sec.appendChild(expBtn);
+        }
+      }
+      list.appendChild(sec);
+    });
+
+    if (list.children.length === 0) {
+      list.innerHTML = '<div style="text-align:center;padding:20px;color:var(--sub);font-size:13px">No voters found</div>';
+    }
+  }
+
+  sInp.oninput = renderList;
+  renderList();
   bx.box.appendChild(btnRow([mkBtn("Close", "", bx.close)]));
 }
+/* Smart Timer Formatter (No Seconds) */
+function formatRemainingTime(iso) {
+  if (!iso) return "Unlimited";
+  var ms = new Date(iso).getTime() - Date.now();
+  if (ms <= 0) return "Closed";
+  var ONE_MIN = 60000, ONE_HR = 3600000, ONE_DAY = 86400000, ONE_MO = 30 * ONE_DAY, ONE_YR = 365 * ONE_DAY;
+  if (ms >= ONE_YR) {
+    var y = Math.floor(ms / ONE_YR), mo = Math.floor((ms % ONE_YR) / ONE_MO);
+    return y + (y === 1 ? " yr" : " yrs") + (mo > 0 ? ", " + mo + (mo === 1 ? " mo" : " mos") : "") + " left";
+  } else if (ms >= ONE_MO) {
+    var m = Math.floor(ms / ONE_MO), d = Math.floor((ms % ONE_MO) / ONE_DAY);
+    return m + (m === 1 ? " month" : " months") + (d > 0 ? ", " + d + (d === 1 ? " day" : " days") : "") + " left";
+  } else if (ms >= ONE_DAY) {
+    var dy = Math.floor(ms / ONE_DAY), h = Math.floor((ms % ONE_DAY) / ONE_HR);
+    return dy + (dy === 1 ? " day" : " days") + (h > 0 ? ", " + h + (h === 1 ? " hr" : " hrs") : "") + " left";
+  } else {
+    var hr = Math.floor(ms / ONE_HR), mn = Math.floor((ms % ONE_HR) / ONE_MIN);
+    if (hr === 0 && mn === 0) return "Closing soon";
+    var res = "";
+    if (hr > 0) res += hr + (hr === 1 ? " hr" : " hrs");
+    if (mn > 0) res += (hr > 0 ? ", " : "") + mn + (mn === 1 ? " min" : " mins");
+    return res + " left";
+  }
+}
+
 function buildPoll(m) {
   var wrap = document.createElement("div");
   wrap.className = "poll" + (m.poll.multi ? " multi" : "");
+
+  // Top Row: Question + Timer Pill
+  var top = document.createElement("div");
+  top.className = "pq-top";
+
   var q = document.createElement("div");
   q.className = "pq";
   q.textContent = "\uD83D\uDCCA " + m.poll.question;
-  wrap.appendChild(q);
+  top.appendChild(q);
+
+  if (m.poll.close_at || m.poll.closeAt) {
+    var timer = document.createElement("div");
+    var tText = formatRemainingTime(m.poll.close_at || m.poll.closeAt);
+    timer.className = "timer-pill" + (tText.indexOf("hr") >= 0 || tText === "Closing soon" ? " urgent" : "");
+    timer.textContent = "\u23F3 " + tText;
+    top.appendChild(timer);
+  }
+  wrap.appendChild(top);
+
+  // Subtitle
+  var total = pollVoters(m);
   var h = document.createElement("div");
   h.className = "ph";
-  h.textContent = m.poll.multi ? "Select one or more" : "Select one";
+  h.textContent = (m.poll.multi ? "Select one or more" : "Select one") + " \u2022 " + total + (total === 1 ? " vote" : " votes");
   wrap.appendChild(h);
-  var total = pollVoters(m);
+
+  // Determine Leader count
+  var maxVotes = 0;
+  m.poll.options.forEach(function (o) {
+    var c = (o.voters || []).length;
+    if (c > maxVotes) maxVotes = c;
+  });
+
   var my = pollMy(m);
+  var COLORS = ["#ef4444", "#8b5cf6", "#10b981", "#f59e0b", "#06b6d4", "#ec4899", "#2563eb"];
+
   m.poll.options.forEach(function (o) {
     var cnt = (o.voters || []).length;
     var on = my.indexOf(o.id) >= 0;
+    var pct = total > 0 ? Math.round((cnt / total) * 100) : 0;
+    var isLeader = cnt > 0 && cnt === maxVotes;
+
     var row = document.createElement("div");
-    row.className = "popt" + (on ? " on" : "");
+    row.className = "popt" + (on ? " on" : "") + (isLeader ? " leader" : "");
+
+    // Progress Bar
     var bar = document.createElement("div");
     bar.className = "pbar";
-    bar.style.width = (total ? Math.round(cnt * 100 / total) : 0) + "%";
+    bar.style.width = pct + "%";
+    row.appendChild(bar);
+
+    // Row Content
     var pr = document.createElement("div");
     pr.className = "prow";
+
+    // Checkbox
     var ck = document.createElement("span");
     ck.className = "pck";
     ck.textContent = on ? "\u2713" : "";
+    pr.appendChild(ck);
+
+    // Text & Voter Avatars
+    var ptWrap = document.createElement("div");
+    ptWrap.className = "pt-wrap";
+
+    var ptRow = document.createElement("div");
+    ptRow.className = "pt-row";
+
     var pt = document.createElement("span");
     pt.className = "pt";
     pt.textContent = o.text;
-    var pn = document.createElement("span");
-    pn.className = "pn";
-    pn.textContent = String(cnt);
-    pr.appendChild(ck);
-    pr.appendChild(pt);
-    pr.appendChild(pn);
-    row.appendChild(bar);
+    ptRow.appendChild(pt);
+
+    // 👑 Leader Badge
+    var lb = document.createElement("span");
+    lb.className = "leader-badge";
+    lb.textContent = "\uD83D\uDC51 Leader";
+    ptRow.appendChild(lb);
+    ptWrap.appendChild(ptRow);
+
+    // ONLY 3 RECENT LOGOS + 3 DOTS (NO NUMBER)
+    if (cnt > 0) {
+      var stack = document.createElement("div");
+      stack.className = "v-stack";
+      var recent = (o.voters || []).slice(-3).reverse();
+      recent.forEach(function (v, idx) {
+        var av = document.createElement("span");
+        av.className = "v-av";
+        av.style.backgroundColor = COLORS[(v.id || idx) % COLORS.length];
+        av.textContent = (v.name || "U").slice(0, 1).toUpperCase();
+        stack.appendChild(av);
+      });
+      if (cnt > 3) {
+        var dots = document.createElement("span");
+        dots.className = "v-dots";
+        dots.textContent = "\u2022\u2022\u2022";
+        stack.appendChild(dots);
+      }
+      ptWrap.appendChild(stack);
+    }
+    pr.appendChild(ptWrap);
+
+    // Stats
+    var pnCol = document.createElement("div");
+    pnCol.className = "pn-col";
+    pnCol.innerHTML = '<div class="pn-pct">' + pct + '%</div><div class="pn">' + cnt + '</div>';
+    pr.appendChild(pnCol);
+
     row.appendChild(pr);
     row.onclick = function (ev) {
       if (selCount() > 0) return;
@@ -1056,11 +1325,28 @@ function buildPoll(m) {
     };
     wrap.appendChild(row);
   });
+
+  // Let Members Add Option
+  if (m.poll.allow_member_add || m.poll.allowMemberAdd) {
+    var addOptRow = document.createElement("div");
+    addOptRow.className = "p-add-opt";
+    addOptRow.textContent = "\uFF0B Suggest / Add option";
+    addOptRow.onclick = function (ev) {
+      ev.stopPropagation();
+      var txt = prompt("Suggest another option for this poll:");
+      if (txt && txt.trim()) {
+        if (!socket) { toast("Not connected"); return; }
+        socket.emit("poll_add_option", { chatId: chatId, pollId: m.poll.id, text: txt.trim() }, function (r) {
+          if (r && r.error) toast(r.error);
+        });
+      }
+    };
+    wrap.appendChild(addOptRow);
+  }
+
+  // Footer
   var pf = document.createElement("div");
   pf.className = "pf";
-  var tt = document.createElement("span");
-  tt.textContent = total + (total === 1 ? " vote" : " votes");
-  pf.appendChild(tt);
   var vb = document.createElement("button");
   vb.type = "button";
   vb.className = "pv";
@@ -1072,6 +1358,7 @@ function buildPoll(m) {
   };
   pf.appendChild(vb);
   wrap.appendChild(pf);
+
   return wrap;
 }
 function buildLoc(m) {
@@ -2443,56 +2730,199 @@ document.addEventListener("click", function () { $("gmenu").style.display = "non
 $("infoBtn").onclick = openMenu;
 
 /* ---------- Poll and location (attach menu) ---------- */
+/* ---------- Poll Creation with Auto-close & Round Clock ---------- */
+var ckH = 6, ckM = 0, ckPm = true, ckMode = 'h', ckDn = false, ckNums = [], ckSaved = { h: 6, m: 0, pm: true };
+function drawClock() {
+  var dial = $("ckDial"), R = 120;
+  ckNums.forEach(function (n) { n.remove(); }); ckNums = [];
+  var val = ckMode === 'h' ? ckH : ckM, off = ckMode === 'm' && ckM % 5;
+  for (var i = 1; i <= 12; i++) {
+    var v = ckMode === 'h' ? i : (i % 12) * 5, a = i / 12 * 2 * Math.PI - Math.PI / 2;
+    var n = document.createElement("div");
+    n.className = "ck-num" + (v === val && !off ? " sel" : "");
+    n.textContent = ckMode === 'h' ? i : pad(v);
+    n.style.left = (R + 94 * Math.cos(a)) + "px";
+    n.style.top = (R + 94 * Math.sin(a)) + "px";
+    dial.appendChild(n);
+    ckNums.push(n);
+  }
+  var an = (ckMode === 'h' ? (ckH % 12) / 12 : ckM / 60) * 2 * Math.PI - Math.PI / 2;
+  var x = R + 94 * Math.cos(an), y = R + 94 * Math.sin(an);
+  $("ckHand").setAttribute("x2", x); $("ckHand").setAttribute("y2", y);
+  $("ckKnob").setAttribute("cx", x); $("ckKnob").setAttribute("cy", y);
+  $("ckH").textContent = pad(ckH); $("ckM").textContent = pad(ckM);
+  $("ckH").className = "ck-btn" + (ckMode === 'h' ? " on" : "");
+  $("ckM").className = "ck-btn" + (ckMode === 'm' ? " on" : "");
+  $("ckAm").className = ckPm ? "" : "on"; $("ckPm").className = ckPm ? "on" : "";
+}
+function pickClock(e) {
+  var dial = $("ckDial"), r = dial.getBoundingClientRect();
+  var a = Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) + Math.PI / 2;
+  if (a < 0) a += 2 * Math.PI;
+  var f = a / (2 * Math.PI);
+  if (ckMode === 'h') { ckH = Math.round(f * 12) % 12 || 12; }
+  else { ckM = Math.round(f * 60) % 60; }
+  drawClock();
+}
+(function setupClockEvents() {
+  var dial = $("ckDial");
+  if (!dial) return;
+  dial.onpointerdown = function (e) { ckDn = true; dial.setPointerCapture(e.pointerId); pickClock(e); };
+  dial.onpointermove = function (e) { if (ckDn) pickClock(e); };
+  dial.onpointerup = function () { if (ckDn) { ckDn = false; if (ckMode === 'h') { ckMode = 'm'; drawClock(); } } };
+  $("ckH").onclick = function () { ckMode = 'h'; drawClock(); };
+  $("ckM").onclick = function () { ckMode = 'm'; drawClock(); };
+  $("ckAm").onclick = function () { ckPm = false; drawClock(); };
+  $("ckPm").onclick = function () { ckPm = true; drawClock(); };
+})();
+
 function openPollMaker() {
-  var bx = openBox("Create poll");
-  bx.box.style.overflowY = "auto";
+  var bx = openBox("Create poll", 75);
+  bx.box.classList.add("poll-cr-box");
   var q = document.createElement("input");
   q.className = "fld";
   q.placeholder = "Ask a question";
   q.maxLength = 200;
   bx.box.appendChild(q);
+
   var optWrap = document.createElement("div");
+  optWrap.style.margin = "0 14px";
   bx.box.appendChild(optWrap);
-  var opts = [];
-  function addOpt() {
-    if (opts.length >= 6) { toast("Maximum 6 options"); return; }
-    var i = document.createElement("input");
-    i.className = "fld";
-    i.placeholder = "Option " + (opts.length + 1);
-    i.maxLength = 100;
-    opts.push(i);
-    optWrap.appendChild(i);
+
+  function addRow(val) {
+    if (optWrap.querySelectorAll(".cr-row").length >= 8) { toast("Maximum 8 options"); return; }
+    var r = document.createElement("div");
+    r.className = "cr-row";
+    var inp = document.createElement("input");
+    inp.className = "fld";
+    inp.placeholder = "Option " + (optWrap.querySelectorAll(".cr-row").length + 1);
+    inp.value = val || "";
+    var x = document.createElement("button");
+    x.className = "cr-x";
+    x.type = "button";
+    x.textContent = "\u2715";
+    x.onclick = function () {
+      if (optWrap.querySelectorAll(".cr-row").length > 2) r.remove();
+      else toast("A poll must have at least 2 options");
+    };
+    r.appendChild(inp);
+    r.appendChild(x);
+    optWrap.appendChild(r);
   }
-  addOpt();
-  addOpt();
-  bx.box.appendChild(mkBtn("+ Add option", "addopt", addOpt));
-  var cl = document.createElement("label");
-  cl.className = "chk";
-  var cb = document.createElement("input");
-  cb.type = "checkbox";
-  cl.appendChild(cb);
-  cl.appendChild(document.createTextNode("Allow multiple answers"));
-  bx.box.appendChild(cl);
+  addRow(); addRow();
+
+  var addBtn = document.createElement("span");
+  addBtn.className = "cr-add";
+  addBtn.textContent = "\uFF0B Add option";
+  addBtn.onclick = function () { addRow(); };
+  bx.box.appendChild(addBtn);
+
+  // Auto Close Segment
+  var acLbl = document.createElement("div");
+  acLbl.className = "cr-lbl";
+  acLbl.textContent = "Auto close";
+  bx.box.appendChild(acLbl);
+
+  var acSeg = document.createElement("div");
+  acSeg.className = "cr-seg";
+  var acVal = "24h";
+  [["never", "Never"], ["1h", "1 hour"], ["24h", "24 hours"], ["1w", "1 week"], ["custom", "Custom"]].forEach(function (it) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.textContent = it[1];
+    if (it[0] === acVal) b.className = "on";
+    b.onclick = function () {
+      acSeg.querySelectorAll("button").forEach(function (x) { x.classList.remove("on"); });
+      b.classList.add("on");
+      acVal = it[0];
+      customTimeWrap.style.display = it[0] === "custom" ? "block" : "none";
+    };
+    acSeg.appendChild(b);
+  });
+  bx.box.appendChild(acSeg);
+
+  var customTimeWrap = document.createElement("div");
+  customTimeWrap.style.display = "none";
+  var timeBtn = document.createElement("button");
+  timeBtn.type = "button";
+  timeBtn.className = "cr-tbtn";
+  timeBtn.textContent = "\uD83D\uDD52 6:00 PM";
+  timeBtn.onclick = function () {
+    ckMode = 'h'; drawClock();
+    $("ckModal").classList.add("show");
+    $("ckOk").onclick = function () {
+      ckSaved = { h: ckH, m: ckM, pm: ckPm };
+      timeBtn.textContent = "\uD83D\uDD52 " + ckH + ":" + pad(ckM) + " " + (ckPm ? "PM" : "AM");
+      $("ckModal").classList.remove("show");
+    };
+    $("ckCancel").onclick = function () {
+      ckH = ckSaved.h; ckM = ckSaved.m; ckPm = ckSaved.pm;
+      $("ckModal").classList.remove("show");
+    };
+  };
+  customTimeWrap.appendChild(timeBtn);
+  bx.box.appendChild(customTimeWrap);
+
+  // Allow Multiple Answers
+  var sw1 = document.createElement("div");
+  sw1.className = "cr-sw";
+  sw1.innerHTML = '<span>Allow multiple answers</span><span class="cr-tg"><i></i></span>';
+  var tg1 = sw1.querySelector(".cr-tg");
+  tg1.onclick = function () { tg1.classList.toggle("on"); };
+  bx.box.appendChild(sw1);
+
+  // Let members add options
+  var sw2 = document.createElement("div");
+  sw2.className = "cr-sw";
+  sw2.innerHTML = '<span>Let members add options</span><span class="cr-tg"><i></i></span>';
+  var tg2 = sw2.querySelector(".cr-tg");
+  tg2.onclick = function () { tg2.classList.toggle("on"); };
+  bx.box.appendChild(sw2);
+
   var er = document.createElement("div");
   er.className = "remerr";
   bx.box.appendChild(er);
+
   var send = mkBtn("Send poll", "main", async function () {
     var question = q.value.trim();
-    var list = opts.map(function (i) { return i.value.trim(); }).filter(Boolean);
+    var list = [];
+    optWrap.querySelectorAll("input").forEach(function (i) {
+      if (i.value.trim()) list.push(i.value.trim());
+    });
     if (!question) { er.textContent = "Type a question"; return; }
     if (list.length < 2) { er.textContent = "Add at least 2 options"; return; }
     send.disabled = true;
-    var payload = { chatId: chatId, question: question, options: list, multi: cb.checked };
+
+    var closeAt = null;
+    if (acVal === "1h") closeAt = new Date(Date.now() + 3600000).toISOString();
+    else if (acVal === "24h") closeAt = new Date(Date.now() + 86400000).toISOString();
+    else if (acVal === "1w") closeAt = new Date(Date.now() + 7 * 86400000).toISOString();
+    else if (acVal === "custom") {
+      var targetH = ckPm ? (ckH % 12) + 12 : (ckH % 12);
+      var cd = new Date(); cd.setHours(targetH, ckM, 0, 0);
+      if (cd.getTime() <= Date.now()) cd = new Date(cd.getTime() + 86400000);
+      closeAt = cd.toISOString();
+    }
+
+    var payload = {
+      chatId: chatId,
+      question: question,
+      options: list,
+      multi: tg1.classList.contains("on"),
+      allowMemberAdd: tg2.classList.contains("on"),
+      closeAt: closeAt
+    };
     if (replyTo) payload.replyTo = replyTo.id;
     var r = await emitRes("poll_create", payload);
     if (r && r.error) { er.textContent = r.error; send.disabled = false; return; }
     if (replyTo) { replyTo = null; updateReplyBar(); }
     bx.close();
   });
+
   bx.box.appendChild(btnRow([send, mkBtn("Cancel", "", bx.close)]));
   q.focus();
 }
-function openLocationSender() {
+  function openLocationSender() {
   if (!navigator.geolocation) { toast("Location is not supported on this device"); return; }
   toast("Getting your location...");
   navigator.geolocation.getCurrentPosition(function (pos) {
