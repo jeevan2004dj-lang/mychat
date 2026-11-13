@@ -85,9 +85,10 @@
     for (var k in v) root.style.setProperty(k, v[k]);
   }
 
+  // EDIT 1: group.html counts as the "Chats" page (same as chat.html)
   function pageKey() {
     var p = (location.pathname.split("/").pop() || "index.html").toLowerCase();
-    if (p === "chat.html") return "chats";
+    if (p === "chat.html" || p === "group.html") return "chats";
     if (p === "locked.html") return "locked";
     if (p === "settings.html") return "lock";
     return "home";
@@ -171,6 +172,26 @@
     });
   }
 
+  // EDIT 2: called by group.html (and again when the group look changes).
+  // Priority: my own group look > the admin's group look > my normal "all chats" look.
+  // The server already works this out and sends it as "effective".
+  function forGroup(groupId) {
+    if (!token) return;
+    ready.then(function () {
+      get("/api/groups/" + groupId + "/appearance").then(function (d) {
+        if (!d) return;
+        if (d.effective) {
+          chatLook = d.effective;
+          override = true;
+        } else {
+          chatLook = null;
+          override = false;
+        }
+        show();
+      });
+    });
+  }
+
   // Called by settings.html after the "all chats" look changes
   function setAll(a) {
     all = normalize(a);
@@ -185,11 +206,12 @@
     if (a) { all = normalize(a); show(); }
   });
 
+  // EDIT 3: forGroup is added to the public API
   window.MyChatLook = {
     THEMES: THEMES, THEME_NAMES: NAMES, LABELS: LABELS, FONTS: FONTS,
     BUBBLES: BUBBLES, WALLS: WALLS, WALL_NAMES: WALL_NAMES,
     PAGES: PAGES, PAGE_LABELS: PAGE_LABELS, DEF: DEF,
-    fontCss: fontCss, vars: vars, apply: apply, setAll: setAll, forChat: forChat,
+    fontCss: fontCss, vars: vars, apply: apply, setAll: setAll, forChat: forChat, forGroup: forGroup,
     pageKey: pageKey, grad: grad
   };
 })();
