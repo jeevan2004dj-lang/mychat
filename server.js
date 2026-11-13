@@ -597,10 +597,10 @@ io.on("connection", function (socket) {
     });
   }
 
-  markPendingDelivered(me).catch(function (e) {
+   markPendingDelivered(me).catch(function (e) {
     console.error(e);
   });
-
+  markPendingGroupDelivered(me);
   socket.on("disconnect", function () {
     setTimeout(async function () {
       online[me] = (online[me] || 1) - 1;
@@ -821,8 +821,22 @@ io.on("connection", function (socket) {
         text: text,
         created_at: new Date().toISOString()
       };
-      ids.forEach(function (id) { io.to("user:" + id).emit("new_group_message", msg); });
+          ids.forEach(function (id) { io.to("user:" + id).emit("new_group_message", msg); });
       if (ack) ack({ ok: true });
+      try {
+        const nowD = new Date();
+        for (let i = 0; i < ids.length; i++) {
+          const uid = ids[i];
+          if (uid === Number(me) || !online[uid]) continue;
+          await db.query(
+            "INSERT IGNORE INTO group_receipts (group_id, message_id, user_id, delivered_at) VALUES (?, ?, ?, ?)",
+            [groupId, result.insertId, uid, nowD]
+          );
+        }
+        io.to("user:" + me).emit("group_receipt", { group_id: groupId });
+      } catch (e2) {
+        console.error(e2);
+      }
     } catch (e) {
       console.error(e);
       if (ack) ack({ error: "Server error" });
@@ -1498,10 +1512,49 @@ async function ensureGroupTables() {
       "sender_id INT NOT NULL, " +
       "text TEXT NOT NULL, " +
       "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, " +
-      "INDEX (group_id))"
+           "INDEX (group_id))"
+    );
+    await db.query(
+      "CREATE TABLE IF NOT EXISTS group_receipts (" +
+      "group_id INT NOT NULL, " +
+      "message_id INT NOT NULL, " +
+      "user_id INT NOT NULL, " +
+      "delivered_at DATETIME NULL, " +
+      "read_at DATETIME NULL, " +
+      "PRIMARY KEY (message_id, user_id), " +
+      "INDEX (group_id, user_id))"
     );
   } catch (e) {
     console.error("Could not set up group tables", e);
+  }
+}
+
+// GROUPS: messages that waited for this person become "delivered" (last 3 days only)
+async function markPendingGroupDelivered(uid) {
+  try {
+    const nowD = new Date();
+    const since = new Date(Date.now() - 3 * 86400000);
+    const [rows] = await db.query(
+      "SELECT gm.id, gm.group_id, gm.sender_id FROM group_messages gm " +
+      "JOIN group_members m ON m.group_id = gm.group_id AND m.user_id = ? " +
+      "LEFT JOIN group_receipts r ON r.message_id = gm.id AND r.user_id = ? " +
+      "WHERE gm.sender_id <> ? AND gm.created_at > ? AND r.message_id IS NULL",
+      [uid, uid, uid, since]
+    );
+    if (!rows.length) return;
+    await db.query(
+      "INSERT IGNORE INTO group_receipts (group_id, message_id, user_id, delivered_at) VALUES ?",
+      [rows.map(function (r) { return [r.group_id, r.id, uid, nowD]; })]
+    );
+    const sent = {};
+    rows.forEach(function (r) {
+      const k = r.sender_id + ":" + r.group_id;
+      if (sent[k]) return;
+      sent[k] = true;
+      io.to("user:" + r.sender_id).emit("group_receipt", { group_id: Number(r.group_id) });
+    });
+  } catch (e) {
+    console.error(e);
   }
 }
 const PORT = process.env.PORT || 3000;
