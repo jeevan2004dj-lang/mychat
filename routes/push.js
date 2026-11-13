@@ -357,8 +357,85 @@ async function notifyMessage(toId, msg) {
 
 router.notifyMessage = notifyMessage;
 
+// GROUPS: notification for a new group message.
+// toId = the member who receives it. msg = the group message (needs group_id, sender_name, text...).
+// Skips muted groups. A locked group is private: "New message", no text, tap opens nothing.
+async function notifyGroupMessage(toId, msg) {
+  try {
+    const groupId = Number(msg.group_id);
+    if (!groupId) return;
+
+    // No subscription = his alerts are off
+    const [subs] = await db.query(
+      "SELECT id, endpoint, p256dh, auth FROM push_subs WHERE user_id = ?",
+      [toId]
+    );
+    if (subs.length === 0) return;
+
+    // Muted or locked group
+    let pr = {};
+    try {
+      const [prefs] = await db.query(
+        "SELECT muted, locked FROM group_prefs WHERE group_id = ? AND user_id = ?",
+        [groupId, toId]
+      );
+      pr = prefs.length ? prefs[0] : {};
+    } catch (e0) {
+      pr = {};
+    }
+    if (Number(pr.muted) === 1) return;
+    const locked = Number(pr.locked) === 1;
+
+    // His notification choice
+    const [us] = await db.query("SELECT msg_notif FROM users WHERE id = ?", [toId]);
+    let mode = us.length ? Number(us[0].msg_notif) : 1;
+    if (mode !== 1 && mode !== 2 && mode !== 3) mode = 1;
+
+    let title = "New message";
+    let body = "";
+    if (!locked && mode !== 3) {
+      const [gr] = await db.query("SELECT name FROM chat_groups WHERE id = ?", [groupId]);
+      const gname = gr.length ? String(gr[0].name) : "Group";
+      const who = String(msg.sender_name || "").trim() || "Someone";
+      title = gname;
+      body = mode === 1 ? who + ": " + previewOf(msg) : who + " sent a message";
+    }
+
+    const payload = JSON.stringify({
+      kind: "msg",
+      title: title,
+      body: body,
+      tag: "group-" + groupId,
+      chatId: 0,
+      groupId: locked ? 0 : groupId,
+      canReply: false,
+      msgId: 0
+    });
+
+    for (const s of subs) {
+      try {
+        await webpush.sendNotification(
+          { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+          payload,
+          { TTL: 3600, urgency: "high" }
+        );
+      } catch (e) {
+        if (e.statusCode === 404 || e.statusCode === 410) {
+          await db.query("DELETE FROM push_subs WHERE id = ?", [s.id]);
+        } else {
+          console.error("Push error", e.statusCode, e.body || e.message);
+        }
+      }
+    }
+  } catch (e) {
+    console.error("notifyGroupMessage failed", e);
+  }
+}
+
+router.notifyGroupMessage = notifyGroupMessage;
+
 // Called by server.js when a reminder is due.
-// payload = { kind: "reminder", title, body, tag, chatId }
+// payload = { kind: "reminder", title, body, tag, chatId, groupId }
 async function notifyReminder(toId, payload) {
   try {
     const [subs] = await db.query(
