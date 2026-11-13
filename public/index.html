@@ -325,6 +325,9 @@ var searchQuery = "";
 var ignoreClickUntil = 0;
 var errTimer = null;
 var openChatId = null;
+var openGroupId = null;       // GROUPS: the group open on the right side (wide screen)
+var groupTyping = {};         // GROUPS: groupId -> { userId: name }
+var groupTypingTimers = {};
 
 /* ---------- Tick icons (WhatsApp style) ---------- */
 var SVG_START = '<svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" ';
@@ -386,9 +389,21 @@ function getDraft(chatId) {
   }
 }
 
+/* GROUPS: draft saved in group.html */
+function getGroupDraft(gid) {
+  try {
+    var u = localStorage.getItem("mychat_user") || "";
+    return localStorage.getItem("mychat_gdraft_" + u + "_" + gid) ||
+      localStorage.getItem("mychat_draft_" + u + "_g" + gid) || "";
+  } catch (e) {
+    return "";
+  }
+}
+
 /* Wide screen: chat opens on the right. Phone: chat opens as a new page. */
 function openRight(id, name) {
   openChatId = Number(id);
+  openGroupId = null;
   var url = "chat.html?id=" + encodeURIComponent(id) +
     "&name=" + encodeURIComponent(name) + "&embed=1";
   if (frame.getAttribute("data-id") !== String(id)) {
@@ -402,6 +417,7 @@ function openRight(id, name) {
 
 function closeRight() {
   openChatId = null;
+  openGroupId = null;
   frame.removeAttribute("data-id");
   frame.src = "about:blank";
   frame.style.display = "none";
@@ -410,6 +426,7 @@ function closeRight() {
 }
 function openSettingsRight() {
   openChatId = null;
+  openGroupId = null;
   frame.removeAttribute("data-id");
   frame.src = "settings.html?embed=1";
   frame.style.display = "block";
@@ -447,6 +464,7 @@ function openGroup(id, name) {
   var url = "group.html?id=" + encodeURIComponent(id) + "&name=" + encodeURIComponent(name);
   if (isWide()) {
     openChatId = null;
+    openGroupId = Number(id);
     frame.removeAttribute("data-id");
     frame.src = url + "&embed=1";
     frame.style.display = "block";
@@ -464,40 +482,141 @@ async function loadGroups() {
     if (r.status === 401) { logout(); return; }
     if (!r.ok) return;
     var d = await r.json();
-    groups = d.groups || [];
+    groups = (d.groups || []).filter(function (g) { return Number(g.locked) !== 1; });
     render();
   } catch (e) {}
 }
 window.loadGroups = loadGroups;
 
+/* GROUPS: long press on a row selects it (same as chats). key = "c12" or "g5" */
+function attachPress(a, key) {
+  var pressTimer = null;
+  var sx = 0, sy = 0;
+  function pressStart(x, y) {
+    if (selectedIds().length > 0) return;
+    sx = x; sy = y;
+    clearTimeout(pressTimer);
+    pressTimer = setTimeout(function () {
+      ignoreClickUntil = Date.now() + 600;
+      toggleSelect(key);
+    }, 450);
+  }
+  function pressMove(x, y) {
+    if (Math.abs(x - sx) > 10 || Math.abs(y - sy) > 10) clearTimeout(pressTimer);
+  }
+  function pressEnd() { clearTimeout(pressTimer); }
+
+  a.addEventListener("dragstart", function (ev) { ev.preventDefault(); });
+
+  // Laptop (mouse)
+  a.addEventListener("pointerdown", function (ev) {
+    if (ev.pointerType !== "mouse") return;
+    pressStart(ev.clientX, ev.clientY);
+  });
+  a.addEventListener("pointermove", function (ev) {
+    if (ev.pointerType === "mouse") pressMove(ev.clientX, ev.clientY);
+  });
+  ["pointerup", "pointerleave"].forEach(function (name) {
+    a.addEventListener(name, function (ev) { if (ev.pointerType === "mouse") pressEnd(); });
+  });
+
+  // Phone (touch)
+  a.addEventListener("touchstart", function (ev) {
+    var t = ev.touches[0];
+    pressStart(t.clientX, t.clientY);
+  }, { passive: true });
+  a.addEventListener("touchmove", function (ev) {
+    var t = ev.touches[0];
+    pressMove(t.clientX, t.clientY);
+  }, { passive: true });
+  a.addEventListener("touchend", pressEnd);
+  a.addEventListener("touchcancel", pressEnd);
+  a.addEventListener("contextmenu", function (ev) {
+    ev.preventDefault();
+    if (selectedIds().length === 0) {
+      clearTimeout(pressTimer);
+      ignoreClickUntil = Date.now() + 400;
+      toggleSelect(key);
+    }
+  });
+}
+
+/* GROUPS: who is typing in a group */
+function clearGroupTyping(gid, uid) {
+  gid = Number(gid);
+  uid = Number(uid);
+  clearTimeout(groupTypingTimers[gid + ":" + uid]);
+  if (groupTyping[gid]) delete groupTyping[gid][uid];
+}
+
+function groupTypingText(gid) {
+  var m = groupTyping[Number(gid)];
+  if (!m) return "";
+  var ids = Object.keys(m);
+  if (ids.length === 0) return "";
+  if (ids.length === 1) return m[ids[0]] + " is typing...";
+  return ids.length + " people are typing...";
+}
+
 function groupRow(g) {
   var unread = Number(g.unread) || 0;
+  var key = "g" + g.id;
+  var isSel = !!selected[key];
+  var isMuted = Number(g.muted) === 1;
+
   var a = document.createElement("a");
-  a.className = "row";
+  a.className = "row" + (isSel ? " sel" : "") + (openGroupId === Number(g.id) ? " active" : "");
   a.href = "#";
   a.draggable = false;
+  attachPress(a, key);
   a.onclick = function (ev) {
     ev.preventDefault();
-    openGroup(g.id, g.name);
+    if (Date.now() < ignoreClickUntil) return;
+    if (selectedIds().length > 0) {
+      toggleSelect(key);
+    } else {
+      openGroup(g.id, g.name);
+    }
   };
+
   var av = document.createElement("div");
   av.className = "avatar";
   setAv(av, g.avatar_url, g.name);
+  if (isSel) {
+    var ck = document.createElement("span");
+    ck.className = "chk";
+    ck.textContent = "✓";
+    av.appendChild(ck);
+  }
 
   var mid = document.createElement("div");
   mid.className = "mid";
   var nm = document.createElement("p");
   nm.className = "name";
-  nm.textContent = "\uD83D\uDC65 " + g.name;
+  nm.textContent = "👥 " + g.name;
   var ls = document.createElement("p");
-  ls.className = "last" + (unread > 0 ? " bold" : "");
-  if (g.last_text) {
-    var isMe = (typeof g.last_sender === "number" && g.last_sender === Number(myId)) ||
-      (g.last_sender_name && g.last_sender_name === myName);
-    var who = isMe ? "You" : (g.last_sender_name || "");
-    ls.textContent = (who ? who + ": " : "") + g.last_text;
+  var typTxt = groupTypingText(g.id);
+  var draft = getGroupDraft(g.id);
+  if (typTxt) {
+    ls.className = "last typingtxt";
+    ls.textContent = typTxt;
+  } else if (draft && openGroupId !== Number(g.id)) {
+    ls.className = "last";
+    var dl = document.createElement("span");
+    dl.className = "draftlabel";
+    dl.textContent = "Draft: ";
+    ls.appendChild(dl);
+    ls.appendChild(document.createTextNode(draft));
   } else {
-    ls.textContent = "Group created";
+    ls.className = "last" + (unread > 0 ? " bold" : "");
+    if (g.last_text) {
+      var isMe = (typeof g.last_sender === "number" && g.last_sender === Number(myId)) ||
+        (g.last_sender_name && g.last_sender_name === myName);
+      var who = isMe ? "You" : (g.last_sender_name || "");
+      ls.textContent = (who ? who + ": " : "") + g.last_text;
+    } else {
+      ls.textContent = "Group created";
+    }
   }
   mid.appendChild(nm);
   mid.appendChild(ls);
@@ -508,15 +627,26 @@ function groupRow(g) {
   tm.className = "time";
   tm.textContent = fmtDay(g.last_time || g.created_at);
   rt.appendChild(tm);
+
+  var ic = document.createElement("div");
+  ic.className = "icons";
+  if (isMuted) {
+    var mu = document.createElement("span");
+    mu.textContent = "🔇";
+    ic.appendChild(mu);
+  }
+  if (Number(g.pinned) === 1) {
+    var pn = document.createElement("span");
+    pn.textContent = "📌";
+    ic.appendChild(pn);
+  }
   if (unread > 0) {
-    var ic = document.createElement("div");
-    ic.className = "icons";
     var bd = document.createElement("span");
-    bd.className = "badge";
+    bd.className = "badge" + (isMuted ? " muted" : "");
     bd.textContent = unread > 99 ? "99+" : unread;
     ic.appendChild(bd);
-    rt.appendChild(ic);
   }
+  if (ic.childNodes.length > 0) rt.appendChild(ic);
 
   a.appendChild(av);
   a.appendChild(mid);
@@ -577,8 +707,14 @@ function visibleChats() {
 }
 
 /* ---------- Selection (long press) ---------- */
+/* keys look like "c12" (a chat) or "g5" (a group) */
 function selectedIds() {
-  return Object.keys(selected).filter(function (k) { return selected[k]; }).map(Number);
+  return Object.keys(selected).filter(function (k) { return selected[k]; });
+}
+
+function selItem(k) {
+  var id = Number(String(k).slice(1));
+  return String(k).charAt(0) === "g" ? getGroup(id) : getChat(id);
 }
 
 function updateSelUI() {
@@ -588,17 +724,17 @@ function updateSelUI() {
   document.getElementById("selCount").textContent = String(n);
 
   var sids = selectedIds();
-  var allPinned = sids.length > 0 && sids.every(function (id) { var c = getChat(id); return c && Number(c.pinned) === 1; });
-  var allMuted = sids.length > 0 && sids.every(function (id) { var c = getChat(id); return c && Number(c.muted) === 1; });
+  var allPinned = sids.length > 0 && sids.every(function (k) { var x = selItem(k); return x && Number(x.pinned) === 1; });
+  var allMuted = sids.length > 0 && sids.every(function (k) { var x = selItem(k); return x && Number(x.muted) === 1; });
   document.getElementById("selAll").innerHTML = ICON_SELALL;
   document.getElementById("selPin").innerHTML = allPinned ? ICON_UNPIN : ICON_PIN;
   document.getElementById("selMute").innerHTML = allMuted ? ICON_UNMUTE : ICON_MUTE;
   document.getElementById("selDel").innerHTML = ICON_TRASH;
 }
 
-function toggleSelect(id) {
-  if (selected[id]) delete selected[id];
-  else selected[id] = true;
+function toggleSelect(key) {
+  if (selected[key]) delete selected[key];
+  else selected[key] = true;
   updateSelUI();
   render();
 }
@@ -749,6 +885,7 @@ function chatBadge() {
        if ((Number(c.unread) || 0) > 0) total += 1;
   });
   groups.forEach(function (g) {
+    if (Number(g.muted) === 1) return;
     if ((Number(g.unread) || 0) > 0) total += 1;
   });
   if (total > 0) {
@@ -795,8 +932,8 @@ function render() {
   var entries = shownChats.map(function (c) { return { c: c }; })
     .concat(visibleGroups().map(function (g) { return { g: g }; }));
   entries.sort(function (a, b) {
-    var pa = a.c ? Number(a.c.pinned) : 0;
-    var pb = b.c ? Number(b.c.pinned) : 0;
+    var pa = Number((a.c || a.g).pinned) || 0;
+    var pb = Number((b.c || b.g).pinned) || 0;
     if (pb !== pa) return pb - pa;
     var ta = a.c ? (a.c.last_time || a.c.created_at) : (a.g.last_time || a.g.created_at);
     var tb = b.c ? (b.c.last_time || b.c.created_at) : (b.g.last_time || b.g.created_at);
@@ -842,7 +979,7 @@ function render() {
     if (en.g) { list.appendChild(groupRow(en.g)); return; }
     var c = en.c;
     var unread = Number(c.unread) || 0;
-    var isSel = !!selected[c.id];
+    var isSel = !!selected["c" + c.id];
 
     var a = document.createElement("a");
     a.className = "row" + (isSel ? " sel" : "") + (openChatId === c.id ? " active" : "");
@@ -850,59 +987,13 @@ function render() {
     a.draggable = false;
     a.addEventListener("dragstart", function (ev) { ev.preventDefault(); });
 
-        var pressTimer = null;
-    var sx = 0, sy = 0;
-    function pressStart(x, y) {
-      if (selectedIds().length > 0) return;
-      sx = x; sy = y;
-      clearTimeout(pressTimer);
-      pressTimer = setTimeout(function () {
-        ignoreClickUntil = Date.now() + 600;
-        toggleSelect(c.id);
-      }, 450);
-    }
-    function pressMove(x, y) {
-      if (Math.abs(x - sx) > 10 || Math.abs(y - sy) > 10) clearTimeout(pressTimer);
-    }
-    function pressEnd() { clearTimeout(pressTimer); }
-
-    // Laptop (mouse)
-    a.addEventListener("pointerdown", function (ev) {
-      if (ev.pointerType !== "mouse") return;
-      pressStart(ev.clientX, ev.clientY);
-    });
-    a.addEventListener("pointermove", function (ev) {
-      if (ev.pointerType === "mouse") pressMove(ev.clientX, ev.clientY);
-    });
-    ["pointerup", "pointerleave"].forEach(function (name) {
-      a.addEventListener(name, function (ev) { if (ev.pointerType === "mouse") pressEnd(); });
-    });
-
-    // Phone (touch)
-    a.addEventListener("touchstart", function (ev) {
-      var t = ev.touches[0];
-      pressStart(t.clientX, t.clientY);
-    }, { passive: true });
-    a.addEventListener("touchmove", function (ev) {
-      var t = ev.touches[0];
-      pressMove(t.clientX, t.clientY);
-    }, { passive: true });
-    a.addEventListener("touchend", pressEnd);
-    a.addEventListener("touchcancel", pressEnd);
-    a.addEventListener("contextmenu", function (ev) {
-      ev.preventDefault();
-            if (selectedIds().length === 0) {
-        clearTimeout(pressTimer);
-        ignoreClickUntil = Date.now() + 400;
-        toggleSelect(c.id);
-      }
-    });
+    attachPress(a, "c" + c.id);
 
     a.onclick = function (ev) {
       ev.preventDefault();
       if (Date.now() < ignoreClickUntil) return;
       if (selectedIds().length > 0) {
-        toggleSelect(c.id);
+        toggleSelect("c" + c.id);
       } else {
         openChat(c.id, c.other_name);
       }
@@ -1044,6 +1135,7 @@ function connectSocket() {
     } catch (x) {}
     // On wide screens a chat can be open on the right side
     socket.emit("chat_open", { chatId: openChatId || 0 });
+    socket.emit("group_open", { groupId: openGroupId || 0 });
     socket.emit("app_visible", { visible: document.visibilityState === "visible" });
     loadChats();
     loadGroups(); // GROUPS
@@ -1057,10 +1149,11 @@ function connectSocket() {
   socket.on("busy_update", function () { loadBusy(); });
 
   // GROUPS: a new group message came in
-    socket.on("new_group_message", function (m) {
+  socket.on("new_group_message", function (m) {
+    clearGroupTyping(m.group_id, m.sender_id);
     var g = getGroup(m.group_id);
     if (!g) { loadGroups(); return; }
-    g.last_text = m.text;
+    g.last_text = m.text || (m.image_url ? "📷 Photo" : (m.media_url ? "📎 File" : ""));
     g.last_time = m.created_at;
     g.last_sender = m.sender_id;
     g.last_sender_name = m.sender_name;
@@ -1074,6 +1167,26 @@ function connectSocket() {
   });
   // GROUPS: created, member added or removed, someone left
   socket.on("group_update", function () { loadGroups(); });
+
+  // GROUPS: someone is typing in a group
+  socket.on("group_typing", function (d) {
+    var gid = Number(d.group_id);
+    var uid = Number(d.user_id);
+    if (!gid) return;
+    var tk = gid + ":" + uid;
+    clearTimeout(groupTypingTimers[tk]);
+    if (d.typing) {
+      if (!groupTyping[gid]) groupTyping[gid] = {};
+      groupTyping[gid][uid] = d.name || "Someone";
+      groupTypingTimers[tk] = setTimeout(function () {
+        clearGroupTyping(gid, uid);
+        render();
+      }, 5000);
+    } else {
+      clearGroupTyping(gid, uid);
+    }
+    render();
+  });
 
   socket.on("new_message", function (m) {
     typingMap[m.chat_id] = false;
@@ -1215,11 +1328,36 @@ async function postChat(path, body) {
   }
 }
 
+/* GROUPS: same as postChat, but for /api/groups/... */
+async function postGroup(path, body) {
+  try {
+    var res = await fetch("/api/groups/" + path, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + token
+      },
+      body: JSON.stringify(body || {})
+    });
+    if (res.status === 401) { logout(); return false; }
+    return res.ok;
+  } catch (e) {
+    return false;
+  }
+}
+
+// key = "c12" (chat) or "g5" (group)
+function postItem(k, sub, body) {
+  var id = String(k).slice(1);
+  return String(k).charAt(0) === "g" ? postGroup(id + "/" + sub, body) : postChat(id + "/" + sub, body);
+}
+
 document.getElementById("selClose").onclick = clearSelection;
 
-// Select all: picks every chat shown in the list right now
+// Select all: picks every chat and group shown in the list right now
 document.getElementById("selAll").onclick = function () {
-  visibleChats().forEach(function (c) { selected[c.id] = true; });
+  visibleChats().forEach(function (c) { selected["c" + c.id] = true; });
+  visibleGroups().forEach(function (g) { selected["g" + g.id] = true; });
   updateSelUI();
   render();
 };
@@ -1230,68 +1368,81 @@ document.addEventListener("keydown", function (e) {
 });
 
 document.getElementById("selPin").onclick = async function () {
-  var ids = selectedIds();
-  if (ids.length === 0) return;
-  var allPinned = ids.every(function (id) { return Number(getChat(id).pinned) === 1; });
+  var keys = selectedIds();
+  if (keys.length === 0) return;
+  var allPinned = keys.every(function (k) { var x = selItem(k); return x && Number(x.pinned) === 1; });
   var val = !allPinned;
   if (val) {
+    // max 3 pinned in total (chats and groups together)
     var others = chats.filter(function (c) {
-      return Number(c.pinned) === 1 && !selected[c.id];
+      return Number(c.pinned) === 1 && !selected["c" + c.id];
+    }).length + groups.filter(function (g) {
+      return Number(g.pinned) === 1 && !selected["g" + g.id];
     }).length;
-    if (others + ids.length > 3) {
+    if (others + keys.length > 3) {
       showErr("You can pin only 3 chats");
       return;
     }
   }
-  var results = await Promise.all(ids.map(function (id) {
-    return postChat(id + "/prefs", { pinned: val });
+  var results = await Promise.all(keys.map(function (k) {
+    return postItem(k, "prefs", { pinned: val });
   }));
   if (results.indexOf(false) >= 0) {
     showErr("Something went wrong. Try again");
     loadChats();
+    loadGroups();
     return;
   }
-  ids.forEach(function (id) { getChat(id).pinned = val ? 1 : 0; });
+  keys.forEach(function (k) { var x = selItem(k); if (x) x.pinned = val ? 1 : 0; });
   sortChats();
   clearSelection();
 };
 
 document.getElementById("selMute").onclick = async function () {
-  var ids = selectedIds();
-  if (ids.length === 0) return;
-  var allMuted = ids.every(function (id) { return Number(getChat(id).muted) === 1; });
+  var keys = selectedIds();
+  if (keys.length === 0) return;
+  var allMuted = keys.every(function (k) { var x = selItem(k); return x && Number(x.muted) === 1; });
   var val = !allMuted;
-  var results = await Promise.all(ids.map(function (id) {
-    return postChat(id + "/prefs", { muted: val });
+  var results = await Promise.all(keys.map(function (k) {
+    return postItem(k, "prefs", { muted: val });
   }));
   if (results.indexOf(false) >= 0) {
     showErr("Something went wrong. Try again");
     loadChats();
+    loadGroups();
     return;
   }
-  ids.forEach(function (id) { getChat(id).muted = val ? 1 : 0; });
+  keys.forEach(function (k) { var x = selItem(k); if (x) x.muted = val ? 1 : 0; });
   clearSelection();
 };
 
 document.getElementById("selDel").onclick = async function () {
-  var ids = selectedIds();
-  if (ids.length === 0) return;
-  var ok = confirm("Delete " + (ids.length === 1 ? "this chat" : ids.length + " chats") +
-    "? Messages will be cleared only for you.");
+  var keys = selectedIds();
+  if (keys.length === 0) return;
+  var hasGroup = keys.some(function (k) { return String(k).charAt(0) === "g"; });
+  var ok = confirm("Delete " + (keys.length === 1 ? "this chat" : keys.length + " chats") +
+    "? Messages will be cleared only for you." + (hasGroup ? " You stay in the group." : ""));
   if (!ok) return;
-  var results = await Promise.all(ids.map(function (id) {
-    return postChat(id + "/clear");
+  var results = await Promise.all(keys.map(function (k) {
+    return postItem(k, "clear");
   }));
   if (results.indexOf(false) >= 0) {
     showErr("Something went wrong. Try again");
     loadChats();
+    loadGroups();
     return;
   }
-  chats = chats.filter(function (c) { return ids.indexOf(c.id) < 0; });
-  if (openChatId !== null && ids.indexOf(openChatId) >= 0) {
+  // chats leave the list; groups stay (only their messages are cleared for me)
+  chats = chats.filter(function (c) { return keys.indexOf("c" + c.id) < 0; });
+  groups.forEach(function (g) {
+    if (keys.indexOf("g" + g.id) >= 0) { g.last_text = ""; g.unread = 0; }
+  });
+  if ((openChatId !== null && keys.indexOf("c" + openChatId) >= 0) ||
+      (openGroupId !== null && keys.indexOf("g" + openGroupId) >= 0)) {
     closeRight();
   }
   clearSelection();
+  loadGroups();
 };
 
 /* ---------- One search bar: filter chats, or start a new chat ---------- */
