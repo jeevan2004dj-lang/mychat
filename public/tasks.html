@@ -226,7 +226,7 @@ $("ov").onclick=function(e){if(e.target===this)cm()};
 function ask(msg,lb,fn){CF=fn;openS('<h3>'+msg+'</h3><div style="height:12px"></div><button class="btn red full" onclick="CF()">'+lb+'</button><button class="btn full" onclick="cm()">Cancel</button>')}
 /* navigation */
 function nav(){$("nav").innerHTML=[["my","✅","My Tasks"],["groups","👥","Groups"],["al","🔔","Alerts"],["pg","📊","Progress"]].map(function(x){return'<button class="'+(S.tab==x[0]?"on":"")+'" onclick="go(\''+x[0]+'\')"><b>'+x[1]+'</b>'+x[2]+(x[0]=="al"&&un?'<span class="bdg">'+un+'</span>':"")+'</button>'}).join("");var d=$("tdt");if(d)d.style.display=un>0?"block":"none"}
-function chatBadge(){fetch("/api/chats",{headers:{Authorization:"Bearer "+token}}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d)return;var n=0;(d.chats||[]).forEach(function(c){if(+c.muted!==1)if(+c.unread>0)n++});var e=$("cbdg");e.textContent=n>99?"99+":n;e.style.display=n?"block":"none"}).catch(function(){})}
+function chatBadge(){var h={headers:{Authorization:"Bearer "+token}};Promise.all([fetch("/api/chats",h).then(function(r){return r.ok?r.json():null}).catch(function(){return null}),fetch("/api/groups",h).then(function(r){return r.ok?r.json():null}).catch(function(){return null})]).then(function(a){var n=0;if(a[0])(a[0].chats||[]).forEach(function(c){if(+c.muted!==1)if(+c.unread>0)n++});if(a[1])(a[1].groups||[]).forEach(function(g){if(+g.unread>0)n++});var e=$("cbdg");e.textContent=n>99?"99+":n;e.style.display=n?"block":"none"})}
 function go(t,g){S.tab=t;S.g=g||0;S.gf=[];S.q="";S.cd="";S.mo="";cm();$("main").scrollTop=0;refresh()}
 $("who").textContent=localStorage.getItem("mychat_user")||"";
 function setAv(el,url,name){if(url){el.classList.add("img");el.style.backgroundImage='url("'+url.replace("/upload/","/upload/w_150,h_150,c_fill,g_face/")+'")';el.textContent=""}else{el.classList.remove("img");el.style.backgroundImage="";el.textContent=String(name||"").slice(0,2).toUpperCase()}}
@@ -446,8 +446,7 @@ if(typeof io!=="undefined"){socket=io({auth:{token:token}});
 socket.on("connect_error",function(e){if(e&&e.message==="Please login again")logout()});
 socket.on("connect",function(){socket.emit("app_visible",{visible:document.visibilityState==="visible"});soon()});
 socket.on("tasks_changed",function(d){if(d&&d.text&&+d.by!==myId)toast(d.text);soon()});
-socket.on("new_message",chatBadge);socket.on("unread_cleared",chatBadge);
-document.addEventListener("visibilitychange",function(){socket.emit("app_visible",{visible:document.visibilityState==="visible"});if(document.visibilityState==="visible")soon()})}
+socket.on("new_message",chatBadge);socket.on("unread_cleared",chatBadge);socket.on("new_group_message",chatBadge);socket.on("group_read",chatBadge);document.addEventListener("visibilitychange",function(){socket.emit("app_visible",{visible:document.visibilityState==="visible"});if(document.visibilityState==="visible")soon()})}
 window.addEventListener("pagehide",function(){try{if(socket)socket.disconnect()}catch(e){}});
 setInterval(function(){if(document.visibilityState==="visible"&&$("ov").style.display!=="flex")autoRef()},60000);
 function fit(){var h=(window.visualViewport?window.visualViewport.height:window.innerHeight);document.documentElement.style.setProperty("--ah",h+"px")}
