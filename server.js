@@ -12,11 +12,13 @@ app.use(express.static(path.join(__dirname, "public")));
 
 const pushRoutes = require("./routes/push");
 const tasksRoutes = require("./routes/tasks");
+const groupsRoutes = require("./routes/groups"); // GROUPS
 
 app.use("/api/auth", require("./routes/auth"));
 app.use("/api/chats", require("./routes/chats"));
 app.use("/api/push", pushRoutes);
 app.use("/api/tasks", tasksRoutes);
+app.use("/api/groups", groupsRoutes); // GROUPS
 app.use("/api/backup", require("./routes/backup"));
 
 app.get("/api/health", async (req, res) => {
@@ -36,6 +38,7 @@ const io = new Server(server, {
   pingTimeout: 5000
 });
 tasksRoutes.setIo(io);
+groupsRoutes.setIo(io); // GROUPS
 
 // userId -> number of open connections (phone + laptop = 2)
 const online = {};
@@ -772,6 +775,35 @@ io.on("connection", function (socket) {
   });
 
   // Edit my own message
+    // GROUPS
+  socket.on("group_send", async function (data, ack) {
+    try {
+      const groupId = Number(data && data.groupId);
+      const text = String((data && data.text) || "").trim();
+      if (!groupId || !text || text.length > 2000) return ack && ack({ error: "Invalid message" });
+      const [mem] = await db.query("SELECT user_id FROM group_members WHERE group_id = ?", [groupId]);
+      const ids = mem.map(function (r) { return Number(r.user_id); });
+      if (ids.indexOf(Number(me)) < 0) return ack && ack({ error: "Not allowed" });
+      const [result] = await db.query(
+        "INSERT INTO group_messages (group_id, sender_id, text) VALUES (?, ?, ?)",
+        [groupId, me, text]
+      );
+      const [u] = await db.query("SELECT username FROM users WHERE id = ?", [me]);
+      const msg = {
+        id: result.insertId,
+        group_id: groupId,
+        sender_id: Number(me),
+        sender_name: u.length ? u[0].username : "",
+        text: text,
+        created_at: new Date().toISOString()
+      };
+      ids.forEach(function (id) { io.to("user:" + id).emit("new_group_message", msg); });
+      if (ack) ack({ ok: true });
+    } catch (e) {
+      console.error(e);
+      if (ack) ack({ error: "Server error" });
+    }
+  });
   socket.on("edit_message", async function (data, ack) {
     try {
       const chatId = Number(data && data.chatId);
@@ -1418,8 +1450,38 @@ async function checkBusy() {
   busyTimerBusy = false;
 }
 
+// GROUPS
+async function ensureGroupTables() {
+  try {
+    await db.query(
+      "CREATE TABLE IF NOT EXISTS chat_groups (" +
+      "id INT AUTO_INCREMENT PRIMARY KEY, " +
+      "name VARCHAR(100) NOT NULL, " +
+      "created_by INT NOT NULL, " +
+      "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+    );
+    await db.query(
+      "CREATE TABLE IF NOT EXISTS group_members (" +
+      "group_id INT NOT NULL, " +
+      "user_id INT NOT NULL, " +
+      "joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, " +
+      "PRIMARY KEY (group_id, user_id))"
+    );
+    await db.query(
+      "CREATE TABLE IF NOT EXISTS group_messages (" +
+      "id INT AUTO_INCREMENT PRIMARY KEY, " +
+      "group_id INT NOT NULL, " +
+      "sender_id INT NOT NULL, " +
+      "text TEXT NOT NULL, " +
+      "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, " +
+      "INDEX (group_id))"
+    );
+  } catch (e) {
+    console.error("Could not set up group tables", e);
+  }
+}
 const PORT = process.env.PORT || 3000;
-ensurePrivacyColumns().then(ensureHideTables).then(ensureNotifColumn).then(ensureFeatureTables).then(tasksRoutes.ensureTables).then(function () {
+ensurePrivacyColumns().then(ensureHideTables).then(ensureNotifColumn).then(ensureFeatureTables).then(tasksRoutes.ensureTables).then(ensureGroupTables).then(function () {
   server.listen(PORT, () => {
     console.log("MyChat running on http://localhost:" + PORT);
     setInterval(deliverDueScheduled, 15 * 1000);
