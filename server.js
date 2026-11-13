@@ -241,6 +241,40 @@ function isMember(chat, me) {
   return chat.user1_id === me || chat.user2_id === me;
 }
 
+// Blocked contacts: gives the list of people who blocked the other one (empty = nobody)
+async function blockedBetween(a, b) {
+  try {
+    const [r] = await db.query(
+      "SELECT blocker_id FROM user_blocks WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?)",
+      [Number(a), Number(b), Number(b), Number(a)]
+    );
+    return r.map(function (x) { return Number(x.blocker_id); });
+  } catch (e) {
+    console.error(e);
+    return [];
+  }
+}
+
+// Location sent by the page: { lat, lng, label } or null
+function cleanLoc(l) {
+  if (!l || typeof l !== "object") return null;
+  const lat = Number(l.lat);
+  const lng = Number(l.lng);
+  if (!isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+  return { lat: lat, lng: lng, label: String(l.label || "").trim().slice(0, 100) };
+}
+
+// Poll sent by the page: { question, options[], multi }
+function cleanPollInput(data) {
+  const question = String((data && data.question) || "").trim().slice(0, 200);
+  const raw = Array.isArray(data && data.options) ? data.options : [];
+  const options = raw.map(function (x) { return String(x || "").trim().slice(0, 100); })
+    .filter(Boolean).slice(0, 6);
+  if (!question) return { error: "Type a question" };
+  if (options.length < 2) return { error: "Add at least 2 options" };
+  return { question: question, options: options, multi: !!(data && data.multi) };
+}
+
 function cleanIds(list) {
   return (Array.isArray(list) ? list : [])
     .map(Number)
@@ -515,6 +549,9 @@ async function sendReply(me, chatId, text) {
   );
   if (lk.length) return { error: "Not allowed", status: 403 };
 
+  const blockers = await blockedBetween(me, otherOf(chat, me));
+  if (blockers.indexOf(me) >= 0) return { error: "You blocked this contact", status: 403 };
+
   const [result] = await db.query(
     "INSERT INTO messages (chat_id, sender_id, text, reply_to, forwarded, image_url) VALUES (?, ?, ?, ?, ?, ?)",
     [chatId, me, text, null, 0, null]
@@ -539,9 +576,11 @@ async function sendReply(me, chatId, text) {
     created_at: new Date().toISOString()
   };
 
-  io.to("user:" + otherOf(chat, me)).emit("new_message", msg);
   io.to("user:" + me).emit("new_message", msg);
-  afterNew(msg, chat);
+  if (blockers.length === 0) {
+    io.to("user:" + otherOf(chat, me)).emit("new_message", msg);
+    afterNew(msg, chat);
+  }
   return { ok: true };
 }
 app.set("sendReply", sendReply);
@@ -675,6 +714,9 @@ io.on("connection", function (socket) {
         const mine = await getPriv(me);
         const theirs = await getPriv(uid);
         if (!mine.lastseen || !theirs.lastseen) return ack && ack({ hidden: true });
+        // A blocked contact never sees my online status
+        const bl = await blockedBetween(me, uid);
+        if (bl.length) return ack && ack({ hidden: true });
       }
 
       if (online[uid]) return ack && ack({ online: true });
@@ -722,7 +764,7 @@ io.on("connection", function (socket) {
     }
   });
 
-  // Typing indicator (not sent when I turned it off)
+  // Typing indicator (not sent when I turned it off, or when we blocked each other)
   socket.on("typing", async function (data) {
     try {
       const chatId = Number(data && data.chatId);
@@ -730,6 +772,8 @@ io.on("connection", function (socket) {
       if (!chat || !isMember(chat, me)) return;
       const p = await getPriv(me);
       if (!p.typing) return;
+      const bl = await blockedBetween(me, otherOf(chat, me));
+      if (bl.length) return;
       io.to("user:" + otherOf(chat, me)).emit("typing", {
         chat_id: chatId,
         typing: !!(data && data.typing)
@@ -739,14 +783,15 @@ io.on("connection", function (socket) {
     }
   });
 
-  // Send message (also used for reply and forward)
+  // Send message (also used for reply, forward and location)
   socket.on("send_message", async function (data, ack) {
     try {
       const chatId = Number(data && data.chatId);
       const text = String((data && data.text) || "").trim();
-            const image = String((data && data.image) || "").trim();
+      const image = String((data && data.image) || "").trim();
       const CLM = "https://res.cloudinary.com/t2npjdqf/";
       const md = data && data.media;
+      const loc = cleanLoc(data && data.location);
       let mediaUrl = null, mediaType = null, mediaName = null;
       if (image && (image.indexOf(CLM) !== 0 || image.length > 500)) {
         return ack && ack({ error: "Invalid image" });
@@ -761,13 +806,18 @@ io.on("connection", function (socket) {
         mediaType = mt;
         mediaName = String(md.name || "").slice(0, 200) || null;
       }
-      if (!chatId || (!text && !image && !mediaUrl) || text.length > 2000) {
+      if (!chatId || (!text && !image && !mediaUrl && !loc) || text.length > 2000) {
         return ack && ack({ error: "Invalid message" });
       }
 
       const chat = await getChat(chatId);
       if (!chat) return ack && ack({ error: "Chat not found" });
       if (!isMember(chat, me)) return ack && ack({ error: "Not allowed" });
+
+      // Blocked: I blocked him = error. He blocked me = it looks sent, but he never gets it.
+      const blockers = await blockedBetween(me, otherOf(chat, me));
+      if (blockers.indexOf(Number(me)) >= 0) return ack && ack({ error: "You blocked this contact" });
+      const blockedMe = blockers.length > 0;
 
       // Reply: find the message being replied to (must be in the same chat)
       let replyTo = Number(data && data.replyTo) || null;
@@ -782,9 +832,10 @@ io.on("connection", function (socket) {
       }
       const forwarded = data && data.forwarded ? 1 : 0;
 
-            const [result] = await db.query(
-        "INSERT INTO messages (chat_id, sender_id, text, reply_to, forwarded, image_url, media_url, media_type, media_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        [chatId, me, text, replyTo, forwarded, image || null, mediaUrl, mediaType, mediaName]
+      const [result] = await db.query(
+        "INSERT INTO messages (chat_id, sender_id, text, reply_to, forwarded, image_url, media_url, media_type, media_name, lat, lng, loc_label) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [chatId, me, text, replyTo, forwarded, image || null, mediaUrl, mediaType, mediaName,
+          loc ? loc.lat : null, loc ? loc.lng : null, loc ? loc.label : null]
       );
 
       const otherId = otherOf(chat, me);
@@ -799,6 +850,10 @@ io.on("connection", function (socket) {
         media_url: mediaUrl,
         media_type: mediaType,
         media_name: mediaName,
+        lat: loc ? loc.lat : null,
+        lng: loc ? loc.lng : null,
+        loc_label: loc ? loc.label : "",
+        poll: null,
         seen: 0,
         delivered: false,
         edited: 0,
@@ -812,10 +867,11 @@ io.on("connection", function (socket) {
         created_at: new Date().toISOString()
       };
 
-      io.to("user:" + otherId).emit("new_message", msg);
       io.to("user:" + me).emit("new_message", msg);
-
-      afterNew(msg, chat);
+      if (!blockedMe) {
+        io.to("user:" + otherId).emit("new_message", msg);
+        afterNew(msg, chat);
+      }
 
       if (ack) ack({ ok: true });
     } catch (e) {
@@ -856,12 +912,51 @@ io.on("connection", function (socket) {
     const [mem] = await db.query("SELECT user_id FROM group_members WHERE group_id = ?", [gid]);
     return mem.map(function (r) { return Number(r.user_id); });
   }
-  async function gAdminId(gid) {
-    const [g] = await db.query("SELECT created_by FROM chat_groups WHERE id = ?", [gid]);
-    return g.length ? Number(g[0].created_by) : 0;
+  // The owner, or a member with is_admin = 1
+  async function gIsAdmin(gid, uid) {
+    const [r] = await db.query(
+      "SELECT 1 FROM chat_groups g WHERE g.id = ? AND (g.created_by = ? OR EXISTS " +
+      "(SELECT 1 FROM group_members m WHERE m.group_id = g.id AND m.user_id = ? AND m.is_admin = 1))",
+      [gid, uid, uid]
+    );
+    return r.length > 0;
+  }
+  // The message being replied to (must be in the same group)
+  async function gFindReply(groupId, replyTo) {
+    if (!replyTo) return null;
+    const [rr] = await db.query(
+      "SELECT gm.id, gm.sender_id, gm.text, gm.deleted, gm.image_url, gm.media_url, gm.lat, gm.poll_id, u.username " +
+      "FROM group_messages gm LEFT JOIN users u ON u.id = gm.sender_id WHERE gm.id = ? AND gm.group_id = ?",
+      [replyTo, groupId]
+    );
+    return rr.length ? rr[0] : null;
+  }
+  function gReplyText(reply) {
+    if (!reply) return null;
+    const rt = String(reply.text || "");
+    if (reply.lat !== null && reply.lat !== undefined) return "\uD83D\uDCCD Location";
+    if (reply.poll_id) return "\uD83D\uDCCA " + rt.slice(0, 150);
+    return rt ? rt.slice(0, 200) : (reply.image_url ? "\uD83D\uDCF7 Photo" : (reply.media_url ? "\uD83D\uDCCE File" : ""));
+  }
+  // Delivered marks for members who are online right now
+  async function gReceipts(groupId, messageId, ids) {
+    try {
+      const nowD = new Date();
+      for (let i = 0; i < ids.length; i++) {
+        const uid = ids[i];
+        if (uid === Number(me) || !online[uid]) continue;
+        await db.query(
+          "INSERT IGNORE INTO group_receipts (group_id, message_id, user_id, delivered_at) VALUES (?, ?, ?, ?)",
+          [groupId, messageId, uid, nowD]
+        );
+      }
+      io.to("user:" + me).emit("group_receipt", { group_id: groupId });
+    } catch (e2) {
+      console.error(e2);
+    }
   }
 
-  // GROUPS: send (text, photo, video, audio, file, reply, forward)
+  // GROUPS: send (text, photo, video, audio, file, location, reply, forward)
   socket.on("group_send", async function (data, ack) {
     try {
       const CL = "https://res.cloudinary.com/t2npjdqf/";
@@ -869,6 +964,7 @@ io.on("connection", function (socket) {
       const text = String((data && data.text) || "").trim();
       const image = String((data && data.image) || "").trim();
       const md = data && data.media;
+      const loc = cleanLoc(data && data.location);
       let mediaUrl = null, mediaType = null, mediaName = null;
 
       if (image && (image.indexOf(CL) !== 0 || image.length > 500)) return ack && ack({ error: "Invalid image" });
@@ -882,38 +978,32 @@ io.on("connection", function (socket) {
         mediaType = t;
         mediaName = String(md.name || "").slice(0, 200) || null;
       }
-      if (!groupId || (!text && !image && !mediaUrl) || text.length > 2000) {
+      if (!groupId || (!text && !image && !mediaUrl && !loc) || text.length > 2000) {
         return ack && ack({ error: "Invalid message" });
       }
 
       const ids = await gMembers(groupId);
       if (ids.indexOf(Number(me)) < 0) return ack && ack({ error: "Not allowed" });
 
+      // "Only admins can send messages"
+      const gp = await groupsRoutes.getPerms(groupId);
+      if (gp.only_admins_send && !(await gIsAdmin(groupId, me))) {
+        return ack && ack({ error: "Only admins can send messages" });
+      }
+
       // reply: must be in the same group
       let replyTo = Number(data && data.replyTo) || null;
-      let reply = null;
-      if (replyTo) {
-        const [rr] = await db.query(
-          "SELECT gm.id, gm.sender_id, gm.text, gm.deleted, gm.image_url, gm.media_url, u.username " +
-          "FROM group_messages gm LEFT JOIN users u ON u.id = gm.sender_id WHERE gm.id = ? AND gm.group_id = ?",
-          [replyTo, groupId]
-        );
-        if (rr.length) reply = rr[0];
-        else replyTo = null;
-      }
+      const reply = await gFindReply(groupId, replyTo);
+      if (!reply) replyTo = null;
       const forwarded = data && data.forwarded ? 1 : 0;
 
       const [result] = await db.query(
-        "INSERT INTO group_messages (group_id, sender_id, text, reply_to, forwarded, image_url, media_url, media_type, media_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        [groupId, me, text, replyTo, forwarded, image || null, mediaUrl, mediaType, mediaName]
+        "INSERT INTO group_messages (group_id, sender_id, text, reply_to, forwarded, image_url, media_url, media_type, media_name, lat, lng, loc_label) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [groupId, me, text, replyTo, forwarded, image || null, mediaUrl, mediaType, mediaName,
+          loc ? loc.lat : null, loc ? loc.lng : null, loc ? loc.label : null]
       );
       const [u] = await db.query("SELECT username FROM users WHERE id = ?", [me]);
 
-      let replyText = null;
-      if (reply) {
-        const rt = String(reply.text || "");
-        replyText = rt ? rt.slice(0, 200) : (reply.image_url ? "\uD83D\uDCF7 Photo" : (reply.media_url ? "\uD83D\uDCCE File" : ""));
-      }
       const msg = {
         id: result.insertId,
         group_id: groupId,
@@ -925,7 +1015,7 @@ io.on("connection", function (socket) {
         deleted: 0,
         forwarded: forwarded,
         reply_to: replyTo,
-        reply_text: replyText,
+        reply_text: gReplyText(reply),
         reply_sender: reply ? Number(reply.sender_id) : null,
         reply_sender_name: reply ? (reply.username || "") : "",
         reply_deleted: reply ? Number(reply.deleted) : 0,
@@ -933,6 +1023,10 @@ io.on("connection", function (socket) {
         media_url: mediaUrl,
         media_type: mediaType,
         media_name: mediaName,
+        lat: loc ? loc.lat : null,
+        lng: loc ? loc.lng : null,
+        loc_label: loc ? loc.label : "",
+        poll: null,
         reactions: []
       };
       ids.forEach(function (id) { io.to("user:" + id).emit("new_group_message", msg); });
@@ -940,21 +1034,120 @@ io.on("connection", function (socket) {
 
       // GROUPS EDIT 3: push notification (muted groups and the group he is looking at are skipped)
       notifyNewGroup(msg, ids);
+      gReceipts(groupId, result.insertId, ids);
+    } catch (e) {
+      console.error(e);
+      if (ack) ack({ error: "Server error" });
+    }
+  });
 
-      try {
-        const nowD = new Date();
-        for (let i = 0; i < ids.length; i++) {
-          const uid = ids[i];
-          if (uid === Number(me) || !online[uid]) continue;
-          await db.query(
-            "INSERT IGNORE INTO group_receipts (group_id, message_id, user_id, delivered_at) VALUES (?, ?, ?, ?)",
-            [groupId, result.insertId, uid, nowD]
-          );
-        }
-        io.to("user:" + me).emit("group_receipt", { group_id: groupId });
-      } catch (e2) {
-        console.error(e2);
+  // GROUPS: create a poll
+  socket.on("group_poll_create", async function (data, ack) {
+    try {
+      const groupId = Number(data && data.groupId);
+      if (!groupId) return ack && ack({ error: "Invalid" });
+      const pi = cleanPollInput(data);
+      if (pi.error) return ack && ack({ error: pi.error });
+
+      const ids = await gMembers(groupId);
+      if (ids.indexOf(Number(me)) < 0) return ack && ack({ error: "Not allowed" });
+      const gp = await groupsRoutes.getPerms(groupId);
+      if (gp.only_admins_send && !(await gIsAdmin(groupId, me))) {
+        return ack && ack({ error: "Only admins can send messages" });
       }
+
+      let replyTo = Number(data && data.replyTo) || null;
+      const reply = await gFindReply(groupId, replyTo);
+      if (!reply) replyTo = null;
+
+      const [result] = await db.query(
+        "INSERT INTO group_messages (group_id, sender_id, text, reply_to) VALUES (?, ?, ?, ?)",
+        [groupId, me, pi.question, replyTo]
+      );
+      const mid = result.insertId;
+      const [pr] = await db.query(
+        "INSERT INTO polls (scope, target_id, message_id, question, multi) VALUES ('group', ?, ?, ?, ?)",
+        [groupId, mid, pi.question, pi.multi ? 1 : 0]
+      );
+      await db.query(
+        "INSERT INTO poll_options (poll_id, text) VALUES ?",
+        [pi.options.map(function (t) { return [pr.insertId, t]; })]
+      );
+      await db.query("UPDATE group_messages SET poll_id = ? WHERE id = ?", [pr.insertId, mid]);
+      const poll = await groupsRoutes.getPoll("group", mid);
+      const [u] = await db.query("SELECT username FROM users WHERE id = ?", [me]);
+
+      const msg = {
+        id: mid,
+        group_id: groupId,
+        sender_id: Number(me),
+        sender_name: u.length ? u[0].username : "",
+        text: pi.question,
+        created_at: new Date().toISOString(),
+        edited: 0,
+        deleted: 0,
+        forwarded: 0,
+        reply_to: replyTo,
+        reply_text: gReplyText(reply),
+        reply_sender: reply ? Number(reply.sender_id) : null,
+        reply_sender_name: reply ? (reply.username || "") : "",
+        reply_deleted: reply ? Number(reply.deleted) : 0,
+        image_url: null,
+        media_url: null,
+        media_type: null,
+        media_name: null,
+        lat: null,
+        lng: null,
+        loc_label: "",
+        poll: poll,
+        reactions: []
+      };
+      ids.forEach(function (id) { io.to("user:" + id).emit("new_group_message", msg); });
+      if (ack) ack({ ok: true });
+      notifyNewGroup(Object.assign({}, msg, { text: "\uD83D\uDCCA " + pi.question }), ids);
+      gReceipts(groupId, mid, ids);
+    } catch (e) {
+      console.error(e);
+      if (ack) ack({ error: "Server error" });
+    }
+  });
+
+  // GROUPS: vote in a poll (optionIds = my choices, empty = remove my vote)
+  socket.on("group_poll_vote", async function (data, ack) {
+    try {
+      const groupId = Number(data && data.groupId);
+      const pollId = Number(data && data.pollId);
+      if (!groupId || !pollId) return ack && ack({ error: "Invalid" });
+      const ids = await gMembers(groupId);
+      if (ids.indexOf(Number(me)) < 0) return ack && ack({ error: "Not allowed" });
+
+      const [p] = await db.query(
+        "SELECT p.id, p.message_id, p.multi, gm.deleted FROM polls p " +
+        "JOIN group_messages gm ON gm.id = p.message_id " +
+        "WHERE p.id = ? AND p.scope = 'group' AND p.target_id = ?",
+        [pollId, groupId]
+      );
+      if (!p.length || Number(p[0].deleted) === 1) return ack && ack({ error: "Poll not found" });
+
+      const want = cleanIds(data && data.optionIds);
+      let valid = [];
+      if (want.length) {
+        const [os] = await db.query("SELECT id FROM poll_options WHERE poll_id = ? AND id IN (?)", [pollId, want]);
+        valid = os.map(function (r) { return Number(r.id); });
+      }
+      if (Number(p[0].multi) !== 1 && valid.length > 1) return ack && ack({ error: "Pick only one option" });
+
+      await db.query("DELETE FROM poll_votes WHERE poll_id = ? AND user_id = ?", [pollId, me]);
+      if (valid.length) {
+        await db.query(
+          "INSERT IGNORE INTO poll_votes (poll_id, option_id, user_id) VALUES ?",
+          [valid.map(function (oid) { return [pollId, oid, me]; })]
+        );
+      }
+      const poll = await groupsRoutes.getPoll("group", Number(p[0].message_id));
+      const payload = { group_id: groupId, message_id: Number(p[0].message_id), poll: poll };
+      ids.forEach(function (id) { io.to("user:" + id).emit("group_poll_update", payload); });
+      if (ack) ack({ ok: true });
     } catch (e) {
       console.error(e);
       if (ack) ack({ error: "Server error" });
@@ -971,8 +1164,9 @@ io.on("connection", function (socket) {
       const ids = await gMembers(groupId);
       if (ids.indexOf(Number(me)) < 0) return ack && ack({ error: "Not allowed" });
 
+      // notices, polls and locations cannot be edited
       const [own] = await db.query(
-        "SELECT id, image_url, media_url FROM group_messages WHERE id = ? AND group_id = ? AND sender_id = ? AND deleted = 0",
+        "SELECT id, image_url, media_url FROM group_messages WHERE id = ? AND group_id = ? AND sender_id = ? AND deleted = 0 AND is_system = 0 AND poll_id IS NULL AND lat IS NULL",
         [messageId, groupId, me]
       );
       if (own.length === 0) return ack && ack({ error: "Cannot edit this message" });
@@ -991,7 +1185,7 @@ io.on("connection", function (socket) {
     }
   });
 
-  // GROUPS: delete. For everyone: my own messages, or any message if I am the admin.
+  // GROUPS: delete. For everyone: my own messages, or any message if I am an admin.
   socket.on("group_delete", async function (data, ack) {
     try {
       const groupId = Number(data && data.groupId);
@@ -1002,16 +1196,16 @@ io.on("connection", function (socket) {
       if (ids.indexOf(Number(me)) < 0) return ack && ack({ error: "Not allowed" });
 
       if (forAll) {
-        const adminId = await gAdminId(groupId);
+        const iAmAdmin = await gIsAdmin(groupId, me);
         let rows;
-        if (adminId === Number(me)) {
+        if (iAmAdmin) {
           [rows] = await db.query(
-            "SELECT id FROM group_messages WHERE group_id = ? AND id IN (?)",
+            "SELECT id FROM group_messages WHERE group_id = ? AND is_system = 0 AND id IN (?)",
             [groupId, dids]
           );
         } else {
           [rows] = await db.query(
-            "SELECT id FROM group_messages WHERE group_id = ? AND sender_id = ? AND id IN (?)",
+            "SELECT id FROM group_messages WHERE group_id = ? AND is_system = 0 AND sender_id = ? AND id IN (?)",
             [groupId, me, dids]
           );
         }
@@ -1019,12 +1213,17 @@ io.on("connection", function (socket) {
         if (okIds.length === 0) return ack && ack({ error: "Not allowed" });
 
         await db.query(
-          "UPDATE group_messages SET deleted = 1, text = '', image_url = NULL, media_url = NULL, media_type = NULL, media_name = NULL WHERE group_id = ? AND id IN (?)",
+          "UPDATE group_messages SET deleted = 1, text = '', image_url = NULL, media_url = NULL, media_type = NULL, media_name = NULL, lat = NULL, lng = NULL, loc_label = NULL, poll_id = NULL WHERE group_id = ? AND id IN (?)",
           [groupId, okIds]
         );
         await db.query("DELETE FROM group_message_reactions WHERE message_id IN (?)", [okIds]);
+        await db.query("DELETE FROM group_stars WHERE message_id IN (?)", [okIds]);
+        const [dp] = await db.query("DELETE FROM group_pins WHERE group_id = ? AND message_id IN (?)", [groupId, okIds]);
         const payload = { group_id: groupId, ids: okIds, for_all: true };
         ids.forEach(function (id) { io.to("user:" + id).emit("group_messages_deleted", payload); });
+        if (dp && dp.affectedRows) {
+          ids.forEach(function (id) { io.to("user:" + id).emit("group_update", { group_id: groupId, action: "pins" }); });
+        }
       } else {
         const [found] = await db.query(
           "SELECT id FROM group_messages WHERE group_id = ? AND id IN (?)",
@@ -1057,7 +1256,7 @@ io.on("connection", function (socket) {
       if (ids.indexOf(Number(me)) < 0) return ack && ack({ error: "Not allowed" });
 
       const [m] = await db.query(
-        "SELECT id FROM group_messages WHERE id = ? AND group_id = ? AND deleted = 0",
+        "SELECT id FROM group_messages WHERE id = ? AND group_id = ? AND deleted = 0 AND is_system = 0",
         [messageId, groupId]
       );
       if (m.length === 0) return ack && ack({ error: "Message not found" });
@@ -1093,6 +1292,132 @@ io.on("connection", function (socket) {
 
   /* ---------- end GROUPS ---------- */
 
+  // CHAT: create a poll
+  socket.on("poll_create", async function (data, ack) {
+    try {
+      const chatId = Number(data && data.chatId);
+      if (!chatId) return ack && ack({ error: "Invalid" });
+      const pi = cleanPollInput(data);
+      if (pi.error) return ack && ack({ error: pi.error });
+
+      const chat = await getChat(chatId);
+      if (!chat) return ack && ack({ error: "Chat not found" });
+      if (!isMember(chat, me)) return ack && ack({ error: "Not allowed" });
+
+      const blockers = await blockedBetween(me, otherOf(chat, me));
+      if (blockers.indexOf(Number(me)) >= 0) return ack && ack({ error: "You blocked this contact" });
+      const blockedMe = blockers.length > 0;
+
+      let replyTo = Number(data && data.replyTo) || null;
+      let reply = null;
+      if (replyTo) {
+        const [rr] = await db.query(
+          "SELECT id, sender_id, text, deleted FROM messages WHERE id = ? AND chat_id = ?",
+          [replyTo, chatId]
+        );
+        if (rr.length) reply = rr[0];
+        else replyTo = null;
+      }
+
+      const [result] = await db.query(
+        "INSERT INTO messages (chat_id, sender_id, text, reply_to) VALUES (?, ?, ?, ?)",
+        [chatId, me, pi.question, replyTo]
+      );
+      const mid = result.insertId;
+      const [pr] = await db.query(
+        "INSERT INTO polls (scope, target_id, message_id, question, multi) VALUES ('chat', ?, ?, ?, ?)",
+        [chatId, mid, pi.question, pi.multi ? 1 : 0]
+      );
+      await db.query(
+        "INSERT INTO poll_options (poll_id, text) VALUES ?",
+        [pi.options.map(function (t) { return [pr.insertId, t]; })]
+      );
+      await db.query("UPDATE messages SET poll_id = ? WHERE id = ?", [pr.insertId, mid]);
+      const poll = await groupsRoutes.getPoll("chat", mid);
+
+      const msg = {
+        id: mid,
+        chat_id: chatId,
+        sender_id: me,
+        text: pi.question,
+        image_url: null,
+        media_url: null,
+        media_type: null,
+        media_name: null,
+        lat: null,
+        lng: null,
+        loc_label: "",
+        poll: poll,
+        seen: 0,
+        delivered: false,
+        edited: 0,
+        deleted: 0,
+        forwarded: 0,
+        reply_to: replyTo,
+        reply_text: reply ? String(reply.text || "").slice(0, 200) : null,
+        reply_sender: reply ? reply.sender_id : null,
+        reply_deleted: reply ? reply.deleted : 0,
+        reactions: [],
+        created_at: new Date().toISOString()
+      };
+      io.to("user:" + me).emit("new_message", msg);
+      if (!blockedMe) {
+        io.to("user:" + otherOf(chat, me)).emit("new_message", msg);
+        afterNew(Object.assign({}, msg, { text: "\uD83D\uDCCA " + pi.question }), chat);
+      }
+      if (ack) ack({ ok: true });
+    } catch (e) {
+      console.error(e);
+      if (ack) ack({ error: "Server error" });
+    }
+  });
+
+  // CHAT: vote in a poll
+  socket.on("poll_vote", async function (data, ack) {
+    try {
+      const chatId = Number(data && data.chatId);
+      const pollId = Number(data && data.pollId);
+      if (!chatId || !pollId) return ack && ack({ error: "Invalid" });
+      const chat = await getChat(chatId);
+      if (!chat || !isMember(chat, me)) return ack && ack({ error: "Not allowed" });
+
+      const blockers = await blockedBetween(me, otherOf(chat, me));
+      if (blockers.length) return ack && ack({ error: "Cannot vote in this chat" });
+
+      const [p] = await db.query(
+        "SELECT p.id, p.message_id, p.multi, m.deleted FROM polls p " +
+        "JOIN messages m ON m.id = p.message_id " +
+        "WHERE p.id = ? AND p.scope = 'chat' AND p.target_id = ?",
+        [pollId, chatId]
+      );
+      if (!p.length || Number(p[0].deleted) === 1) return ack && ack({ error: "Poll not found" });
+
+      const want = cleanIds(data && data.optionIds);
+      let valid = [];
+      if (want.length) {
+        const [os] = await db.query("SELECT id FROM poll_options WHERE poll_id = ? AND id IN (?)", [pollId, want]);
+        valid = os.map(function (r) { return Number(r.id); });
+      }
+      if (Number(p[0].multi) !== 1 && valid.length > 1) return ack && ack({ error: "Pick only one option" });
+
+      await db.query("DELETE FROM poll_votes WHERE poll_id = ? AND user_id = ?", [pollId, me]);
+      if (valid.length) {
+        await db.query(
+          "INSERT IGNORE INTO poll_votes (poll_id, option_id, user_id) VALUES ?",
+          [valid.map(function (oid) { return [pollId, oid, me]; })]
+        );
+      }
+      const poll = await groupsRoutes.getPoll("chat", Number(p[0].message_id));
+      const payload = { chat_id: chatId, message_id: Number(p[0].message_id), poll: poll };
+      io.to("user:" + otherOf(chat, me)).emit("poll_update", payload);
+      io.to("user:" + me).emit("poll_update", payload);
+      if (ack) ack({ ok: true });
+    } catch (e) {
+      console.error(e);
+      if (ack) ack({ error: "Server error" });
+    }
+  });
+
   // Edit my own message
   socket.on("edit_message", async function (data, ack) {
     try {
@@ -1105,8 +1430,9 @@ io.on("connection", function (socket) {
       const chat = await getChat(chatId);
       if (!chat || !isMember(chat, me)) return ack && ack({ error: "Not allowed" });
 
+      // polls and locations cannot be edited
       const [own] = await db.query(
-        "SELECT id FROM messages WHERE id = ? AND chat_id = ? AND sender_id = ? AND deleted = 0",
+        "SELECT id FROM messages WHERE id = ? AND chat_id = ? AND sender_id = ? AND deleted = 0 AND poll_id IS NULL AND lat IS NULL",
         [messageId, chatId, me]
       );
       if (own.length === 0) return ack && ack({ error: "Cannot edit this message" });
@@ -1143,14 +1469,21 @@ io.on("connection", function (socket) {
         if (okIds.length === 0) return ack && ack({ error: "Not allowed" });
 
         await db.query(
-          "UPDATE messages SET deleted = 1, text = '', image_url = NULL, media_url = NULL WHERE chat_id = ? AND id IN (?)",
+          "UPDATE messages SET deleted = 1, text = '', image_url = NULL, media_url = NULL, lat = NULL, lng = NULL, loc_label = NULL, poll_id = NULL WHERE chat_id = ? AND id IN (?)",
           [chatId, okIds]
         );
         await db.query("DELETE FROM message_reactions WHERE message_id IN (?)", [okIds]);
+        await db.query("DELETE FROM chat_stars WHERE message_id IN (?)", [okIds]);
+        const [dp] = await db.query("DELETE FROM chat_pins WHERE chat_id = ? AND message_id IN (?)", [chatId, okIds]);
 
         const payload = { chat_id: chatId, ids: okIds, for_all: true };
         io.to("user:" + otherOf(chat, me)).emit("messages_deleted", payload);
         io.to("user:" + me).emit("messages_deleted", payload);
+        if (dp && dp.affectedRows) {
+          const up = { chat_id: chatId, action: "pins" };
+          io.to("user:" + otherOf(chat, me)).emit("chat_update", up);
+          io.to("user:" + me).emit("chat_update", up);
+        }
       } else {
         const [found] = await db.query(
           "SELECT id FROM messages WHERE chat_id = ? AND id IN (?)",
@@ -1577,6 +1910,10 @@ async function deliverDueScheduled() {
         const chat = await getChat(Number(s.chat_id));
         if (!chat || !isMember(chat, Number(s.sender_id))) continue;
 
+        // A blocked contact gets nothing
+        const sblock = await blockedBetween(Number(s.sender_id), otherOf(chat, Number(s.sender_id)));
+        if (sblock.length) continue;
+
         // Photos use image_url. Video and audio use media_url + media_type.
         const isImage = s.media_type === "image";
         const imageUrl = isImage ? s.media_url : null;
@@ -1878,6 +2215,40 @@ async function ensureGroupTables() {
   }
 }
 
+// One-to-one chats: location, poll, star, pin (polls and blocks tables come from routes/groups.js)
+async function addColTo(table, col, def) {
+  const [r] = await db.query(
+    "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?",
+    [table, col]
+  );
+  if (r.length === 0) {
+    await db.query("ALTER TABLE " + table + " ADD COLUMN " + col + " " + def);
+    console.log("Added column " + table + "." + col);
+  }
+}
+async function ensureChatExtras() {
+  try {
+    await groupsRoutes.ensureSchema();
+    await addColTo("messages", "lat", "DOUBLE NULL");
+    await addColTo("messages", "lng", "DOUBLE NULL");
+    await addColTo("messages", "loc_label", "VARCHAR(200) NULL");
+    await addColTo("messages", "poll_id", "INT NULL");
+    await db.query(
+      "CREATE TABLE IF NOT EXISTS chat_stars (" +
+      "user_id INT NOT NULL, message_id INT NOT NULL, " +
+      "PRIMARY KEY (user_id, message_id))"
+    );
+    await db.query(
+      "CREATE TABLE IF NOT EXISTS chat_pins (" +
+      "chat_id INT NOT NULL, message_id INT NOT NULL, pinned_by INT NOT NULL, " +
+      "pinned_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, " +
+      "PRIMARY KEY (chat_id, message_id))"
+    );
+  } catch (e) {
+    console.error("Could not set up chat extras", e);
+  }
+}
+
 // GROUPS: messages that waited for this person become "delivered" (last 3 days only)
 async function markPendingGroupDelivered(uid) {
   try {
@@ -1910,7 +2281,7 @@ async function markPendingGroupDelivered(uid) {
 }
 
 const PORT = process.env.PORT || 3000;
-ensurePrivacyColumns().then(ensureHideTables).then(ensureNotifColumn).then(ensureFeatureTables).then(tasksRoutes.ensureTables).then(ensureGroupTables).then(function () {
+ensurePrivacyColumns().then(ensureHideTables).then(ensureNotifColumn).then(ensureFeatureTables).then(tasksRoutes.ensureTables).then(ensureGroupTables).then(ensureChatExtras).then(function () {
   server.listen(PORT, () => {
     console.log("MyChat running on http://localhost:" + PORT);
     setInterval(deliverDueScheduled, 15 * 1000);
