@@ -17,6 +17,50 @@ function auth(req, res, next) {
 
 router.use(auth);
 
+const groupsRoutes = require("./groups");
+
+// Short text for a pinned message
+function labelOf(r) {
+  const t = String(r.text || "");
+  if (r.poll_id) return "📊 " + (t || "Poll");
+  if (r.lat !== null && r.lat !== undefined) return "📍 Location";
+  if (t) return t.slice(0, 200);
+  if (r.image_url) return "📷 Photo";
+  if (r.media_type === "video") return "🎥 Video";
+  if (r.media_type === "audio") return "🎤 Audio";
+  if (r.media_url) return "📎 File";
+  return "Message";
+}
+
+// Messages up to this id were cleared by me
+async function clearedOf(chatId, me) {
+  const [r] = await db.query("SELECT cleared_upto FROM chat_prefs WHERE chat_id = ? AND user_id = ?", [chatId, me]);
+  return r.length ? Number(r[0].cleared_upto) || 0 : 0;
+}
+
+// Pinned messages of a chat, newest first
+async function getChatPins(chatId, me, cleared) {
+  const [rows] = await db.query(
+    "SELECT p.message_id, m.text, m.created_at, m.image_url, m.media_url, m.media_type, m.lat, m.poll_id " +
+    "FROM chat_pins p JOIN messages m ON m.id = p.message_id " +
+    "WHERE p.chat_id = ? AND m.deleted = 0 AND m.id > ? " +
+    "AND NOT EXISTS (SELECT 1 FROM message_hidden h WHERE h.message_id = m.id AND h.user_id = ?) " +
+    "ORDER BY p.pinned_at DESC, p.message_id DESC",
+    [chatId, cleared, me]
+  );
+  return rows.map(function (r) {
+    return { message_id: Number(r.message_id), text: labelOf(r), sender_name: "", created_at: r.created_at };
+  });
+}
+
+// Tell both people of a chat that something changed
+function tellChat(req, chat, payload) {
+  const io = req.app.get("io");
+  if (!io) return;
+  io.to("user:" + chat.user1_id).emit("chat_update", payload);
+  io.to("user:" + chat.user2_id).emit("chat_update", payload);
+}
+
 // Is this user a member of this chat?
 async function memberChat(me, chatId) {
   const [rows] = await db.query(
@@ -57,7 +101,7 @@ async function lockedGroups(me) {
         lm.sender_id AS last_sender,
         lu.username AS last_sender_name,
         (SELECT COUNT(*) FROM group_messages gm
-          WHERE gm.group_id = g.id AND gm.sender_id <> ? AND gm.deleted = 0
+          WHERE gm.group_id = g.id AND gm.sender_id <> ? AND gm.deleted = 0 AND gm.is_system = 0
             AND gm.id >= COALESCE(m.visible_from, 0) AND gm.id > ${cleared}
             AND NOT EXISTS (SELECT 1 FROM group_receipts r WHERE r.message_id = gm.id AND r.user_id = ? AND r.read_at IS NOT NULL)
             AND NOT EXISTS (SELECT 1 FROM group_message_hidden h WHERE h.message_id = gm.id AND h.user_id = ?)) AS unread
@@ -487,8 +531,8 @@ router.get("/:id/messages", async (req, res) => {
     const [msgs] = await db.query(
       `SELECT * FROM (
          SELECT m.id, m.sender_id, m.text, m.seen, m.delivered, m.created_at,
-                              m.edited, m.deleted, m.forwarded, m.reply_to, m.image_url, m.media_url, m.media_type, m.media_name, m.auto_reply, m.busy_pic,
-             IF(r.image_url IS NOT NULL AND r.text = '', '📷 Photo', LEFT(r.text, 200)) AS reply_text,
+                              m.edited, m.deleted, m.forwarded, m.reply_to, m.image_url, m.media_url, m.media_type, m.media_name, m.auto_reply, m.busy_pic, m.lat, m.lng, m.loc_label, m.poll_id,
+             IF(r.lat IS NOT NULL, '📍 Location', IF(r.poll_id IS NOT NULL, CONCAT('📊 ', LEFT(r.text, 150)), IF(r.image_url IS NOT NULL AND r.text = '', '📷 Photo', LEFT(r.text, 200)))) AS reply_text,
                 r.sender_id AS reply_sender,
                 r.deleted AS reply_deleted
          FROM messages m
@@ -543,13 +587,30 @@ router.get("/:id/messages", async (req, res) => {
       });
     }
 
+    // Polls, stars, blocked, pins
+    const pollMap = await groupsRoutes.loadPolls("chat",
+      msgs.filter(function (m) { return m.poll_id; }).map(function (m) { return Number(m.id); }));
+    msgs.forEach(function (m) { m.poll = pollMap[Number(m.id)] || null; });
+    let starredIds = [];
+    if (msgs.length) {
+      const [st] = await db.query(
+        "SELECT message_id FROM chat_stars WHERE user_id = ? AND message_id IN (?)",
+        [me, msgs.map(function (m) { return Number(m.id); })]
+      );
+      starredIds = st.map(function (x) { return Number(x.message_id); });
+    }
+    const [bl] = await db.query("SELECT 1 FROM user_blocks WHERE blocker_id = ? AND blocked_id = ?", [me, otherId]);
+
     res.json({
       me: me,
       other_id: otherId,
       name: (pr.length && pr[0].nickname) ? pr[0].nickname : (o.length ? o[0].username : "Chat"),
       other_avatar: (o.length && otherPhotoOn) ? o[0].avatar_url : null,
       messages: msgs,
-      has_older: hasOlder
+      has_older: hasOlder,
+      blocked: bl.length > 0,
+      starred: starredIds,
+      pins: await getChatPins(chatId, me, cleared)
     });
   } catch (e) {
     console.error(e);
@@ -1032,6 +1093,203 @@ router.delete("/:id/scheduled/:sid", async (req, res) => {
     );
     if (!del.affectedRows) return res.status(404).json({ error: "Not found. It may already be sent." });
     res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// ---------- Block / unblock a contact ----------
+router.post("/block-user", async (req, res) => {
+  try {
+    const me = req.user.id;
+    const uid = Number(req.body && req.body.userId);
+    const on = !!(req.body && req.body.blocked);
+    if (!uid || uid === me) return res.status(400).json({ error: "Invalid user" });
+    const [u] = await db.query("SELECT id FROM users WHERE id = ?", [uid]);
+    if (!u.length) return res.status(404).json({ error: "User not found" });
+    if (on) await db.query("INSERT IGNORE INTO user_blocks (blocker_id, blocked_id) VALUES (?, ?)", [me, uid]);
+    else await db.query("DELETE FROM user_blocks WHERE blocker_id = ? AND blocked_id = ?", [me, uid]);
+    const io = req.app.get("io");
+    if (io) {
+      const [c] = await db.query("SELECT id FROM chats WHERE user1_id = ? AND user2_id = ?", [Math.min(me, uid), Math.max(me, uid)]);
+      if (c.length) io.to("user:" + me).emit("chat_update", { chat_id: Number(c[0].id), action: "blocked", blocked: on });
+    }
+    res.json({ ok: true, blocked: on });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// ---------- Star a message (only for me) ----------
+router.post("/:id/messages/:mid/star", async (req, res) => {
+  try {
+    const me = req.user.id;
+    const chatId = Number(req.params.id);
+    const mid = Number(req.params.mid);
+    const chat = await memberChat(me, chatId);
+    if (!chat) return res.status(404).json({ error: "Chat not found" });
+    const [m] = await db.query("SELECT id, deleted FROM messages WHERE id = ? AND chat_id = ?", [mid, chatId]);
+    if (!m.length) return res.status(404).json({ error: "Message not found" });
+    const want = !(req.body && req.body.starred === false);
+    if (want) {
+      if (Number(m[0].deleted) === 1) return res.status(400).json({ error: "This message cannot be starred" });
+      await db.query("INSERT IGNORE INTO chat_stars (user_id, message_id) VALUES (?, ?)", [me, mid]);
+    } else {
+      await db.query("DELETE FROM chat_stars WHERE user_id = ? AND message_id = ?", [me, mid]);
+    }
+    res.json({ ok: true, starred: want });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.get("/:id/starred", async (req, res) => {
+  try {
+    const me = req.user.id;
+    const chatId = Number(req.params.id);
+    const chat = await memberChat(me, chatId);
+    if (!chat) return res.status(404).json({ error: "Chat not found" });
+    const cleared = await clearedOf(chatId, me);
+    const [rows] = await db.query(
+      "SELECT m.id, m.sender_id, m.text, m.created_at, m.edited, m.deleted, m.forwarded, m.reply_to, " +
+      "m.image_url, m.media_url, m.media_type, m.media_name, m.lat, m.lng, m.loc_label, m.poll_id " +
+      "FROM chat_stars s JOIN messages m ON m.id = s.message_id " +
+      "WHERE s.user_id = ? AND m.chat_id = ? AND m.deleted = 0 AND m.id > ? " +
+      "AND NOT EXISTS (SELECT 1 FROM message_hidden h WHERE h.message_id = m.id AND h.user_id = ?) " +
+      "ORDER BY m.id DESC LIMIT 200",
+      [me, chatId, cleared, me]
+    );
+    const pollMap = await groupsRoutes.loadPolls("chat",
+      rows.filter(function (r) { return r.poll_id; }).map(function (r) { return Number(r.id); }));
+    rows.forEach(function (r) { r.poll = pollMap[Number(r.id)] || null; });
+    res.json({ messages: rows });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// ---------- Pinned messages (max 3) ----------
+router.get("/:id/pins", async (req, res) => {
+  try {
+    const me = req.user.id;
+    const chatId = Number(req.params.id);
+    const chat = await memberChat(me, chatId);
+    if (!chat) return res.status(404).json({ error: "Chat not found" });
+    res.json({ pins: await getChatPins(chatId, me, await clearedOf(chatId, me)) });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.post("/:id/pins", async (req, res) => {
+  try {
+    const me = req.user.id;
+    const chatId = Number(req.params.id);
+    const mid = Number(req.body && req.body.messageId);
+    const chat = await memberChat(me, chatId);
+    if (!chat) return res.status(404).json({ error: "Chat not found" });
+    if (!mid) return res.status(400).json({ error: "Invalid request" });
+    const [m] = await db.query("SELECT id, deleted FROM messages WHERE id = ? AND chat_id = ?", [mid, chatId]);
+    if (!m.length) return res.status(404).json({ error: "Message not found" });
+    const want = !(req.body && req.body.pinned === false);
+    if (want) {
+      if (Number(m[0].deleted) === 1) return res.status(400).json({ error: "This message cannot be pinned" });
+      const [ex] = await db.query("SELECT 1 FROM chat_pins WHERE chat_id = ? AND message_id = ?", [chatId, mid]);
+      if (!ex.length) {
+        const [cnt] = await db.query(
+          "SELECT COUNT(*) AS n FROM chat_pins p JOIN messages m ON m.id = p.message_id WHERE p.chat_id = ? AND m.deleted = 0",
+          [chatId]
+        );
+        if (Number(cnt[0].n) >= 3) return res.status(400).json({ error: "You can pin only 3 messages. Unpin one first." });
+        await db.query(
+          "INSERT INTO chat_pins (chat_id, message_id, pinned_by, pinned_at) VALUES (?, ?, ?, ?)",
+          [chatId, mid, me, new Date()]
+        );
+      }
+    } else {
+      await db.query("DELETE FROM chat_pins WHERE chat_id = ? AND message_id = ?", [chatId, mid]);
+    }
+    tellChat(req, chat, { chat_id: chatId, action: "pins" });
+    res.json({ ok: true, pinned: want });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// ---------- Media, links and docs ----------
+router.get("/:id/media", async (req, res) => {
+  try {
+    const me = req.user.id;
+    const chatId = Number(req.params.id);
+    const chat = await memberChat(me, chatId);
+    if (!chat) return res.status(404).json({ error: "Chat not found" });
+    const cleared = await clearedOf(chatId, me);
+    const type = String(req.query.type || "media");
+    let typeCond;
+    if (type === "links") {
+      typeCond = " AND (m.text LIKE '%http://%' OR m.text LIKE '%https://%' OR m.text LIKE '%www.%')";
+    } else if (type === "docs") {
+      typeCond = " AND m.media_type IN ('file', 'audio') AND m.media_url IS NOT NULL";
+    } else {
+      typeCond = " AND (m.image_url IS NOT NULL OR (m.media_type = 'video' AND m.media_url IS NOT NULL))";
+    }
+    const params = [chatId, cleared, me];
+    let sql =
+      "SELECT m.id, m.sender_id, m.text, m.created_at, m.image_url, m.media_url, m.media_type, m.media_name " +
+      "FROM messages m WHERE m.chat_id = ? AND m.deleted = 0 AND m.id > ? " +
+      "AND NOT EXISTS (SELECT 1 FROM message_hidden h WHERE h.message_id = m.id AND h.user_id = ?)" + typeCond;
+    const before = Number(req.query.before) || 0;
+    if (before) { sql += " AND m.id < ?"; params.push(before); }
+    sql += " ORDER BY m.id DESC LIMIT 31";
+    const [rows] = await db.query(sql, params);
+    res.json({ items: rows.slice(0, 30), has_more: rows.length > 30 });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// ---------- Export chat (WhatsApp style text, can be imported again) ----------
+router.get("/:id/export", async (req, res) => {
+  try {
+    const me = req.user.id;
+    const chatId = Number(req.params.id);
+    const chat = await memberChat(me, chatId);
+    if (!chat) return res.status(404).json({ error: "Chat not found" });
+    const cleared = await clearedOf(chatId, me);
+    const [rows] = await db.query(
+      "SELECT m.id, m.text, m.created_at, m.image_url, m.media_url, m.lat, m.lng, m.poll_id, u.username " +
+      "FROM messages m JOIN users u ON u.id = m.sender_id " +
+      "WHERE m.chat_id = ? AND m.id > ? AND m.deleted = 0 " +
+      "AND NOT EXISTS (SELECT 1 FROM message_hidden h WHERE h.message_id = m.id AND h.user_id = ?) " +
+      "ORDER BY m.id ASC LIMIT 20000",
+      [chatId, cleared, me]
+    );
+    const p2 = function (n) { return n < 10 ? "0" + n : "" + n; };
+    const lines = [];
+    rows.forEach(function (r) {
+      const parts = [];
+      if (r.image_url) parts.push("<Media: " + r.image_url + ">");
+      if (r.media_url) parts.push("<Media: " + r.media_url + ">");
+      if (r.lat !== null && r.lat !== undefined) parts.push("https://www.google.com/maps?q=" + r.lat + "," + r.lng);
+      if (r.poll_id) parts.push("📊 " + String(r.text || ""));
+      else if (r.text) parts.push(String(r.text));
+      if (!parts.length) return;
+      const d = new Date(new Date(r.created_at).getTime() + 330 * 60000);
+      let h = d.getUTCHours();
+      const ap = h >= 12 ? "pm" : "am";
+      h = h % 12 || 12;
+      const stamp = p2(d.getUTCDate()) + "/" + p2(d.getUTCMonth() + 1) + "/" + p2(d.getUTCFullYear() % 100) +
+        ", " + h + ":" + p2(d.getUTCMinutes()) + " " + ap;
+      lines.push(stamp + " - " + r.username + ": " + parts.join("\n"));
+    });
+    res.type("text/plain; charset=utf-8").send(lines.join("\n"));
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: "Server error" });
