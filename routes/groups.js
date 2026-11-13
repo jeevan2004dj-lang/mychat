@@ -1,10 +1,12 @@
 const express = require("express");
 const jwt = require("jsonwebtoken");
+const crypto = require("crypto");
 const db = require("../db");
 
 const router = express.Router();
 const MAX_MEMBERS = 50;
 const MAX_PINS = 3;
+const MAX_MESSAGE_PINS = 3;
 let io = null;
 
 /* ---------- schema (runs once, safe to repeat) ---------- */
@@ -71,12 +73,81 @@ function ensureSchema() {
       await addCol("chat_groups", "older_mode", "VARCHAR(10) NOT NULL DEFAULT 'all'");
       await addCol("chat_groups", "appearance_default", "MEDIUMTEXT NULL");
 
-      // STEP 1: extra admins, system notices, description, original creator
+      // extra admins, system notices, description, original creator
       await addCol("group_members", "is_admin", "TINYINT NOT NULL DEFAULT 0");
       await addCol("group_messages", "is_system", "TINYINT NOT NULL DEFAULT 0");
       await addCol("chat_groups", "description", "VARCHAR(500) NULL");
       await addCol("chat_groups", "original_creator", "INT NULL");
       await db.query("UPDATE chat_groups SET original_creator = created_by WHERE original_creator IS NULL");
+
+      // permissions, join approval, invite link
+      await addCol("chat_groups", "only_admins_send", "TINYINT NOT NULL DEFAULT 0");
+      await addCol("chat_groups", "only_admins_edit", "TINYINT NOT NULL DEFAULT 0");
+      await addCol("chat_groups", "only_admins_add", "TINYINT NOT NULL DEFAULT 0");
+      await addCol("chat_groups", "only_admins_pin", "TINYINT NOT NULL DEFAULT 0");
+      await addCol("chat_groups", "join_approval", "TINYINT NOT NULL DEFAULT 0");
+      await addCol("chat_groups", "invite_code", "VARCHAR(32) NULL");
+      const [ix] = await db.query(
+        "SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'chat_groups' AND INDEX_NAME = 'uq_group_invite' LIMIT 1"
+      );
+      if (ix.length === 0) {
+        await db.query("ALTER TABLE chat_groups ADD UNIQUE INDEX uq_group_invite (invite_code)");
+      }
+
+      // mute for a time
+      await addCol("group_prefs", "muted_until", "DATETIME NULL");
+
+      // location and poll on a message
+      await addCol("group_messages", "lat", "DOUBLE NULL");
+      await addCol("group_messages", "lng", "DOUBLE NULL");
+      await addCol("group_messages", "loc_label", "VARCHAR(200) NULL");
+      await addCol("group_messages", "poll_id", "INT NULL");
+
+      // star, pin message, join requests
+      await db.query(
+        "CREATE TABLE IF NOT EXISTS group_stars (" +
+        "user_id INT NOT NULL, message_id INT NOT NULL, " +
+        "PRIMARY KEY (user_id, message_id))"
+      );
+      await db.query(
+        "CREATE TABLE IF NOT EXISTS group_pins (" +
+        "group_id INT NOT NULL, message_id INT NOT NULL, pinned_by INT NOT NULL, " +
+        "pinned_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, " +
+        "PRIMARY KEY (group_id, message_id))"
+      );
+      await db.query(
+        "CREATE TABLE IF NOT EXISTS group_join_requests (" +
+        "group_id INT NOT NULL, user_id INT NOT NULL, " +
+        "created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, " +
+        "PRIMARY KEY (group_id, user_id))"
+      );
+
+      // polls (shared by groups and one-to-one chats)
+      await db.query(
+        "CREATE TABLE IF NOT EXISTS polls (" +
+        "id INT AUTO_INCREMENT PRIMARY KEY, " +
+        "scope VARCHAR(10) NOT NULL, target_id INT NOT NULL, message_id INT NULL, " +
+        "question VARCHAR(300) NOT NULL, multi TINYINT NOT NULL DEFAULT 0, " +
+        "INDEX (scope, message_id))"
+      );
+      await db.query(
+        "CREATE TABLE IF NOT EXISTS poll_options (" +
+        "id INT AUTO_INCREMENT PRIMARY KEY, poll_id INT NOT NULL, text VARCHAR(200) NOT NULL, " +
+        "INDEX (poll_id))"
+      );
+      await db.query(
+        "CREATE TABLE IF NOT EXISTS poll_votes (" +
+        "poll_id INT NOT NULL, option_id INT NOT NULL, user_id INT NOT NULL, " +
+        "PRIMARY KEY (poll_id, option_id, user_id))"
+      );
+
+      // blocked contacts
+      await db.query(
+        "CREATE TABLE IF NOT EXISTS user_blocks (" +
+        "blocker_id INT NOT NULL, blocked_id INT NOT NULL, " +
+        "created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, " +
+        "PRIMARY KEY (blocker_id, blocked_id))"
+      );
     })().catch(function (e) {
       schemaReady = null;
       console.error("Group schema error", e);
@@ -180,6 +251,22 @@ async function isAdminOf(gid, uid) {
   return r.length > 0;
 }
 
+// The 5 permission switches of a group (0 or 1)
+async function getPerms(gid) {
+  const [r] = await db.query(
+    "SELECT only_admins_send, only_admins_edit, only_admins_add, only_admins_pin, join_approval FROM chat_groups WHERE id = ?",
+    [gid]
+  );
+  const x = r.length ? r[0] : {};
+  return {
+    only_admins_send: Number(x.only_admins_send) === 1 ? 1 : 0,
+    only_admins_edit: Number(x.only_admins_edit) === 1 ? 1 : 0,
+    only_admins_add: Number(x.only_admins_add) === 1 ? 1 : 0,
+    only_admins_pin: Number(x.only_admins_pin) === 1 ? 1 : 0,
+    join_approval: Number(x.join_approval) === 1 ? 1 : 0
+  };
+}
+
 async function userName(uid) {
   const [r] = await db.query("SELECT username FROM users WHERE id = ?", [uid]);
   return r.length ? r[0].username : "Someone";
@@ -222,6 +309,15 @@ async function addNotice(gid, actorId, text) {
 
 async function memberIds(gid) {
   const [rows] = await db.query("SELECT user_id FROM group_members WHERE group_id = ?", [gid]);
+  return rows.map(function (r) { return Number(r.user_id); });
+}
+
+async function adminIds(gid) {
+  const [rows] = await db.query(
+    "SELECT m.user_id FROM group_members m JOIN chat_groups g ON g.id = m.group_id " +
+    "WHERE m.group_id = ? AND (m.is_admin = 1 OR m.user_id = g.created_by)",
+    [gid]
+  );
   return rows.map(function (r) { return Number(r.user_id); });
 }
 
@@ -309,6 +405,14 @@ async function setPref(gid, uid, col, val) {
   );
 }
 
+// Muted now? (muted flag and the time has not passed)
+function isMutedNow(muted, until) {
+  if (Number(muted) !== 1) return false;
+  if (!until) return true;
+  const t = new Date(until).getTime();
+  return isNaN(t) ? true : t > Date.now();
+}
+
 // Look (appearance) text helpers. The look is stored exactly as the page sends it.
 function packLook(v) {
   if (v === null || v === undefined || v === "") return null;
@@ -327,15 +431,158 @@ async function dropMemberStuff(gid, uid) {
     await db.query("DELETE FROM group_prefs WHERE group_id = ? AND user_id = ?", [gid, uid]);
     await db.query("DELETE FROM group_older_allowed WHERE group_id = ? AND user_id = ?", [gid, uid]);
     await db.query("DELETE FROM reminders WHERE user_id = ? AND chat_id = ? AND is_group = 1", [uid, gid]);
+    await db.query(
+      "DELETE s FROM group_stars s JOIN group_messages gm ON gm.id = s.message_id WHERE s.user_id = ? AND gm.group_id = ?",
+      [uid, gid]
+    );
+    await db.query("DELETE FROM group_join_requests WHERE group_id = ? AND user_id = ?", [gid, uid]);
   } catch (e) {
     console.error(e);
   }
+}
+
+// Delete a group and everything inside it
+async function wipeGroup(gid) {
+  const q = function (sql) {
+    return db.query(sql, [gid]).catch(function (e) { console.error("wipeGroup", e.message); });
+  };
+  await q("DELETE r FROM group_message_reactions r JOIN group_messages gm ON gm.id = r.message_id WHERE gm.group_id = ?");
+  await q("DELETE h FROM group_message_hidden h JOIN group_messages gm ON gm.id = h.message_id WHERE gm.group_id = ?");
+  await q("DELETE s FROM group_stars s JOIN group_messages gm ON gm.id = s.message_id WHERE gm.group_id = ?");
+  await q("DELETE v FROM poll_votes v JOIN polls p ON p.id = v.poll_id WHERE p.scope = 'group' AND p.target_id = ?");
+  await q("DELETE o FROM poll_options o JOIN polls p ON p.id = o.poll_id WHERE p.scope = 'group' AND p.target_id = ?");
+  await q("DELETE FROM polls WHERE scope = 'group' AND target_id = ?");
+  await q("DELETE FROM group_pins WHERE group_id = ?");
+  await q("DELETE FROM group_join_requests WHERE group_id = ?");
+  await q("DELETE FROM group_receipts WHERE group_id = ?");
+  await q("DELETE FROM group_reads WHERE group_id = ?");
+  await q("DELETE FROM group_prefs WHERE group_id = ?");
+  await q("DELETE FROM group_older_allowed WHERE group_id = ?");
+  await q("DELETE FROM reminders WHERE is_group = 1 AND chat_id = ?");
+  await q("DELETE FROM group_messages WHERE group_id = ?");
+  await q("DELETE FROM group_members WHERE group_id = ?");
+  await q("DELETE FROM chat_groups WHERE id = ?");
+}
+
+// Polls of some messages: { messageId: { id, question, multi, options:[{ id, text, voters:[{ id, name }] }] } }
+async function loadPolls(scope, mids) {
+  const map = {};
+  if (!mids || !mids.length) return map;
+  const [ps] = await db.query(
+    "SELECT id, message_id, question, multi FROM polls WHERE scope = ? AND message_id IN (?)",
+    [scope, mids]
+  );
+  if (!ps.length) return map;
+  const pids = ps.map(function (p) { return Number(p.id); });
+  const [os] = await db.query("SELECT id, poll_id, text FROM poll_options WHERE poll_id IN (?) ORDER BY id ASC", [pids]);
+  const [vs] = await db.query(
+    "SELECT v.poll_id, v.option_id, v.user_id, u.username FROM poll_votes v JOIN users u ON u.id = v.user_id WHERE v.poll_id IN (?)",
+    [pids]
+  );
+  const byPoll = {};
+  ps.forEach(function (p) {
+    byPoll[Number(p.id)] = {
+      id: Number(p.id),
+      question: p.question,
+      multi: Number(p.multi) === 1 ? 1 : 0,
+      options: []
+    };
+    map[Number(p.message_id)] = byPoll[Number(p.id)];
+  });
+  const byOpt = {};
+  os.forEach(function (o) {
+    const po = byPoll[Number(o.poll_id)];
+    if (!po) return;
+    const x = { id: Number(o.id), text: o.text, voters: [] };
+    byOpt[x.id] = x;
+    po.options.push(x);
+  });
+  vs.forEach(function (v) {
+    const x = byOpt[Number(v.option_id)];
+    if (x) x.voters.push({ id: Number(v.user_id), name: v.username });
+  });
+  return map;
+}
+async function getPoll(scope, messageId) {
+  const m = await loadPolls(scope, [Number(messageId)]);
+  return m[Number(messageId)] || null;
+}
+router.loadPolls = loadPolls;
+router.getPoll = getPoll;
+router.isAdminOf = isAdminOf;
+router.getPerms = getPerms;
+router.addNotice = addNotice;
+router.memberIds = memberIds;
+
+// Short text for pins when the message has no text
+function labelOf(r) {
+  const t = String(r.text || "");
+  if (r.poll_id) return "\uD83D\uDCCA " + (t || "Poll");
+  if (r.lat !== null && r.lat !== undefined) return "\uD83D\uDCCD Location";
+  if (t) return t.slice(0, 200);
+  if (r.image_url) return "\uD83D\uDCF7 Photo";
+  if (r.media_type === "video") return "\uD83C\uDFA5 Video";
+  if (r.media_type === "audio") return "\uD83C\uDFA4 Audio";
+  if (r.media_url) return "\uD83D\uDCCE File";
+  return "Message";
+}
+
+// Pinned messages of a group that I can see, newest first
+async function getPins(gid, me, vi) {
+  const [rows] = await db.query(
+    "SELECT p.message_id, p.pinned_at, gm.text, gm.created_at, gm.image_url, gm.media_url, gm.media_type, gm.lat, gm.poll_id, u.username AS sender_name " +
+    "FROM group_pins p JOIN group_messages gm ON gm.id = p.message_id " +
+    "LEFT JOIN users u ON u.id = gm.sender_id " +
+    "WHERE p.group_id = ? AND gm.deleted = 0 AND gm.id > ?" + notHidden("gm") +
+    " ORDER BY p.pinned_at DESC, p.message_id DESC",
+    [gid, vi.low, me]
+  );
+  return rows.map(function (r) {
+    return {
+      message_id: Number(r.message_id),
+      text: labelOf(r),
+      sender_name: r.sender_name || "",
+      created_at: r.created_at
+    };
+  });
+}
+
+function mapMessage(r, pollMap, rxMap) {
+  const id = Number(r.id);
+  return {
+    id: id,
+    group_id: Number(r.group_id),
+    sender_id: Number(r.sender_id),
+    sender_name: r.sender_name || "",
+    text: r.text,
+    created_at: r.created_at,
+    edited: Number(r.edited) || 0,
+    deleted: Number(r.deleted) || 0,
+    is_system: Number(r.is_system) || 0,
+    forwarded: Number(r.forwarded) || 0,
+    reply_to: r.reply_to ? Number(r.reply_to) : null,
+    reply_text: r.reply_text || null,
+    reply_sender: r.reply_sender ? Number(r.reply_sender) : null,
+    reply_sender_name: r.reply_sender_name || "",
+    reply_deleted: Number(r.reply_deleted) || 0,
+    image_url: r.image_url || null,
+    media_url: r.media_url || null,
+    media_type: r.media_type || null,
+    media_name: r.media_name || null,
+    lat: r.lat === null || r.lat === undefined ? null : Number(r.lat),
+    lng: r.lng === null || r.lng === undefined ? null : Number(r.lng),
+    loc_label: r.loc_label || "",
+    poll: (pollMap && pollMap[id]) || null,
+    reactions: (rxMap && rxMap[id]) || []
+  };
 }
 
 /* ---------- list of my groups (normal list or locked list) ---------- */
 async function buildList(me, lockedFlag) {
   const LASTTXT =
     "CASE WHEN gm.deleted = 1 THEN '🚫 This message was deleted' " +
+    "WHEN gm.poll_id IS NOT NULL THEN CONCAT('📊 ', gm.text) " +
+    "WHEN gm.lat IS NOT NULL THEN '📍 Location' " +
     "WHEN gm.media_type = 'video' AND gm.text = '' THEN '🎥 Video' " +
     "WHEN gm.media_type = 'audio' AND gm.text = '' THEN '🎤 Voice message' " +
     "WHEN gm.media_type = 'file' AND gm.text = '' THEN '📎 File' " +
@@ -344,8 +591,8 @@ async function buildList(me, lockedFlag) {
   // messages with id <= LOW are not for me (joined later, or I deleted the chat for me)
   const LOW = "GREATEST(m.visible_from - 1, COALESCE(p.cleared_upto, 0))";
   const [rows] = await db.query(
-    "SELECT g.id, g.name, g.avatar_url, g.created_by AS creator_id, g.created_at, " +
-    "COALESCE(p.pinned, 0) AS pinned, COALESCE(p.muted, 0) AS muted, COALESCE(p.locked, 0) AS locked, " +
+    "SELECT g.id, g.name, g.avatar_url, g.created_by AS creator_id, g.created_at, m.is_admin AS my_admin, " +
+    "COALESCE(p.pinned, 0) AS pinned, COALESCE(p.muted, 0) AS muted, p.muted_until AS muted_until, COALESCE(p.locked, 0) AS locked, " +
     "(SELECT COUNT(*) FROM group_members m2 WHERE m2.group_id = g.id) AS member_count, " +
     "(SELECT " + LASTTXT + " FROM group_messages gm WHERE gm.group_id = g.id AND gm.id > " + LOW + notHidden("gm") + " ORDER BY gm.id DESC LIMIT 1) AS last_text, " +
     "(SELECT gm.created_at FROM group_messages gm WHERE gm.group_id = g.id AND gm.id > " + LOW + notHidden("gm") + " ORDER BY gm.id DESC LIMIT 1) AS last_at, " +
@@ -362,12 +609,12 @@ async function buildList(me, lockedFlag) {
       id: Number(r.id),
       name: r.name,
       creator_id: Number(r.creator_id),
-      is_admin: Number(r.creator_id) === me,
+      is_admin: Number(r.creator_id) === me || Number(r.my_admin) === 1,
       avatar_url: r.avatar_url || null,
       member_count: Number(r.member_count),
       unread: Number(r.unread) || 0,
       pinned: Number(r.pinned) === 1,
-      muted: Number(r.muted) === 1,
+      muted: isMutedNow(r.muted, r.muted_until),
       locked: Number(r.locked) === 1,
       last_time: r.last_at || r.created_at,
       last_sender_name: r.last_sender || "",
@@ -458,8 +705,78 @@ router.get("/", async function (req, res) {
   }
 });
 
+/* ---------- invite link: join page ---------- */
+router.get("/join/:code", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const code = String(req.params.code || "");
+    if (!/^[A-Za-z0-9_-]{6,64}$/.test(code)) return res.status(404).json({ error: "Link not valid" });
+    const [g] = await db.query(
+      "SELECT id, name, avatar_url, join_approval FROM chat_groups WHERE invite_code = ?",
+      [code]
+    );
+    if (!g.length) return res.status(404).json({ error: "This invite link is broken or was reset. Ask the admin for a new link." });
+    const gid = Number(g[0].id);
+    const [cnt] = await db.query("SELECT COUNT(*) AS n FROM group_members WHERE group_id = ?", [gid]);
+    const member = await isMemberOf(gid, me);
+    const [pend] = await db.query("SELECT 1 FROM group_join_requests WHERE group_id = ? AND user_id = ?", [gid, me]);
+    res.json({
+      id: gid,
+      name: g[0].name,
+      avatar_url: g[0].avatar_url || null,
+      member_count: Number(cnt[0].n),
+      approval: Number(g[0].join_approval) === 1,
+      already_member: member,
+      pending: pend.length > 0
+    });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.post("/join/:code", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const code = String(req.params.code || "");
+    if (!/^[A-Za-z0-9_-]{6,64}$/.test(code)) return res.status(404).json({ error: "Link not valid" });
+    const [g] = await db.query("SELECT id, name, join_approval FROM chat_groups WHERE invite_code = ?", [code]);
+    if (!g.length) return res.status(404).json({ error: "This invite link is broken or was reset" });
+    const gid = Number(g[0].id);
+
+    const ids = await memberIds(gid);
+    if (ids.indexOf(me) >= 0) return res.json({ ok: true, joined: true, id: gid });
+
+    if (Number(g[0].join_approval) === 1) {
+      const [ins] = await db.query(
+        "INSERT IGNORE INTO group_join_requests (group_id, user_id) VALUES (?, ?)",
+        [gid, me]
+      );
+      if (ins.affectedRows) {
+        tell(await adminIds(gid), "group_update", { group_id: gid, action: "requests" });
+      }
+      return res.json({ ok: true, requested: true });
+    }
+
+    if (ids.length >= MAX_MEMBERS) return res.status(400).json({ error: "This group is full" });
+    await db.query(
+      "INSERT INTO group_members (group_id, user_id, visible_from) " +
+      "SELECT ?, ?, COALESCE(MAX(id), 0) + 1 FROM group_messages WHERE group_id = ?",
+      [gid, me, gid]
+    );
+    ids.push(me);
+    tell(ids, "group_update", { group_id: gid, action: "added", user_id: me });
+    await addNotice(gid, me, (await userName(me)) + " joined using the invite link");
+    res.json({ ok: true, joined: true, id: gid });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
 /* ---------- group info (members) ---------- */
 // ?limit=10&offset=0 gives the members page by page. Without limit, all members come.
+// ?q=text filters the members by name.
 router.get("/:id", async function (req, res) {
   try {
     const me = Number(req.user.id);
@@ -480,25 +797,46 @@ router.get("/:id", async function (req, res) {
     if (limit < 0) limit = 0;
     if (limit > 100) limit = 100;
 
+    const q = String(req.query.q || "").trim().slice(0, 60);
+    const like = q ? "%" + q.replace(/[\\%_]/g, "\\$&") + "%" : "";
+
     let sql =
-      "SELECT u.id, u.username, u.avatar_url, m.joined_at, m.is_admin " +
+      "SELECT u.id, u.username, u.avatar_url, u.priv_photo, m.joined_at, m.is_admin, " +
+      "(SELECT 1 FROM user_blocks b WHERE b.blocker_id = ? AND b.blocked_id = u.id LIMIT 1) AS blk " +
       "FROM group_members m JOIN users u ON u.id = m.user_id " +
-      "WHERE m.group_id = ? ORDER BY m.joined_at ASC, u.id ASC";
-    const params = [gid];
+      "WHERE m.group_id = ?";
+    const params = [me, gid];
+    if (q) {
+      sql += " AND u.username LIKE ?";
+      params.push(like);
+    }
+    sql += " ORDER BY m.joined_at ASC, u.id ASC";
     if (limit) {
       sql += " LIMIT ? OFFSET ?";
       params.push(limit, offset);
     }
     const [rows] = await db.query(sql, params);
+
+    let filteredTotal = total;
+    if (q) {
+      const [ft] = await db.query(
+        "SELECT COUNT(*) AS n FROM group_members m JOIN users u ON u.id = m.user_id WHERE m.group_id = ? AND u.username LIKE ?",
+        [gid, like]
+      );
+      filteredTotal = Number(ft[0].n);
+    }
+
     const members = rows.map(function (r) {
+      const showPhoto = Number(r.id) === me || Number(r.priv_photo) !== 0;
       return {
         id: Number(r.id),
         user_id: Number(r.id),
         username: r.username,
-        avatar_url: r.avatar_url || null,
+        avatar_url: showPhoto ? (r.avatar_url || null) : null,
         joined_at: r.joined_at,
         is_admin: Number(r.id) === Number(g.creator_id) || Number(r.is_admin) === 1,
-        is_owner: Number(r.id) === Number(g.creator_id)
+        is_owner: Number(r.id) === Number(g.creator_id),
+        blocked: Number(r.blk) === 1
       };
     });
 
@@ -507,10 +845,11 @@ router.get("/:id", async function (req, res) {
 
     // my own settings
     const [pp] = await db.query(
-      "SELECT pinned, muted, locked FROM group_prefs WHERE group_id = ? AND user_id = ?",
+      "SELECT pinned, muted, muted_until, locked FROM group_prefs WHERE group_id = ? AND user_id = ?",
       [gid, me]
     );
     const mine = pp.length ? pp[0] : {};
+    const mutedNow = isMutedNow(mine.muted, mine.muted_until);
 
     // older messages
     let olderUsers = [];
@@ -520,6 +859,12 @@ router.get("/:id", async function (req, res) {
     }
     const hidden = await hasHiddenOlder(gid, me, vi);
     const canGet = hidden ? await canGetOlder(gid, me) : false;
+
+    let requestCount = 0;
+    if (iAmAdmin) {
+      const [rc] = await db.query("SELECT COUNT(*) AS n FROM group_join_requests WHERE group_id = ?", [gid]);
+      requestCount = Number(rc[0].n);
+    }
 
     res.json({
       id: Number(g.id),
@@ -533,10 +878,13 @@ router.get("/:id", async function (req, res) {
       is_admin: iAmAdmin,
       max_members: MAX_MEMBERS,
       member_total: total,
-      has_more: limit ? offset + members.length < total : false,
+      has_more: limit ? offset + members.length < filteredTotal : false,
       members: members,
+      perms: await getPerms(gid),
+      request_count: requestCount,
       pinned: Number(mine.pinned) === 1,
-      muted: Number(mine.muted) === 1,
+      muted: mutedNow,
+      muted_until: mutedNow && mine.muted_until ? mine.muted_until : null,
       locked: Number(mine.locked) === 1,
       older_allowed: Number(g.older_allowed) === 1,
       older_mode: g.older_mode === "some" ? "some" : "all",
@@ -573,7 +921,7 @@ router.get("/:id/messages", async function (req, res) {
       const like = "%" + search.replace(/[\\%_]/g, "\\$&") + "%";
       const [sm] = await db.query(
         "SELECT gm.id, gm.created_at FROM group_messages gm " +
-        "WHERE gm.group_id = ? AND gm.deleted = 0 AND gm.text LIKE ?" + notHidden("gm") +
+        "WHERE gm.group_id = ? AND gm.deleted = 0 AND gm.is_system = 0 AND gm.text LIKE ?" + notHidden("gm") +
         " AND gm.id > ? ORDER BY gm.id DESC LIMIT 500",
         [gid, like, me, vi.low]
       );
@@ -591,6 +939,10 @@ router.get("/:id/messages", async function (req, res) {
       );
       return res.json({ first: f.length ? f[0] : null });
     }
+
+    // where I stopped reading (before the page tells the server it read everything)
+    const [lr] = await db.query("SELECT last_read_id FROM group_reads WHERE group_id = ? AND user_id = ?", [gid, me]);
+    const lastReadId = lr.length ? Number(lr[0].last_read_id) : 0;
 
     const params = [gid, me, vi.low];
     let cond = " AND gm.id > ?";
@@ -610,7 +962,9 @@ router.get("/:id/messages", async function (req, res) {
       "SELECT * FROM (" +
       "SELECT gm.id, gm.group_id, gm.sender_id, u.username AS sender_name, gm.text, gm.created_at, " +
       "gm.edited, gm.deleted, gm.is_system, gm.forwarded, gm.reply_to, gm.image_url, gm.media_url, gm.media_type, gm.media_name, " +
-      "IF(r.text = '' AND r.image_url IS NOT NULL, '📷 Photo', IF(r.text = '' AND r.media_url IS NOT NULL, '📎 File', LEFT(r.text, 200))) AS reply_text, " +
+      "gm.lat, gm.lng, gm.loc_label, gm.poll_id, " +
+      "IF(r.lat IS NOT NULL, '📍 Location', IF(r.poll_id IS NOT NULL, CONCAT('📊 ', LEFT(r.text, 150)), " +
+      "IF(r.text = '' AND r.image_url IS NOT NULL, '📷 Photo', IF(r.text = '' AND r.media_url IS NOT NULL, '📎 File', LEFT(r.text, 200))))) AS reply_text, " +
       "r.sender_id AS reply_sender, ru.username AS reply_sender_name, r.deleted AS reply_deleted " +
       "FROM group_messages gm " +
       "LEFT JOIN users u ON u.id = gm.sender_id " +
@@ -634,8 +988,10 @@ router.get("/:id/messages", async function (req, res) {
       hasOlder = x.length > 0;
     }
 
-    // Reactions of these messages
+    // Reactions, polls and stars of these messages
     const map = {};
+    let pollMap = {};
+    let starredIds = [];
     if (rows.length) {
       const mids = rows.map(function (r) { return Number(r.id); });
       const [rx] = await db.query(
@@ -647,32 +1003,16 @@ router.get("/:id/messages", async function (req, res) {
         if (!map[k]) map[k] = [];
         map[k].push({ user_id: Number(r.user_id), emoji: r.emoji });
       });
+      const pollIds = rows.filter(function (r) { return r.poll_id; }).map(function (r) { return Number(r.id); });
+      pollMap = await loadPolls("group", pollIds);
+      const [st] = await db.query(
+        "SELECT message_id FROM group_stars WHERE user_id = ? AND message_id IN (?)",
+        [me, mids]
+      );
+      starredIds = st.map(function (r) { return Number(r.message_id); });
     }
 
-    const messages = rows.map(function (r) {
-      return {
-        id: Number(r.id),
-        group_id: Number(r.group_id),
-        sender_id: Number(r.sender_id),
-        sender_name: r.sender_name || "",
-        text: r.text,
-        created_at: r.created_at,
-        edited: Number(r.edited) || 0,
-        deleted: Number(r.deleted) || 0,
-        is_system: Number(r.is_system) || 0,
-        forwarded: Number(r.forwarded) || 0,
-        reply_to: r.reply_to ? Number(r.reply_to) : null,
-        reply_text: r.reply_text || null,
-        reply_sender: r.reply_sender ? Number(r.reply_sender) : null,
-        reply_sender_name: r.reply_sender_name || "",
-        reply_deleted: Number(r.reply_deleted) || 0,
-        image_url: r.image_url || null,
-        media_url: r.media_url || null,
-        media_type: r.media_type || null,
-        media_name: r.media_name || null,
-        reactions: map[Number(r.id)] || []
-      };
-    });
+    const messages = rows.map(function (r) { return mapMessage(r, pollMap, map); });
 
     // Older messages that are hidden because I joined later (for the "Get older messages" button)
     const hiddenOlder = await hasHiddenOlder(gid, me, vi);
@@ -685,6 +1025,10 @@ router.get("/:id/messages", async function (req, res) {
       is_admin: await isAdminOf(gid, me),
       name: g ? g.name : "",
       avatar_url: g ? (g.avatar_url || null) : null,
+      perms: await getPerms(gid),
+      pins: await getPins(gid, me, vi),
+      starred: starredIds,
+      last_read_id: lastReadId,
       has_older: hasOlder,
       has_hidden_older: hiddenOlder,
       can_get_older: canGet,
@@ -862,21 +1206,206 @@ router.get("/:id/messages/:msgId/reactions", async function (req, res) {
     if (!mm.length) return res.status(404).json({ error: "Message not found" });
 
     const [rows] = await db.query(
-      "SELECT x.user_id, x.emoji, u.username, u.avatar_url " +
+      "SELECT x.user_id, x.emoji, u.username, u.avatar_url, u.priv_photo " +
       "FROM group_message_reactions x JOIN users u ON u.id = x.user_id " +
       "WHERE x.message_id = ? ORDER BY x.emoji ASC, u.username ASC",
       [mid]
     );
     res.json({
       people: rows.map(function (r) {
+        const showPhoto = Number(r.user_id) === me || Number(r.priv_photo) !== 0;
         return {
           user_id: Number(r.user_id),
           username: r.username,
-          avatar_url: r.avatar_url || null,
+          avatar_url: showPhoto ? (r.avatar_url || null) : null,
           emoji: r.emoji
         };
       })
     });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+/* ---------- star a message (only for me) ---------- */
+// body: { starred: true/false }
+router.post("/:id/messages/:msgId/star", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const gid = toId(req.params.id);
+    const mid = toId(req.params.msgId);
+    if (!gid || !mid) return res.status(400).json({ error: "Invalid request" });
+    const vi = await viewInfo(gid, me);
+    if (!vi) return res.status(403).json({ error: "Not allowed" });
+
+    const [mm] = await db.query(
+      "SELECT id, deleted, is_system FROM group_messages WHERE id = ? AND group_id = ?",
+      [mid, gid]
+    );
+    if (!mm.length) return res.status(404).json({ error: "Message not found" });
+
+    const want = !(req.body && req.body.starred === false);
+    if (want) {
+      if (Number(mm[0].deleted) === 1 || Number(mm[0].is_system) === 1) {
+        return res.status(400).json({ error: "This message cannot be starred" });
+      }
+      await db.query("INSERT IGNORE INTO group_stars (user_id, message_id) VALUES (?, ?)", [me, mid]);
+    } else {
+      await db.query("DELETE FROM group_stars WHERE user_id = ? AND message_id = ?", [me, mid]);
+    }
+    res.json({ ok: true, starred: want });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// My starred messages of this group
+router.get("/:id/starred", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const gid = toId(req.params.id);
+    if (!gid) return res.status(400).json({ error: "Invalid group" });
+    const vi = await viewInfo(gid, me);
+    if (!vi) return res.status(403).json({ error: "Not allowed" });
+
+    const [rows] = await db.query(
+      "SELECT gm.id, gm.group_id, gm.sender_id, u.username AS sender_name, gm.text, gm.created_at, " +
+      "gm.edited, gm.deleted, gm.is_system, gm.forwarded, gm.reply_to, gm.image_url, gm.media_url, gm.media_type, gm.media_name, " +
+      "gm.lat, gm.lng, gm.loc_label, gm.poll_id " +
+      "FROM group_stars s JOIN group_messages gm ON gm.id = s.message_id " +
+      "LEFT JOIN users u ON u.id = gm.sender_id " +
+      "WHERE s.user_id = ? AND gm.group_id = ? AND gm.deleted = 0 AND gm.id > ?" + notHidden("gm") +
+      " ORDER BY gm.id DESC LIMIT 200",
+      [me, gid, vi.low, me]
+    );
+    const pollIds = rows.filter(function (r) { return r.poll_id; }).map(function (r) { return Number(r.id); });
+    const pollMap = await loadPolls("group", pollIds);
+    res.json({ messages: rows.map(function (r) { return mapMessage(r, pollMap, null); }) });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+/* ---------- pinned messages (inside the chat) ---------- */
+router.get("/:id/pins", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const gid = toId(req.params.id);
+    if (!gid) return res.status(400).json({ error: "Invalid group" });
+    const vi = await viewInfo(gid, me);
+    if (!vi) return res.status(403).json({ error: "Not allowed" });
+    res.json({ pins: await getPins(gid, me, vi) });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// body: { messageId, pinned: true/false }. Max 3 pinned messages. Admins only when the group says so.
+router.post("/:id/pins", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const gid = toId(req.params.id);
+    const mid = toId(req.body && req.body.messageId);
+    if (!gid || !mid) return res.status(400).json({ error: "Invalid request" });
+    const vi = await viewInfo(gid, me);
+    if (!vi) return res.status(403).json({ error: "Not allowed" });
+
+    const perms = await getPerms(gid);
+    if (perms.only_admins_pin && !(await isAdminOf(gid, me))) {
+      return res.status(403).json({ error: "Only admins can pin messages" });
+    }
+
+    const [mm] = await db.query(
+      "SELECT id, deleted, is_system FROM group_messages WHERE id = ? AND group_id = ?",
+      [mid, gid]
+    );
+    if (!mm.length) return res.status(404).json({ error: "Message not found" });
+
+    const want = !(req.body && req.body.pinned === false);
+    if (want) {
+      if (Number(mm[0].deleted) === 1 || Number(mm[0].is_system) === 1) {
+        return res.status(400).json({ error: "This message cannot be pinned" });
+      }
+      const [ex] = await db.query("SELECT 1 FROM group_pins WHERE group_id = ? AND message_id = ?", [gid, mid]);
+      if (!ex.length) {
+        const [cnt] = await db.query(
+          "SELECT COUNT(*) AS n FROM group_pins p JOIN group_messages gm ON gm.id = p.message_id " +
+          "WHERE p.group_id = ? AND gm.deleted = 0",
+          [gid]
+        );
+        if (Number(cnt[0].n) >= MAX_MESSAGE_PINS) {
+          return res.status(400).json({ error: "You can pin only " + MAX_MESSAGE_PINS + " messages. Unpin one first." });
+        }
+        await db.query(
+          "INSERT INTO group_pins (group_id, message_id, pinned_by, pinned_at) VALUES (?, ?, ?, ?)",
+          [gid, mid, me, new Date()]
+        );
+        tell(await memberIds(gid), "group_update", { group_id: gid, action: "pins" });
+        await addNotice(gid, me, (await userName(me)) + " pinned a message");
+      }
+    } else {
+      await db.query("DELETE FROM group_pins WHERE group_id = ? AND message_id = ?", [gid, mid]);
+      tell(await memberIds(gid), "group_update", { group_id: gid, action: "pins" });
+    }
+    res.json({ ok: true, pinned: want });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+/* ---------- media, links and docs ---------- */
+// ?type=media|links|docs&before=ID  -> 30 items, has_more tells if there are more
+router.get("/:id/media", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const gid = toId(req.params.id);
+    if (!gid) return res.status(400).json({ error: "Invalid group" });
+    const vi = await viewInfo(gid, me);
+    if (!vi) return res.status(403).json({ error: "Not allowed" });
+
+    const type = String(req.query.type || "media");
+    let typeCond;
+    if (type === "links") {
+      typeCond = " AND (gm.text LIKE '%http://%' OR gm.text LIKE '%https://%' OR gm.text LIKE '%www.%')";
+    } else if (type === "docs") {
+      typeCond = " AND gm.media_type IN ('file', 'audio') AND gm.media_url IS NOT NULL";
+    } else {
+      typeCond = " AND (gm.image_url IS NOT NULL OR (gm.media_type = 'video' AND gm.media_url IS NOT NULL))";
+    }
+
+    const params = [gid, vi.low, me];
+    let sql =
+      "SELECT gm.id, gm.sender_id, u.username AS sender_name, gm.text, gm.created_at, " +
+      "gm.image_url, gm.media_url, gm.media_type, gm.media_name " +
+      "FROM group_messages gm LEFT JOIN users u ON u.id = gm.sender_id " +
+      "WHERE gm.group_id = ? AND gm.deleted = 0 AND gm.is_system = 0 AND gm.id > ?" + notHidden("gm") + typeCond;
+    const before = Number(req.query.before) || 0;
+    if (before) {
+      sql += " AND gm.id < ?";
+      params.push(before);
+    }
+    sql += " ORDER BY gm.id DESC LIMIT 31";
+    const [rows] = await db.query(sql, params);
+    const more = rows.length > 30;
+    const items = rows.slice(0, 30).map(function (r) {
+      return {
+        id: Number(r.id),
+        sender_id: Number(r.sender_id),
+        sender_name: r.sender_name || "",
+        text: r.text,
+        created_at: r.created_at,
+        image_url: r.image_url || null,
+        media_url: r.media_url || null,
+        media_type: r.media_type || null,
+        media_name: r.media_name || null
+      };
+    });
+    res.json({ items: items, has_more: more });
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: "Server error" });
@@ -921,7 +1450,7 @@ router.post("/:id/pin", async function (req, res) {
   }
 });
 
-// body: { muted: true/false }
+// body: { muted: true/false, until: ISO date or null (null = always) }
 router.post("/:id/mute", async function (req, res) {
   try {
     const me = Number(req.user.id);
@@ -929,14 +1458,30 @@ router.post("/:id/mute", async function (req, res) {
     if (!gid) return res.status(400).json({ error: "Invalid group" });
     if (!(await isMemberOf(gid, me))) return res.status(403).json({ error: "Not allowed" });
 
-    const [cur] = await db.query("SELECT muted FROM group_prefs WHERE group_id = ? AND user_id = ?", [gid, me]);
-    const was = cur.length && Number(cur[0].muted) === 1;
+    const [cur] = await db.query("SELECT muted, muted_until FROM group_prefs WHERE group_id = ? AND user_id = ?", [gid, me]);
+    const was = cur.length && isMutedNow(cur[0].muted, cur[0].muted_until);
     const b = req.body || {};
     const want = typeof b.muted === "undefined" ? !was : !!b.muted;
 
-    await setPref(gid, me, "muted", want ? 1 : 0);
+    let until = null;
+    if (want && b.until) {
+      const d = new Date(String(b.until));
+      if (isNaN(d.getTime()) || d.getTime() <= Date.now()) {
+        return res.status(400).json({ error: "Pick a time in the future" });
+      }
+      if (d.getTime() > Date.now() + 366 * 86400000) {
+        return res.status(400).json({ error: "Pick a time within one year" });
+      }
+      until = d;
+    }
+
+    await db.query(
+      "INSERT INTO group_prefs (group_id, user_id, muted, muted_until) VALUES (?, ?, ?, ?) " +
+      "ON DUPLICATE KEY UPDATE muted = VALUES(muted), muted_until = VALUES(muted_until)",
+      [gid, me, want ? 1 : 0, want ? until : null]
+    );
     tell([me], "group_update", { group_id: gid, action: "prefs" });
-    res.json({ ok: true, muted: want });
+    res.json({ ok: true, muted: want, until: want && until ? until.toISOString() : null });
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: "Server error" });
@@ -1073,8 +1618,9 @@ router.post("/:id/appearance/default", async function (req, res) {
   }
 });
 
-/* ---------- change group name, photo or description (admins) ---------- */
+/* ---------- change group name, photo or description ---------- */
 // body: { name } and/or { avatar_url } ("" removes the photo) and/or { description }
+// Admins always. Other members only when "Only admins can edit group info" is off.
 router.post("/:id/edit", async function (req, res) {
   try {
     const me = Number(req.user.id);
@@ -1083,7 +1629,11 @@ router.post("/:id/edit", async function (req, res) {
 
     const g = await getGroup(gid);
     if (!g) return res.status(404).json({ error: "Group not found" });
-    if (!(await isAdminOf(gid, me))) return res.status(403).json({ error: "Only admins can change this" });
+    if (!(await isMemberOf(gid, me))) return res.status(403).json({ error: "Not allowed" });
+    const perms = await getPerms(gid);
+    if (perms.only_admins_edit && !(await isAdminOf(gid, me))) {
+      return res.status(403).json({ error: "Only admins can change this" });
+    }
 
     const b = req.body || {};
     let name = g.name;
@@ -1126,7 +1676,155 @@ router.post("/:id/edit", async function (req, res) {
   }
 });
 
-/* ---------- add a person (admins) ---------- */
+/* ---------- permissions (admins) ---------- */
+// body: { only_admins_send, only_admins_edit, only_admins_add, only_admins_pin, join_approval } (0/1)
+router.post("/:id/permissions", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const gid = toId(req.params.id);
+    if (!gid) return res.status(400).json({ error: "Invalid group" });
+    const g = await getGroup(gid);
+    if (!g) return res.status(404).json({ error: "Group not found" });
+    if (!(await isAdminOf(gid, me))) return res.status(403).json({ error: "Only admins can change this" });
+
+    const b = req.body || {};
+    const f = function (v) { return v === true || v === 1 || v === "1" ? 1 : 0; };
+    await db.query(
+      "UPDATE chat_groups SET only_admins_send = ?, only_admins_edit = ?, only_admins_add = ?, only_admins_pin = ?, join_approval = ? WHERE id = ?",
+      [f(b.only_admins_send), f(b.only_admins_edit), f(b.only_admins_add), f(b.only_admins_pin), f(b.join_approval), gid]
+    );
+    tell(await memberIds(gid), "group_update", { group_id: gid, action: "perms" });
+    res.json({ ok: true, perms: await getPerms(gid) });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+/* ---------- invite link (admins) ---------- */
+async function makeCode() {
+  for (let i = 0; i < 5; i++) {
+    const code = crypto.randomBytes(12).toString("hex");
+    const [x] = await db.query("SELECT 1 FROM chat_groups WHERE invite_code = ?", [code]);
+    if (!x.length) return code;
+  }
+  return crypto.randomBytes(16).toString("hex");
+}
+
+router.get("/:id/invite", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const gid = toId(req.params.id);
+    if (!gid) return res.status(400).json({ error: "Invalid group" });
+    const g = await getGroup(gid);
+    if (!g) return res.status(404).json({ error: "Group not found" });
+    if (!(await isAdminOf(gid, me))) return res.status(403).json({ error: "Only admins can see the link" });
+
+    const [r] = await db.query("SELECT invite_code FROM chat_groups WHERE id = ?", [gid]);
+    let code = r.length ? r[0].invite_code : null;
+    if (!code) {
+      code = await makeCode();
+      await db.query("UPDATE chat_groups SET invite_code = ? WHERE id = ?", [code, gid]);
+    }
+    res.json({ ok: true, code: code });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.post("/:id/invite/reset", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const gid = toId(req.params.id);
+    if (!gid) return res.status(400).json({ error: "Invalid group" });
+    const g = await getGroup(gid);
+    if (!g) return res.status(404).json({ error: "Group not found" });
+    if (!(await isAdminOf(gid, me))) return res.status(403).json({ error: "Only admins can reset the link" });
+
+    const code = await makeCode();
+    await db.query("UPDATE chat_groups SET invite_code = ? WHERE id = ?", [code, gid]);
+    res.json({ ok: true, code: code });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+/* ---------- join requests (admins) ---------- */
+router.get("/:id/requests", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const gid = toId(req.params.id);
+    if (!gid) return res.status(400).json({ error: "Invalid group" });
+    if (!(await isAdminOf(gid, me))) return res.status(403).json({ error: "Only admins can see requests" });
+
+    const [rows] = await db.query(
+      "SELECT r.user_id, r.created_at, u.username, u.avatar_url, u.priv_photo " +
+      "FROM group_join_requests r JOIN users u ON u.id = r.user_id " +
+      "WHERE r.group_id = ? ORDER BY r.created_at ASC",
+      [gid]
+    );
+    res.json({
+      requests: rows.map(function (r) {
+        return {
+          user_id: Number(r.user_id),
+          username: r.username,
+          avatar_url: Number(r.priv_photo) !== 0 ? (r.avatar_url || null) : null,
+          created_at: r.created_at
+        };
+      })
+    });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// body: { approve: true/false }
+router.post("/:id/requests/:uid", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const gid = toId(req.params.id);
+    const uid = toId(req.params.uid);
+    if (!gid || !uid) return res.status(400).json({ error: "Invalid request" });
+    const g = await getGroup(gid);
+    if (!g) return res.status(404).json({ error: "Group not found" });
+    if (!(await isAdminOf(gid, me))) return res.status(403).json({ error: "Only admins can do this" });
+
+    const [rq] = await db.query("SELECT 1 FROM group_join_requests WHERE group_id = ? AND user_id = ?", [gid, uid]);
+    if (!rq.length) return res.status(404).json({ error: "Request not found" });
+
+    const approve = !!(req.body && req.body.approve);
+    if (!approve) {
+      await db.query("DELETE FROM group_join_requests WHERE group_id = ? AND user_id = ?", [gid, uid]);
+      tell(await adminIds(gid), "group_update", { group_id: gid, action: "requests" });
+      return res.json({ ok: true });
+    }
+
+    const ids = await memberIds(gid);
+    if (ids.indexOf(uid) < 0) {
+      if (ids.length >= MAX_MEMBERS) {
+        return res.status(400).json({ error: "A group can have only " + MAX_MEMBERS + " members" });
+      }
+      await db.query(
+        "INSERT INTO group_members (group_id, user_id, visible_from) " +
+        "SELECT ?, ?, COALESCE(MAX(id), 0) + 1 FROM group_messages WHERE group_id = ?",
+        [gid, uid, gid]
+      );
+      ids.push(uid);
+    }
+    await db.query("DELETE FROM group_join_requests WHERE group_id = ? AND user_id = ?", [gid, uid]);
+    tell(ids, "group_update", { group_id: gid, action: "added", user_id: uid });
+    await addNotice(gid, me, (await userName(uid)) + " joined using the invite link");
+    res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+/* ---------- add a person ---------- */
 // body: { username: "name or mobile" }
 // A new person sees only messages from now on (older ones only if the admin allows).
 router.post("/:id/members", async function (req, res) {
@@ -1137,7 +1835,11 @@ router.post("/:id/members", async function (req, res) {
 
     const g = await getGroup(gid);
     if (!g) return res.status(404).json({ error: "Group not found" });
-    if (!(await isAdminOf(gid, me))) return res.status(403).json({ error: "Only admins can add people" });
+    if (!(await isMemberOf(gid, me))) return res.status(403).json({ error: "Not allowed" });
+    const perms = await getPerms(gid);
+    if (perms.only_admins_add && !(await isAdminOf(gid, me))) {
+      return res.status(403).json({ error: "Only admins can add people" });
+    }
 
     const b = req.body || {};
     const txt = b.username || b.mobile || b.member || b.identifier || b.query || "";
@@ -1155,6 +1857,7 @@ router.post("/:id/members", async function (req, res) {
       "SELECT ?, ?, COALESCE(MAX(id), 0) + 1 FROM group_messages WHERE group_id = ?",
       [gid, u.id, gid]
     );
+    await db.query("DELETE FROM group_join_requests WHERE group_id = ? AND user_id = ?", [gid, u.id]);
     ids.push(u.id);
     tell(ids, "group_update", { group_id: gid, action: "added", user_id: u.id });
     await addNotice(gid, me, (await userName(me)) + " added " + u.username);
@@ -1252,14 +1955,7 @@ router.post("/:id/leave", async function (req, res) {
 
     if (left.length === 0) {
       // last person left: remove the group and everything in it
-      await db.query("DELETE r FROM group_message_reactions r JOIN group_messages gm ON gm.id = r.message_id WHERE gm.group_id = ?", [gid]);
-      await db.query("DELETE h FROM group_message_hidden h JOIN group_messages gm ON gm.id = h.message_id WHERE gm.group_id = ?", [gid]);
-      await db.query("DELETE FROM group_receipts WHERE group_id = ?", [gid]);
-      await db.query("DELETE FROM group_reads WHERE group_id = ?", [gid]);
-      await db.query("DELETE FROM group_prefs WHERE group_id = ?", [gid]);
-      await db.query("DELETE FROM group_older_allowed WHERE group_id = ?", [gid]);
-      await db.query("DELETE FROM group_messages WHERE group_id = ?", [gid]);
-      await db.query("DELETE FROM chat_groups WHERE id = ?", [gid]);
+      await wipeGroup(gid);
     } else {
       let note = myName + " left";
       if (Number(g.creator_id) === me) {
@@ -1278,6 +1974,27 @@ router.post("/:id/leave", async function (req, res) {
     }
 
     tell(ids, "group_update", { group_id: gid, action: "left", user_id: me });
+    res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+/* ---------- delete the whole group (owner only) ---------- */
+router.post("/:id/delete-group", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const gid = toId(req.params.id);
+    if (!gid) return res.status(400).json({ error: "Invalid group" });
+
+    const g = await getGroup(gid);
+    if (!g) return res.status(404).json({ error: "Group not found" });
+    if (Number(g.creator_id) !== me) return res.status(403).json({ error: "Only the owner can delete the group" });
+
+    const ids = await memberIds(gid);
+    await wipeGroup(gid);
+    tell(ids, "group_update", { group_id: gid, action: "deleted" });
     res.json({ ok: true });
   } catch (e) {
     console.error(e);
