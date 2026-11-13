@@ -2,1786 +2,517 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MyChat</title>
-   <link rel="manifest" href="/manifest.json">
-  <script src="lock.js"></script>
-    <script src="panic.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>Group - MyChat</title>
+<link rel="manifest" href="/manifest.json">
+<script src="lock.js"></script>
+<script src="panic.js"></script>
 <link rel="stylesheet" href="style.css">
 <script src="appearance.js"></script>
-<script src="backup.js"></script>
-  <style>
-  html, body { height: 100%; }
-  .shell { display: flex; width: 100%; height: 100%; background: var(--inb); }
+<style>
+  html, body { position: fixed; inset: 0; width: 100%; overflow: hidden; }
+  .app { position: absolute; top: 0; left: 50%; transform: translateX(-50%); height: 100%; }
+  html.embed .app {
+    position: relative !important; left: auto !important; top: auto !important;
+    transform: none !important; width: 100% !important; max-width: none !important;
+    height: 100% !important; border-radius: 0 !important; box-shadow: none !important;
+  }
+  html.embed .back { display: none; }
 
-/* mobile: soft shadow on the left and right edges */
-.leftpane {
-  position: relative; display: flex; flex-direction: column;
-  width: 100%; height: 100%; min-width: 0; background: var(--inb);
-  box-shadow: inset 9px 0 10px -9px rgba(0,0,0,.35), inset -9px 0 10px -9px rgba(0,0,0,.35);
-}
-.rightpane {
-  display: none; flex: 1; position: relative; min-width: 0;
-  background: color-mix(in srgb, var(--bg) 86%, #000); /* darker gap so shadows show */
-}
-.split { display: none; }
+  .chatbar { flex: none; height: 72px; box-sizing: border-box; border-bottom: 1px solid var(--bd); gap: 2px; padding: 10px 6px 10px 8px; }
+  .chatbar .avatar { width: 44px; height: 44px; flex: none; margin-right: 6px; cursor: pointer; }
+  .chatbar .who { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; cursor: pointer; }
+  .chatbar .who p { margin: 0 !important; padding: 0 !important; line-height: 1.25 !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .chatbar .iconbtn { padding: 6px 5px !important; flex: none; min-width: 0; }
+  .iconbtn svg, .back svg { display: block; }
+  .inputbar { flex: none; align-items: center; }
 
-@media (min-width: 900px) {
-  .leftpane {
-    width: var(--sb, 380px); flex: none; z-index: 3;
-    box-shadow: 0 0 24px rgba(0,0,0,.30);   /* shadow around the chat list */
+  .mwrap { position: relative; flex: 1; min-height: 0; display: flex; }
+  .msgs { flex: 1; min-height: 0; gap: 0; padding: 8px 2px; overscroll-behavior: contain; overflow-anchor: none; }
+  .emptynote { align-self: center; margin-top: 30px; color: var(--sub); font-size: 14px; }
+  .olderrow { align-self: center; padding: 6px 12px; font-size: 12px; color: var(--sub); cursor: pointer; }
+  .dayline { align-self: center; margin: 10px 0 6px; }
+  .dayline span {
+    display: inline-block; background: var(--inb); border: 1px solid var(--bd); color: var(--sub);
+    font-size: 12px; padding: 4px 10px; border-radius: 10px; box-shadow: 0 1px 1px rgba(0,0,0,0.05);
   }
-  .rightpane { display: block; }
+  .mrow { display: flex; width: 100%; padding: 4px 8px; }
+  .mrow.out { justify-content: flex-end; }
+  .mcol { display: flex; flex-direction: column; max-width: 78%; min-width: 0; }
+  .mrow.out .mcol { align-items: flex-end; }
+  .mrow.in .mcol { align-items: flex-start; }
+  @media (min-width: 700px) { .mcol { max-width: 65%; } }
+  .mcol .msg {
+    position: relative; max-width: 100%; padding: 6px 9px 6px 10px; border-radius: 12px;
+    font-size: var(--msg-size); line-height: 1.35; box-shadow: 0 1px 0.5px rgba(0,0,0,0.08);
+  }
+  .mcol .msg.in { border-top-left-radius: 3px; }
+  .mcol .msg.out { border-top-right-radius: 3px; }
+  .msg::after { content: ""; display: block; clear: both; }
+  .sname { font-size: 13px; font-weight: 600; margin-bottom: 2px; }
+  .mtext { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
+  .mtext a { color: inherit; text-decoration: underline; }
+  .meta { float: right; margin: 7px 0 -3px 12px; font-size: 11px; color: var(--sub); line-height: 1; }
+  .notice { align-self: center; margin: 6px 0; font-size: 12px; color: var(--sub); }
 
-  /* the pink line: drag to resize the list */
-  .split { display: block; position: relative; flex: none; width: 0; z-index: 6; }
-  .split::before { content: ""; position: absolute; top: 0; bottom: 0; left: -6px; width: 12px; cursor: col-resize; }
-  .split::after { content: ""; position: absolute; top: 0; bottom: 0; left: -1px; width: 3px; background: transparent; transition: background .15s; pointer-events: none; }
-  .split:hover::after, .split.drag::after { background: #e6007e; }
-}
-  .placeholder {
-    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-    text-align: center; color: var(--sub); padding: 20px;
+  .overlay {
+    position: absolute; inset: 0; background: rgba(0,0,0,0.45); display: flex;
+    align-items: center; justify-content: center; z-index: 50; padding: 16px;
   }
-  .placeholder h2 { color: var(--txt); font-size: 26px; margin-bottom: 8px; }
-  .placeholder p { font-size: 15px; }
-  #chatFrame {
-  position: absolute; top: 0; bottom: 0; left: 50%; transform: translateX(-50%);
-  width: calc(100% - 28px); max-width: 860px; height: 100%;
-  border: 0; display: none; background: var(--bg);
-  box-shadow: 0 0 28px rgba(0,0,0,.32);   /* shadow around the chat */
-  z-index: 2;
-}
-@media (min-width: 1100px) {
-  #chatFrame { width: calc(100% - 64px); }  /* wider gap on big screens */
-}
-   .who { font-size: 13px; color: var(--sub); }
-  .leftpane .topbar { height: 56px; padding-top: 0; padding-bottom: 0; box-sizing: border-box; flex: none; border-bottom: 1px solid var(--bd); }
-  .leftpane .list { padding-bottom: 140px; }
-  .logout {
-    padding: 6px 12px; border: 1px solid var(--accent); border-radius: 16px;
-    background: var(--inb); color: var(--txt); font-size: 13px; cursor: pointer;
+  .box {
+    background: var(--inb); color: var(--txt); border-radius: 14px; width: 100%; max-width: 360px; max-height: 85%;
+    display: flex; flex-direction: column; overflow: hidden;
   }
-  .newbar {
-    display: flex; gap: 8px; padding: 10px 12px;
-    border-bottom: 1px solid var(--bd); background: var(--inb);
+  .box h3 { padding: 14px 16px 4px; font-size: 17px; color: var(--txt); }
+  .box .sub { padding: 0 16px 8px; font-size: 13px; color: var(--sub); }
+  .memlist { overflow-y: auto; flex: 1; min-height: 60px; }
+  .memrow { display: flex; align-items: center; gap: 10px; padding: 10px 16px; }
+  .memrow .mn { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .memrow .tag { font-size: 11px; color: var(--accent); font-weight: 600; }
+  .memrow .rm { padding: 5px 10px; border: none; border-radius: 14px; background: #fdeaea; color: #b3402f; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .box .btns { display: flex; flex-direction: column; padding: 6px 10px 12px; gap: 6px; }
+  .box .btns button {
+    padding: 11px; border: none; border-radius: 20px; font-size: 14px;
+    cursor: pointer; background: var(--bar); color: var(--txt); font-weight: 600;
   }
-  .newbar input {
-    flex: 1; min-width: 0; padding: 10px 14px; border: 1px solid var(--bd);
-    border-radius: 22px; font-size: 14px; outline: none;
-    background: var(--inb); color: var(--txt); font-family: inherit;
-  }
-  .newbar input:focus { border-color: var(--accent); }
-  /* GROUPS: New group button */
-  .newbar .gbtn {
-    flex: none; padding: 0 14px; border: 1px solid var(--accent); border-radius: 22px;
-    background: var(--inb); color: var(--txt); font-size: 13px; font-weight: 600; cursor: pointer;
-    font-family: inherit; white-space: nowrap;
-  }
-  .empty { padding: 30px 16px; text-align: center; color: var(--sub); font-size: 14px; }
-  .last.bold { color: var(--txt); font-weight: 600; }
-  .last.typingtxt { color: var(--accent); font-weight: 600; }
-  .draftlabel { color: #d23b3b; font-weight: 600; }
-  .avatar { position: relative; }
-  .dot {
-    position: absolute; right: 0; bottom: 0; width: 12px; height: 12px;
-    border-radius: 50%; background: #2fbf6b; border: 2px solid var(--inb);
-  }
-  .chk {
-    position: absolute; right: -2px; bottom: -2px; width: 20px; height: 20px;
-    border-radius: 50%; background: var(--accent); color: #ffffff; border: 2px solid var(--inb);
-    font-size: 11px; display: flex; align-items: center; justify-content: center;
-  }
-  .row {
-    cursor: pointer; user-select: none; -webkit-user-select: none;
-    -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
-  }
-   .row { touch-action: pan-y; }
-  .row * { -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
-  .row.active { background: rgba(128, 128, 128, 0.15); }
-  .row.sel { background: rgba(128, 128, 128, 0.25); }
-  .startrow .avatar { background: var(--accent); color: #ffffff; font-size: 24px; font-weight: 400; }
-  .tick { display: inline-block; vertical-align: -1px; margin-right: 4px; color: #667781; }
-  .tick.seen { color: #34b7f1; }
-  .tick svg { display: inline-block; }
-  .badge.muted { background: #a9b5ad; }
-  .icons { font-size: 12px; display: flex; gap: 4px; align-items: center; }
-  .downbtn {
-    position: absolute; right: 22px; bottom: 134px; width: 44px; height: 44px;
-    border-radius: 50%; background: var(--inb); border: 1px solid var(--bd);
-    box-shadow: 0 2px 6px rgba(0,0,0,0.2); display: none;
-    align-items: center; justify-content: center; cursor: pointer;
-    color: var(--txt); font-size: 20px;
-  }
-  /* round search button (bottom right). Dragging it up or down = panic */
-  .fab {
-    position: absolute; right: 16px; bottom: 70px; width: 52px; height: 52px;
-    border-radius: 50%; background: var(--bar); border: 1px solid rgba(76,175,122,0.4);
-    color: var(--sub); display: flex; align-items: center; justify-content: center;
-    padding: 0; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.15); z-index: 5;
-    touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
-  }
-  .fab svg { display: block; }
-
-  /* Busy mode banner */
-  .busybar {
-    display: none; align-items: center; gap: 10px; margin: 8px 12px 0; padding: 10px 12px;
-    border-radius: 12px; background: #fdf0f0; border: 1px solid #f3cccc; flex: none;
-  }
-  .busybar .bdot {
-    width: 12px; height: 12px; border-radius: 50%; background: #d23b3b; flex: none;
-    position: relative;
-  }
-  .busybar .bdot::after {
-    content: ""; position: absolute; left: 3px; top: 5px; width: 6px; height: 2px; background: #fff; border-radius: 1px;
-  }
-  .busybar .bt { min-width: 0; flex: 1; }
-  .busybar .bt1 { font-size: 14px; font-weight: 600; color: #8a1f22; }
-  .busybar .bt2 { font-size: 12px; color: #a94447; margin-top: 1px; }
-  .busybar .bt3 { font-size: 11px; color: #8a8a8a; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .busybar .bbtn {
-    flex: none; padding: 6px 12px; border: 1px solid #f3cccc; border-radius: 16px;
-    background: #ffffff; color: #8a1f22; font-size: 13px; font-weight: 600; cursor: pointer;
-  }
-  .busybar .bbtn:disabled { opacity: 0.6; cursor: default; }
-  .busybar.dark { background: rgba(210,59,59,0.16); border-color: rgba(210,59,59,0.4); }
-  .busybar.dark .bt1 { color: #ffb4b0; }
-  .busybar.dark .bt2 { color: #f0a09b; }
-  .busybar.dark .bt3 { color: var(--sub); }
-  .busybar.dark .bbtn { background: var(--inb); color: var(--txt); border-color: rgba(210,59,59,0.4); }
-
-    .errtext { cursor: default; }
-   .avatar.img { background-size: cover; background-position: center; color: transparent; }
-  .avview { position: fixed; inset: 0; background: rgba(0,0,0,0.92); display: none; flex-direction: column; align-items: center; justify-content: center; gap: 18px; z-index: 200; }
-  .avview .x { position: absolute; top: 14px; right: 14px; width: 40px; height: 40px; border-radius: 50%; border: none; background: rgba(255,255,255,0.25); color: #fff; font-size: 20px; cursor: pointer; }
-  .avview .avname { position: absolute; top: 24px; left: 20px; right: 70px; color: #fff; font-size: 18px; font-weight: 600; }
-  .avbig { width: min(94vw, 700px); height: min(78vh, 700px); border-radius: 12px; background: var(--accent) center/contain no-repeat; color: #fff; font-size: 80px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
-  .avchange { padding: 10px 22px; border: none; border-radius: 22px; background: var(--accent); color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; }
-  .downbtn { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
-  /* bottom bar: Chats | Tasks */
-  .gbar {
-    position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; display: flex;
-    border-top: 1px solid var(--bd); background: var(--bar);
-    padding-bottom: env(safe-area-inset-bottom, 0px);
-  }
-  .gbar button {
-    flex: 1; min-height: 52px; padding: 6px 0; border: 0; background: none; color: var(--sub);
-    font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
-    position: relative; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
-  }
- .gbar button b {
-  display: block; width: 60px; height: 30px; line-height: 28px;
-  margin: 0 auto 2px; box-sizing: border-box;
-  font-size: 18px; border-radius: 15px; border: 1px solid transparent;
-}
-  .gbar button.on { color: var(--txt); }
-.gbar button.on b {
-  background: #c7dcff;
-  border-color: #f97316;
-}
-  .tdot { display: none; position: absolute; top: 6px; left: 55%; width: 10px; height: 10px; border-radius: 50%; background: #d23b3b; border: 2px solid var(--bar); }
-  .cbdg { display: none; position: absolute; top: 3px; left: 55%; background: #d23b3b; color: #fff; font-size: 10px; font-weight: 600; line-height: 16px; min-width: 6px; text-align: center; border-radius: 9px; padding: 0 5px; }
-  .fab { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
-  .leftpane .list { padding-bottom: 150px; }
-  .searchfab {
-    position: absolute; right: 16px; bottom: 18px; width: 52px; height: 52px;
-    border-radius: 50%; background: var(--bar); border: 1px solid var(--bd); color: var(--accent);
-    box-shadow: 0 2px 6px rgba(0,0,0,0.2); display: flex; align-items: center; justify-content: center;
-    cursor: pointer; z-index: 5; touch-action: none; -webkit-tap-highlight-color: transparent;
-  }
-  .busybanner { display: none; align-items: center; gap: 10px; flex: none; margin: 8px 12px 0; padding: 10px 12px; background: color-mix(in srgb, #e5484d 9%, var(--inb)); border: 1px solid color-mix(in srgb, #e5484d 22%, var(--inb)); border-radius: 12px; }
-  .bbdot { width: 20px; height: 20px; border-radius: 50%; background: #e5484d; display: flex; align-items: center; justify-content: center; flex: none; }
-  .bbdot span { width: 9px; height: 2px; border-radius: 1px; background: #fff; }
-  .bbtxt { flex: 1; min-width: 0; }
-  .bbt { font-size: 14px; font-weight: 600; color: color-mix(in srgb, #b3262b 75%, var(--txt)); }
-  .bbu { font-size: 12px; margin-top: 1px; color: color-mix(in srgb, #cf3a3f 70%, var(--txt)); }
-  .bbm { display: flex; min-width: 0; margin-top: 2px; font-size: 11px; color: var(--sub); }
-  .bbm > span { flex: none; }
-  .bbm > .bbmm { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .bboff { flex: none; padding: 7px 14px; border-radius: 16px; border: 1px solid color-mix(in srgb, #e5484d 25%, var(--bd)); background: var(--inb); color: var(--txt); font-size: 13px; font-weight: 600; cursor: pointer; }
+  .box .btns button.danger { background: #fdeaea; color: #b3402f; }
+  .box .btns button.main { background: var(--accent); color: #ffffff; }
 </style>
 </head>
 <body>
-<script>
-if (!localStorage.getItem("mychat_token")) {
-  window.location.href = "login.html";
-}
-</script>
-
-<div class="shell" id="shell">
-
-  <section class="leftpane" id="leftpane">
-    <header class="topbar" id="topbar">
-     <div class="avatar" id="myAv" title="Change profile photo" style="width:34px;height:34px;font-size:13px;flex:none;cursor:pointer"></div>
-      <input type="file" id="avFile" accept="image/*" hidden>
-      <h1 id="siteName">MyChat</h1>
-      <span class="who" id="who"></span>
-      <button class="logout" id="logout" type="button">Logout</button>
-    </header>
-
-    <header class="topbar" id="selbar" style="display:none">
-      <button class="iconbtn" id="selClose" type="button" aria-label="Cancel">&#10005;</button>
-      <h1 id="selCount">1</h1>
-      <button class="iconbtn" id="selAll" type="button" aria-label="Select all"></button>
-      <button class="iconbtn" id="selPin" type="button" aria-label="Pin or unpin"></button>
-      <button class="iconbtn" id="selMute" type="button" aria-label="Mute or unmute"></button>
-      <button class="iconbtn" id="selDel" type="button" aria-label="Delete"></button>
-    </header>
-
-    <div class="busybar" id="busyBar"></div>
-
-    <div class="busybanner" id="busyBanner">
-      <span class="bbdot"><span></span></span>
-      <div class="bbtxt">
-        <div class="bbt">Busy mode is on</div>
-        <div class="bbu" id="bbUntil"></div>
-        <div class="bbm"><span>(</span><span class="bbmm" id="bbMsg"></span><span>)</span></div>
-      </div>
-      <button class="bboff" id="bbOff" type="button">Turn off</button>
+<div class="app" id="app">
+  <header class="chatbar">
+    <a class="back" id="backBtn" href="index.html" aria-label="Back"></a>
+    <div class="avatar" id="av"></div>
+    <div class="who" id="who">
+      <p class="name" id="nm"></p>
+      <p class="status" id="st"></p>
     </div>
+    <button class="iconbtn" id="infoBtn" type="button" aria-label="Group info"></button>
+  </header>
 
-    <div class="newbar">
-      <input id="searchInp" type="text" placeholder="Search chats or type a username" autocomplete="off">
-      <button class="gbtn" id="newGroupBtn" type="button">+ New group</button>
-    </div>
-    <p class="errtext" id="err" style="display:none"></p>
+  <div class="mwrap">
+    <main class="msgs" id="msgs"></main>
+  </div>
 
-    <main id="list" class="list"></main>
+  <p class="errtext" id="err" style="display:none"></p>
 
-   <button class="downbtn" id="downBtn" type="button" aria-label="Go to bottom">&#8595;</button>
-    
-    <button class="fab" id="fabBtn" type="button" aria-label="Search">
-      <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-    </button>
-
-    <nav class="gbar" id="gbar">
-      <button type="button" class="on" id="gbChats"><b>&#128172;</b>Chats<span class="cbdg" id="cbdg"></span></button>
-      <button type="button" id="gbTasks" onclick="window.location.href='tasks.html'"><b>&#9989;</b>Tasks<span class="tdot" id="tdot"></span></button>
-    </nav>
-  </section>
-  <div class="split" id="split"></div>
-  <section class="rightpane" id="rightpane">
-    <div class="placeholder" id="placeholder">
-      <div>
-        <h2>MyChat</h2>
-        <p>Select a chat to start messaging</p>
-      </div>
-    </div>
-    <iframe id="chatFrame" title="Chat"></iframe>
-  </section>
-
-</div>
-
-<div class="avview" id="avView">
-  <button class="x" id="avClose" type="button">&#10005;</button>
-  <div class="avname" id="avName"></div>
-  <div class="avbig" id="avBig"></div>
-   <button class="avchange" id="avChange" type="button" style="display:none">Change photo</button>
-  <button class="avchange" id="avRemove" type="button" style="display:none;background:#d23b3b">Remove photo</button>
+  <footer class="inputbar">
+    <input id="inp" type="text" placeholder="Type a message" autocomplete="off" maxlength="2000">
+    <button class="send" id="send" type="button" aria-label="Send"></button>
+  </footer>
 </div>
 
 <script src="/socket.io/socket.io.js"></script>
 <script>
+(function () {
 var token = localStorage.getItem("mychat_token");
-var myName = localStorage.getItem("mychat_user") || "";
-document.getElementById("who").textContent = myName;
+if (!token) { window.location.href = "login.html"; return; }
 
-var myId = null;
-try {
-  myId = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).id;
-} catch (e) {}
+var params = new URLSearchParams(window.location.search);
+var gid = Number(params.get("id"));
+var gname = params.get("name") || "Group";
+var EMBED = params.get("embed") === "1" || window.self !== window.top;
+if (EMBED) document.documentElement.classList.add("embed");
+if (!gid) { window.location.href = "index.html"; return; }
 
+function $(id) { return document.getElementById(id); }
+var app = $("app"), msgs = $("msgs"), inp = $("inp"), err = $("err");
+
+var myId = null, adminId = null;
+var members = [];
+var messages = [];
+var byId = {};
+var hasOlder = false;
+var loadingOlder = false;
 var socket = null;
+var infoOv = null;
 
-function logout() {
-  try { if (socket) socket.disconnect(); } catch (e) {}
-  if (window.MyChatPanic && window.MyChatPanic.logout) { window.MyChatPanic.logout(); return; }
-  if (window.MyChatPanic && window.MyChatPanic.logout) {
-    window.MyChatPanic.logout();
-    return;
-  }
-  localStorage.removeItem("mychat_token");
-  localStorage.removeItem("mychat_user");
-  window.location.href = "login.html";
-}
-document.getElementById("logout").onclick = logout;
+$("nm").textContent = "\uD83D\uDC65 " + gname;
+$("av").textContent = gname.slice(0, 2).toUpperCase();
+document.title = gname + " - MyChat";
 
-var list = document.getElementById("list");
-var err = document.getElementById("err");
-var topbar = document.getElementById("topbar");
-var selbar = document.getElementById("selbar");
-var searchInp = document.getElementById("searchInp");
-var downBtn = document.getElementById("downBtn");
-var frame = document.getElementById("chatFrame");
-var placeholder = document.getElementById("placeholder");
-
-var chats = [];
-var groups = []; // GROUPS
-var onlineMap = {};
-var typingMap = {};
-var typingTimers = {};
-var selected = {};
-var searchQuery = "";
-var ignoreClickUntil = 0;
-var errTimer = null;
-var openChatId = null;
-
-/* ---------- Tick icons (WhatsApp style) ---------- */
-var SVG_START = '<svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" ';
-var ONE_TICK = SVG_START + 'width="14" height="11" viewBox="0 0 16 11"><path d="M1.5 6 L5 9.5 L12 1.5"/></svg>';
-var TWO_TICKS = SVG_START + 'width="18" height="11" viewBox="0 0 19 11"><path d="M1 6 L4.5 9.5 L11.5 1.5"/><path d="M7 8.5 L8 9.5 L15 1.5"/></svg>';
-
-function makeTick(read, delivered) {
-  var s = document.createElement("span");
-  s.className = "tick" + (read ? " seen" : "");
-  s.innerHTML = (read || delivered) ? TWO_TICKS : ONE_TICK;
-  return s;
-}
+/* ---------- Icons ---------- */
 var IC = '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">';
-var PIN_PATHS = '<path d="M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4"/><path d="M9 15l-4.5 4.5"/><path d="M14.5 4l5.5 5.5"/>';
-var BELL_PATHS = '<path d="M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6"/><path d="M9 17v1a3 3 0 0 0 6 0v-1"/>';
-var SLASH = '<path d="M3 3l18 18"/>';
-var ICON_PIN = IC + PIN_PATHS + '</svg>';
-var ICON_UNPIN = IC + PIN_PATHS + SLASH + '</svg>';
-var ICON_UNMUTE = IC + BELL_PATHS + '</svg>';
-var ICON_MUTE = IC + BELL_PATHS + SLASH + '</svg>';
-var ICON_TRASH = IC + '<path d="M4 7h16"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg>';
-var ICON_SELALL = IC + '<polyline points="3 7 5 9 9 5"/><polyline points="3 17 5 19 9 15"/><line x1="13" y1="7" x2="21" y2="7"/><line x1="13" y1="17" x2="21" y2="17"/></svg>';
+function icon(p) { return IC + p + '</svg>'; }
+$("backBtn").innerHTML = icon('<line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>');
+$("infoBtn").innerHTML = icon('<circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/>');
+$("send").innerHTML = icon('<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>').replace('width="22" height="22"', 'width="20" height="20"');
+
+/* ---------- Keyboard fix (phone page only) ---------- */
+function fit() {
+  var vv = window.visualViewport;
+  var h = vv ? vv.height : window.innerHeight;
+  var top = vv ? vv.offsetTop : 0;
+  app.style.height = h + "px";
+  app.style.top = top + "px";
+  window.scrollTo(0, 0);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+if (!EMBED) {
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", fit);
+    window.visualViewport.addEventListener("scroll", fit);
+  }
+  window.addEventListener("resize", fit);
+  inp.addEventListener("focus", function () { setTimeout(fit, 300); });
+  fit();
+}
 
 /* ---------- Helpers ---------- */
-function isWide() {
-  return window.matchMedia("(min-width: 900px)").matches;
-}
-
 function showErr(t) {
-  clearTimeout(errTimer);
   err.textContent = t;
   err.style.display = t ? "block" : "none";
-  if (t) {
-    errTimer = setTimeout(function () {
-      err.style.display = "none";
-    }, 3500);
-  }
 }
-
-function fmtDay(s) {
-  if (!s) return "";
-  var d = new Date(s);
+function fmtTime(s) {
+  return new Date(s).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
+}
+function dayLabel(d) {
   var now = new Date();
-  if (d.toDateString() === now.toDateString()) {
-    return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
-  }
+  if (d.toDateString() === now.toDateString()) return "Today";
   var y = new Date(now.getTime() - 86400000);
   if (d.toDateString() === y.toDateString()) return "Yesterday";
   var diff = (now.getTime() - d.getTime()) / 86400000;
   if (diff < 6) return d.toLocaleDateString("en-US", { weekday: "long" });
-  return d.toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric" });
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
-
-function getDraft(chatId) {
-  try {
-    return localStorage.getItem("mychat_draft_" + (localStorage.getItem("mychat_user") || "") + "_" + chatId) || "";
-  } catch (e) {
-    return "";
-  }
+var COLORS = ["#e0457b", "#2f7de1", "#1f9d6b", "#d9822b", "#8f5fe0", "#c2410c", "#0e8f9c", "#b3402f"];
+function colorFor(name) {
+  var h = 0;
+  String(name || "").split("").forEach(function (ch) { h = (h * 31 + ch.charCodeAt(0)) % 1000; });
+  return COLORS[h % COLORS.length];
 }
-
-/* Wide screen: chat opens on the right. Phone: chat opens as a new page. */
-function openRight(id, name) {
-  openChatId = Number(id);
-  var url = "chat.html?id=" + encodeURIComponent(id) +
-    "&name=" + encodeURIComponent(name) + "&embed=1";
-  if (frame.getAttribute("data-id") !== String(id)) {
-    frame.setAttribute("data-id", String(id));
-    frame.src = url;
-  }
-  frame.style.display = "block";
-  placeholder.style.display = "none";
-  render();
+function isNearBottom() {
+  return msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 120;
 }
-
-function closeRight() {
-  openChatId = null;
-  frame.removeAttribute("data-id");
-  frame.src = "about:blank";
-  frame.style.display = "none";
-  placeholder.style.display = "flex";
-  render();
+function logout() {
+  try { if (socket) socket.disconnect(); } catch (e) {}
+  if (window.MyChatPanic && window.MyChatPanic.logout) { window.MyChatPanic.logout(); return; }
+  localStorage.removeItem("mychat_token");
+  localStorage.removeItem("mychat_user");
+  window.location.href = "login.html";
 }
-function openSettingsRight() {
-  openChatId = null;
-  frame.removeAttribute("data-id");
-  frame.src = "settings.html?embed=1";
-  frame.style.display = "block";
-  placeholder.style.display = "none";
-  render();
-}
-window.openSettingsRight = openSettingsRight;
-function openChat(id, name) {
-  if (isWide()) {
-    openRight(id, name);
-  } else {
-    window.location.href = "chat.html?id=" + encodeURIComponent(id) +
-      "&name=" + encodeURIComponent(name);
-  }
-}
-
-/* ---------- GROUPS ---------- */
-function getGroup(id) {
-  for (var i = 0; i < groups.length; i++) {
-    if (Number(groups[i].id) === Number(id)) return groups[i];
-  }
-  return null;
-}
-
-function visibleGroups() {
-  var q = searchQuery.trim().toLowerCase();
-  return groups.filter(function (g) {
-    if (!q) return true;
-    return String(g.name).toLowerCase().indexOf(q) >= 0 ||
-      String(g.last_text || "").toLowerCase().indexOf(q) >= 0;
-  });
-}
-
-function openGroup(id, name) {
-  var url = "group.html?id=" + encodeURIComponent(id) + "&name=" + encodeURIComponent(name);
-  if (isWide()) {
-    openChatId = null;
-    frame.removeAttribute("data-id");
-    frame.src = url + "&embed=1";
-    frame.style.display = "block";
-    placeholder.style.display = "none";
-    render();
-  } else {
-    window.location.href = url;
-  }
-}
-window.closeRight = closeRight;
-
-async function loadGroups() {
-  try {
-    var r = await fetch("/api/groups", { headers: { Authorization: "Bearer " + token } });
-    if (r.status === 401) { logout(); return; }
-    if (!r.ok) return;
-    var d = await r.json();
-    groups = d.groups || [];
-    render();
-  } catch (e) {}
-}
-window.loadGroups = loadGroups;
-
-function groupRow(g) {
-  var a = document.createElement("a");
-  a.className = "row";
-  a.href = "#";
-  a.draggable = false;
-  a.onclick = function (ev) {
-    ev.preventDefault();
-    openGroup(g.id, g.name);
-  };
-  var av = document.createElement("div");
-  av.className = "avatar";
-  av.textContent = String(g.name || "").slice(0, 2).toUpperCase();
-
-  var mid = document.createElement("div");
-  mid.className = "mid";
-  var nm = document.createElement("p");
-  nm.className = "name";
-  nm.textContent = "\uD83D\uDC65 " + g.name;
-  var ls = document.createElement("p");
-  ls.className = "last";
-  if (g.last_text) {
-    var who = Number(g.last_sender) === Number(myId) ? "You" : (g.last_sender_name || "");
-    ls.textContent = (who ? who + ": " : "") + g.last_text;
-  } else {
-    ls.textContent = "Group created";
-  }
-  mid.appendChild(nm);
-  mid.appendChild(ls);
-
-  var rt = document.createElement("div");
-  rt.className = "right";
-  var tm = document.createElement("span");
-  tm.className = "time";
-  tm.textContent = fmtDay(g.last_time || g.created_at);
-  rt.appendChild(tm);
-
-  a.appendChild(av);
-  a.appendChild(mid);
-  a.appendChild(rt);
-  return a;
-}
-
-async function newGroup() {
-  var name = prompt("Group name");
-  if (name === null) return;
-  name = name.trim();
-  if (!name) { showErr("Enter a group name"); return; }
-  var m = prompt("Add people: usernames or mobile numbers, separated by commas (you can add more later)", "");
-  if (m === null) return;
-  var members = m.split(",").map(function (x) { return x.trim(); }).filter(Boolean);
-  try {
-    var res = await fetch("/api/groups", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-      body: JSON.stringify({ name: name, members: members })
-    });
-    if (res.status === 401) { logout(); return; }
-    var data = await res.json();
-    if (!res.ok) { showErr(data.error || "Something went wrong"); return; }
-    if (data.notFound && data.notFound.length) {
-      alert("These people were not found: " + data.notFound.join(", "));
-    }
-    await loadGroups();
-    openGroup(data.groupId, data.name);
-  } catch (e) {
-    showErr("Cannot reach the server");
-  }
-}
-document.getElementById("newGroupBtn").onclick = newGroup;
-
-function sortChats() {
-  chats.sort(function (a, b) {
-    if (Number(b.pinned) !== Number(a.pinned)) return Number(b.pinned) - Number(a.pinned);
-    return new Date(b.last_time || b.created_at) - new Date(a.last_time || a.created_at);
-  });
-}
-
-function getChat(id) {
-  for (var i = 0; i < chats.length; i++) {
-    if (chats[i].id === id) return chats[i];
-  }
-  return null;
-}
-
-/* Chats that match the search box right now */
-function visibleChats() {
-  var q = searchQuery.trim().toLowerCase();
-  return chats.filter(function (c) {
-    if (!q) return true;
-    return c.other_name.toLowerCase().indexOf(q) >= 0 ||
-      String(c.last_text || "").toLowerCase().indexOf(q) >= 0;
-  });
-}
-
-/* ---------- Selection (long press) ---------- */
-function selectedIds() {
-  return Object.keys(selected).filter(function (k) { return selected[k]; }).map(Number);
-}
-
-function updateSelUI() {
-  var n = selectedIds().length;
-  topbar.style.display = n > 0 ? "none" : "flex";
-  selbar.style.display = n > 0 ? "flex" : "none";
-  document.getElementById("selCount").textContent = String(n);
-
-  var sids = selectedIds();
-  var allPinned = sids.length > 0 && sids.every(function (id) { var c = getChat(id); return c && Number(c.pinned) === 1; });
-  var allMuted = sids.length > 0 && sids.every(function (id) { var c = getChat(id); return c && Number(c.muted) === 1; });
-  document.getElementById("selAll").innerHTML = ICON_SELALL;
-  document.getElementById("selPin").innerHTML = allPinned ? ICON_UNPIN : ICON_PIN;
-  document.getElementById("selMute").innerHTML = allMuted ? ICON_UNMUTE : ICON_MUTE;
-  document.getElementById("selDel").innerHTML = ICON_TRASH;
-}
-
-function toggleSelect(id) {
-  if (selected[id]) delete selected[id];
-  else selected[id] = true;
-  updateSelUI();
-  render();
-}
-
-function clearSelection() {
-  selected = {};
-  updateSelUI();
-  render();
-}
-
-/* ---------- Down arrow ---------- */
-function updateDown() {
-  var far = list.scrollHeight - list.scrollTop - list.clientHeight > 120;
-  downBtn.style.display = far ? "flex" : "none";
-}
-list.addEventListener("scroll", updateDown);
-downBtn.onclick = function () {
-  list.scrollTo({ top: list.scrollHeight, behavior: "smooth" });
-};
-
-/* ---------- Round search button (tap = search, drag up/down = panic) ---------- */
-(function () {
-  var fab = document.getElementById("fabBtn");
-  function focusSearch() {
-  if (document.activeElement === searchInp) searchInp.blur();
-  else searchInp.focus();
-}
-  if (window.MyChatPanic && window.MyChatPanic.attachDrag) {
-    window.MyChatPanic.attachDrag(fab, focusSearch);
-  } else {
-    fab.onclick = focusSearch;
-  }
-
-  // Fix: icon moves above the keyboard
-  if (window.visualViewport) {
-    function moveFab() {
-      var vv = window.visualViewport;
-      var kb = window.innerHeight - vv.height - vv.offsetTop;
-      // keyboard open: icon above the keyboard and the bar hides. Closed: back to normal place.
-      fab.style.bottom = kb > 100 ? (kb + 16) + "px" : "";
-      var gb = document.getElementById("gbar");
-      if (gb) gb.style.display = kb > 100 ? "none" : "flex";
-    }
-    visualViewport.addEventListener("resize", moveFab);
-    visualViewport.addEventListener("scroll", moveFab);
-  }
-})();
-
-/* ---------- Busy mode banner ---------- */
-var busyBar = document.getElementById("busyBar");
-
-function isDarkTheme() {
-  try {
-    var v = getComputedStyle(document.body).getPropertyValue("--inb").trim();
-    var m = /^#([0-9a-f]{6})$/i.exec(v);
-    if (!m) return false;
-    var n = parseInt(m[1], 16);
-    var lum = 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
-    return lum < 128;
-  } catch (e) {
-    return false;
-  }
-}
-
-function fmtUntil(ms) {
-  if (!ms) return "";
-  return new Date(Number(ms)).toLocaleTimeString("en-US", {
-    timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true
-  });
-}
-
-function drawBusy(b) {
-  if (!b || !b.active) {
-    busyBar.style.display = "none";
-    busyBar.innerHTML = "";
-    return;
-  }
-  busyBar.innerHTML = "";
-  busyBar.className = "busybar" + (isDarkTheme() ? " dark" : "");
-
-  var dot = document.createElement("span");
-  dot.className = "bdot";
-
-  var bt = document.createElement("div");
-  bt.className = "bt";
-  var t1 = document.createElement("div");
-  t1.className = "bt1";
-  t1.textContent = "Busy mode is on";
-  var t2 = document.createElement("div");
-  t2.className = "bt2";
-  var until = fmtUntil(b.until);
-  t2.textContent = until ? "Auto-replying until " + until : "Auto-replying";
-  bt.appendChild(t1);
-  bt.appendChild(t2);
-  var msg = String(b.message || "").replace(/\s+/g, " ").trim();
-  if (msg) {
-    var t3 = document.createElement("div");
-    t3.className = "bt3";
-    t3.textContent = "(" + msg + ")";
-    bt.appendChild(t3);
-  }
-
-  var btn = document.createElement("button");
-  btn.type = "button";
-  btn.className = "bbtn";
-  btn.textContent = "Turn off";
-  btn.onclick = async function () {
-    btn.disabled = true;
+function goHome() {
+  if (EMBED) {
     try {
-      var r = await fetch("/api/busy/stop", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-        body: "{}"
-      });
-      if (r.status === 401) { logout(); return; }
-      if (r.ok) { drawBusy(await r.json()); return; }
+      window.parent.loadGroups();
+      window.parent.closeRight();
+      return;
     } catch (e) {}
-    btn.disabled = false;
-    showErr("Could not turn off Busy mode");
-  };
-
-  busyBar.appendChild(dot);
-  busyBar.appendChild(bt);
-  busyBar.appendChild(btn);
-  busyBar.style.display = "flex";
+  }
+  window.location.href = "index.html";
+}
+function api(method, path, body) {
+  return fetch("/api/groups" + path, {
+    method: method,
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+    body: body ? JSON.stringify(body) : undefined
+  }).then(function (r) {
+    if (r.status === 401) { logout(); return { ok: false, data: {} }; }
+    return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, data: d }; });
+  });
 }
 
-async function loadBusy() {
-  try {
-    var r = await fetch("/api/busy", { headers: { Authorization: "Bearer " + token } });
-    if (r.status === 401) { logout(); return; }
-    if (!r.ok) return;
-    drawBusy(await r.json());
-  } catch (e) {}
+/* ---------- Messages ---------- */
+function addMessages(list) {
+  list.forEach(function (m) {
+    m.id = Number(m.id);
+    m.sender_id = Number(m.sender_id);
+    m.text = String(m.text || "");
+    if (byId[m.id]) return;
+    byId[m.id] = m;
+    messages.push(m);
+  });
+  messages.sort(function (a, b) { return a.id - b.id; });
 }
 
-document.addEventListener("visibilitychange", function () {
-  if (document.visibilityState === "visible") loadBusy();
+function linkify(el, text) {
+  var re = /(https?:\/\/[^\s<]+|www\.[^\s<]+)/gi;
+  var last = 0, mt;
+  while ((mt = re.exec(text)) !== null) {
+    var url = mt[0].replace(/[.,!?;:)\]]+$/, "");
+    if (mt.index > last) el.appendChild(document.createTextNode(text.slice(last, mt.index)));
+    var a = document.createElement("a");
+    a.href = /^www\./i.test(url) ? "https://" + url : url;
+    a.textContent = url;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    el.appendChild(a);
+    last = mt.index + url.length;
+    re.lastIndex = last;
+  }
+  if (last < text.length) el.appendChild(document.createTextNode(text.slice(last)));
+}
+
+function buildRow(m) {
+  var mine = m.sender_id === myId;
+  var row = document.createElement("div");
+  row.className = "mrow " + (mine ? "out" : "in");
+  var col = document.createElement("div");
+  col.className = "mcol";
+  var b = document.createElement("div");
+  b.className = "msg " + (mine ? "out" : "in");
+
+  if (!mine) {
+    var sn = document.createElement("div");
+    sn.className = "sname";
+    sn.textContent = m.sender_name || "User";
+    sn.style.color = colorFor(m.sender_name);
+    b.appendChild(sn);
+  }
+  var tx = document.createElement("span");
+  tx.className = "mtext";
+  linkify(tx, m.text);
+  b.appendChild(tx);
+
+  var meta = document.createElement("span");
+  meta.className = "meta";
+  meta.textContent = fmtTime(m.created_at);
+  b.appendChild(meta);
+
+  col.appendChild(b);
+  row.appendChild(col);
+  return row;
+}
+
+function render(mode) {
+  var distBottom = msgs.scrollHeight - msgs.scrollTop;
+  msgs.innerHTML = "";
+
+  if (hasOlder) {
+    var older = document.createElement("div");
+    older.className = "olderrow";
+    older.textContent = "Load older messages";
+    older.onclick = function () { loadOlder(); };
+    msgs.appendChild(older);
+  }
+  if (messages.length === 0) {
+    var e = document.createElement("p");
+    e.className = "emptynote";
+    e.textContent = "No messages yet. Say hello!";
+    msgs.appendChild(e);
+  }
+  var lastDay = "";
+  messages.forEach(function (m) {
+    var d = new Date(m.created_at);
+    var key = d.toDateString();
+    if (key !== lastDay) {
+      lastDay = key;
+      var dl = document.createElement("div");
+      dl.className = "dayline";
+      var sp = document.createElement("span");
+      sp.textContent = dayLabel(d);
+      dl.appendChild(sp);
+      msgs.appendChild(dl);
+    }
+    msgs.appendChild(buildRow(m));
+  });
+  if (mode === "bottom") msgs.scrollTop = msgs.scrollHeight;
+  else msgs.scrollTop = msgs.scrollHeight - distBottom;
+}
+
+async function loadOlder() {
+  if (loadingOlder || !hasOlder || messages.length === 0) return;
+  loadingOlder = true;
+  var r = await api("GET", "/" + gid + "/messages?before=" + messages[0].id);
+  if (r.ok) {
+    addMessages(r.data.messages || []);
+    hasOlder = !!r.data.has_older;
+    render("keep");
+  }
+  loadingOlder = false;
+}
+msgs.addEventListener("scroll", function () {
+  if (msgs.scrollTop < 60 && hasOlder && !loadingOlder) loadOlder();
 });
 
-/* ---------- Red number on the Chats button (muted chats not counted) ---------- */
-function chatBadge() {
-  var el = document.getElementById("cbdg");
-  if (!el) return;
-  var total = 0;
-  chats.forEach(function (c) {
-    if (Number(c.muted) === 1) return;
-    if ((Number(c.unread) || 0) > 0) total += 1;
-  });
-  if (total > 0) {
-    el.textContent = total > 99 ? "99+" : String(total);
-    el.style.display = "block";
-  } else {
-    el.style.display = "none";
-  }
-}
-
-/* ---------- Draw the list ---------- */
-function validUsername(q) {
-  return /^[A-Za-z0-9_ ]+$/.test(q);
-}
-
-function render() {
-  chatBadge();
-  var keepTop = list.scrollTop;
-  list.innerHTML = "";
-
-  var qRaw = searchQuery.trim();
-  var q = qRaw.toLowerCase();
-
-  // "Start chat with ..." row (when the typed name is not in my chats yet)
-  var startUser = null;
-  if (qRaw && validUsername(qRaw) && q !== myName.toLowerCase()) {
-    var exact = chats.some(function (c) { return c.other_name.toLowerCase() === q; });
-    var exactG = groups.some(function (g) { return String(g.name).toLowerCase() === q; });
-    if (!exact && !exactG) startUser = qRaw;
-  }
-
-  if (chats.length === 0 && groups.length === 0 && !startUser) {
-    var e = document.createElement("p");
-    e.className = "empty";
-    e.textContent = "No chats yet. Type a username above to start one.";
-    list.appendChild(e);
-    updateDown();
-    return;
-  }
-
-  var shownChats = visibleChats();
-
-  // GROUPS: chats and groups together, newest first (pinned chats on top)
-  var entries = shownChats.map(function (c) { return { c: c }; })
-    .concat(visibleGroups().map(function (g) { return { g: g }; }));
-  entries.sort(function (a, b) {
-    var pa = a.c ? Number(a.c.pinned) : 0;
-    var pb = b.c ? Number(b.c.pinned) : 0;
-    if (pb !== pa) return pb - pa;
-    var ta = a.c ? (a.c.last_time || a.c.created_at) : (a.g.last_time || a.g.created_at);
-    var tb = b.c ? (b.c.last_time || b.c.created_at) : (b.g.last_time || b.g.created_at);
-    return new Date(tb) - new Date(ta);
-  });
-
-  if (entries.length === 0 && !startUser) {
-    var e2 = document.createElement("p");
-    e2.className = "empty";
-    e2.textContent = "No chats found.";
-    list.appendChild(e2);
-    updateDown();
-    return;
-  }
-
-  if (startUser) {
-    var sr = document.createElement("a");
-    sr.className = "row startrow";
-    sr.href = "#";
-    var sav = document.createElement("div");
-    sav.className = "avatar";
-    sav.textContent = "+";
-    var smid = document.createElement("div");
-    smid.className = "mid";
-    var snm = document.createElement("p");
-    snm.className = "name";
-    snm.textContent = "Start chat with " + startUser;
-    var sls = document.createElement("p");
-    sls.className = "last";
-    sls.textContent = "Tap to open a new chat";
-    smid.appendChild(snm);
-    smid.appendChild(sls);
-    sr.appendChild(sav);
-    sr.appendChild(smid);
-    sr.onclick = function (ev) {
-      ev.preventDefault();
-      startChat(startUser);
-    };
-    list.appendChild(sr);
-  }
-
-  entries.forEach(function (en) {
-    if (en.g) { list.appendChild(groupRow(en.g)); return; }
-    var c = en.c;
-    var unread = Number(c.unread) || 0;
-    var isSel = !!selected[c.id];
-
-    var a = document.createElement("a");
-    a.className = "row" + (isSel ? " sel" : "") + (openChatId === c.id ? " active" : "");
-        a.href = "#";
-    a.draggable = false;
-    a.addEventListener("dragstart", function (ev) { ev.preventDefault(); });
-
-        var pressTimer = null;
-    var sx = 0, sy = 0;
-    function pressStart(x, y) {
-      if (selectedIds().length > 0) return;
-      sx = x; sy = y;
-      clearTimeout(pressTimer);
-      pressTimer = setTimeout(function () {
-        ignoreClickUntil = Date.now() + 600;
-        toggleSelect(c.id);
-      }, 450);
-    }
-    function pressMove(x, y) {
-      if (Math.abs(x - sx) > 10 || Math.abs(y - sy) > 10) clearTimeout(pressTimer);
-    }
-    function pressEnd() { clearTimeout(pressTimer); }
-
-    // Laptop (mouse)
-    a.addEventListener("pointerdown", function (ev) {
-      if (ev.pointerType !== "mouse") return;
-      pressStart(ev.clientX, ev.clientY);
-    });
-    a.addEventListener("pointermove", function (ev) {
-      if (ev.pointerType === "mouse") pressMove(ev.clientX, ev.clientY);
-    });
-    ["pointerup", "pointerleave"].forEach(function (name) {
-      a.addEventListener(name, function (ev) { if (ev.pointerType === "mouse") pressEnd(); });
-    });
-
-    // Phone (touch)
-    a.addEventListener("touchstart", function (ev) {
-      var t = ev.touches[0];
-      pressStart(t.clientX, t.clientY);
-    }, { passive: true });
-    a.addEventListener("touchmove", function (ev) {
-      var t = ev.touches[0];
-      pressMove(t.clientX, t.clientY);
-    }, { passive: true });
-    a.addEventListener("touchend", pressEnd);
-    a.addEventListener("touchcancel", pressEnd);
-    a.addEventListener("contextmenu", function (ev) {
-      ev.preventDefault();
-            if (selectedIds().length === 0) {
-        clearTimeout(pressTimer);
-        ignoreClickUntil = Date.now() + 400;
-        toggleSelect(c.id);
-      }
-    });
-
-    a.onclick = function (ev) {
-      ev.preventDefault();
-      if (Date.now() < ignoreClickUntil) return;
-      if (selectedIds().length > 0) {
-        toggleSelect(c.id);
-      } else {
-        openChat(c.id, c.other_name);
-      }
-    };
-
-    var av = document.createElement("div");
-    av.className = "avatar";
-        setAv(av, c.other_avatar, c.other_name);
-    av.style.cursor = "pointer";
-    av.onclick = function (ev) {
-      if (selectedIds().length > 0 || Date.now() < ignoreClickUntil) return;
-      ev.preventDefault();
-      ev.stopPropagation();
-      openAv(c.other_avatar, c.other_name, false);
-    };
-    if (isSel) {
-      var ck = document.createElement("span");
-      ck.className = "chk";
-      ck.textContent = "\u2713";
-      av.appendChild(ck);
-    } else if (onlineMap[c.other_id]) {
-      var dot = document.createElement("span");
-      dot.className = "dot";
-      av.appendChild(dot);
-    }
-
-    var mid = document.createElement("div");
-    mid.className = "mid";
-    var nm = document.createElement("p");
-    nm.className = "name";
-    nm.textContent = c.other_name;
-    var ls = document.createElement("p");
-    if (typingMap[c.id]) {
-      ls.className = "last typingtxt";
-      ls.textContent = "typing...";
-    } else if (getDraft(c.id) && openChatId !== c.id) {
-      ls.className = "last";
-      var dl = document.createElement("span");
-      dl.className = "draftlabel";
-      dl.textContent = "Draft: ";
-      ls.appendChild(dl);
-      ls.appendChild(document.createTextNode(getDraft(c.id)));
-    } else {
-      ls.className = "last" + (unread > 0 ? " bold" : "");
-      if (c.last_text && Number(c.last_sender) === myId) {
-        ls.appendChild(makeTick(Number(c.last_read) === 1, Number(c.last_delivered) === 1));
-      }
-      ls.appendChild(document.createTextNode(c.last_text || "Say hello"));
-    }
-    mid.appendChild(nm);
-    mid.appendChild(ls);
-
-    var rt = document.createElement("div");
-    rt.className = "right";
-    var tm = document.createElement("span");
-    tm.className = "time";
-    tm.textContent = fmtDay(c.last_time || c.created_at);
-    rt.appendChild(tm);
-
-    var ic = document.createElement("div");
-    ic.className = "icons";
-    if (Number(c.muted) === 1) {
-      var mu = document.createElement("span");
-      mu.textContent = "\uD83D\uDD07";
-      ic.appendChild(mu);
-    }
-    if (Number(c.pinned) === 1) {
-      var pn = document.createElement("span");
-      pn.textContent = "\uD83D\uDCCC";
-      ic.appendChild(pn);
-    }
-    if (unread > 0) {
-      var b = document.createElement("span");
-      b.className = "badge" + (Number(c.muted) === 1 ? " muted" : "");
-      b.textContent = unread > 99 ? "99+" : unread;
-      ic.appendChild(b);
-    }
-    if (ic.childNodes.length > 0) rt.appendChild(ic);
-
-    a.appendChild(av);
-    a.appendChild(mid);
-    a.appendChild(rt);
-    list.appendChild(a);
-  });
-
-  list.scrollTop = keepTop;
-  updateDown();
-}
-
-async function loadChats() {
+async function loadOld() {
   try {
-    var res = await fetch("/api/chats", {
-      headers: { Authorization: "Bearer " + token }
-    });
-    if (res.status === 401) { logout(); return; }
-    var data = await res.json();
-    chats = data.chats || [];
-    sortChats();
-    render();
-    fetchPresence();
+    var r = await api("GET", "/" + gid + "/messages");
+    if (!r.ok) { showErr(r.data.error || "Something went wrong"); return; }
+    myId = Number(r.data.me);
+    adminId = Number(r.data.admin_id);
+    gname = r.data.name || gname;
+    $("nm").textContent = "\uD83D\uDC65 " + gname;
+    $("av").textContent = gname.slice(0, 2).toUpperCase();
+    document.title = gname + " - MyChat";
+    addMessages(r.data.messages || []);
+    hasOlder = !!r.data.has_older;
+    render("bottom");
+    loadInfo();
+    connectSocket();
   } catch (e) {
     showErr("Cannot reach the server");
   }
 }
 
-function fetchPresence() {
-  if (!socket || !socket.connected) return;
-  chats.forEach(function (c) {
-    socket.emit("get_presence", { userId: c.other_id }, function (p) {
-      if (!p || p.error) return;
-      onlineMap[c.other_id] = !!p.online;
-      render();
-    });
-  });
+async function loadInfo() {
+  var r = await api("GET", "/" + gid);
+  if (!r.ok) return;
+  members = r.data.members || [];
+  adminId = Number(r.data.admin_id);
+  $("st").textContent = members.length + (members.length === 1 ? " member" : " members");
+  if (infoOv) drawInfo();
 }
 
+/* ---------- Group info (members, add, remove, leave) ---------- */
+function drawInfo() {
+  var box = infoOv.firstChild;
+  box.innerHTML = "";
+  var h = document.createElement("h3");
+  h.textContent = gname;
+  box.appendChild(h);
+  var sub = document.createElement("div");
+  sub.className = "sub";
+  sub.textContent = members.length + " members";
+  box.appendChild(sub);
+
+  var list = document.createElement("div");
+  list.className = "memlist";
+  var iAmAdmin = myId === adminId;
+  members.forEach(function (u) {
+    var row = document.createElement("div");
+    row.className = "memrow";
+    var nm = document.createElement("div");
+    nm.className = "mn";
+    nm.textContent = Number(u.id) === myId ? u.username + " (You)" : u.username;
+    row.appendChild(nm);
+    if (Number(u.id) === adminId) {
+      var tg = document.createElement("span");
+      tg.className = "tag";
+      tg.textContent = "Admin";
+      row.appendChild(tg);
+    } else if (iAmAdmin) {
+      var rm = document.createElement("button");
+      rm.type = "button";
+      rm.className = "rm";
+      rm.textContent = "Remove";
+      rm.onclick = async function () {
+        if (!confirm("Remove " + u.username + " from this group?")) return;
+        var r = await api("DELETE", "/" + gid + "/members/" + u.id);
+        if (!r.ok) alert(r.data.error || "Could not remove");
+        else loadInfo();
+      };
+      row.appendChild(rm);
+    }
+    list.appendChild(row);
+  });
+  box.appendChild(list);
+
+  var bt = document.createElement("div");
+  bt.className = "btns";
+  if (iAmAdmin) {
+    var add = document.createElement("button");
+    add.type = "button";
+    add.className = "main";
+    add.textContent = "Add person";
+    add.onclick = async function () {
+      var v = prompt("Username or mobile number of the person");
+      if (v === null || !v.trim()) return;
+      var r = await api("POST", "/" + gid + "/members", { username: v.trim() });
+      if (!r.ok) alert(r.data.error || "Could not add");
+      else loadInfo();
+    };
+    bt.appendChild(add);
+  }
+  var lv = document.createElement("button");
+  lv.type = "button";
+  lv.className = "danger";
+  lv.textContent = "Leave group";
+  lv.onclick = async function () {
+    if (!confirm("Leave this group?")) return;
+    var r = await api("POST", "/" + gid + "/leave");
+    if (!r.ok) { alert(r.data.error || "Could not leave"); return; }
+    goHome();
+  };
+  bt.appendChild(lv);
+  var cl = document.createElement("button");
+  cl.type = "button";
+  cl.textContent = "Close";
+  cl.onclick = closeInfo;
+  bt.appendChild(cl);
+  box.appendChild(bt);
+}
+
+function openInfo() {
+  if (infoOv) return;
+  infoOv = document.createElement("div");
+  infoOv.className = "overlay";
+  var box = document.createElement("div");
+  box.className = "box";
+  infoOv.appendChild(box);
+  infoOv.onclick = function (e) { if (e.target === infoOv) closeInfo(); };
+  app.appendChild(infoOv);
+  drawInfo();
+  loadInfo();
+}
+function closeInfo() {
+  if (infoOv) { infoOv.remove(); infoOv = null; }
+}
+$("infoBtn").onclick = openInfo;
+$("av").onclick = openInfo;
+$("who").onclick = openInfo;
+
+/* ---------- Live connection ---------- */
 function connectSocket() {
   socket = io({ auth: { token: token } });
   if (window.MyChatPanic && window.MyChatPanic.registerSocket) window.MyChatPanic.registerSocket(socket);
 
-  // Closing the page or tab: disconnect, so the other phone does not see me online
-  window.addEventListener("pagehide", function () {
-    try { socket.disconnect(); } catch (x) {}
-  });
-  window.addEventListener("pageshow", function (ev) {
-    if (ev.persisted && localStorage.getItem("mychat_token")) {
-      try { socket.connect(); } catch (x) {}
-    }
-  });
-
   socket.on("connect_error", function (e) {
     if (e && e.message === "Please login again") logout();
+    else showErr("Connecting...");
   });
-  // Reload the list after reconnecting, so nothing is missed
   socket.on("connect", function () {
-    // Save login for the notification Reply button
-    try {
-      if (window.caches) caches.open("mychat-cfg").then(function (c) { return c.put("/tok", new Response(token)); });
-    } catch (x) {}
-    // On wide screens a chat can be open on the right side
-    socket.emit("chat_open", { chatId: openChatId || 0 });
-    socket.emit("app_visible", { visible: document.visibilityState === "visible" });
-    loadChats();
-    loadGroups(); // GROUPS
-    loadBusy();
-  });
-  document.addEventListener("visibilitychange", function () {
+    showErr("");
     socket.emit("app_visible", { visible: document.visibilityState === "visible" });
   });
 
-  // Busy mode started, ended or changed
-  socket.on("busy_update", function () { loadBusy(); });
-
-  // GROUPS: a new group message came in
   socket.on("new_group_message", function (m) {
-    var g = getGroup(m.group_id);
-    if (!g) { loadGroups(); return; }
-    g.last_text = m.text;
-    g.last_time = m.created_at;
-    g.last_sender = m.sender_id;
-    g.last_sender_name = m.sender_name;
-    render();
-  });
-  // GROUPS: created, member added or removed, someone left
-  socket.on("group_update", function () { loadGroups(); });
-
-  socket.on("new_message", function (m) {
-    typingMap[m.chat_id] = false;
-    var found = getChat(m.chat_id);
-
-    if (!found) {
-      if (m.sender_id !== myId) {
-        socket.emit("delivered", { chatId: m.chat_id, messageId: m.id });
-      }
-      loadChats();
-      return;
-    }
-
-    found.last_id = m.id;
-    found.last_text = m.text || (m.image_url ? "\uD83D\uDCF7 Photo" : "");
-    found.last_time = m.created_at;
-    found.last_sender = m.sender_id;
-    found.last_read = 0;
-    found.last_delivered = 0;
-    if (m.sender_id !== myId) {
-      socket.emit("delivered", { chatId: m.chat_id, messageId: m.id });
-      found.unread = (Number(found.unread) || 0) + 1;
-    }
-    sortChats();
-    render();
+    if (Number(m.group_id) !== gid) return;
+    var mine = Number(m.sender_id) === myId;
+    var wasNear = isNearBottom();
+    addMessages([m]);
+    render(mine || wasNear ? "bottom" : "keep");
   });
 
-  // The other phone got my last message (2 grey ticks)
-  socket.on("message_delivered", function (d) {
-    var c = getChat(d.chat_id);
-    if (c && Number(c.last_id) === Number(d.id)) {
-      c.last_delivered = 1;
-      render();
-    }
-  });
-
-  // The other user came online and got everything waiting for him
-  socket.on("messages_delivered", function (d) {
-    var c = getChat(d.chat_id);
-    if (c) {
-      c.last_delivered = 1;
-      render();
-    }
-  });
-
-  // The other user opened the chat (2 blue ticks)
-  socket.on("messages_seen", function (d) {
-    var c = getChat(d.chat_id);
-    if (c) {
-      c.last_read = 1;
-      c.last_delivered = 1;
-      render();
-    }
-  });
-
-  // A message was edited: update the preview if it is the last one
-  socket.on("message_edited", function (d) {
-    var c = getChat(d.chat_id);
-    if (c && Number(c.last_id) === Number(d.id)) {
-      c.last_text = d.text;
-      render();
-    }
-  });
-
-  // A message was deleted
-  socket.on("messages_deleted", function (d) {
-    var c = getChat(d.chat_id);
-    if (!c) return;
-    var ids = (d.ids || []).map(Number);
-    if (ids.indexOf(Number(c.last_id)) >= 0) {
-      if (d.for_all) {
-        c.last_text = "\uD83D\uDEAB This message was deleted";
-        render();
-      } else {
-        loadChats();
-      }
-    }
-  });
-
-  socket.on("presence", function (p) {
-    onlineMap[p.user_id] = !!p.online;
-    render();
-  });
-    socket.on("privacy_update", function () { fetchPresence(); });
-  socket.on("name_update", function () { loadChats(); });
-  socket.on("typing", function (d) {
-    typingMap[d.chat_id] = !!d.typing;
-    clearTimeout(typingTimers[d.chat_id]);
-    if (d.typing) {
-      typingTimers[d.chat_id] = setTimeout(function () {
-        typingMap[d.chat_id] = false;
-        render();
-      }, 5000);
-    }
-    render();
-  });
-  // Someone reacted: show it in the chat list preview
-  socket.on("reaction_update", function (d) {
-    if (!d.added || Number(d.by) === myId) return;
-    var c = getChat(d.chat_id);
-    if (!c) return;
-    c.last_text = c.other_name + " reacted " + d.emoji + " to \u201C" + d.msg_text + "\u201D";
-    c.last_time = new Date().toISOString();
-    c.last_sender = d.by;
-    sortChats();
-    render();
-  });
-    socket.on("avatar_update", function (d) {
-    var changed = false;
-    chats.forEach(function (c) {
-      if (Number(c.other_id) === Number(d.user_id)) { c.other_avatar = d.avatar_url; changed = true; }
-    });
-    if (changed) render();
-  });
-  socket.on("unread_cleared", function (d) {
-    var c = getChat(d.chat_id);
-    if (c) {
-      c.unread = 0;
-      render();
-    }
+  socket.on("group_update", function (d) {
+    if (Number(d.group_id) !== gid) return;
+    var gone = (d.kind === "removed" || d.kind === "left") && Number(d.user_id) === myId;
+    if (gone) { goHome(); return; }
+    loadInfo();
   });
 }
 
-/* ---------- Pin, mute, delete ---------- */
-async function postChat(path, body) {
-  try {
-    var res = await fetch("/api/chats/" + path, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: "Bearer " + token
-      },
-      body: JSON.stringify(body || {})
-    });
-    if (res.status === 401) { logout(); return false; }
-    return res.ok;
-  } catch (e) {
-    return false;
-  }
-}
-
-document.getElementById("selClose").onclick = clearSelection;
-
-// Select all: picks every chat shown in the list right now
-document.getElementById("selAll").onclick = function () {
-  visibleChats().forEach(function (c) { selected[c.id] = true; });
-  updateSelUI();
-  render();
-};
-
-// Esc key clears the selection (laptop)
-document.addEventListener("keydown", function (e) {
-  if (e.key === "Escape" && selectedIds().length > 0) clearSelection();
-});
-
-document.getElementById("selPin").onclick = async function () {
-  var ids = selectedIds();
-  if (ids.length === 0) return;
-  var allPinned = ids.every(function (id) { return Number(getChat(id).pinned) === 1; });
-  var val = !allPinned;
-  if (val) {
-    var others = chats.filter(function (c) {
-      return Number(c.pinned) === 1 && !selected[c.id];
-    }).length;
-    if (others + ids.length > 3) {
-      showErr("You can pin only 3 chats");
-      return;
-    }
-  }
-  var results = await Promise.all(ids.map(function (id) {
-    return postChat(id + "/prefs", { pinned: val });
-  }));
-  if (results.indexOf(false) >= 0) {
-    showErr("Something went wrong. Try again");
-    loadChats();
-    return;
-  }
-  ids.forEach(function (id) { getChat(id).pinned = val ? 1 : 0; });
-  sortChats();
-  clearSelection();
-};
-
-document.getElementById("selMute").onclick = async function () {
-  var ids = selectedIds();
-  if (ids.length === 0) return;
-  var allMuted = ids.every(function (id) { return Number(getChat(id).muted) === 1; });
-  var val = !allMuted;
-  var results = await Promise.all(ids.map(function (id) {
-    return postChat(id + "/prefs", { muted: val });
-  }));
-  if (results.indexOf(false) >= 0) {
-    showErr("Something went wrong. Try again");
-    loadChats();
-    return;
-  }
-  ids.forEach(function (id) { getChat(id).muted = val ? 1 : 0; });
-  clearSelection();
-};
-
-document.getElementById("selDel").onclick = async function () {
-  var ids = selectedIds();
-  if (ids.length === 0) return;
-  var ok = confirm("Delete " + (ids.length === 1 ? "this chat" : ids.length + " chats") +
-    "? Messages will be cleared only for you.");
-  if (!ok) return;
-  var results = await Promise.all(ids.map(function (id) {
-    return postChat(id + "/clear");
-  }));
-  if (results.indexOf(false) >= 0) {
-    showErr("Something went wrong. Try again");
-    loadChats();
-    return;
-  }
-  chats = chats.filter(function (c) { return ids.indexOf(c.id) < 0; });
-  if (openChatId !== null && ids.indexOf(openChatId) >= 0) {
-    closeRight();
-  }
-  clearSelection();
-};
-
-/* ---------- One search bar: filter chats, or start a new chat ---------- */
-async function startChat(username) {
+/* ---------- Sending ---------- */
+function sendMsg() {
+  var v = inp.value.trim();
+  if (!v) { showErr("Type a message first"); return; }
+  if (!socket) { showErr("Not connected yet"); return; }
   showErr("");
-  var u = String(username || "").trim();
-  if (!u) { showErr("Enter a username"); return; }
-  try {
-    var res = await fetch("/api/chats", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: "Bearer " + token
-      },
-      body: JSON.stringify({ username: u })
-    });
-    if (res.status === 401) { logout(); return; }
-    var data = await res.json();
-    if (!res.ok) { showErr(data.error || "Something went wrong"); return; }
-    searchInp.value = "";
-    searchQuery = "";
-    openChat(data.chatId, data.name);
-    if (isWide()) loadChats();
-  } catch (e) {
-    showErr("Cannot reach the server");
-  }
-}
-
-searchInp.oninput = function () {
-  showErr("");
-  searchQuery = searchInp.value;
-  render();
-};
-searchInp.onkeydown = async function (e) {
-  if (e.key !== "Enter") return;
-  var q = searchInp.value.trim().toLowerCase();
-  if (!q) return;
-
-  // Secret code check: a right code opens the locked page, a wrong code is just a normal search
-  var rawCode = searchInp.value.trim();
-  if (rawCode.length >= 4 && rawCode.length <= 30) {
-    try {
-      var lr = await fetch("/api/chats/lock/open", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-        body: JSON.stringify({ code: rawCode })
-      });
-      if (lr.status === 401) { logout(); return; }
-      var ld = await lr.json();
-      if (ld && ld.ok) {
-        try { sessionStorage.setItem("mychat_lockcode", rawCode); } catch (x) {}
-        searchInp.value = "";
-        searchQuery = "";
-        render();
-        window.location.href = "locked.html";
-        return;
-      }
-    } catch (x) {}
-  }
-  var matches = chats.filter(function (c) {
-    return c.other_name.toLowerCase().indexOf(q) >= 0 ||
-      String(c.last_text || "").toLowerCase().indexOf(q) >= 0;
+  socket.emit("group_send", { groupId: gid, text: v }, function (r) {
+    if (r && r.error) showErr(r.error);
   });
-  var exact = chats.filter(function (c) { return c.other_name.toLowerCase() === q; });
-
-  // GROUPS: a group with exactly this name opens
-  var gExact = groups.filter(function (g) { return String(g.name).toLowerCase() === q; });
-  if (exact.length === 0 && gExact.length === 1) {
-    searchInp.value = "";
-    searchQuery = "";
-    openGroup(gExact[0].id, gExact[0].name);
-    render();
-    return;
-  }
-
-  if (exact.length === 1) {
-    searchInp.value = "";
-    searchQuery = "";
-    openChat(exact[0].id, exact[0].other_name);
-    render();
-  } else if (matches.length === 1) {
-    searchInp.value = "";
-    searchQuery = "";
-    openChat(matches[0].id, matches[0].other_name);
-    render();
-  } else if (matches.length === 0 && visibleGroups().length === 0) {
-    startChat(searchInp.value);
-  }
-};
-
-/* ---------- My profile photo ---------- */
-var CLOUD = "t2npjdqf";
-var PRESET = "mychat_upload";
-
-function setAv(el, url, name) {
-  el._url = url || null;
-  if (url) {
-    el.classList.add("img");
-    el.style.backgroundImage = 'url("' + url.replace("/upload/", "/upload/w_150,h_150,c_fill,g_face/") + '")';
-    el.textContent = "";
-  } else {
-    el.classList.remove("img");
-    el.style.backgroundImage = "";
-    el.textContent = String(name || "").slice(0, 2).toUpperCase();
-  }
+  inp.value = "";
+  inp.focus();
 }
+if (window.MyChatPanic && window.MyChatPanic.attachDrag) window.MyChatPanic.attachDrag($("send"), sendMsg);
+else $("send").onclick = sendMsg;
+inp.onkeydown = function (e) { if (e.key === "Enter") sendMsg(); };
+inp.oninput = function () { showErr(""); };
 
-var myAv = document.getElementById("myAv");
-setAv(myAv, null, myName);
-fetch("/api/chats/me", { headers: { Authorization: "Bearer " + token } })
-  .then(function (r) { return r.json(); })
-  .then(function (d) { if (d && d.avatar_url) setAv(myAv, d.avatar_url, myName); })
-  .catch(function () {});
-
-function openAv(url, name, mine) {
-  var big = document.getElementById("avBig");
-  document.getElementById("avName").textContent = name;
-  if (url) {
-       big.style.backgroundImage = 'url("' + url.replace("/upload/", "/upload/w_800,q_auto/") + '")';
-    big.style.backgroundColor = "transparent";
-    big.textContent = "";
-  } else {
-    big.style.backgroundImage = "";
-    big.style.backgroundColor = "";
-    big.textContent = String(name || "").slice(0, 2).toUpperCase();
-  }
-    document.getElementById("avChange").style.display = mine ? "block" : "none";
-  document.getElementById("avRemove").style.display = (mine && url) ? "block" : "none";
-  document.getElementById("avView").style.display = "flex";
-}
-function closeAv() { document.getElementById("avView").style.display = "none"; }
-document.getElementById("avClose").onclick = closeAv;
-document.getElementById("avView").onclick = function (e) { if (e.target === this) closeAv(); };
-document.getElementById("avChange").onclick = function () { closeAv(); document.getElementById("avFile").click(); };
-myAv.onclick = function () { openAv(myAv._url, myName, true); };
-document.getElementById("avRemove").onclick = async function () {
-  if (!confirm("Remove your profile photo?")) return;
-  var ok = await postChat("me/avatar", { url: "" });
-  if (!ok) { showErr("Could not remove photo"); return; }
-    setAv(myAv, null, myName);
-  if (socket) socket.emit("avatar_changed");
-  closeAv();
-};
-document.getElementById("avFile").onchange = async function () {
-  var f = this.files[0];
-  this.value = "";
-  if (!f) return;
-  if (!/^image\//.test(f.type) || f.size > 5 * 1024 * 1024) { showErr("Choose a photo under 5 MB"); return; }
-  try {
-    var fd = new FormData();
-    fd.append("file", f);
-    fd.append("upload_preset", PRESET);
-    var res = await fetch("https://api.cloudinary.com/v1_1/" + CLOUD + "/image/upload", { method: "POST", body: fd });
-    var data = await res.json();
-    if (!res.ok || !data.secure_url) { showErr("Upload failed"); return; }
-    var ok = await postChat("me/avatar", { url: data.secure_url });
-    if (!ok) { showErr("Could not save photo"); return; }
-        setAv(myAv, data.secure_url, myName);
-    if (socket) socket.emit("avatar_changed");
-  } catch (e) {
-    showErr("Upload failed");
-  }
-};
-
-/* ---------- Import WhatsApp chat (text, photos, videos, voice, files) ---------- */
-var IMP_CLOUD = "t2npjdqf";
-var IMP_PRESET = "mychat_upload";
-
-function impKind(name) {
-  var e = String(name).split(".").pop().toLowerCase();
-  if (["jpg", "jpeg", "png", "gif", "webp"].indexOf(e) >= 0) return "image";
-  if (["mp4", "mov", "3gp", "mkv", "webm"].indexOf(e) >= 0) return "video";
-  if (["opus", "ogg", "mp3", "m4a", "aac", "amr", "wav"].indexOf(e) >= 0) return "audio";
-  return "file";
-}
-
-function impLoadZip() {
-  return new Promise(function (resolve, reject) {
-    if (window.JSZip) { resolve(); return; }
-    var s = document.createElement("script");
-    s.src = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
-    s.onload = function () { resolve(); };
-    s.onerror = function () { reject(new Error("zip")); };
-    document.head.appendChild(s);
-  });
-}
-
-async function impUpload(ent, fname) {
-  try {
-    var blob = await ent.async("blob");
-    if (blob.size > 100 * 1024 * 1024) return null;
-    var kind = impKind(fname);
-    var fd = new FormData();
-    fd.append("file", blob, fname);
-    fd.append("upload_preset", IMP_PRESET);
-    var res = await fetch("https://api.cloudinary.com/v1_1/" + IMP_CLOUD + "/auto/upload", { method: "POST", body: fd });
-    var d = await res.json();
-    if (!res.ok || !d.secure_url) return null;
-    if (kind === "image" && d.resource_type !== "image") kind = "file";
-    return { url: d.secure_url, kind: kind };
-  } catch (e) {
-    return null;
-  }
-}
-
-function parseWhatsApp(text) {
-  var re = /^\[?(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4}),?\s+(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?\s*([APap]\.?[Mm]\.?)?\]?\s*(?:-\s*)?(.*)$/;
-  var lines = text.replace(/[\u200e\u200f\u202a-\u202e]/g, "").split(/\r?\n/);
-  var parsed = [], cur = null;
-  lines.forEach(function (ln) {
-    var m = re.exec(ln);
-    if (m) {
-      cur = { a: +m[1], b: +m[2], y: +m[3], h: +m[4], mi: +m[5], s: +(m[6] || 0),
-        ap: m[7] ? m[7].toLowerCase().replace(/\./g, "") : "", rest: m[8] };
-      parsed.push(cur);
-    } else if (cur) {
-      cur.rest += "\n" + ln;
-    }
-  });
-  var dayFirst = true;
-  if (!parsed.some(function (p) { return p.a > 12; }) && parsed.some(function (p) { return p.b > 12; })) dayFirst = false;
-  var msgs = [], names = [];
-  parsed.forEach(function (p) {
-    var i = p.rest.indexOf(": ");
-    if (i < 1) return;
-    var name = p.rest.slice(0, i).trim();
-    var body = p.rest.slice(i + 2).trim();
-    var nl = body.indexOf("\n");
-    var first = (nl < 0 ? body : body.slice(0, nl)).trim();
-    var file = "";
-    var am = /^<attached:\s*(.+?)>$/i.exec(first) || /^(.+?)\s*\(file attached\)$/i.exec(first);
-    if (am) {
-      file = am[1].trim();
-      body = nl < 0 ? "" : body.slice(nl + 1).trim();
-    } else if (/<Media omitted>|\b(image|video|audio|sticker|GIF|document) omitted/i.test(body)) {
-      return;
-    }
-    
-    if (!body && !file) return;
-    var day = dayFirst ? p.a : p.b;
-    var mon = dayFirst ? p.b : p.a;
-    var yr = p.y < 100 ? p.y + 2000 : p.y;
-    var hr = p.h;
-    if (p.ap) hr = (hr % 12) + (p.ap === "pm" ? 12 : 0);
-    var d = new Date(yr, mon - 1, day, hr, p.mi, p.s);
-    if (isNaN(d.getTime())) return;
-    if (names.indexOf(name) < 0) names.push(name);
-    msgs.push({ name: name, text: body, file: file, at: d.toISOString() });
-  });
-  return { msgs: msgs, names: names };
-}
-
-function openImport() {
-  if (document.getElementById("impPop")) return;
-  var ov = document.createElement("div");
-  ov.id = "impPop";
-  ov.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:300;display:flex;align-items:center;justify-content:center;padding:16px";
-  var box = document.createElement("div");
-  box.style.cssText = "background:var(--inb);color:var(--txt);border-radius:16px;width:100%;max-width:340px;max-height:90%;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px;font-size:15px";
-  var inp = "padding:10px;border:1px solid var(--bd);background:var(--inb);color:var(--txt);border-radius:10px;font-size:15px;width:100%;box-sizing:border-box";
-  box.innerHTML =
-    '<b style="color:var(--txt);font-size:17px">Import WhatsApp chat</b>' +
-    '<div style="font-size:13px;color:#6b7b71">In WhatsApp: open the chat, 3 dots, More, Export chat, Include media. Choose the .zip file here. A .txt file imports text only.</div>' +
-    '<input type="file" id="impFile" accept=".zip,.txt,text/plain,application/zip">' +
-    '<div id="impMeLbl" style="display:none;font-size:13px;color:#6b7b71">Which name is you?</div>' +
-    '<select id="impMe" style="display:none;' + inp + '"></select>' +
-    '<input id="impNum" type="tel" inputmode="numeric" maxlength="10" placeholder="Their mobile number (10 digits)" style="' + inp + '">' +
-    '<div id="impMsg" style="font-size:13px;min-height:16px"></div>' +
-    '<button id="impGo" type="button" style="padding:11px;border:none;border-radius:20px;background:var(--accent);color:#fff;font-weight:600;font-size:14px;cursor:pointer">Check and import</button>' +
-    '<button id="impCancel" type="button" style="padding:11px;border:none;border-radius:20px;background:var(--bar);color:var(--txt);font-weight:600;font-size:14px;cursor:pointer">Close</button>';
-  ov.appendChild(box);
-  document.body.appendChild(ov);
-
-  function $(id) { return document.getElementById(id); }
-  function say(t, ok) {
-    $("impMsg").style.color = ok ? "#1f8a4c" : "#b3402f";
-    $("impMsg").textContent = t;
-  }
-  function hdrs() { return { "Content-Type": "application/json", Authorization: "Bearer " + token }; }
-  var data = null, files = {}, busy = false;
-
-  $("impCancel").onclick = function () { if (!busy) ov.remove(); };
-
-  $("impFile").onchange = async function () {
-    data = null;
-    files = {};
-    $("impMe").style.display = "none";
-    $("impMeLbl").style.display = "none";
-    var f = this.files[0];
-    if (!f) return;
-    var txt = "";
-    try {
-      if (/\.zip$/i.test(f.name)) {
-        say("Reading zip...", true);
-        await impLoadZip();
-        var zip = await JSZip.loadAsync(f);
-        var txtEntry = null;
-        zip.forEach(function (path, ent) {
-          if (ent.dir) return;
-          var base = path.split("/").pop();
-          if (/\.txt$/i.test(base)) {
-            if (!txtEntry || /chat/i.test(base)) txtEntry = ent;
-          } else {
-            files[base.toLowerCase()] = ent;
-          }
-        });
-        if (!txtEntry) { say("No chat .txt found in the zip"); return; }
-        txt = await txtEntry.async("string");
-      } else {
-        if (f.size > 8 * 1024 * 1024) { say("File is too big"); return; }
-        txt = await f.text();
-      }
-    } catch (e) {
-      say("Could not read this file");
-      return;
-    }
-    var d = parseWhatsApp(txt);
-    if (d.names.length !== 2) {
-      say(d.names.length ? "This looks like a group chat. Only chats between 2 people can be imported" : "No messages found in this file");
-      return;
-    }
-    data = d;
-    var sel = $("impMe");
-    sel.innerHTML = "";
-    d.names.forEach(function (n) {
-      var o = document.createElement("option");
-      o.value = n;
-      o.textContent = n;
-      sel.appendChild(o);
-    });
-    var guess = d.names.filter(function (n) { return n.toLowerCase() === myName.toLowerCase(); });
-    if (guess.length) sel.value = guess[0];
-    sel.style.display = "block";
-    $("impMeLbl").style.display = "block";
-    var withMedia = d.msgs.filter(function (m) { return m.file && files[m.file.toLowerCase()]; }).length;
-    say(d.msgs.length + " messages, " + withMedia + " with photos, videos, voice or files", true);
-  };
-
-  $("impGo").onclick = async function () {
-    if (busy) return;
-    if (!data) { say("Choose the chat file first"); return; }
-    var num = $("impNum").value.trim();
-    if (!/^[6-9][0-9]{9}$/.test(num)) { say("Enter a 10-digit mobile number"); return; }
-    busy = true;
-    say("Checking number...", true);
-    try {
-      var c = await fetch("/api/chats/import-check", { method: "POST", headers: hdrs(), body: JSON.stringify({ mobile: num }) });
-      if (c.status === 401) { logout(); return; }
-      var cd = await c.json();
-      if (!c.ok) { say(cd.error || "Number check failed"); busy = false; return; }
-      var meName = $("impMe").value;
-      var total = data.msgs.length;
-      if (!confirm("Number matches user \"" + cd.name + "\".\nImport " + total + " messages?\nMessages from \"" + meName + "\" will show as yours.")) {
-        say("");
-        busy = false;
-        return;
-      }
-      var added = 0, failed = 0, part = [];
-      var flush = async function () {
-        if (!part.length) return true;
-        var r = await fetch("/api/chats/import", { method: "POST", headers: hdrs(), body: JSON.stringify({ mobile: num, messages: part }) });
-        var d = await r.json();
-        if (!r.ok) { say(d.error || "Import failed"); return false; }
-        added += d.added;
-        part = [];
-        return true;
-      };
-      for (var i = 0; i < total; i++) {
-        var m = data.msgs[i];
-        var o = { mine: m.name === meName, text: m.text.slice(0, 4000), at: m.at };
-        if (m.file) {
-          var ent = files[m.file.toLowerCase()];
-          if (ent) {
-            say("Message " + (i + 1) + " of " + total + ": uploading " + m.file + "...", true);
-            var up = await impUpload(ent, m.file);
-            if (up) {
-              o.name = m.file;
-              if (up.kind === "image") o.image = up.url;
-              else o.media = { url: up.url, type: up.kind, name: m.file };
-            } else {
-              failed++;
-            }
-          }
-        }
-        if (!o.text && !o.image && !o.media) continue;
-        part.push(o);
-        if (part.length >= 100) {
-          say("Saving messages... " + (i + 1) + " of " + total, true);
-          if (!(await flush())) { busy = false; return; }
-        }
-      }
-      if (!(await flush())) { busy = false; return; }
-      say("Done. " + added + " messages added" + (failed ? ". " + failed + " files could not be uploaded" : ""), true);
-      loadChats();
-      setTimeout(function () { ov.remove(); }, 2500);
-    } catch (e) {
-      say("Something went wrong. Try again");
-    }
-    busy = false;
-  };
-}
-window.MyChatImport = openImport;
-
-// When coming back with the Back button, refresh the list
-window.addEventListener("pageshow", function (ev) {
-  if (ev.persisted) { loadChats(); loadGroups(); loadBusy(); }
-});
-(function () {
-  var split = document.getElementById("split");
-  var shell = document.getElementById("shell");
-  try {
-    var saved = localStorage.getItem("mychat_sb");
-    if (saved) document.documentElement.style.setProperty("--sb", saved + "px");
-  } catch (e) {}
-  split.addEventListener("pointerdown", function (e) {
-    split.setPointerCapture(e.pointerId);
-    split.classList.add("drag");
-    var left = shell.getBoundingClientRect().left;
-    function mv(ev) {
-      var w = Math.max(280, Math.min(520, ev.clientX - left));
-      document.documentElement.style.setProperty("--sb", w + "px");
-      try { localStorage.setItem("mychat_sb", w); } catch (x) {}
-    }
-    function up() {
-      split.classList.remove("drag");
-      split.removeEventListener("pointermove", mv);
-      split.removeEventListener("pointerup", up);
-    }
-    split.addEventListener("pointermove", mv);
-    split.addEventListener("pointerup", up);
-  });
-})();
-connectSocket();
-
-/* ---------- Busy banner, round search button, online fix ---------- */
-if (window.MyChatPanic && window.MyChatPanic.registerSocket) window.MyChatPanic.registerSocket(socket);
-
-var busyData = null;
-function fmtBusyTime(ms) {
-  var d = new Date(Number(ms) + 330 * 60000);
-  var h = d.getUTCHours(), m = d.getUTCMinutes();
-  return (h % 12 || 12) + ":" + (m < 10 ? "0" + m : m) + " " + (h >= 12 ? "PM" : "AM");
-}
-function paintBusy() {
-  var b = document.getElementById("busyBanner");
-  if (!busyData || !busyData.active) { b.style.display = "none"; return; }
-  document.getElementById("bbUntil").textContent = "Auto-replying until " + fmtBusyTime(busyData.until);
-  document.getElementById("bbMsg").textContent = busyData.message || "";
-  b.style.display = "flex";
-}
-async function loadBusy() {
-  try {
-    var r = await fetch("/api/busy", { headers: { Authorization: "Bearer " + token } });
-    if (r.status === 401) { logout(); return; }
-    busyData = await r.json();
-  } catch (e) { return; }
-  paintBusy();
-}
-document.getElementById("bbOff").onclick = async function () {
-  var btn = this;
-  btn.disabled = true;
-  try {
-    var r = await fetch("/api/busy/stop", { method: "POST", headers: { Authorization: "Bearer " + token } });
-    if (r.ok) busyData = await r.json();
-  } catch (e) {}
-  btn.disabled = false;
-  paintBusy();
-};
-socket.on("busy_update", loadBusy);
-socket.on("connect", loadBusy);
-document.addEventListener("visibilitychange", function () {
-  if (document.visibilityState === "visible") loadBusy();
-});
-setInterval(function () {
-  if (busyData && busyData.active && Date.now() >= Number(busyData.until)) loadBusy();
-}, 30000);
-loadBusy();
 window.addEventListener("pagehide", function () {
   try { if (socket) socket.disconnect(); } catch (e) {}
 });
-window.addEventListener("pageshow", function (ev) {
-  if (ev.persisted && socket) { try { socket.connect(); } catch (x) {} }
+window.addEventListener("pageshow", function (e) {
+  if (e.persisted && socket) { try { socket.connect(); } catch (x) {} }
 });
-
-/* ---------- Red dot on Tasks when there are unread task alerts ---------- */
-async function loadTaskDot() {
-  try {
-    var r = await fetch("/api/tasks/alerts/count", { headers: { Authorization: "Bearer " + token } });
-    if (r.status === 401) { logout(); return; }
-    if (!r.ok) return;
-    var d = await r.json();
-    document.getElementById("tdot").style.display = d && Number(d.unread) > 0 ? "block" : "none";
-  } catch (e) {}
-}
-if (socket) socket.on("tasks_changed", loadTaskDot);
-if (socket) socket.on("connect", loadTaskDot);
 document.addEventListener("visibilitychange", function () {
-  if (document.visibilityState === "visible") loadTaskDot();
+  if (socket) socket.emit("app_visible", { visible: document.visibilityState === "visible" });
 });
-window.addEventListener("pageshow", function (ev) { if (ev.persisted) loadTaskDot(); });
-loadTaskDot();
 
-// Wide screen: a chat link (from chat.html) opens on the right side
-(function () {
-  var p = new URLSearchParams(window.location.search);
-  var open = Number(p.get("open"));
-  if (open && isWide()) {
-    openRight(open, p.get("name") || "Chat");
-  }
+loadOld();
 })();
 </script>
-  <script src="alert.js"></script>
+<script src="alert.js"></script>
 </body>
 </html>
