@@ -77,6 +77,14 @@
   }
   .box .btns button.danger { background: #fdeaea; color: #b3402f; }
   .box .btns button.main { background: var(--accent); color: #ffffff; }
+  .itabs { display: flex; gap: 6px; padding: 4px 10px 10px; }
+  .itab { flex: 1; min-width: 0; border: 1px solid var(--bd); border-radius: 14px; padding: 6px 2px; background: var(--inb); color: var(--txt); font-size: 12px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .itab.on { border-color: var(--accent); background: var(--bar); }
+  .itab .tl { display: flex; align-items: center; gap: 3px; white-space: nowrap; }
+  .itab .ct { font-size: 11px; color: var(--sub); }
+  .irow { padding: 10px 16px; border-bottom: 1px solid var(--bd); }
+  .irow .in { font-size: 14px; font-weight: 600; }
+  .irow .it { font-size: 12px; color: var(--sub); margin-top: 2px; }
 </style>
 </head>
 <body>
@@ -306,6 +314,13 @@ function buildRow(m) {
   meta.textContent = fmtTime(m.created_at);
   b.appendChild(meta);
 
+  if (mine) {
+    b.style.cursor = "pointer";
+    b.onclick = function (e) {
+      if (e.target && e.target.tagName === "A") return;
+      openMsgInfo(m.id);
+    };
+  }
   col.appendChild(b);
   row.appendChild(col);
   return row;
@@ -489,6 +504,122 @@ $("infoBtn").onclick = openInfo;
 $("av").onclick = openInfo;
 $("who").onclick = openInfo;
 
+/* ---------- Message info (read / delivered / not delivered) ---------- */
+var miOv = null, miId = 0, miTab = "r", miPeople = [];
+function fmtDT(s) {
+  var d = new Date(s);
+  var t = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
+  if (d.toDateString() === new Date().toDateString()) return t;
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }) + ", " + t;
+}
+function tickSvg(kind, color) {
+  var p = kind === 2
+    ? '<path d="M7 12l5 5l10 -10"/><path d="M2 12l5 5m5 -5l5 -5"/>'
+    : '<path d="M5 12l5 5l10 -10"/>';
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>';
+}
+function miGroups() {
+  var g = { r: [], d: [], n: [] };
+  miPeople.forEach(function (p) {
+    if (p.read_at) g.r.push(p);
+    else if (p.delivered_at) g.d.push(p);
+    else g.n.push(p);
+  });
+  return g;
+}
+function drawMsgInfo() {
+  if (!miOv) return;
+  var box = miOv.firstChild;
+  box.innerHTML = "";
+  var h = document.createElement("h3");
+  h.textContent = "Message info";
+  box.appendChild(h);
+  var sub = document.createElement("div");
+  sub.className = "sub";
+  var mm = byId[miId];
+  sub.textContent = mm ? mm.text.slice(0, 60) : "";
+  box.appendChild(sub);
+
+  var g = miGroups();
+  var tabs = document.createElement("div");
+  tabs.className = "itabs";
+  var defs = [
+    { k: "r", label: "Read", n: 2, color: "#2f7de1" },
+    { k: "d", label: "Delivered", n: 2, color: "#8a8a8a" },
+    { k: "n", label: "Not delivered", n: 1, color: "#8a8a8a" }
+  ];
+  defs.forEach(function (t) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "itab" + (miTab === t.k ? " on" : "");
+    b.innerHTML = '<span class="tl">' + tickSvg(t.n, t.color) + t.label + '</span><span class="ct">(' + g[t.k].length + ')</span>';
+    b.onclick = function () { miTab = t.k; drawMsgInfo(); };
+    tabs.appendChild(b);
+  });
+  box.appendChild(tabs);
+
+  var list = document.createElement("div");
+  list.className = "memlist";
+  if (!g[miTab].length) {
+    var em = document.createElement("div");
+    em.className = "sub";
+    em.style.padding = "14px 16px";
+    em.textContent = "No one";
+    list.appendChild(em);
+  }
+  g[miTab].forEach(function (p) {
+    var row = document.createElement("div");
+    row.className = "irow";
+    var n = document.createElement("div");
+    n.className = "in";
+    n.textContent = p.username;
+    var t = document.createElement("div");
+    t.className = "it";
+    var parts = [];
+    if (p.delivered_at) parts.push("Delivered " + fmtDT(p.delivered_at));
+    if (p.read_at) parts.push("Read " + fmtDT(p.read_at));
+    t.textContent = parts.length ? parts.join(" \u00B7 ") : "Not delivered yet";
+    row.appendChild(n);
+    row.appendChild(t);
+    list.appendChild(row);
+  });
+  box.appendChild(list);
+
+  var bt = document.createElement("div");
+  bt.className = "btns";
+  var cl = document.createElement("button");
+  cl.type = "button";
+  cl.textContent = "Close";
+  cl.onclick = closeMsgInfo;
+  bt.appendChild(cl);
+  box.appendChild(bt);
+}
+async function loadMsgInfo() {
+  if (!miOv) return;
+  var r = await api("GET", "/" + gid + "/messages/" + miId + "/info");
+  if (!r.ok) { alert(r.data.error || "Could not load"); closeMsgInfo(); return; }
+  miPeople = r.data.people || [];
+  drawMsgInfo();
+}
+function openMsgInfo(id) {
+  if (miOv) return;
+  miId = id;
+  miTab = "r";
+  miPeople = [];
+  miOv = document.createElement("div");
+  miOv.className = "overlay";
+  var box = document.createElement("div");
+  box.className = "box";
+  miOv.appendChild(box);
+  miOv.onclick = function (e) { if (e.target === miOv) closeMsgInfo(); };
+  app.appendChild(miOv);
+  drawMsgInfo();
+  loadMsgInfo();
+}
+function closeMsgInfo() {
+  if (miOv) { miOv.remove(); miOv = null; }
+}
+
 /* ---------- Live connection ---------- */
 function connectSocket() {
   socket = io({ auth: { token: token } });
@@ -527,6 +658,11 @@ function connectSocket() {
       delete typers[d.user_id];
     }
     paintStatus();
+  });
+
+  socket.on("group_receipt", function (d) {
+    if (Number(d.group_id) !== gid) return;
+    if (miOv) loadMsgInfo();
   });
 
   socket.on("group_update", function (d) {
