@@ -18,7 +18,7 @@ self.addEventListener("activate", function (event) {
   event.waitUntil(self.clients.claim());
 });
 
-// Normal message: one notification per chat, new lines are added to it
+// Normal message: one notification per chat or group, new lines are added to it
 function showMessage(data) {
   var tag = data.tag || "msg";
   return self.registration.getNotifications({ tag: tag }).then(function (list) {
@@ -34,8 +34,9 @@ function showMessage(data) {
       tag: tag,
       renotify: true,
       vibrate: [200, 100, 200],
-      data: { chatId: data.chatId || 0, lines: lines }
+      data: { chatId: data.chatId || 0, groupId: data.groupId || 0, lines: lines }
     };
+    // Reply button is for one-to-one chats only (not groups)
     if (data.canReply && data.chatId) {
       opts.actions = [{ action: "reply", type: "text", title: "Reply", placeholder: "Type a reply" }];
     }
@@ -53,11 +54,17 @@ function showReminder(data) {
     renotify: true,
     vibrate: [200, 100, 200],
     actions: data.key ? [
-            { action: "task-done", title: "Done" },
+      { action: "task-done", title: "Done" },
       { action: "task-ok", title: "OK" },
       { action: "task-snooze", title: "Snooze 1 hr" }
     ] : [],
-    data: { kind: "reminder", chatId: Number(data.chatId) || 0, url: String(data.url || ""), key: String(data.key || "") }
+    data: {
+      kind: "reminder",
+      chatId: Number(data.chatId) || 0,
+      groupId: Number(data.groupId) || 0,
+      url: String(data.url || ""),
+      key: String(data.key || "")
+    }
   });
 }
 
@@ -172,20 +179,20 @@ function openUrl(url) {
   });
 }
 
-// Tap on a reminder (real chat) = open that chat.
+// Tap on a reminder (real chat or group) = open that chat or group.
 // Tap on anything else = follow the normal tap setting.
 // Reply button = send the typed text as a message.
 self.addEventListener("notificationclick", function (event) {
   event.notification.close();
 
-    if (event.action === "reply") {
+  if (event.action === "reply") {
     var text = String(event.reply || "").trim();
     var cid = event.notification.data && event.notification.data.chatId;
     if (!text || !cid) return;
     event.waitUntil(sendReply(cid, text));
     return;
   }
-    if (event.action === "task-done" || event.action === "task-snooze" || event.action === "task-ok") {
+  if (event.action === "task-done" || event.action === "task-snooze" || event.action === "task-ok") {
     var k = event.notification.data && event.notification.data.key;
     if (!k) return;
     event.waitUntil(taskAction(k, event.action === "task-done" ? "done" : event.action === "task-ok" ? "ok" : "snooze"));
@@ -195,6 +202,10 @@ self.addEventListener("notificationclick", function (event) {
   var d = event.notification.data || {};
   if (d.kind === "reminder" && d.url) {
     event.waitUntil(openUrl(d.url).catch(function () {}));
+    return;
+  }
+  if (d.kind === "reminder" && Number(d.groupId) > 0) {
+    event.waitUntil(openUrl("/group.html?id=" + Number(d.groupId)).catch(function () {}));
     return;
   }
   if (d.kind === "reminder" && Number(d.chatId) > 0) {
