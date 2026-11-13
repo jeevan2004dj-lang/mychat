@@ -109,9 +109,9 @@
   .popt.leader .leader-badge { display: inline-flex; }
   .poll .timer-pill { display: inline-flex; align-items: center; gap: 3px; background: rgba(128,128,128,0.12); border: 1px solid var(--bd); color: var(--sub); font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 12px; white-space: nowrap; flex: none; }
   .poll .timer-pill.urgent { background: #fff1f2; border-color: #fecdd3; color: #e11d48; }
-  .poll .ph { font-size: 12px; color: var(--sub); margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+  .poll .ph { font-size: 12px; color: var(--sub); margin-bottom: 16px; display: flex; align-items: center; gap: 6px; }
   
-  .popt { position: relative; padding: 8px 10px; margin-bottom: 6px; border-radius: 10px; border: 1.5px solid var(--bd); background: var(--inb); cursor: pointer; overflow: hidden; transition: border-color .15s, background .15s; }
+  .popt { position: relative; padding: 10px 12px; margin-bottom: 12px; border-radius: 12px; border: 1.5px solid var(--bd); background: var(--inb); cursor: pointer; overflow: hidden; transition: border-color .15s, background .15s; }
   .popt:hover { border-color: rgba(128,128,128,0.4); }
   .popt.on { border-color: var(--accent); }
   .popt .pbar { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(128,128,128,0.14); width: 0; transition: width .35s ease; z-index: 0; }
@@ -2860,8 +2860,54 @@ function openPollMaker() {
       $("ckModal").classList.remove("show");
     };
   };
-  customTimeWrap.appendChild(timeBtn);
+   customTimeWrap.appendChild(timeBtn);
   bx.box.appendChild(customTimeWrap);
+
+  // Remind people who have not voted
+  var remLbl = document.createElement("div");
+  remLbl.className = "cr-lbl";
+  remLbl.textContent = "Remind people who have not voted";
+  bx.box.appendChild(remLbl);
+
+  var remSeg = document.createElement("div");
+  remSeg.className = "cr-seg";
+  var remVal = "none";
+  [["none", "None"], ["now", "Now"], ["1h", "1 hr before"], ["end", "At closing"], ["custom", "Custom"]].forEach(function (it) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.textContent = it[1];
+    if (it[0] === remVal) b.className = "on";
+    b.onclick = function () {
+      remSeg.querySelectorAll("button").forEach(function (x) { x.classList.remove("on"); });
+      b.classList.add("on");
+      remVal = it[0];
+      remTimeWrap.style.display = it[0] === "custom" ? "block" : "none";
+    };
+    remSeg.appendChild(b);
+  });
+  bx.box.appendChild(remSeg);
+
+  var remTimeWrap = document.createElement("div");
+  remTimeWrap.style.display = "none";
+  var remTimeBtn = document.createElement("button");
+  remTimeBtn.type = "button";
+  remTimeBtn.className = "cr-tbtn";
+  remTimeBtn.textContent = "\uD83D\uDD52 6:00 PM";
+  remTimeBtn.onclick = function () {
+    ckMode = 'h'; drawClock();
+    $("ckModal").classList.add("show");
+    $("ckOk").onclick = function () {
+      ckSaved = { h: ckH, m: ckM, pm: ckPm };
+      remTimeBtn.textContent = "\uD83D\uDD52 " + ckH + ":" + pad(ckM) + " " + (ckPm ? "PM" : "AM");
+      $("ckModal").classList.remove("show");
+    };
+    $("ckCancel").onclick = function () {
+      ckH = ckSaved.h; ckM = ckSaved.m; ckPm = ckSaved.pm;
+      $("ckModal").classList.remove("show");
+    };
+  };
+  remTimeWrap.appendChild(remTimeBtn);
+  bx.box.appendChild(remTimeWrap);
 
   // Allow Multiple Answers
   var sw1 = document.createElement("div");
