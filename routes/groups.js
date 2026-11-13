@@ -290,13 +290,23 @@ router.post("/:id/read", async function (req, res) {
     const ids = await memberIds(gid);
     if (ids.indexOf(me) < 0) return res.status(403).json({ error: "Not allowed" });
 
-    await ensureReads();
+     await ensureReads();
+    const nowR = new Date();
+    await db.query(
+      "INSERT INTO group_receipts (group_id, message_id, user_id, delivered_at, read_at) " +
+      "SELECT gm.group_id, gm.id, ?, ?, ? FROM group_messages gm " +
+      "WHERE gm.group_id = ? AND gm.sender_id <> ? " +
+      "AND gm.id > COALESCE((SELECT r.last_read_id FROM group_reads r WHERE r.group_id = gm.group_id AND r.user_id = ?), 0) " +
+      "ON DUPLICATE KEY UPDATE delivered_at = COALESCE(delivered_at, VALUES(delivered_at)), read_at = COALESCE(read_at, VALUES(read_at))",
+      [me, nowR, nowR, gid, me, me]
+    );
     await db.query(
       "INSERT INTO group_reads (group_id, user_id, last_read_id) " +
       "SELECT ?, ?, COALESCE(MAX(id), 0) FROM group_messages WHERE group_id = ? " +
       "ON DUPLICATE KEY UPDATE last_read_id = VALUES(last_read_id)",
       [gid, me, gid]
     );
+    tell(ids, "group_receipt", { group_id: gid });
     if (io) io.to("user:" + me).emit("group_read", { group_id: gid });
     res.json({ ok: true });
   } catch (e) {
@@ -304,6 +314,48 @@ router.post("/:id/read", async function (req, res) {
     res.status(500).json({ error: "Server error" });
   }
 });
+
+/* ---------- who got / read one of my messages ---------- */
+router.get("/:id/messages/:msgId/info", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const gid = toId(req.params.id);
+    const mid = toId(req.params.msgId);
+    if (!gid || !mid) return res.status(400).json({ error: "Invalid request" });
+
+    const ids = await memberIds(gid);
+    if (ids.indexOf(me) < 0) return res.status(403).json({ error: "Not allowed" });
+
+    const [mm] = await db.query(
+      "SELECT sender_id FROM group_messages WHERE id = ? AND group_id = ?",
+      [mid, gid]
+    );
+    if (!mm.length) return res.status(404).json({ error: "Message not found" });
+    if (Number(mm[0].sender_id) !== me) return res.status(403).json({ error: "Only for your own messages" });
+
+    const [rows] = await db.query(
+      "SELECT u.id, u.username, r.delivered_at, r.read_at " +
+      "FROM group_members m JOIN users u ON u.id = m.user_id " +
+      "LEFT JOIN group_receipts r ON r.message_id = ? AND r.user_id = m.user_id " +
+      "WHERE m.group_id = ? AND m.user_id <> ? ORDER BY u.username ASC",
+      [mid, gid, me]
+    );
+    res.json({
+      people: rows.map(function (r) {
+        return {
+          user_id: Number(r.id),
+          username: r.username,
+          delivered_at: r.delivered_at || null,
+          read_at: r.read_at || null
+        };
+      })
+    });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
 /* ---------- add a person (admin only) ---------- */
 // body: { username: "name or mobile" }
 router.post("/:id/members", async function (req, res) {
