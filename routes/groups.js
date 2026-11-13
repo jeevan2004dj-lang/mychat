@@ -4,6 +4,7 @@ const db = require("../db");
 
 const router = express.Router();
 const MAX_MEMBERS = 50;
+const MAX_PINS = 3;
 let io = null;
 
 /* ---------- schema (runs once, safe to repeat) ---------- */
@@ -45,6 +46,30 @@ function ensureSchema() {
         "message_id INT NOT NULL, user_id INT NOT NULL, " +
         "PRIMARY KEY (message_id, user_id))"
       );
+
+      // NEW: my own settings for each group (pin, mute, hide and lock, delete for me, my look)
+      await db.query(
+        "CREATE TABLE IF NOT EXISTS group_prefs (" +
+        "group_id INT NOT NULL, user_id INT NOT NULL, " +
+        "pinned TINYINT NOT NULL DEFAULT 0, " +
+        "muted TINYINT NOT NULL DEFAULT 0, " +
+        "locked TINYINT NOT NULL DEFAULT 0, " +
+        "cleared_upto INT NOT NULL DEFAULT 0, " +
+        "appearance MEDIUMTEXT NULL, " +
+        "PRIMARY KEY (group_id, user_id))"
+      );
+      // NEW: specific people the admin allowed to get older messages
+      await db.query(
+        "CREATE TABLE IF NOT EXISTS group_older_allowed (" +
+        "group_id INT NOT NULL, user_id INT NOT NULL, " +
+        "PRIMARY KEY (group_id, user_id))"
+      );
+      // NEW: first message id a member can see (0 = everything; old members keep 0)
+      await addCol("group_members", "visible_from", "INT NOT NULL DEFAULT 0");
+      // NEW: admin switches for older messages and the group's default look
+      await addCol("chat_groups", "older_allowed", "TINYINT NOT NULL DEFAULT 0");
+      await addCol("chat_groups", "older_mode", "VARCHAR(10) NOT NULL DEFAULT 'all'");
+      await addCol("chat_groups", "appearance_default", "MEDIUMTEXT NULL");
     })().catch(function (e) {
       schemaReady = null;
       console.error("Group schema error", e);
@@ -130,7 +155,9 @@ async function findUser(text) {
 
 async function getGroup(gid) {
   const [rows] = await db.query(
-    "SELECT id, name, avatar_url, created_by AS creator_id, created_at FROM chat_groups WHERE id = ?",
+    "SELECT id, name, avatar_url, created_by AS creator_id, created_at, older_allowed, older_mode, " +
+    "(appearance_default IS NOT NULL AND appearance_default <> '') AS has_default_look " +
+    "FROM chat_groups WHERE id = ?",
     [gid]
   );
   return rows.length ? rows[0] : null;
@@ -139,6 +166,55 @@ async function getGroup(gid) {
 async function memberIds(gid) {
   const [rows] = await db.query("SELECT user_id FROM group_members WHERE group_id = ?", [gid]);
   return rows.map(function (r) { return Number(r.user_id); });
+}
+
+async function isMemberOf(gid, uid) {
+  const [rows] = await db.query("SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?", [gid, uid]);
+  return rows.length > 0;
+}
+
+// What this member may see: visibleFrom (first allowed message id) and cleared (delete for me)
+// low = every message with id <= low is NOT shown to this member
+async function viewInfo(gid, uid) {
+  const [r] = await db.query(
+    "SELECT m.visible_from, COALESCE(p.cleared_upto, 0) AS cleared " +
+    "FROM group_members m LEFT JOIN group_prefs p ON p.group_id = m.group_id AND p.user_id = m.user_id " +
+    "WHERE m.group_id = ? AND m.user_id = ?",
+    [gid, uid]
+  );
+  if (!r.length) return null;
+  const vf = Number(r[0].visible_from) || 0;
+  const cl = Number(r[0].cleared) || 0;
+  return { visibleFrom: vf, cleared: cl, low: Math.max(vf - 1, cl, 0) };
+}
+
+// Is this member allowed (by the admin) to get older messages?
+async function canGetOlder(gid, uid) {
+  const [g] = await db.query("SELECT older_allowed, older_mode FROM chat_groups WHERE id = ?", [gid]);
+  if (!g.length || Number(g[0].older_allowed) !== 1) return false;
+  if (g[0].older_mode !== "some") return true;
+  const [x] = await db.query("SELECT 1 FROM group_older_allowed WHERE group_id = ? AND user_id = ?", [gid, uid]);
+  return x.length > 0;
+}
+
+// Are there older messages hidden from this member (because he joined later)?
+async function hasHiddenOlder(gid, uid, vi) {
+  if (!vi || vi.visibleFrom <= 0) return false;
+  const [x] = await db.query(
+    "SELECT 1 FROM group_messages gm WHERE gm.group_id = ? AND gm.id < ? AND gm.id > ?" + notHidden("gm") + " LIMIT 1",
+    [gid, vi.visibleFrom, vi.cleared, uid]
+  );
+  return x.length > 0;
+}
+
+// Does this person have "read receipts" turned on?
+async function receiptsOn(uid) {
+  try {
+    const [r] = await db.query("SELECT priv_receipts FROM users WHERE id = ?", [uid]);
+    return !r.length || Number(r[0].priv_receipts) !== 0;
+  } catch (e) {
+    return true;
+  }
 }
 
 function tell(ids, event, payload) {
@@ -153,10 +229,121 @@ function toId(v) {
   return n > 0 && Math.floor(n) === n ? n : 0;
 }
 
+function cleanIdList(v) {
+  const out = [];
+  (Array.isArray(v) ? v : []).forEach(function (x) {
+    const n = toId(x);
+    if (n && out.indexOf(n) < 0) out.push(n);
+  });
+  return out.slice(0, MAX_MEMBERS);
+}
+
 // SQL piece: skip messages that I deleted "for me"
 function notHidden(alias) {
   return " AND NOT EXISTS (SELECT 1 FROM group_message_hidden hh WHERE hh.message_id = " + alias + ".id AND hh.user_id = ?)";
 }
+
+// Save one of my settings (pinned / muted / locked) for a group
+async function setPref(gid, uid, col, val) {
+  await db.query(
+    "INSERT INTO group_prefs (group_id, user_id, " + col + ") VALUES (?, ?, ?) " +
+    "ON DUPLICATE KEY UPDATE " + col + " = VALUES(" + col + ")",
+    [gid, uid, val]
+  );
+}
+
+// Look (appearance) text helpers. The look is stored exactly as the page sends it.
+function packLook(v) {
+  if (v === null || v === undefined || v === "") return null;
+  const s = typeof v === "string" ? v : JSON.stringify(v);
+  if (s.length > 200000) return "TOO_BIG";
+  return s;
+}
+function parseLook(s) {
+  if (!s) return null;
+  try { return JSON.parse(s); } catch (e) { return s; }
+}
+
+// Remove everything that belongs to a person who left (or was removed)
+async function dropMemberStuff(gid, uid) {
+  try {
+    await db.query("DELETE FROM group_prefs WHERE group_id = ? AND user_id = ?", [gid, uid]);
+    await db.query("DELETE FROM group_older_allowed WHERE group_id = ? AND user_id = ?", [gid, uid]);
+    await db.query("DELETE FROM reminders WHERE user_id = ? AND chat_id = ? AND is_group = 1", [uid, gid]);
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+/* ---------- list of my groups (normal list or locked list) ---------- */
+async function buildList(me, lockedFlag) {
+  const LASTTXT =
+    "CASE WHEN gm.deleted = 1 THEN '🚫 This message was deleted' " +
+    "WHEN gm.media_type = 'video' AND gm.text = '' THEN '🎥 Video' " +
+    "WHEN gm.media_type = 'audio' AND gm.text = '' THEN '🎤 Voice message' " +
+    "WHEN gm.media_type = 'file' AND gm.text = '' THEN '📎 File' " +
+    "WHEN gm.image_url IS NOT NULL AND gm.text = '' THEN '📷 Photo' " +
+    "ELSE gm.text END";
+  // messages with id <= LOW are not for me (joined later, or I deleted the chat for me)
+  const LOW = "GREATEST(m.visible_from - 1, COALESCE(p.cleared_upto, 0))";
+  const [rows] = await db.query(
+    "SELECT g.id, g.name, g.avatar_url, g.created_by AS creator_id, g.created_at, " +
+    "COALESCE(p.pinned, 0) AS pinned, COALESCE(p.muted, 0) AS muted, COALESCE(p.locked, 0) AS locked, " +
+    "(SELECT COUNT(*) FROM group_members m2 WHERE m2.group_id = g.id) AS member_count, " +
+    "(SELECT " + LASTTXT + " FROM group_messages gm WHERE gm.group_id = g.id AND gm.id > " + LOW + notHidden("gm") + " ORDER BY gm.id DESC LIMIT 1) AS last_text, " +
+    "(SELECT gm.created_at FROM group_messages gm WHERE gm.group_id = g.id AND gm.id > " + LOW + notHidden("gm") + " ORDER BY gm.id DESC LIMIT 1) AS last_at, " +
+    "(SELECT u.username FROM group_messages gm JOIN users u ON u.id = gm.sender_id WHERE gm.group_id = g.id AND gm.id > " + LOW + notHidden("gm") + " ORDER BY gm.id DESC LIMIT 1) AS last_sender, " +
+    "(SELECT COUNT(*) FROM group_messages gu WHERE gu.group_id = g.id AND gu.sender_id <> ? AND gu.deleted = 0 AND gu.id > " + LOW + notHidden("gu") +
+    " AND gu.id > COALESCE((SELECT r.last_read_id FROM group_reads r WHERE r.group_id = g.id AND r.user_id = ?), 0)) AS unread " +
+    "FROM chat_groups g JOIN group_members m ON m.group_id = g.id AND m.user_id = ? " +
+    "LEFT JOIN group_prefs p ON p.group_id = g.id AND p.user_id = ? " +
+    "WHERE COALESCE(p.locked, 0) = ?",
+    [me, me, me, me, me, me, me, me, lockedFlag ? 1 : 0]
+  );
+  const groups = rows.map(function (r) {
+    return {
+      id: Number(r.id),
+      name: r.name,
+      creator_id: Number(r.creator_id),
+      is_admin: Number(r.creator_id) === me,
+      avatar_url: r.avatar_url || null,
+      member_count: Number(r.member_count),
+      unread: Number(r.unread) || 0,
+      pinned: Number(r.pinned) === 1,
+      muted: Number(r.muted) === 1,
+      locked: Number(r.locked) === 1,
+      last_time: r.last_at || r.created_at,
+      last_sender_name: r.last_sender || "",
+      last_text: r.last_text || "",
+      last_sender: r.last_sender || "",
+      last_at: r.last_at || r.created_at,
+      is_group: true
+    };
+  });
+  groups.sort(function (a, b) {
+    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+    return new Date(b.last_at).getTime() - new Date(a.last_at).getTime();
+  });
+  return groups;
+}
+
+// Used by routes/chats.js (after it checked the lock code)
+router.lockedGroups = async function (uid) {
+  await ensureSchema();
+  return buildList(Number(uid), 1);
+};
+router.unlockGroups = async function (uid, groupIds) {
+  await ensureSchema();
+  uid = Number(uid);
+  const list = cleanIdList(groupIds);
+  if (!list.length) return 0;
+  const [r] = await db.query(
+    "UPDATE group_prefs SET locked = 0 WHERE user_id = ? AND group_id IN (?)",
+    [uid, list]
+  );
+  tell([uid], "group_update", { group_id: 0, action: "prefs" });
+  return r.affectedRows || 0;
+};
 
 /* ---------- create a group ---------- */
 // body: { name: "Family", members: ["username or mobile", ...] }
@@ -201,47 +388,11 @@ router.post("/", async function (req, res) {
 });
 
 /* ---------- my groups (for the chat list) ---------- */
+// Locked groups are NOT here. They come only through the locked page.
 router.get("/", async function (req, res) {
   try {
     const me = Number(req.user.id);
-    const LASTTXT =
-      "CASE WHEN gm.deleted = 1 THEN '🚫 This message was deleted' " +
-      "WHEN gm.media_type = 'video' AND gm.text = '' THEN '🎥 Video' " +
-      "WHEN gm.media_type = 'audio' AND gm.text = '' THEN '🎤 Voice message' " +
-      "WHEN gm.media_type = 'file' AND gm.text = '' THEN '📎 File' " +
-      "WHEN gm.image_url IS NOT NULL AND gm.text = '' THEN '📷 Photo' " +
-      "ELSE gm.text END";
-    const [rows] = await db.query(
-      "SELECT g.id, g.name, g.avatar_url, g.created_by AS creator_id, g.created_at, " +
-      "(SELECT COUNT(*) FROM group_members m2 WHERE m2.group_id = g.id) AS member_count, " +
-      "(SELECT " + LASTTXT + " FROM group_messages gm WHERE gm.group_id = g.id" + notHidden("gm") + " ORDER BY gm.id DESC LIMIT 1) AS last_text, " +
-      "(SELECT gm.created_at FROM group_messages gm WHERE gm.group_id = g.id" + notHidden("gm") + " ORDER BY gm.id DESC LIMIT 1) AS last_at, " +
-      "(SELECT u.username FROM group_messages gm JOIN users u ON u.id = gm.sender_id WHERE gm.group_id = g.id" + notHidden("gm") + " ORDER BY gm.id DESC LIMIT 1) AS last_sender, " +
-      "(SELECT COUNT(*) FROM group_messages gu WHERE gu.group_id = g.id AND gu.sender_id <> ? AND gu.deleted = 0" + notHidden("gu") +
-      " AND gu.id > COALESCE((SELECT r.last_read_id FROM group_reads r WHERE r.group_id = g.id AND r.user_id = ?), 0)) AS unread " +
-      "FROM chat_groups g JOIN group_members m ON m.group_id = g.id AND m.user_id = ?",
-      [me, me, me, me, me, me, me]
-    );
-    const groups = rows.map(function (r) {
-      return {
-        id: Number(r.id),
-        name: r.name,
-        creator_id: Number(r.creator_id),
-        is_admin: Number(r.creator_id) === me,
-        avatar_url: r.avatar_url || null,
-        member_count: Number(r.member_count),
-        unread: Number(r.unread) || 0,
-        last_time: r.last_at || r.created_at,
-        last_sender_name: r.last_sender || "",
-        last_text: r.last_text || "",
-        last_sender: r.last_sender || "",
-        last_at: r.last_at || r.created_at,
-        is_group: true
-      };
-    });
-    groups.sort(function (a, b) {
-      return new Date(b.last_at).getTime() - new Date(a.last_at).getTime();
-    });
+    const groups = await buildList(me, 0);
     res.json({ groups: groups });
   } catch (e) {
     console.error(e);
@@ -250,6 +401,7 @@ router.get("/", async function (req, res) {
 });
 
 /* ---------- group info (members) ---------- */
+// ?limit=10&offset=0 gives the members page by page. Without limit, all members come.
 router.get("/:id", async function (req, res) {
   try {
     const me = Number(req.user.id);
@@ -259,12 +411,27 @@ router.get("/:id", async function (req, res) {
     const g = await getGroup(gid);
     if (!g) return res.status(404).json({ error: "Group not found" });
 
-    const [rows] = await db.query(
+    const vi = await viewInfo(gid, me);
+    if (!vi) return res.status(403).json({ error: "Not allowed" });
+
+    const [tot] = await db.query("SELECT COUNT(*) AS n FROM group_members WHERE group_id = ?", [gid]);
+    const total = Number(tot[0].n);
+
+    const offset = Math.max(0, Number(req.query.offset) || 0);
+    let limit = Number(req.query.limit) || 0;
+    if (limit < 0) limit = 0;
+    if (limit > 100) limit = 100;
+
+    let sql =
       "SELECT u.id, u.username, u.avatar_url, m.joined_at " +
       "FROM group_members m JOIN users u ON u.id = m.user_id " +
-      "WHERE m.group_id = ? ORDER BY m.joined_at ASC, u.id ASC",
-      [gid]
-    );
+      "WHERE m.group_id = ? ORDER BY m.joined_at ASC, u.id ASC";
+    const params = [gid];
+    if (limit) {
+      sql += " LIMIT ? OFFSET ?";
+      params.push(limit, offset);
+    }
+    const [rows] = await db.query(sql, params);
     const members = rows.map(function (r) {
       return {
         id: Number(r.id),
@@ -275,8 +442,24 @@ router.get("/:id", async function (req, res) {
         is_admin: Number(r.id) === Number(g.creator_id)
       };
     });
-    const isMember = members.some(function (m) { return m.id === me; });
-    if (!isMember) return res.status(403).json({ error: "Not allowed" });
+
+    const iAmAdmin = Number(g.creator_id) === me;
+
+    // my own settings
+    const [pp] = await db.query(
+      "SELECT pinned, muted, locked FROM group_prefs WHERE group_id = ? AND user_id = ?",
+      [gid, me]
+    );
+    const mine = pp.length ? pp[0] : {};
+
+    // older messages
+    let olderUsers = [];
+    if (iAmAdmin) {
+      const [ou] = await db.query("SELECT user_id FROM group_older_allowed WHERE group_id = ?", [gid]);
+      olderUsers = ou.map(function (r) { return Number(r.user_id); });
+    }
+    const hidden = await hasHiddenOlder(gid, me, vi);
+    const canGet = hidden ? await canGetOlder(gid, me) : false;
 
     res.json({
       id: Number(g.id),
@@ -284,9 +467,20 @@ router.get("/:id", async function (req, res) {
       avatar_url: g.avatar_url || null,
       creator_id: Number(g.creator_id),
       admin_id: Number(g.creator_id),
-      is_admin: Number(g.creator_id) === me,
+      is_admin: iAmAdmin,
       max_members: MAX_MEMBERS,
-      members: members
+      member_total: total,
+      has_more: limit ? offset + members.length < total : false,
+      members: members,
+      pinned: Number(mine.pinned) === 1,
+      muted: Number(mine.muted) === 1,
+      locked: Number(mine.locked) === 1,
+      older_allowed: Number(g.older_allowed) === 1,
+      older_mode: g.older_mode === "some" ? "some" : "all",
+      older_users: olderUsers,
+      has_hidden_older: hidden,
+      can_get_older: canGet,
+      has_default_look: Number(g.has_default_look) === 1
     });
   } catch (e) {
     console.error(e);
@@ -300,14 +494,16 @@ router.get("/:id", async function (req, res) {
 //  - ?before=ID&from=ISO_DATE: all messages from that date up to ID (calendar jump)
 //  - ?first=1&from=ISO_DATE: first message on or after that date
 //  - ?search=text: ids of matching messages
+// A member never gets messages from before he joined (unless he used "Get older messages"),
+// and never gets messages he deleted with "Delete" on the whole group.
 router.get("/:id/messages", async function (req, res) {
   try {
     const me = Number(req.user.id);
     const gid = toId(req.params.id);
     if (!gid) return res.status(400).json({ error: "Invalid group" });
 
-    const ids = await memberIds(gid);
-    if (ids.indexOf(me) < 0) return res.status(403).json({ error: "Not allowed" });
+    const vi = await viewInfo(gid, me);
+    if (!vi) return res.status(403).json({ error: "Not allowed" });
 
     const search = String(req.query.search || "").trim().slice(0, 100);
     if (search) {
@@ -315,8 +511,8 @@ router.get("/:id/messages", async function (req, res) {
       const [sm] = await db.query(
         "SELECT gm.id, gm.created_at FROM group_messages gm " +
         "WHERE gm.group_id = ? AND gm.deleted = 0 AND gm.text LIKE ?" + notHidden("gm") +
-        " ORDER BY gm.id DESC LIMIT 500",
-        [gid, like, me]
+        " AND gm.id > ? ORDER BY gm.id DESC LIMIT 500",
+        [gid, like, me, vi.low]
       );
       return res.json({ matches: sm });
     }
@@ -327,14 +523,14 @@ router.get("/:id/messages", async function (req, res) {
       const [f] = await db.query(
         "SELECT gm.id, gm.created_at FROM group_messages gm " +
         "WHERE gm.group_id = ? AND gm.created_at >= ?" + notHidden("gm") +
-        " ORDER BY gm.created_at ASC, gm.id ASC LIMIT 1",
-        [gid, from, me]
+        " AND gm.id > ? ORDER BY gm.created_at ASC, gm.id ASC LIMIT 1",
+        [gid, from, me, vi.low]
       );
       return res.json({ first: f.length ? f[0] : null });
     }
 
-    const params = [gid, me];
-    let cond = "";
+    const params = [gid, me, vi.low];
+    let cond = " AND gm.id > ?";
     let limit = before ? 100 : 200;
     if (before) {
       cond += " AND gm.id < ?";
@@ -363,13 +559,14 @@ router.get("/:id/messages", async function (req, res) {
       params
     );
 
-    // Are there still older messages?
+    // Are there still older messages (that I am allowed to see)?
     let hasOlder = false;
     const ref = rows.length ? Number(rows[0].id) : before;
     if (ref) {
       const [x] = await db.query(
-        "SELECT 1 FROM group_messages gm WHERE gm.group_id = ? AND gm.id < ?" + notHidden("gm") + " LIMIT 1",
-        [gid, ref, me]
+        "SELECT 1 FROM group_messages gm WHERE gm.group_id = ? AND gm.id < ?" + notHidden("gm") +
+        " AND gm.id > ? LIMIT 1",
+        [gid, ref, me, vi.low]
       );
       hasOlder = x.length > 0;
     }
@@ -413,6 +610,10 @@ router.get("/:id/messages", async function (req, res) {
       };
     });
 
+    // Older messages that are hidden because I joined later (for the "Get older messages" button)
+    const hiddenOlder = await hasHiddenOlder(gid, me, vi);
+    const canGet = hiddenOlder ? await canGetOlder(gid, me) : false;
+
     const g = await getGroup(gid);
     res.json({
       me: me,
@@ -420,6 +621,8 @@ router.get("/:id/messages", async function (req, res) {
       name: g ? g.name : "",
       avatar_url: g ? (g.avatar_url || null) : null,
       has_older: hasOlder,
+      has_hidden_older: hiddenOlder,
+      can_get_older: canGet,
       messages: messages
     });
   } catch (e) {
@@ -428,24 +631,92 @@ router.get("/:id/messages", async function (req, res) {
   }
 });
 
+/* ---------- Get older messages (one tap = all of them, only if the admin allowed) ---------- */
+router.post("/:id/older", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const gid = toId(req.params.id);
+    if (!gid) return res.status(400).json({ error: "Invalid group" });
+
+    const vi = await viewInfo(gid, me);
+    if (!vi) return res.status(403).json({ error: "Not allowed" });
+    if (vi.visibleFrom <= 0) return res.json({ ok: true });
+
+    const ok = await canGetOlder(gid, me);
+    if (!ok) return res.status(403).json({ error: "The admin has not allowed older messages", code: "not_allowed" });
+
+    await db.query("UPDATE group_members SET visible_from = 0 WHERE group_id = ? AND user_id = ?", [gid, me]);
+    tell([me], "group_update", { group_id: gid, action: "older" });
+    res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+/* ---------- Older messages switch (admin only) ---------- */
+// body: { allowed: true/false, mode: "all" | "some", userIds: [ids] }
+router.post("/:id/older-settings", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const gid = toId(req.params.id);
+    if (!gid) return res.status(400).json({ error: "Invalid group" });
+
+    const g = await getGroup(gid);
+    if (!g) return res.status(404).json({ error: "Group not found" });
+    if (Number(g.creator_id) !== me) return res.status(403).json({ error: "Only the admin can change this" });
+
+    const b = req.body || {};
+    const allowed = !!b.allowed;
+    const mode = b.mode === "some" ? "some" : "all";
+    const members = await memberIds(gid);
+    const picked = cleanIdList(b.userIds || b.user_ids).filter(function (x) { return members.indexOf(x) >= 0; });
+    if (allowed && mode === "some" && picked.length === 0) {
+      return res.status(400).json({ error: "Pick at least one person" });
+    }
+
+    await db.query("UPDATE chat_groups SET older_allowed = ?, older_mode = ? WHERE id = ?", [allowed ? 1 : 0, mode, gid]);
+    await db.query("DELETE FROM group_older_allowed WHERE group_id = ?", [gid]);
+    if (allowed && mode === "some") {
+      await db.query(
+        "INSERT IGNORE INTO group_older_allowed (group_id, user_id) VALUES ?",
+        [picked.map(function (id) { return [gid, id]; })]
+      );
+    }
+    tell(members, "group_update", { group_id: gid, action: "older_settings" });
+    res.json({
+      ok: true,
+      older_allowed: allowed,
+      older_mode: mode,
+      older_users: allowed && mode === "some" ? picked : []
+    });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
 /* ---------- mark group as read ---------- */
+// The unread count always clears. "Read" time is saved only if my read receipts are ON.
 router.post("/:id/read", async function (req, res) {
   try {
     const me = Number(req.user.id);
     const gid = toId(req.params.id);
     if (!gid) return res.status(400).json({ error: "Invalid group" });
 
+    const vi = await viewInfo(gid, me);
+    if (!vi) return res.status(403).json({ error: "Not allowed" });
     const ids = await memberIds(gid);
-    if (ids.indexOf(me) < 0) return res.status(403).json({ error: "Not allowed" });
 
+    const on = await receiptsOn(me);
     const nowR = new Date();
     await db.query(
       "INSERT INTO group_receipts (group_id, message_id, user_id, delivered_at, read_at) " +
       "SELECT gm.group_id, gm.id, ?, ?, ? FROM group_messages gm " +
-      "WHERE gm.group_id = ? AND gm.sender_id <> ? " +
+      "WHERE gm.group_id = ? AND gm.sender_id <> ? AND gm.id > ? " +
       "AND gm.id > COALESCE((SELECT r.last_read_id FROM group_reads r WHERE r.group_id = gm.group_id AND r.user_id = ?), 0) " +
       "ON DUPLICATE KEY UPDATE delivered_at = COALESCE(delivered_at, VALUES(delivered_at)), read_at = COALESCE(read_at, VALUES(read_at))",
-      [me, nowR, nowR, gid, me, me]
+      [me, nowR, on ? nowR : null, gid, me, Math.max(vi.visibleFrom - 1, 0), me]
     );
     await db.query(
       "INSERT INTO group_reads (group_id, user_id, last_read_id) " +
@@ -464,6 +735,7 @@ router.post("/:id/read", async function (req, res) {
 
 /* ---------- who got / read a message ---------- */
 // Sender: only for own messages. Admin: for any message.
+// If my own read receipts are OFF, I do not see who read it (like chats).
 router.get("/:id/messages/:msgId/info", async function (req, res) {
   try {
     const me = Number(req.user.id);
@@ -471,8 +743,7 @@ router.get("/:id/messages/:msgId/info", async function (req, res) {
     const mid = toId(req.params.msgId);
     if (!gid || !mid) return res.status(400).json({ error: "Invalid request" });
 
-    const ids = await memberIds(gid);
-    if (ids.indexOf(me) < 0) return res.status(403).json({ error: "Not allowed" });
+    if (!(await isMemberOf(gid, me))) return res.status(403).json({ error: "Not allowed" });
 
     const g = await getGroup(gid);
     if (!g) return res.status(404).json({ error: "Group not found" });
@@ -488,12 +759,13 @@ router.get("/:id/messages/:msgId/info", async function (req, res) {
       return res.status(403).json({ error: "Only for your own messages" });
     }
 
+    const showRead = await receiptsOn(me);
     const [rows] = await db.query(
       "SELECT u.id, u.username, r.delivered_at, r.read_at " +
       "FROM group_members m JOIN users u ON u.id = m.user_id " +
       "LEFT JOIN group_receipts r ON r.message_id = ? AND r.user_id = m.user_id " +
-      "WHERE m.group_id = ? AND m.user_id <> ? ORDER BY u.username ASC",
-      [mid, gid, senderId]
+      "WHERE m.group_id = ? AND m.user_id <> ? AND m.visible_from <= ? ORDER BY u.username ASC",
+      [mid, gid, senderId, mid]
     );
     res.json({
       people: rows.map(function (r) {
@@ -501,10 +773,235 @@ router.get("/:id/messages/:msgId/info", async function (req, res) {
           user_id: Number(r.id),
           username: r.username,
           delivered_at: r.delivered_at || null,
-          read_at: r.read_at || null
+          read_at: showRead ? (r.read_at || null) : null
         };
       })
     });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+/* ---------- who reacted with what ---------- */
+router.get("/:id/messages/:msgId/reactions", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const gid = toId(req.params.id);
+    const mid = toId(req.params.msgId);
+    if (!gid || !mid) return res.status(400).json({ error: "Invalid request" });
+
+    if (!(await isMemberOf(gid, me))) return res.status(403).json({ error: "Not allowed" });
+
+    const [mm] = await db.query("SELECT id FROM group_messages WHERE id = ? AND group_id = ?", [mid, gid]);
+    if (!mm.length) return res.status(404).json({ error: "Message not found" });
+
+    const [rows] = await db.query(
+      "SELECT x.user_id, x.emoji, u.username, u.avatar_url " +
+      "FROM group_message_reactions x JOIN users u ON u.id = x.user_id " +
+      "WHERE x.message_id = ? ORDER BY x.emoji ASC, u.username ASC",
+      [mid]
+    );
+    res.json({
+      people: rows.map(function (r) {
+        return {
+          user_id: Number(r.user_id),
+          username: r.username,
+          avatar_url: r.avatar_url || null,
+          emoji: r.emoji
+        };
+      })
+    });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+/* ---------- pin / mute / hide and lock / delete for me ---------- */
+
+// body: { pinned: true/false } (max 3 pins, counted together with chats)
+router.post("/:id/pin", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const gid = toId(req.params.id);
+    if (!gid) return res.status(400).json({ error: "Invalid group" });
+    if (!(await isMemberOf(gid, me))) return res.status(403).json({ error: "Not allowed" });
+
+    const [cur] = await db.query("SELECT pinned FROM group_prefs WHERE group_id = ? AND user_id = ?", [gid, me]);
+    const wasPinned = cur.length && Number(cur[0].pinned) === 1;
+    const b = req.body || {};
+    const want = typeof b.pinned === "undefined" ? !wasPinned : !!b.pinned;
+
+    if (want && !wasPinned) {
+      const [gc] = await db.query("SELECT COUNT(*) AS n FROM group_prefs WHERE user_id = ? AND pinned = 1", [me]);
+      let total = Number(gc[0].n);
+      try {
+        const [cc] = await db.query("SELECT COUNT(*) AS n FROM chat_prefs WHERE user_id = ? AND COALESCE(pinned, 0) <> 0", [me]);
+        total += Number(cc[0].n);
+      } catch (e2) {
+        console.error(e2);
+      }
+      if (total >= MAX_PINS) {
+        return res.status(400).json({ error: "You can pin only " + MAX_PINS + " chats", code: "limit" });
+      }
+    }
+
+    await setPref(gid, me, "pinned", want ? 1 : 0);
+    tell([me], "group_update", { group_id: gid, action: "prefs" });
+    res.json({ ok: true, pinned: want });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// body: { muted: true/false }
+router.post("/:id/mute", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const gid = toId(req.params.id);
+    if (!gid) return res.status(400).json({ error: "Invalid group" });
+    if (!(await isMemberOf(gid, me))) return res.status(403).json({ error: "Not allowed" });
+
+    const [cur] = await db.query("SELECT muted FROM group_prefs WHERE group_id = ? AND user_id = ?", [gid, me]);
+    const was = cur.length && Number(cur[0].muted) === 1;
+    const b = req.body || {};
+    const want = typeof b.muted === "undefined" ? !was : !!b.muted;
+
+    await setPref(gid, me, "muted", want ? 1 : 0);
+    tell([me], "group_update", { group_id: gid, action: "prefs" });
+    res.json({ ok: true, muted: want });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// Hide and lock this group (needs a lock code already set). Unlocking is done from the locked page (routes/chats.js checks the code).
+router.post("/:id/lock", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const gid = toId(req.params.id);
+    if (!gid) return res.status(400).json({ error: "Invalid group" });
+    if (!(await isMemberOf(gid, me))) return res.status(403).json({ error: "Not allowed" });
+
+    let hasCode = false;
+    try {
+      const [c] = await db.query("SELECT 1 FROM chat_lock_codes WHERE user_id = ?", [me]);
+      hasCode = c.length > 0;
+    } catch (e2) {
+      console.error(e2);
+    }
+    if (!hasCode) return res.status(400).json({ error: "Set a lock code first", code: "no_code" });
+
+    await setPref(gid, me, "locked", 1);
+    await setPref(gid, me, "pinned", 0);
+    tell([me], "group_update", { group_id: gid, action: "prefs" });
+    res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// Delete the group chat for me only: clears my messages, I stay in the group
+router.post("/:id/clear", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const gid = toId(req.params.id);
+    if (!gid) return res.status(400).json({ error: "Invalid group" });
+    if (!(await isMemberOf(gid, me))) return res.status(403).json({ error: "Not allowed" });
+
+    const [mx] = await db.query("SELECT COALESCE(MAX(id), 0) AS n FROM group_messages WHERE group_id = ?", [gid]);
+    await setPref(gid, me, "cleared_upto", Number(mx[0].n));
+    tell([me], "group_update", { group_id: gid, action: "cleared" });
+    res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+/* ---------- appearance (look) of this group ---------- */
+// Priority: my own look > admin's group look > my normal "all chats" look (the page falls back to that when effective is null)
+router.get("/:id/appearance", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const gid = toId(req.params.id);
+    if (!gid) return res.status(400).json({ error: "Invalid group" });
+    if (!(await isMemberOf(gid, me))) return res.status(403).json({ error: "Not allowed" });
+
+    const [g] = await db.query("SELECT created_by, appearance_default FROM chat_groups WHERE id = ?", [gid]);
+    if (!g.length) return res.status(404).json({ error: "Group not found" });
+    const [p] = await db.query("SELECT appearance FROM group_prefs WHERE group_id = ? AND user_id = ?", [gid, me]);
+
+    const own = p.length ? parseLook(p[0].appearance) : null;
+    const def = parseLook(g[0].appearance_default);
+    res.json({
+      own: own,
+      default: def,
+      effective: own || def || null,
+      is_admin: Number(g[0].created_by) === me
+    });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// Save MY look for this group. body: { appearance: {...} }  (null removes my look)
+router.post("/:id/appearance", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const gid = toId(req.params.id);
+    if (!gid) return res.status(400).json({ error: "Invalid group" });
+    if (!(await isMemberOf(gid, me))) return res.status(403).json({ error: "Not allowed" });
+
+    const b = req.body || {};
+    const raw = typeof b.appearance !== "undefined" ? b.appearance : b.look;
+    if (typeof raw === "undefined") return res.status(400).json({ error: "Nothing to save" });
+    const packed = packLook(raw);
+    if (packed === "TOO_BIG") return res.status(400).json({ error: "Look is too big" });
+
+    await setPref(gid, me, "appearance", packed);
+    tell([me], "group_update", { group_id: gid, action: "appearance" });
+    res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// Admin: "Apply my look to everyone in this group".
+// body: { appearance: {...}, override: true/false }  (override = also replace members' own looks; null look removes the group look)
+router.post("/:id/appearance/default", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const gid = toId(req.params.id);
+    if (!gid) return res.status(400).json({ error: "Invalid group" });
+
+    const g = await getGroup(gid);
+    if (!g) return res.status(404).json({ error: "Group not found" });
+    if (Number(g.creator_id) !== me) return res.status(403).json({ error: "Only the admin can do this" });
+
+    const b = req.body || {};
+    const raw = typeof b.appearance !== "undefined" ? b.appearance : b.look;
+    if (typeof raw === "undefined") return res.status(400).json({ error: "Nothing to save" });
+    const packed = packLook(raw);
+    if (packed === "TOO_BIG") return res.status(400).json({ error: "Look is too big" });
+
+    await db.query("UPDATE chat_groups SET appearance_default = ? WHERE id = ?", [packed, gid]);
+    if (packed) {
+      // the admin's own look is the same look
+      await setPref(gid, me, "appearance", packed);
+      if (b.override === true || b.override === 1 || b.override === "1") {
+        await db.query("UPDATE group_prefs SET appearance = NULL WHERE group_id = ? AND user_id <> ?", [gid, me]);
+      }
+    }
+    const ids = await memberIds(gid);
+    tell(ids, "group_update", { group_id: gid, action: "appearance" });
+    res.json({ ok: true });
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: "Server error" });
@@ -551,6 +1048,7 @@ router.post("/:id/edit", async function (req, res) {
 
 /* ---------- add a person (admin only) ---------- */
 // body: { username: "name or mobile" }
+// A new person sees only messages from now on (older ones only if the admin allows).
 router.post("/:id/members", async function (req, res) {
   try {
     const me = Number(req.user.id);
@@ -572,7 +1070,11 @@ router.post("/:id/members", async function (req, res) {
       return res.status(400).json({ error: "A group can have only " + MAX_MEMBERS + " members" });
     }
 
-    await db.query("INSERT INTO group_members (group_id, user_id) VALUES (?, ?)", [gid, u.id]);
+    await db.query(
+      "INSERT INTO group_members (group_id, user_id, visible_from) " +
+      "SELECT ?, ?, COALESCE(MAX(id), 0) + 1 FROM group_messages WHERE group_id = ?",
+      [gid, u.id, gid]
+    );
     ids.push(u.id);
     tell(ids, "group_update", { group_id: gid, action: "added", user_id: u.id });
     res.json({ ok: true, user: u });
@@ -599,6 +1101,7 @@ router.delete("/:id/members/:userId", async function (req, res) {
     if (ids.indexOf(uid) < 0) return res.status(404).json({ error: "Not in this group" });
 
     await db.query("DELETE FROM group_members WHERE group_id = ? AND user_id = ?", [gid, uid]);
+    await dropMemberStuff(gid, uid);
     tell(ids, "group_update", { group_id: gid, action: "removed", user_id: uid });
     res.json({ ok: true });
   } catch (e) {
@@ -621,6 +1124,7 @@ router.post("/:id/leave", async function (req, res) {
     if (ids.indexOf(me) < 0) return res.status(403).json({ error: "Not allowed" });
 
     await db.query("DELETE FROM group_members WHERE group_id = ? AND user_id = ?", [gid, me]);
+    await dropMemberStuff(gid, me);
     const left = ids.filter(function (x) { return x !== me; });
 
     if (left.length === 0) {
@@ -629,6 +1133,8 @@ router.post("/:id/leave", async function (req, res) {
       await db.query("DELETE h FROM group_message_hidden h JOIN group_messages gm ON gm.id = h.message_id WHERE gm.group_id = ?", [gid]);
       await db.query("DELETE FROM group_receipts WHERE group_id = ?", [gid]);
       await db.query("DELETE FROM group_reads WHERE group_id = ?", [gid]);
+      await db.query("DELETE FROM group_prefs WHERE group_id = ?", [gid]);
+      await db.query("DELETE FROM group_older_allowed WHERE group_id = ?", [gid]);
       await db.query("DELETE FROM group_messages WHERE group_id = ?", [gid]);
       await db.query("DELETE FROM chat_groups WHERE id = ?", [gid]);
     } else if (Number(g.creator_id) === me) {
