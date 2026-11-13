@@ -78,6 +78,14 @@
   .mrow.flash .msg { animation: flashbox 1.4s ease-out; }
   @keyframes flashbox { 0%, 55% { box-shadow: 0 0 0 4px rgba(76,175,122,0.6); } 100% { box-shadow: 0 1px 0.5px rgba(0,0,0,0.08); } }
   .notice { align-self: center; margin: 6px 0; font-size: 12px; color: var(--sub); }
+  .mrow.sys { justify-content: center; }
+  .mrow.sys .notice { background: var(--inb); border: 1px solid var(--bd); padding: 4px 10px; border-radius: 10px; text-align: center; max-width: 85%; margin: 0; overflow-wrap: anywhere; }
+  .gi-desc { padding: 10px 16px; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; display: flex; gap: 8px; align-items: flex-start; border-bottom: 1px solid var(--bd); }
+  .gi-desc span { flex: 1; min-width: 0; }
+  .gi-desc.empty span { color: var(--sub); }
+  .gi-made { font-size: 12px; color: var(--sub); margin-top: 6px; }
+  .gi-mk { padding: 5px 10px; border: 1px solid #a9d9bd; border-radius: 14px; background: #e6f6ec; color: #1f6b40; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .gi-acts { display: flex; gap: 6px; flex: none; }
 
   .downbtn {
     position: absolute; right: 14px; bottom: 12px; width: 42px; height: 42px; border-radius: 50%;
@@ -342,6 +350,7 @@ var downBtn = $("downBtn"), dcount = $("dcount");
 
 /* ---------- State ---------- */
 var myId = null, adminId = null;
+var amAdmin = false, gdesc = "", gcreatedBy = "", gcreatedAt = "";
 var members = [];
 var memberTotal = 0;
 var infoData = {};
@@ -626,6 +635,7 @@ function norm(m) {
   m.edited = !!Number(m.edited);
   m.deleted = !!Number(m.deleted);
   m.forwarded = !!Number(m.forwarded);
+  m.is_system = !!Number(m.is_system);
   m.reply_to = m.reply_to ? Number(m.reply_to) : null;
   m.reply_deleted = !!Number(m.reply_deleted);
   m.image_url = m.image_url || null;
@@ -666,6 +676,16 @@ function linkify(el, text) {
 
 /* ---------- Drawing the chat ---------- */
 function buildRow(m, showName) {
+  if (m.is_system) {
+    var nr = document.createElement("div");
+    nr.className = "mrow sys";
+    nr.setAttribute("data-id", String(m.id));
+    var nt = document.createElement("div");
+    nt.className = "notice";
+    nt.textContent = m.text;
+    nr.appendChild(nt);
+    return nr;
+  }
   var mine = m.sender_id === myId;
   var row = document.createElement("div");
   row.className = "mrow " + (mine ? "out" : "in") + (selected[m.id] ? " sel" : "");
@@ -885,7 +905,7 @@ function render(mode) {
     var rowEl = buildRow(m, newGroup);
     rowEl.style.paddingTop = newGroup ? "10px" : "1px";
     rowEl.style.paddingBottom = "1px";
-    prevM = m;
+    prevM = m.is_system ? null : m;
     msgs.appendChild(rowEl);
   });
   highlightAll();
@@ -1097,7 +1117,7 @@ function updateSelUI() {
   $("selbar").style.display = n > 0 ? "flex" : "none";
   $("selCount").textContent = String(n);
 
-  var iAmAdmin = myId !== null && myId === adminId;
+  var iAmAdmin = amAdmin;
   var sel = ids.map(function (id) { return byId[id]; }).filter(Boolean);
   var anyDeleted = sel.some(function (m) { return m.deleted; });
   var one = n === 1 ? sel[0] : null;
@@ -1116,7 +1136,7 @@ function updateSelUI() {
   else if (!(pickMode === "react" && n > 0)) $("reactbar").style.display = "none";
 }
 $("selAll").onclick = function () {
-  messages.forEach(function (m) { selected[m.id] = true; });
+  messages.forEach(function (m) { if (!m.is_system) selected[m.id] = true; });
   render("keep");
   updateSelUI();
 };
@@ -1188,7 +1208,7 @@ $("selInfo").onclick = function () {
 $("selDel").onclick = function () {
   var ids = selectedIds();
   if (ids.length === 0) return;
-  var iAmAdmin = myId === adminId;
+  var iAmAdmin = amAdmin;
   var canAll = ids.every(function (id) {
     var m = byId[id];
     return m && !m.deleted && (m.sender_id === myId || iAmAdmin);
@@ -1758,6 +1778,7 @@ async function loadOld() {
     if (!r.ok) { showErr(r.data.error || "Something went wrong"); return; }
     myId = Number(r.data.me);
     adminId = Number(r.data.admin_id);
+    amAdmin = !!r.data.is_admin;
     gname = r.data.name || gname;
     gavatar = r.data.avatar_url || null;
     paintHeader();
@@ -1781,6 +1802,10 @@ async function loadInfo() {
   members = r.data.members || [];
   memberTotal = Number(r.data.member_total) || members.length;
   adminId = Number(r.data.admin_id);
+  amAdmin = !!r.data.is_admin;
+  gdesc = r.data.description || "";
+  gcreatedBy = r.data.created_by_name || "";
+  gcreatedAt = r.data.created_at || "";
   gname = r.data.name || gname;
   gavatar = r.data.avatar_url || null;
   infoData = {
@@ -1857,36 +1882,76 @@ function giBtn(label, paths, cls, fn) {
   b.onclick = fn;
   return b;
 }
-function memberRow(u, iAmAdmin, isAdminRow) {
+function memberRow(u, iAmAdmin) {
+  var isAdm = !!u.is_admin;
+  var isOwner = Number(u.id) === adminId;
+  var isMe = Number(u.id) === myId;
   var row = document.createElement("div");
   row.className = "gi-row";
   var av = document.createElement("div");
-  av.className = "gi-av" + (isAdminRow ? " adm" : "");
+  av.className = "gi-av" + (isAdm ? " adm" : "");
   av.textContent = String(u.username || "").slice(0, 2).toUpperCase();
   var nm = document.createElement("div");
   nm.className = "gi-nm";
-  nm.textContent = Number(u.id) === myId ? u.username + " (You)" : u.username;
+  nm.textContent = isMe ? u.username + " (You)" : u.username;
   row.appendChild(av);
   row.appendChild(nm);
-  if (isAdminRow) {
+  if (isAdm) {
     var tg = document.createElement("span");
     tg.className = "gi-tag";
-    tg.textContent = "Admin";
+    tg.textContent = isOwner ? "Owner" : "Admin";
     row.appendChild(tg);
-  } else if (iAmAdmin) {
-    var rm = document.createElement("button");
-    rm.type = "button";
-    rm.className = "gi-rm";
-    rm.textContent = "Remove";
-    rm.onclick = async function () {
-      if (!confirm("Remove " + u.username + " from this group?")) return;
-      var r = await api("DELETE", "/" + gid + "/members/" + u.id);
-      if (!r.ok) alert(r.data.error || "Could not remove");
+  }
+  if (iAmAdmin && !isOwner && !isMe) {
+    var acts = document.createElement("div");
+    acts.className = "gi-acts";
+    var setAdm = async function (on) {
+      var r = await api("POST", "/" + gid + "/admins", { userId: u.id, admin: on });
+      if (!r.ok) alert(r.data.error || "Could not change");
       else loadInfo();
     };
-    row.appendChild(rm);
+    if (!isAdm) {
+      var mk = document.createElement("button");
+      mk.type = "button";
+      mk.className = "gi-mk";
+      mk.textContent = "Make admin";
+      mk.onclick = function () { setAdm(true); };
+      acts.appendChild(mk);
+    } else if (myId === adminId) {
+      var dm = document.createElement("button");
+      dm.type = "button";
+      dm.className = "gi-mk";
+      dm.textContent = "Remove admin";
+      dm.onclick = function () { setAdm(false); };
+      acts.appendChild(dm);
+    }
+    if (!isAdm || myId === adminId) {
+      var rm = document.createElement("button");
+      rm.type = "button";
+      rm.className = "gi-rm";
+      rm.textContent = "Remove";
+      rm.onclick = async function () {
+        if (!confirm("Remove " + u.username + " from this group?")) return;
+        var r = await api("DELETE", "/" + gid + "/members/" + u.id);
+        if (!r.ok) alert(r.data.error || "Could not remove");
+        else loadInfo();
+      };
+      acts.appendChild(rm);
+    }
+    if (acts.children.length) row.appendChild(acts);
   }
   return row;
+}
+
+async function editDesc() {
+  var v = prompt("Group description", gdesc);
+  if (v === null) return;
+  v = v.trim();
+  if (v === gdesc) return;
+  var r = await api("POST", "/" + gid + "/edit", { description: v });
+  if (!r.ok) { alert(r.data.error || "Could not save description"); return; }
+  gdesc = r.data.description || "";
+  drawInfo();
 }
 
 // Admin: save the "older messages" switch and who may get them
@@ -1982,7 +2047,7 @@ function drawInfo() {
   var oldBody = infoOv.querySelector(".ibody");
   var keepTop = oldBody ? oldBody.scrollTop : 0;
   infoOv.innerHTML = "";
-  var iAmAdmin = myId === adminId;
+  var iAmAdmin = amAdmin;
 
   var head = document.createElement("div");
   head.className = "ihead";
@@ -2043,6 +2108,18 @@ function drawInfo() {
   cnt.textContent = "Group \u00B7 " + total + (total === 1 ? " member" : " members");
   top.appendChild(cnt);
 
+  if (gcreatedBy || gcreatedAt) {
+    var made = document.createElement("div");
+    made.className = "gi-made";
+    var dtxt = "";
+    if (gcreatedAt) {
+      var cd = new Date(gcreatedAt);
+      if (!isNaN(cd.getTime())) dtxt = cd.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+    }
+    made.textContent = "Created" + (gcreatedBy ? " by " + gcreatedBy : "") + (dtxt ? " on " + dtxt : "");
+    top.appendChild(made);
+  }
+
   if (iAmAdmin && gavatar) {
     var rmp = document.createElement("button");
     rmp.type = "button";
@@ -2060,19 +2137,38 @@ function drawInfo() {
   }
   body.appendChild(top);
 
-  var adm = members.filter(function (u) { return Number(u.id) === adminId; });
-  var rest = members.filter(function (u) { return Number(u.id) !== adminId; });
+  // description (admins can edit it)
+  if (gdesc || iAmAdmin) {
+    var dsc = document.createElement("div");
+    dsc.className = "gi-desc" + (gdesc ? "" : " empty");
+    var dtx = document.createElement("span");
+    dtx.textContent = gdesc || "Add a group description";
+    dsc.appendChild(dtx);
+    if (iAmAdmin) {
+      var dpen = document.createElement("button");
+      dpen.type = "button";
+      dpen.className = "gi-pen";
+      dpen.setAttribute("aria-label", "Edit description");
+      dpen.innerHTML = smallIcon(P_PEN, 18);
+      dpen.onclick = editDesc;
+      dsc.appendChild(dpen);
+    }
+    body.appendChild(dsc);
+  }
+
+  var adm = members.filter(function (u) { return !!u.is_admin; });
+  var rest = members.filter(function (u) { return !u.is_admin; });
   var s1 = document.createElement("div");
   s1.className = "gi-sec";
-  s1.textContent = "Admin";
+  s1.textContent = "Admins (" + adm.length + ")";
   body.appendChild(s1);
-  adm.forEach(function (u) { body.appendChild(memberRow(u, iAmAdmin, true)); });
+  adm.forEach(function (u) { body.appendChild(memberRow(u, iAmAdmin)); });
   if (rest.length) {
     var s2 = document.createElement("div");
     s2.className = "gi-sec";
     s2.textContent = "Members (" + Math.max(total - adm.length, rest.length) + ")";
     body.appendChild(s2);
-    rest.forEach(function (u) { body.appendChild(memberRow(u, iAmAdmin, false)); });
+    rest.forEach(function (u) { body.appendChild(memberRow(u, iAmAdmin)); });
   }
   var remaining = total - members.length;
   if (remaining > 0) {
