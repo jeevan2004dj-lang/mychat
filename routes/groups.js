@@ -88,7 +88,7 @@ async function findUser(text) {
 
 async function getGroup(gid) {
   const [rows] = await db.query(
-   "SELECT id, name, created_by AS creator_id, created_at FROM chat_groups WHERE id = ?",
+   "SELECT id, name, avatar_url, created_by AS creator_id, created_at FROM chat_groups WHERE id = ?",
     [gid]
   );
   return rows.length ? rows[0] : null;
@@ -159,7 +159,7 @@ router.get("/", async function (req, res) {
     const me = Number(req.user.id);
     await ensureReads();
     const [rows] = await db.query(
-      "SELECT g.id, g.name, g.created_by AS creator_id, g.created_at, " +
+      "SELECT g.id, g.name, g.avatar_url, g.created_by AS creator_id, g.created_at, " +
       "(SELECT COUNT(*) FROM group_members m2 WHERE m2.group_id = g.id) AS member_count, " +
       "(SELECT gm.text FROM group_messages gm WHERE gm.group_id = g.id ORDER BY gm.id DESC LIMIT 1) AS last_text, " +
       "(SELECT gm.created_at FROM group_messages gm WHERE gm.group_id = g.id ORDER BY gm.id DESC LIMIT 1) AS last_at, " +
@@ -173,7 +173,8 @@ router.get("/", async function (req, res) {
         id: Number(r.id),
         name: r.name,
         creator_id: Number(r.creator_id),
-        is_admin: Number(r.creator_id) === me,
+                is_admin: Number(r.creator_id) === me,
+        avatar_url: r.avatar_url || null,
         member_count: Number(r.member_count),
               unread: Number(r.unread) || 0,
         last_time: r.last_at || r.created_at,
@@ -225,7 +226,8 @@ router.get("/:id", async function (req, res) {
 
     res.json({
       id: Number(g.id),
-      name: g.name,
+           name: g.name,
+      avatar_url: g.avatar_url || null,
       creator_id: Number(g.creator_id),
       admin_id: Number(g.creator_id),
       is_admin: Number(g.creator_id) === me,
@@ -350,6 +352,44 @@ router.get("/:id/messages/:msgId/info", async function (req, res) {
         };
       })
     });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+/* ---------- change group name or photo (admin only) ---------- */
+// body: { name: "New name" } and/or { avatar_url: "https://res.cloudinary.com/..." } ("" removes the photo)
+router.post("/:id/edit", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const gid = toId(req.params.id);
+    if (!gid) return res.status(400).json({ error: "Invalid group" });
+
+    const g = await getGroup(gid);
+    if (!g) return res.status(404).json({ error: "Group not found" });
+    if (Number(g.creator_id) !== me) return res.status(403).json({ error: "Only the admin can change this" });
+
+    const b = req.body || {};
+    let name = g.name;
+    let avatar = g.avatar_url || null;
+
+    if (typeof b.name === "string") {
+      name = b.name.trim().slice(0, 60);
+      if (!name) return res.status(400).json({ error: "Type a group name" });
+    }
+    if (typeof b.avatar_url === "string") {
+      const u = b.avatar_url.trim();
+      if (u && (u.indexOf("https://res.cloudinary.com/t2npjdqf/") !== 0 || u.length > 500)) {
+        return res.status(400).json({ error: "Invalid image" });
+      }
+      avatar = u || null;
+    }
+
+    await db.query("UPDATE chat_groups SET name = ?, avatar_url = ? WHERE id = ?", [name, avatar, gid]);
+    const ids = await memberIds(gid);
+    tell(ids, "group_update", { group_id: gid, action: "edited" });
+    res.json({ ok: true, name: name, avatar_url: avatar });
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: "Server error" });
