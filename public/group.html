@@ -804,7 +804,13 @@ function apiAt(base, method, path, body) {
     return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, data: d }; });
   });
 }
-function api(method, path, body) { return apiAt("/api/groups", method, path, body); }
+function api(method, path, body) {
+  var p = apiAt("/api/groups", method, path, body);
+  if (method === "POST" && /\/read$/.test(path) && window.MyChatBadge) {
+    p.then(function () { window.MyChatBadge.refresh(); });
+  }
+  return p;
+}
 
 function canPin() { return amAdmin || !perms.pin; }
 function canEditInfo() { return amAdmin || !perms.edit; }
