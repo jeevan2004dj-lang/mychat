@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>New group - MyChat</title>
+<link rel="manifest" href="/manifest.json">
+<script src="lock.js"></script>
+<script src="panic.js"></script>
+<link rel="stylesheet" href="style.css">
+<script src="appearance.js"></script>
+<style>
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--txt); }
+  .wrap { max-width: 560px; margin: 0 auto; height: 100%; display: flex; flex-direction: column; background: var(--inb); }
+  @media (min-width: 700px) { .wrap { border-left: 1px solid var(--bd); border-right: 1px solid var(--bd); } }
+  .hd { flex: none; display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--bar); border-bottom: 1px solid var(--bd); }
+  .bk { width: 38px; height: 38px; border-radius: 50%; border: 0; background: var(--inb); color: var(--txt); display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; flex: none; }
+  .bk svg, .ck svg, .xb svg { display: block; }
+  .ht { font-size: 18px; font-weight: 600; line-height: 1.2; }
+  .hs { font-size: 12px; color: var(--sub); }
+  .body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .top { display: flex; gap: 14px; padding: 16px 14px 6px; align-items: flex-start; }
+  .ph { position: relative; width: 72px; height: 72px; border-radius: 20px; background: var(--bar) center/cover no-repeat; border: 1px dashed var(--bd); display: flex; align-items: center; justify-content: center; color: var(--sub); flex: none; cursor: pointer; }
+  .cam { position: absolute; right: -6px; bottom: -6px; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: #fff; border: 2px solid var(--inb); display: flex; align-items: center; justify-content: center; }
+  .phrm { display: none; font-size: 12px; color: #b3402f; background: none; border: 0; padding: 6px 0 0; cursor: pointer; font-family: inherit; }
+  .nm { flex: 1; min-width: 0; }
+  .lbl { font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+  .in { width: 100%; box-sizing: border-box; border: 1px solid var(--bd); border-radius: 12px; padding: 0 12px; height: 44px; font-size: 16px; background: var(--inb); color: var(--txt); font-family: inherit; }
+  .in:focus { outline: none; border-color: var(--accent); }
+  .cnt { text-align: right; font-size: 11px; color: var(--sub); margin-top: 3px; }
+  .sec { display: flex; align-items: center; justify-content: space-between; padding: 14px 14px 6px; }
+  .sh { font-size: 15px; font-weight: 600; }
+  .ss { font-size: 12px; color: var(--sub); }
+  .pill { background: var(--bar); color: var(--txt); border: 1px solid var(--accent); border-radius: 14px; font-size: 12px; padding: 4px 10px; white-space: nowrap; }
+  .srch { margin: 4px 14px 8px; display: flex; align-items: center; gap: 8px; border: 1px solid var(--bd); border-radius: 12px; padding: 0 12px; height: 42px; color: var(--sub); }
+  .srch svg { flex: none; display: block; }
+  .srch input { border: 0; background: transparent; outline: none; flex: 1; min-width: 0; font-size: 16px; height: 40px; padding: 0; color: var(--txt); font-family: inherit; }
+  .lab { font-size: 11px; letter-spacing: 0.4px; color: var(--sub); padding: 4px 14px; }
+  .hint { font-size: 13px; color: var(--sub); padding: 0 14px 8px; }
+  .sel { display: flex; gap: 12px; overflow-x: auto; padding: 6px 14px 10px; }
+  .sel:empty { display: none; }
+  .tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 56px; flex: none; font-size: 11px; cursor: pointer; }
+  .tile .n { max-width: 56px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .xb { position: absolute; top: -4px; right: 2px; width: 18px; height: 18px; border-radius: 50%; background: var(--bar); border: 1px solid var(--bd); display: flex; align-items: center; justify-content: center; color: var(--txt); }
+  .av { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; color: #fff; flex: none; background-size: cover; background-position: center; }
+  .lh { display: flex; align-items: center; justify-content: space-between; padding: 6px 14px; }
+  .all { font-size: 13px; font-weight: 600; color: var(--accent); cursor: pointer; background: none; border: 0; padding: 4px 0; font-family: inherit; }
+  .list { padding: 0 14px 16px; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 8px 10px; margin-bottom: 8px; border: 1px solid var(--bd); border-radius: 14px; cursor: pointer; background: var(--inb); -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  .row.on { background: var(--bar); border-color: var(--accent); }
+  .info { flex: 1; min-width: 0; }
+  .pn { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ps { font-size: 12px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ck { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--bd); display: flex; align-items: center; justify-content: center; color: #fff; flex: none; }
+  .row.on .ck { background: var(--accent); border-color: var(--accent); }
+  .empty { text-align: center; color: var(--sub); font-size: 14px; padding: 20px 14px; }
+  .ft { flex: none; padding: 8px 14px calc(14px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--bd); background: var(--inb); }
+  .msg { text-align: center; font-size: 13px; min-height: 18px; margin-bottom: 6px; color: #b3402f; }
+  .btn { width: 100%; height: 50px; border: 0; border-radius: 25px; background: var(--accent); color: #fff; font-size: 16px; font-weight: 600; cursor: pointer; font-family: inherit; }
+  .btn:disabled { opacity: 0.6; cursor: default; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hd">
+    <button class="bk" id="back" type="button" aria-label="Back"></button>
+    <div>
+      <div class="ht">Create a group</div>
+      <div class="hs">Bring your people together</div>
+    </div>
+  </header>
+
+  <main class="body" id="body">
+    <div class="top">
+      <div>
+        <div class="ph" id="ph"><span id="phIcon"></span><div class="cam" id="camIcon"></div></div>
+        <button class="phrm" id="phRm" type="button">Remove photo</button>
+      </div>
+      <input type="file" id="file" accept="image/*" hidden>
+      <div class="nm">
+        <div class="lbl">Group name</div>
+        <input class="in" id="gn" type="text" maxlength="60" placeholder="Type a group name" autocomplete="off">
+        <div class="cnt" id="gc">0/60</div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div>
+        <div class="sh">Add members</div>
+        <div class="ss">Choose people to join your group</div>
+      </div>
+      <div class="pill" id="pill">0 selected</div>
+    </div>
+
+    <div class="srch">
+      <span id="srchIcon"></span>
+      <input id="q" type="text" placeholder="Search name, username or number" autocomplete="off">
+    </div>
+
+    <div class="lab">SELECTED MEMBERS</div>
+    <div class="hint" id="hint">Nobody yet. Tap a name below.</div>
+    <div class="sel" id="sel"></div>
+
+    <div class="lh">
+      <div class="sh">Your chats</div>
+      <button class="all" id="all" type="button">Select all</button>
+    </div>
+    <div class="list" id="list"></div>
+  </main>
+
+  <footer class="ft">
+    <div class="msg" id="msg"></div>
+    <button class="btn" id="go" type="button">Create group</button>
+  </footer>
+</div>
+
+<script>
+(function () {
+var token = localStorage.getItem("mychat_token");
+if (!token) { window.location.href = "login.html"; return; }
+
+var CLOUD = "t2npjdqf";
+var PRESET = "mychat_upload";
+var MAX = 49;           // 49 people + you = 50 members
+
+var chats = [];
+var sel = {};           // key -> item
+var photoFile = null;
+var busy = false;
+
+function $(id) { return document.getElementById(id); }
+
+/* ---------- icons ---------- */
+function svg(p, n) {
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="' + n + '" height="' + n + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>';
+}
+var I_BACK = '<line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>';
+var I_USERS = '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>';
+var I_CAM = '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>';
+var I_SEARCH = '<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>';
+var I_CHECK = '<polyline points="20 6 9 17 4 12"/>';
+var I_X = '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>';
+var I_PLUS = '<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/>';
+
+$("back").innerHTML = svg(I_BACK, 20);
+$("phIcon").innerHTML = svg(I_USERS, 30);
+$("camIcon").innerHTML = svg(I_CAM, 14);
+$("srchIcon").innerHTML = svg(I_SEARCH, 18);
+
+/* ---------- helpers ---------- */
+var COLORS = ["#e0457b", "#2f7de1", "#1f9d6b", "#d9822b", "#8f5fe0", "#c2410c", "#0e8f9c", "#b3402f"];
+function colorFor(name) {
+  var h = 0;
+  String(name || "").split("").forEach(function (ch) { h = (h * 31 + ch.charCodeAt(0)) % 1000; });
+  return COLORS[h % COLORS.length];
+}
+function makeAv(item) {
+  var d = document.createElement("div");
+  d.className = "av";
+  if (item.avatar) {
+    d.style.backgroundImage = 'url("' + String(item.avatar).replace("/upload/", "/upload/w_150,h_150,c_fill,g_face/") + '")';
+    d.textContent = "";
+  } else {
+    d.style.background = colorFor(item.name);
+    d.textContent = String(item.name || "").slice(0, 2).toUpperCase();
+  }
+  return d;
+}
+function count() { return Object.keys(sel).length; }
+function setMsg(t) { $("msg").textContent = t || ""; }
+function shown() {
+  var q = $("q").value.trim().toLowerCase();
+  return chats.filter(function (c) { return !q || c.name.toLowerCase().indexOf(q) >= 0; });
+}
+
+/* ---------- drawing ---------- */
+function draw() {
+  var q = $("q").value.trim();
+  var list = shown();
+  var L = $("list");
+  L.innerHTML = "";
+
+  list.forEach(function (c) {
+    var on = !!sel[c.key];
+    var r = document.createElement("div");
+    r.className = "row" + (on ? " on" : "");
+    r.appendChild(makeAv(c));
+    var inf = document.createElement("div");
+    inf.className = "info";
+    var a = document.createElement("div");
+    a.className = "pn";
+    a.textContent = c.name;
+    var b = document.createElement("div");
+    b.className = "ps";
+    b.textContent = c.sub;
+    inf.appendChild(a);
+    inf.appendChild(b);
+    r.appendChild(inf);
+    var ck = document.createElement("div");
+    ck.className = "ck";
+    ck.innerHTML = on ? svg(I_CHECK, 14) : "";
+    r.appendChild(ck);
+    r.onclick = function () { toggle(c); };
+    L.appendChild(r);
+  });
+
+  // typed username or mobile number that is not in my chats
+  var exact = chats.some(function (c) { return c.name.toLowerCase() === q.toLowerCase(); });
+  var already = !!sel["x" + q.toLowerCase()];
+  if (q && /^[A-Za-z0-9_ ]+$/.test(q) && !exact && !already) {
+    var ar = document.createElement("div");
+    ar.className = "row";
+    var ic = document.createElement("div");
+    ic.className = "av";
+    ic.style.background = "var(--accent)";
+    ic.innerHTML = svg(I_PLUS, 22);
+    var inf2 = document.createElement("div");
+    inf2.className = "info";
+    var a2 = document.createElement("div");
+    a2.className = "pn";
+    a2.textContent = 'Add "' + q + '"';
+    var b2 = document.createElement("div");
+    b2.className = "ps";
+    b2.textContent = "Find by username or mobile number";
+    inf2.appendChild(a2);
+    inf2.appendChild(b2);
+    ar.appendChild(ic);
+    ar.appendChild(inf2);
+    ar.onclick = function () {
+      if (count() >= MAX) { setMsg("A group can have only 50 people"); return; }
+      sel["x" + q.toLowerCase()] = { key: "x" + q.toLowerCase(), name: q, extra: true };
+      $("q").value = "";
+      setMsg("");
+      draw();
+    };
+    L.appendChild(ar);
+  } else if (!list.length) {
+    var e = document.createElement("div");
+    e.className = "empty";
+    e.textContent = chats.length ? "No chat found" : "No chats yet. Type a username above to add someone.";
+    L.appendChild(e);
+  }
+
+  // selected tiles
+  var S = $("sel");
+  S.innerHTML = "";
+  var keys = Object.keys(sel);
+  $("hint").style.display = keys.length ? "none" : "block";
+  keys.forEach(function (k) {
+    var it = sel[k];
+    var t = document.createElement("div");
+    t.className = "tile";
+    t.appendChild(makeAv(it));
+    var x = document.createElement("div");
+    x.className = "xb";
+    x.innerHTML = svg(I_X, 11);
+    t.appendChild(x);
+    var n = document.createElement("span");
+    n.className = "n";
+    n.textContent = it.name;
+    t.appendChild(n);
+    t.onclick = function () { delete sel[k]; setMsg(""); draw(); };
+    S.appendChild(t);
+  });
+
+  $("pill").textContent = keys.length + " selected";
+  var allOn = list.length > 0 && list.every(function (c) { return !!sel[c.key]; });
+  $("all").textContent = allOn ? "Clear all" : "Select all";
+  $("all").style.display = list.length ? "block" : "none";
+  $("go").textContent = keys.length ? "Create group (" + keys.length + ")" : "Create group";
+}
+
+function toggle(c) {
+  if (sel[c.key]) {
+    delete sel[c.key];
+  } else {
+    if (count() >= MAX) { setMsg("A group can have only 50 people"); return; }
+    sel[c.key] = c;
+  }
+  setMsg("");
+  draw();
+}
+
+$("all").onclick = function () {
+  var list = shown();
+  var allOn = list.length > 0 && list.every(function (c) { return !!sel[c.key]; });
+  if (allOn) {
+    list.forEach(function (c) { delete sel[c.key]; });
+  } else {
+    var cut = false;
+    list.forEach(function (c) {
+      if (sel[c.key]) return;
+      if (count() >= MAX) { cut = true; return; }
+      sel[c.key] = c;
+    });
+    setMsg(cut ? "A group can have only 50 people" : "");
+  }
+  draw();
+};
+
+$("q").oninput = function () { setMsg(""); draw(); };
+$("gn").oninput = function () { $("gc").textContent = this.value.length + "/60"; setMsg(""); };
+
+/* ---------- group photo ---------- */
+$("ph").onclick = function () { $("file").click(); };
+$("file").onchange = function () {
+  var f = this.files[0];
+  this.value = "";
+  if (!f) return;
+  if (!/^image\//.test(f.type) || f.size > 5 * 1024 * 1024) { setMsg("Choose a photo under 5 MB"); return; }
+  photoFile = f;
+  try {
+    $("ph").style.backgroundImage = 'url("' + URL.createObjectURL(f) + '")';
+  } catch (e) {}
+  $("phIcon").style.display = "none";
+  $("phRm").style.display = "block";
+  setMsg("");
+};
+$("phRm").onclick = function () {
+  photoFile = null;
+  $("ph").style.backgroundImage = "";
+  $("phIcon").style.display = "";
+  $("phRm").style.display = "none";
+};
+
+/* ---------- load my chats ---------- */
+async function loadChats() {
+  try {
+    var res = await fetch("/api/chats", { headers: { Authorization: "Bearer " + token } });
+    if (res.status === 401) { logoutNow(); return; }
+    var data = await res.json();
+    var seen = {};
+    chats = [];
+    (data.chats || []).forEach(function (c) {
+      var id = Number(c.other_id);
+      if (!id || seen[id]) return;
+      seen[id] = true;
+      chats.push({ key: "c" + id, id: id, name: String(c.other_name || ""), avatar: c.other_avatar || "", sub: String(c.last_text || "") });
+    });
+  } catch (e) {
+    setMsg("Cannot reach the server");
+  }
+  draw();
+}
+function logoutNow() {
+  if (window.MyChatPanic && window.MyChatPanic.logout) { window.MyChatPanic.logout(); return; }
+  localStorage.removeItem("mychat_token");
+  localStorage.removeItem("mychat_user");
+  window.location.href = "login.html";
+}
+
+/* ---------- create ---------- */
+async function uploadPhoto(f) {
+  var fd = new FormData();
+  fd.append("file", f);
+  fd.append("upload_preset", PRESET);
+  var res = await fetch("https://api.cloudinary.com/v1_1/" + CLOUD + "/image/upload", { method: "POST", body: fd });
+  var d = await res.json();
+  if (!res.ok || !d.secure_url) throw new Error("upload");
+  return d.secure_url;
+}
+
+$("go").onclick = async function () {
+  if (busy) return;
+  var name = $("gn").value.trim();
+  var keys = Object.keys(sel);
+  if (!name) { setMsg("Type a group name"); $("gn").focus(); return; }
+  if (!keys.length) { setMsg("Pick at least one person"); return; }
+
+  busy = true;
+  $("go").disabled = true;
+  $("go").textContent = "Creating...";
+  setMsg("");
+
+  var members = keys.map(function (k) {
+    var it = sel[k];
+    return it.extra ? it.name : { id: it.id };
+  });
+
+  try {
+    var res = await fetch("/api/groups", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+      body: JSON.stringify({ name: name, members: members })
+    });
+    if (res.status === 401) { logoutNow(); return; }
+    var data = await res.json().catch(function () { return {}; });
+    if (!res.ok) {
+      setMsg(data.error || "Something went wrong");
+      busy = false;
+      $("go").disabled = false;
+      draw();
+      return;
+    }
+    var gid = Number(data.groupId || data.id);
+
+    if (photoFile && gid) {
+      $("go").textContent = "Adding photo...";
+      try {
+        var url = await uploadPhoto(photoFile);
+        await fetch("/api/groups/" + gid + "/edit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+          body: JSON.stringify({ avatar_url: url })
+        });
+      } catch (e2) {
+        // the group is created; the photo can be added later from Group info
+      }
+    }
+    window.location.replace("group.html?id=" + encodeURIComponent(gid) + "&name=" + encodeURIComponent(data.name || name));
+  } catch (e) {
+    setMsg("Cannot reach the server");
+    busy = false;
+    $("go").disabled = false;
+    draw();
+  }
+};
+
+$("back").onclick = function () { window.location.href = "index.html"; };
+
+draw();
+loadChats();
+})();
+</script>
+</body>
+</html>
