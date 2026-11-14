@@ -119,11 +119,11 @@
   .loc .lc { font-size: 12px; color: var(--sub); margin: 2px 0 4px; }
   .loc .la { display: inline-block; margin-right: 12px; font-size: 14px; color: var(--accent); font-weight: 600; text-decoration: underline; }
     /* New poll card */
-  .poll { --pc: #60a5fa; --pcl: #eff6ff; --pcd: #bfdbfe; background: #fff; color: #1e293b; border: 2px solid var(--pc); border-radius: 14px; padding: 12px; min-width: 240px; }
-  .poll.c-yellow { --pc: #facc15; --pcl: #fefce8; --pcd: #fef08a; }
-  .poll.c-green { --pc: #4ade80; --pcl: #f0fdf4; --pcd: #bbf7d0; }
-  .poll.c-purple { --pc: #c084fc; --pcl: #faf5ff; --pcd: #e9d5ff; }
-  .poll.c-pink { --pc: #fb7185; --pcl: #fff1f2; --pcd: #fecdd3; }
+    .poll { --pc: #bfdbfe; --pcl: #eff6ff; --pcd: #bfdbfe; background: #fff; color: #1e293b; border: 2px solid var(--pc); border-radius: 14px; padding: 12px; min-width: 240px; }
+  .poll.c-yellow { --pc: #fef08a; --pcl: #fefce8; --pcd: #fef08a; }
+  .poll.c-green { --pc: #bbf7d0; --pcl: #f0fdf4; --pcd: #bbf7d0; }
+  .poll.c-purple { --pc: #e9d5ff; --pcl: #faf5ff; --pcd: #e9d5ff; }
+  .poll.c-pink { --pc: #fecdd3; --pcl: #fff1f2; --pcd: #fecdd3; }
   .pl-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 4px; }
   .pl-q { font-size: 15px; font-weight: 700; color: #0f172a; line-height: 1.35; overflow-wrap: anywhere; }
   .pl-timer { display: inline-flex; align-items: center; gap: 3px; background: #f8fafc; border: 1px solid #e2e8f0; color: #475569; font-size: 11px; font-weight: 600; padding: 3px 7px; border-radius: 12px; white-space: nowrap; flex: none; }
@@ -2696,6 +2696,10 @@ $("infoBtn").onclick = openMenu;
 function openPollMaker(editMsg) {
   var ep = (editMsg && editMsg.poll) ? editMsg.poll : null;
   var editing = !!ep;
+  var pdKey = "mychat_pdraft_" + (localStorage.getItem("mychat_user") || "") + "_" + chatId;
+var pdDone = false;
+var pd = null;
+if (!editing) { try { pd = JSON.parse(localStorage.getItem(pdKey) || "null"); } catch (e) { pd = null; } }
   var scr = document.createElement("div");
   scr.className = "pm-screen";
   function close() { scr.remove(); }
@@ -2740,6 +2744,7 @@ function openPollMaker(editMsg) {
   q.placeholder = "Ask a question";
   q.maxLength = 200;
   if (editing) q.value = ep.question || "";
+  else if (pd) q.value = pd.q || "";
   body.appendChild(q);
 
   /* ----- options: new empty box appears by itself, every box has a remove button ----- */
@@ -2852,6 +2857,8 @@ function addOpt(val) {
 
 if (editing && ep.options && ep.options.length) {
   ep.options.forEach(function (o) { addOpt(o.text); });
+} else if (pd && pd.o) {
+  pd.o.forEach(function (v) { addOpt(v); });
 }
 tidy();
 
@@ -2867,11 +2874,11 @@ tidy();
     body.appendChild(l);
     return c;
   }
-  var cb = toggle("Allow multiple answers", editing && ep.multi);
-  var ab = toggle("Members can add options", editing && Number(ep.allow_add) === 1);
+   var cb = toggle("Allow multiple answers", (editing && ep.multi) || (pd && pd.multi));
+  var ab = toggle("Members can add options", (editing && Number(ep.allow_add) === 1) || (pd && pd.add));
 
   lbl("Colour");
-  var color = (editing && ep.color) ? ep.color : "blue";
+  var color = (editing && ep.color) ? ep.color : ((pd && pd.color) || "blue");
   var HEX = { blue: "#60a5fa", yellow: "#facc15", green: "#4ade80", purple: "#c084fc", pink: "#fb7185" };
   var cw = document.createElement("div");
   cw.className = "pm-colors";
@@ -3049,7 +3056,12 @@ tidy();
     var ed0 = new Date(Number(ep.closes_ms));
     tMode = "custom";
     cDate = ymd(ed0);
-    cT = toClock(ed0);
+       cT = toClock(ed0);
+  }
+  if (!editing && pd && pd.tMode) {
+    tMode = pd.tMode;
+    if (pd.cT) cT = pd.cT;
+    if (pd.cDate && pd.cDate >= ymd(new Date())) cDate = pd.cDate;
   }
   var chips = document.createElement("div");
   chips.className = "pm-seg";
@@ -3087,7 +3099,23 @@ tidy();
     tBtn.textContent = "\u23F0 " + pad(cT.h) + ":" + pad(cT.m) + " " + cT.ap;
   }
   drawTimer();
-
+function savePD() {
+  if (editing || pdDone) return;
+  var d = {
+    q: q.value,
+    o: opts.map(function (o) { return o.inp.value; }).filter(function (v) { return v.trim() !== ""; }),
+    multi: cb.checked, add: ab.checked, color: color,
+    tMode: tMode, cT: cT, cDate: dInp.value
+  };
+  var empty = !d.q.trim() && d.o.length === 0;
+  try {
+    if (empty) localStorage.removeItem(pdKey);
+    else localStorage.setItem(pdKey, JSON.stringify(d));
+  } catch (e) {}
+}
+["input", "change", "click", "pointerup"].forEach(function (ev) {
+  scr.addEventListener(ev, function () { setTimeout(savePD, 0); });
+});
   var er = document.createElement("div");
   er.className = "pm-err";
   body.appendChild(er);
@@ -3127,6 +3155,8 @@ tidy();
       r = await emitRes("poll_create", payload);
     }
     if (r && r.error) { er.textContent = r.error; send.disabled = false; return; }
+    pdDone = true;
+try { localStorage.removeItem(pdKey); } catch (e) {}
     if (!editing && replyTo) { replyTo = null; updateReplyBar(); }
     close();
   });
