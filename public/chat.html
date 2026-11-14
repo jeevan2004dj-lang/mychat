@@ -2763,6 +2763,19 @@ function openPollMaker(editMsg) {
     i.oninput = function () {
       if (opts[opts.length - 1] === item) { ensureTail(); renumber(); }
     };
+    i.onblur = function () {
+      if (i.value.trim() !== "") return;
+      var idx = opts.indexOf(item);
+      if (idx < 0) return;
+      /* an empty box in the middle is removed; empty boxes at the end stay */
+      var laterFilled = opts.slice(idx + 1).some(function (o) { return o.inp.value.trim() !== ""; });
+      if (laterFilled && opts.length > 2) {
+        opts.splice(idx, 1);
+        row.remove();
+        ensureTail();
+        renumber();
+      }
+    };
     rm.onclick = function () {
       opts.splice(opts.indexOf(item), 1);
       row.remove();
