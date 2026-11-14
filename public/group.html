@@ -224,6 +224,11 @@
   .pinbar .pl { font-size: 12px; font-weight: 600; color: var(--accent); }
   .pinbar .pt { font-size: 13px; color: var(--txt); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pinbar .iconbtn { padding: 4px !important; }
+  .reqbar { flex: none; display: none; align-items: center; gap: 6px; margin: 6px 10px 2px; padding: 2px 4px 2px 12px; background: #e8f5ee; border: 1px solid #cfe8da; border-radius: 12px; color: #1f6b40; }
+  .rq-tap { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; cursor: pointer; padding: 5px 0; }
+  .rq-t { flex: 1; font-size: 13px; font-weight: 600; }
+  .rq-x { border: 0; background: none; color: #1f6b40; padding: 4px; display: flex; cursor: pointer; }
+  .rq-tap svg, .rq-x svg { display: block; }
   .nosend { flex: none; display: none; padding: 14px 16px; text-align: center; font-size: 14px; color: var(--sub); background: var(--inb); border-top: 1px solid var(--bd); }
 
   .gmenu { position: absolute; top: 62px; right: 8px; background: var(--inb); color: var(--txt); border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,0.25); z-index: 55; overflow: hidden; display: none; flex-direction: column; min-width: 190px; }
@@ -362,7 +367,15 @@
   .gal-row .gt { flex: 1; min-width: 0; }
   .gal-row .g1 { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .gal-row .g2 { font-size: 12px; color: var(--sub); margin-top: 1px; }
-  .gal-note { padding: 14px 16px; color: var(--sub); font-size: 14px; text-align: center; }
+   .gal-note { padding: 14px 16px; color: var(--sub); font-size: 14px; text-align: center; }
+  .msheet-ov { position: absolute; inset: 0; z-index: 85; background: rgba(0,0,0,0.4); display: flex; align-items: flex-end; }
+  .msheet { width: 100%; background: var(--inb); color: var(--txt); border-radius: 14px 14px 0 0; padding: 6px 0 10px; }
+  .ms-title { padding: 10px 16px; font-size: 14px; font-weight: 600; border-bottom: 1px solid var(--bd); }
+  .ms-item { padding: 13px 16px; font-size: 15px; cursor: pointer; }
+  .ms-item:hover { background: rgba(128,128,128,0.15); }
+  .ms-item.danger { color: #b3402f; }
+  .gi-dots { color: var(--sub); display: flex; flex: none; }
+  .gi-dots svg { display: block; }
   .qrbox { display: flex; justify-content: center; padding: 6px 0 10px; }
   .qrbox canvas, .qrbox img { background: #fff; padding: 8px; border-radius: 8px; }
   .linkbox { margin: 0 14px 8px; padding: 9px 10px; border: 1px solid var(--bd); border-radius: 10px; font-size: 13px; overflow-wrap: anywhere; background: rgba(128,128,128,0.08); }
@@ -415,6 +428,14 @@
       <p class="pt" id="pinText"></p>
     </div>
     <button class="iconbtn" id="pinX" type="button" aria-label="Unpin" style="display:none"></button>
+  </div>
+
+    <div class="reqbar" id="reqbar">
+    <div class="rq-tap" id="reqTap">
+      <span class="rq-t" id="reqText"></span>
+      <span id="reqArrow"></span>
+    </div>
+    <button class="rq-x" id="reqX" type="button" aria-label="Close"></button>
   </div>
 
   <div class="mwrap">
@@ -2813,10 +2834,62 @@ async function loadInfo() {
     var rq = await api("GET", "/" + gid + "/requests");
     if (rq.ok) { reqList = rq.data.requests || []; reqCount = reqList.length; }
   } else {
-    reqList = [];
+       reqList = [];
   }
+  paintReqBar();
   if (infoOv) drawInfo();
 }
+/* ---------- Pending requests bar (admins) ---------- */
+var reqDismissed = 0;
+function paintReqBar() {
+  var n = reqList.length;
+  if (n < reqDismissed) reqDismissed = n;
+  var show = amAdmin && perms.approval && n > 0 && n > reqDismissed;
+  $("reqbar").style.display = show ? "flex" : "none";
+  if (show) $("reqText").textContent = n + (n === 1 ? " pending request" : " pending requests");
+}
+function openReqList() {
+  var bx = openBox("Join requests");
+  var list = document.createElement("div");
+  list.className = "memlist";
+  bx.box.appendChild(list);
+  bx.box.appendChild(btnRow([mkBtn("Close", "", bx.close)]));
+  async function answer(u, approve) {
+    var r = await api("POST", "/" + gid + "/requests/" + u.user_id, { approve: approve });
+    if (!r.ok) { toast(r.data.error || "Could not save"); return; }
+    toast(approve ? u.username + " added" : "Request rejected");
+    await loadInfo();
+    draw();
+  }
+  function draw() {
+    list.innerHTML = "";
+    if (!reqList.length) { list.appendChild(noteLine("No pending requests")); return; }
+    reqList.forEach(function (u) {
+      var row = document.createElement("div");
+      row.className = "gi-row";
+      var av = document.createElement("div");
+      av.className = "gi-av";
+      paintAvatar(av, u.avatar_url, u.username);
+      var nm = document.createElement("div");
+      nm.className = "gi-nm";
+      nm.textContent = u.username;
+      var acts = document.createElement("div");
+      acts.className = "gi-acts";
+      acts.appendChild(mkBtn("Approve", "gi-mk", function () { answer(u, true); }));
+      acts.appendChild(mkBtn("Reject", "gi-rm", function () { answer(u, false); }));
+      row.appendChild(av);
+      row.appendChild(nm);
+      row.appendChild(acts);
+      list.appendChild(row);
+    });
+  }
+  draw();
+}
+$("reqArrow").innerHTML = smallIcon('<polyline points="9 18 15 12 9 6"/>', 16);
+$("reqX").innerHTML = smallIcon(P.close, 16);
+$("reqTap").onclick = openReqList;
+$("reqX").onclick = function () { reqDismissed = reqList.length; paintReqBar(); };
+
 async function loadMoreMembers() {
   var r = await api("GET", "/" + gid + "?limit=10&offset=" + members.length);
   if (!r.ok) return;
@@ -2937,7 +3010,104 @@ async function blockUser(u, on) {
   toast(on ? "Blocked " + u.username : "Unblocked " + u.username);
   paintMembers();
 }
+function askConfirm(title, text, okLabel, danger) {
+  return new Promise(function (resolve) {
+    var bx = openBox(title, 90);
+    var d = document.createElement("div");
+    d.className = "sub";
+    d.textContent = text;
+    bx.box.appendChild(d);
+    var done = false;
+    function fin(v) { if (done) return; done = true; bx.close(); resolve(v); }
+    bx.ov.onclick = function (e) { if (e.target === bx.ov) fin(false); };
+    bx.box.appendChild(btnRow([
+      mkBtn(okLabel, danger ? "danger" : "main", function () { fin(true); }),
+      mkBtn("Cancel", "", function () { fin(false); })
+    ]));
+  });
+}
+function openMemberMenu(u, iAmAdmin) {
+  var isAdm = !!u.is_admin;
+  var isOwner = Number(u.id) === adminId;
+  var iAmOwner = myId === adminId;
+  var ov = document.createElement("div");
+  ov.className = "msheet-ov";
+  var sh = document.createElement("div");
+  sh.className = "msheet";
+  ov.appendChild(sh);
+  function close() { ov.remove(); }
+  ov.onclick = function (e) { if (e.target === ov) close(); };
+  var t = document.createElement("div");
+  t.className = "ms-title";
+  t.textContent = u.username;
+  sh.appendChild(t);
+  function item(label, cls, fn) {
+    var b = document.createElement("div");
+    b.className = "ms-item" + (cls ? " " + cls : "");
+    b.textContent = label;
+    b.onclick = function () { close(); fn(); };
+    sh.appendChild(b);
+  }
+  async function setAdm(on) {
+    var ok = await askConfirm(
+      on ? "Make admin?" : "Remove as admin?",
+      on ? u.username + " will be able to add and remove people and change group settings."
+         : u.username + " will no longer be an admin.",
+      on ? "Make admin" : "Remove admin", !on);
+    if (!ok) return;
+    var r = await api("POST", "/" + gid + "/admins", { userId: u.id, admin: on });
+    if (!r.ok) toast(r.data.error || "Could not change");
+    else { toast(on ? u.username + " is now an admin" : u.username + " is no longer an admin"); loadInfo(); }
+  }
+  async function removeMember() {
+    var ok = await askConfirm("Remove " + u.username + "?",
+      u.username + " will be removed from this group.", "Remove", true);
+    if (!ok) return;
+    var r = await api("DELETE", "/" + gid + "/members/" + u.id);
+    if (!r.ok) toast(r.data.error || "Could not remove");
+    else { toast(u.username + " removed"); loadInfo(); }
+  }
+  if (iAmAdmin && !isOwner) {
+    if (!isAdm) item("Make admin", "", function () { setAdm(true); });
+    else if (iAmOwner) item("Remove as admin", "", function () { setAdm(false); });
+    if (!isAdm || iAmOwner) item("Remove from group", "danger", removeMember);
+  }
+  item(u.blocked ? "Unblock" : "Block", "", function () { blockUser(u, !u.blocked); });
+  item("Cancel", "", function () {});
+  app.appendChild(ov);
+}
 function memberRow(u, iAmAdmin) {
+  var isAdm = !!u.is_admin;
+  var isOwner = Number(u.id) === adminId;
+  var isMe = Number(u.id) === myId;
+  var row = document.createElement("div");
+  row.className = "gi-row";
+  var av = document.createElement("div");
+  av.className = "gi-av" + (isAdm ? " adm" : "");
+  paintAvatar(av, u.avatar_url, u.username);
+  av.onclick = function (ev) { ev.stopPropagation(); openAvViewer(u.avatar_url, u.username); };
+  var nm = document.createElement("div");
+  nm.className = "gi-nm";
+  nm.textContent = isMe ? u.username + " (You)" : u.username;
+  row.appendChild(av);
+  row.appendChild(nm);
+  if (isAdm) {
+    var tg = document.createElement("span");
+    tg.className = "gi-tag";
+    tg.textContent = isOwner ? "Owner" : "Admin";
+    row.appendChild(tg);
+  }
+  if (!isMe) {
+    var dots = document.createElement("span");
+    dots.className = "gi-dots";
+    dots.innerHTML = smallIcon(P.dots, 18);
+    row.appendChild(dots);
+    row.style.cursor = "pointer";
+    row.onclick = function () { openMemberMenu(u, iAmAdmin); };
+  }
+  return row;
+}
+function memberRowOld(u, iAmAdmin) {
   var isAdm = !!u.is_admin;
   var isOwner = Number(u.id) === adminId;
   var isMe = Number(u.id) === myId;
