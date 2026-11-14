@@ -665,7 +665,269 @@ async function markPendingDelivered(me) {
     io.to("user:" + r.sender_id).emit("messages_delivered", { chat_id: r.chat_id });
   });
 }
+/* ---------- Calls (1-to-1 audio and video) ---------- */
+const RING_MS = 30000;
+const calls = {};      // callId -> call
+const userCall = {};   // userId -> callId (one call per person)
+let callSeq = Date.now();
 
+function callFmt(sec) {
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  const p = function (n) { return (n < 10 ? "0" : "") + n; };
+  return (h > 0 ? p(h) + ":" : "") + p(m) + ":" + p(s);
+}
+
+function callVisible(uid) {
+  uid = Number(uid);
+  let yes = false;
+  io.sockets.sockets.forEach(function (s) {
+    if (s.user && Number(s.user.id) === uid && s.visible) yes = true;
+  });
+  return yes;
+}
+
+// Call line in the chat = a normal message from the caller
+async function callLog(c, text, seen) {
+  try {
+    const [result] = await db.query(
+      "INSERT INTO messages (chat_id, sender_id, text, reply_to, forwarded, image_url, seen, delivered) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      [c.chatId, c.callerId, text, null, 0, null, seen, seen]
+    );
+    const msg = {
+      id: result.insertId,
+      chat_id: c.chatId,
+      sender_id: c.callerId,
+      text: text,
+      image_url: null,
+      seen: seen,
+      delivered: !!seen,
+      edited: 0,
+      deleted: 0,
+      forwarded: 0,
+      reply_to: null,
+      reply_text: null,
+      reply_sender: null,
+      reply_deleted: 0,
+      reactions: [],
+      created_at: new Date().toISOString()
+    };
+    io.to("user:" + c.callerId).emit("new_message", msg);
+    if (!c.blockedMe) {
+      io.to("user:" + c.calleeId).emit("new_message", msg);
+      if (!seen) {
+        const chat = await getChat(c.chatId);
+        if (chat) notifyNew(msg, chat);
+      }
+    }
+  } catch (e) {
+    console.error("Call log failed", e);
+  }
+}
+
+// kind: "missed" | "declined" | "done" | "none"
+async function callFinish(c, reasonCaller, reasonCallee, kind) {
+  if (!c || c.over) return;
+  c.over = true;
+  clearTimeout(c.ringTimer);
+  clearTimeout(c.graceTimer);
+  delete calls[c.id];
+  if (userCall[c.callerId] === c.id) delete userCall[c.callerId];
+  if (userCall[c.calleeId] === c.id) delete userCall[c.calleeId];
+
+  io.to("user:" + c.callerId).emit("call_ended", { callId: c.id, reason: reasonCaller });
+  if (!c.blockedMe) {
+    io.to("user:" + c.calleeId).emit("call_ended", { callId: c.id, reason: reasonCallee });
+    if (c.state === "ringing") {
+      pushRoutes.notifyCall(c.calleeId, { kind: "call_end", tag: "call-" + c.id });
+    }
+  }
+
+  const word = c.video ? "video" : "voice";
+  let text = "";
+  let seen = 1;
+  if (kind === "missed") { text = "Missed " + word + " call"; seen = 0; }
+  else if (kind === "declined") { text = "Declined call"; }
+  else if (kind === "done") {
+    const sec = Math.max(0, Math.round((Date.now() - c.startedAt) / 1000));
+    text = (c.video ? "\uD83C\uDFA5 Video call " : "\uD83D\uDCDE Voice call ") + callFmt(sec);
+  }
+  if (text) await callLog(c, text, seen);
+}
+
+// What the callee sees (a locked chat stays private)
+async function callPayload(c) {
+  const [pr] = await db.query(
+    "SELECT locked, nickname FROM chat_prefs WHERE chat_id = ? AND user_id = ?",
+    [c.chatId, c.calleeId]
+  );
+  const p = pr.length ? pr[0] : {};
+  const locked = Number(p.locked) === 1;
+  let name = "MyChat";
+  let avatar = "";
+  if (!locked) {
+    const [u] = await db.query("SELECT username, avatar_url FROM users WHERE id = ?", [c.callerId]);
+    name = String(p.nickname || "").trim() || (u.length ? String(u[0].username) : "MyChat");
+    const pv = await getPriv(c.callerId);
+    avatar = (u.length && pv.photo && u[0].avatar_url) ? u[0].avatar_url : "";
+  }
+  return {
+    callId: c.id,
+    chatId: locked ? 0 : c.chatId,
+    fromId: locked ? 0 : c.callerId,
+    fromName: name,
+    fromAvatar: avatar,
+    video: c.video,
+    locked: locked
+  };
+}
+
+async function callRing(c) {
+  const d = await callPayload(c);
+  if (c.over) return;
+  io.to("user:" + c.calleeId).emit("call_incoming", {
+    callId: d.callId, chatId: d.chatId, fromId: d.fromId,
+    fromName: d.fromName, fromAvatar: d.fromAvatar, video: d.video
+  });
+  if (!callVisible(c.calleeId)) {
+    pushRoutes.notifyCall(c.calleeId, {
+      kind: "call",
+      title: d.locked ? "MyChat call" : d.fromName,
+      body: c.video ? "Video call" : "Voice call",
+      tag: "call-" + c.id,
+      callId: c.id,
+      chatId: d.chatId,
+      video: c.video,
+      locked: d.locked
+    });
+  }
+}
+
+async function callInvite(me, data) {
+  me = Number(me);
+  const chatId = Number(data && data.chatId);
+  const video = !!(data && data.video);
+  if (!chatId) return { error: "Invalid call" };
+  const chat = await getChat(chatId);
+  if (!chat || !isMember(chat, me)) return { error: "Not allowed" };
+  const to = Number(otherOf(chat, me));
+  if (!to || to === me) return { error: "Invalid call" };
+
+  const blockers = await blockedBetween(me, to);
+  if (blockers.indexOf(me) >= 0) return { error: "You blocked this contact" };
+  const blockedMe = blockers.length > 0;
+
+  // checked after the waiting above, so two calls can never slip in together
+  if (userCall[me]) return { error: "You are already in a call" };
+  if (!blockedMe && userCall[to]) return { error: "User is busy" };
+
+  const id = ++callSeq;
+  const c = {
+    id: id, chatId: chatId, callerId: me, calleeId: to, video: video,
+    state: "ringing", ringTimer: null, graceTimer: null, startedAt: 0,
+    blockedMe: blockedMe, over: false
+  };
+  calls[id] = c;
+  userCall[me] = id;
+  if (!blockedMe) userCall[to] = id;
+
+  c.ringTimer = setTimeout(function () {
+    callFinish(c, "missed", "missed", "missed").catch(function (e) { console.error(e); });
+  }, RING_MS);
+
+  if (!blockedMe) {
+    callRing(c).catch(function (e) { console.error("Call ring failed", e); });
+  }
+  setTimeout(function () {
+    if (!c.over) io.to("user:" + me).emit("call_ringing", { callId: id });
+  }, 300);
+  return { ok: true, callId: id };
+}
+
+async function callAccept(me, data, socket) {
+  me = Number(me);
+  const c = calls[Number(data && data.callId)];
+  if (!c || c.over || c.blockedMe || c.calleeId !== me) return { error: "Call ended" };
+  if (c.state !== "ringing") return { error: "Call already answered" };
+  c.state = "active";
+  c.startedAt = Date.now();
+  clearTimeout(c.ringTimer);
+  io.to("user:" + c.callerId).emit("call_accepted", { callId: c.id });
+  socket.to("user:" + me).emit("call_ended", { callId: c.id, reason: "other" });
+  pushRoutes.notifyCall(me, { kind: "call_end", tag: "call-" + c.id });
+  return { ok: true };
+}
+
+async function callDecline(me, data) {
+  me = Number(me);
+  const c = calls[Number(data && data.callId)];
+  if (!c || c.over || c.blockedMe || c.calleeId !== me || c.state !== "ringing") return;
+  if (data && data.busy) await callFinish(c, "busy", "other", "missed");
+  else await callFinish(c, "declined", "other", "declined");
+}
+
+async function callEnd(me, data) {
+  me = Number(me);
+  const c = calls[Number(data && data.callId)];
+  if (!c || c.over) return;
+  if (me !== c.callerId && me !== c.calleeId) return;
+  if (c.state === "ringing") {
+    if (me === c.callerId) await callFinish(c, "ended", "cancelled", "missed");
+    else if (!c.blockedMe) await callFinish(c, "declined", "other", "declined");
+    return;
+  }
+  await callFinish(c, "ended", "ended", "done");
+}
+
+function callSignal(me, data) {
+  me = Number(me);
+  const c = calls[Number(data && data.callId)];
+  if (!c || c.over || c.state !== "active") return;
+  if (me !== c.callerId && me !== c.calleeId) return;
+  if (!data || !data.data) return;
+  let size = 0;
+  try { size = JSON.stringify(data.data).length; } catch (e) { return; }
+  if (size > 60000) return;
+  const other = me === c.callerId ? c.calleeId : c.callerId;
+  io.to("user:" + other).emit("call_signal", { callId: c.id, data: data.data });
+}
+
+// He connected: if a call is still ringing for him, ring again
+async function callRering(me, socket) {
+  me = Number(me);
+  const c = calls[userCall[me]];
+  if (!c || c.over) return;
+  if (c.state === "active") { clearTimeout(c.graceTimer); return; }
+  if (c.state !== "ringing" || c.calleeId !== me || c.blockedMe) return;
+  const d = await callPayload(c);
+  if (c.over || c.state !== "ringing") return;
+  socket.emit("call_incoming", {
+    callId: d.callId, chatId: d.chatId, fromId: d.fromId,
+    fromName: d.fromName, fromAvatar: d.fromAvatar, video: d.video
+  });
+}
+
+// His last connection closed: end his call after a short wait
+function callDropped(me) {
+  me = Number(me);
+  const c = calls[userCall[me]];
+  if (!c || c.over) return;
+  if (c.state === "ringing") {
+    if (c.callerId === me) callFinish(c, "ended", "cancelled", "missed").catch(function (e) { console.error(e); });
+    return;
+  }
+  clearTimeout(c.graceTimer);
+  c.graceTimer = setTimeout(function () {
+    if (c.over || online[me]) return;
+    callFinish(c, "ended", "ended", "done").catch(function (e) { console.error(e); });
+  }, 8000);
+}
+
+// the notification Decline button uses this
+app.set("callDecline", function (uid, callId) {
+  return callDecline(uid, { callId: callId });
+});
 // Check login token for every live connection
 io.use(function (socket, next) {
   try {
@@ -701,11 +963,36 @@ io.on("connection", function (socket) {
   });
   markPendingGroupDelivered(me);
 
+  // Calls
+  callRering(me, socket).catch(function (e) { console.error(e); });
+
+  socket.on("call_invite", async function (d, ack) {
+    let r;
+    try { r = await callInvite(me, d); }
+    catch (e) { console.error(e); r = { error: "Server error" }; }
+    if (typeof ack === "function") ack(r);
+  });
+  socket.on("call_accept", async function (d, ack) {
+    let r;
+    try { r = await callAccept(me, d, socket); }
+    catch (e) { console.error(e); r = { error: "Server error" }; }
+    if (typeof ack === "function") ack(r);
+  });
+  socket.on("call_decline", async function (d) {
+    try { await callDecline(me, d); } catch (e) { console.error(e); }
+  });
+  socket.on("call_end", async function (d) {
+    try { await callEnd(me, d); } catch (e) { console.error(e); }
+  });
+  socket.on("call_signal", function (d) {
+    try { callSignal(me, d); } catch (e) { console.error(e); }
+  });
   socket.on("disconnect", function () {
     setTimeout(async function () {
       online[me] = (online[me] || 1) - 1;
       if (online[me] <= 0) {
         delete online[me];
+                callDropped(me);
         const now = new Date();
         try {
           await db.query("UPDATE users SET last_seen = ? WHERE id = ?", [now, me]);
