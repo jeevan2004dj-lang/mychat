@@ -3071,8 +3071,7 @@ tidy();
   var dInp = document.createElement("input");
   dInp.type = "date";
   dInp.className = "pm-in";
-  dInp.min = ymd(new Date());
-  dInp.max = ymd(new Date(Date.now() + 365 * 86400000));
+   dInp.min = ymd(new Date());
   dInp.value = cDate;
   dInp.onchange = function () { cDate = dInp.value; };
   var tBtn = document.createElement("button");
@@ -3141,8 +3140,7 @@ function savePD() {
       if (!dp) { er.textContent = "Pick a closing date"; return; }
       var h24 = (cT.h % 12) + (cT.ap === "PM" ? 12 : 0);
       closesAt = new Date(+dp[1], +dp[2] - 1, +dp[3], h24, cT.m, 0, 0).getTime();
-      if (closesAt < Date.now() + 60000) { er.textContent = "Pick a future closing time"; return; }
-      if (closesAt > Date.now() + 365 * 86400000) { er.textContent = "Pick a time within one year"; return; }
+           if (closesAt < Date.now() + 60000) { er.textContent = "Pick a future closing time"; return; }
     }
     send.disabled = true;
     var payload = { chatId: chatId, question: question, options: list, multi: cb.checked, closesAt: closesAt, color: color, allowAdd: ab.checked };
