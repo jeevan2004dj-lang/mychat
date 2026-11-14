@@ -103,8 +103,93 @@
   .loc { min-width: 200px; }
   .loc .lt { font-weight: 600; overflow-wrap: anywhere; }
   .loc .lc { font-size: 12px; color: var(--sub); margin: 2px 0 4px; }
-  .loc .la { display: inline-block; margin-right: 12px; font-size: 14px; color: var(--accent); font-weight: 600; text-decoration: underline; }
-
+    .loc .la { display: inline-block; margin-right: 12px; font-size: 14px; color: var(--accent); font-weight: 600; text-decoration: underline; }
+  /* New poll card */
+  .poll { --pc: #bfdbfe; --pcl: #eff6ff; --pcd: #bfdbfe; background: #fff; color: #1e293b; border: 2px solid var(--pc); border-radius: 14px; padding: 12px; min-width: 240px; }
+  .poll.c-yellow { --pc: #fef08a; --pcl: #fefce8; --pcd: #fef08a; }
+  .poll.c-green { --pc: #bbf7d0; --pcl: #f0fdf4; --pcd: #bbf7d0; }
+  .poll.c-purple { --pc: #e9d5ff; --pcl: #faf5ff; --pcd: #e9d5ff; }
+  .poll.c-pink { --pc: #fecdd3; --pcl: #fff1f2; --pcd: #fecdd3; }
+  .pl-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 4px; }
+  .pl-q { font-size: 15px; font-weight: 700; color: #0f172a; line-height: 1.35; overflow-wrap: anywhere; }
+  .pl-timer { display: inline-flex; align-items: center; gap: 3px; background: #f8fafc; border: 1px solid #e2e8f0; color: #475569; font-size: 11px; font-weight: 600; padding: 3px 7px; border-radius: 12px; white-space: nowrap; flex: none; }
+  .pl-timer.urgent { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+  .pl-sub { font-size: 12px; color: #64748b; margin-bottom: 10px; }
+  .pl-hint { font-size: 11px; color: #64748b; margin: -6px 0 8px; }
+  .pl-reopen { margin-bottom: 10px; padding: 6px 10px; border-radius: 8px; background: #fffbeb; border: 1px solid #fde68a; color: #92400e; font-size: 12px; font-weight: 600; }
+  .pl-opt { position: relative; border-radius: 12px; border: 1.5px solid #94a3b8; background: #fff; cursor: pointer; overflow: hidden; margin-bottom: 10px; }
+  .pl-opt.on { border-color: var(--pc); background: var(--pcl); }
+  .pl-bar { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--pcd); opacity: 0.55; transition: width 0.7s ease; }
+  .pl-opt.on .pl-bar { opacity: 1; }
+  .pl-body { position: relative; display: flex; align-items: center; gap: 10px; padding: 9px 11px; }
+  .pl-ck { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #94a3b8; background: #fff; flex: none; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #fff; }
+  .poll.multi .pl-ck { border-radius: 5px; }
+  .pl-opt.on .pl-ck { background: #22c55e; border-color: #22c55e; }
+  .pl-info { flex: 1; min-width: 0; }
+  .pl-trow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .pl-t { font-size: 14px; font-weight: 400; color: #000; overflow-wrap: anywhere; }
+  .pl-crown { background: #fef08a; border: 1px solid #fde047; color: #854d0e; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 10px; white-space: nowrap; }
+  .pl-stack { display: flex; align-items: center; margin-top: 3px; }
+  .pl-av { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #fff; margin-left: -5px; font-size: 9px; font-weight: 700; color: #fff; display: flex; align-items: center; justify-content: center; }
+  .pl-av:first-child { margin-left: 0; }
+  .pl-dots { color: #64748b; font-size: 12px; font-weight: 900; letter-spacing: 1px; margin-left: 3px; }
+  .pl-n { font-size: 14px; font-weight: 700; color: #475569; flex: none; text-align: right; line-height: 1.2; }
+  .pl-n small { display: block; font-size: 11px; font-weight: 600; color: #94a3b8; }
+  .pl-add { margin-top: 2px; padding: 9px 12px; border-radius: 10px; border: 1.5px dashed #3b82f6; background: #eff6ff; color: #2563eb; font-size: 13px; font-weight: 600; cursor: pointer; text-align: center; }
+  .pl-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; padding-top: 6px; border-top: 1px solid #f1f5f9; }
+  .pl-vv { border: 0; background: none; color: #2563eb; font-size: 13px; font-weight: 600; cursor: pointer; padding: 2px 0; }
+  .pl-edited { font-size: 11px; color: #64748b; font-style: italic; }
+  /* Create poll screen */
+  .pm-screen { position: absolute; inset: 0; z-index: 85; background: var(--inb); color: var(--txt); display: flex; flex-direction: column; }
+  .pm-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 8px; border-bottom: 1px solid var(--bd); }
+  .pm-x { border: 0; background: none; color: var(--txt); font-size: 22px; padding: 6px 10px; cursor: pointer; }
+  .pm-title { flex: 1; font-size: 18px; font-weight: 600; }
+  .pm-body { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 16px 16px; }
+  .pm-lbl { font-size: 13px; font-weight: 600; color: var(--sub); margin: 16px 0 6px; }
+  .pm-hint { font-size: 12px; color: var(--sub); margin: 2px 0 6px; }
+  .pm-note { font-size: 13px; color: #92400e; background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 8px 10px; margin-top: 12px; }
+  .pm-in { width: 100%; box-sizing: border-box; padding: 11px 12px; border: 1px solid var(--bd); border-radius: 12px; font-size: 16px; background: var(--inb); color: var(--txt); font-family: inherit; }
+  .pm-orow { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .pm-orow .pm-in { flex: 1; min-width: 0; }
+  .pm-rm { flex: none; width: 34px; height: 34px; border: 0; border-radius: 50%; background: rgba(128,128,128,0.18); color: var(--txt); font-size: 14px; cursor: pointer; }
+  .pm-drag { flex: none; width: 30px; height: 34px; border: 0; background: none; color: var(--sub); font-size: 18px; cursor: grab; touch-action: none; }
+  .pm-orow.drag { background: rgba(128,128,128,0.15); border-radius: 12px; }
+  .pm-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; font-size: 15px; border-bottom: 1px solid var(--bd); }
+  .pm-row input { width: 20px; height: 20px; }
+  .pm-row, .pm-chip, .pm-dot { touch-action: manipulation; }
+  .pm-colors { display: flex; gap: 12px; }
+  .pm-dot { width: 34px; height: 34px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; }
+  .pm-dot.on { border-color: var(--txt); }
+  .pm-chip { padding: 7px 12px; border: 1px solid var(--bd); border-radius: 16px; background: var(--inb); color: var(--txt); font-size: 13px; font-weight: 600; cursor: pointer; }
+  .pm-chip.on { border-color: var(--accent); background: var(--bar); }
+  .pm-err { min-height: 18px; font-size: 13px; color: #b3402f; margin-top: 10px; }
+  .pm-foot { flex: none; padding: 10px 16px 14px; border-top: 1px solid var(--bd); }
+  .pm-send { width: 100%; padding: 13px; border: 0; border-radius: 24px; background: var(--accent); color: #fff; font-size: 16px; font-weight: 600; cursor: pointer; }
+  .pm-send:disabled { opacity: 0.5; }
+  .pm-seg { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .pm-custom { display: none; gap: 8px; margin-bottom: 10px; }
+  .pm-custom .pm-in { flex: 1; min-width: 0; }
+  .pm-tbtn { flex: 1; text-align: left; cursor: pointer; }
+  .pm-clk-ov { position: absolute; inset: 0; z-index: 95; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .pm-clk { background: var(--inb); color: var(--txt); border-radius: 20px; padding: 18px; width: 100%; max-width: 320px; box-sizing: border-box; }
+  .pm-clk-top { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 14px; }
+  .pm-clk-in { width: 74px; height: 64px; text-align: center; font-size: 34px; border: 2px solid var(--bd); border-radius: 12px; background: var(--inb); color: var(--txt); font-family: inherit; box-sizing: border-box; }
+  .pm-clk-in.on { border-color: var(--accent); background: var(--bar); }
+  .pm-ap { display: flex; flex-direction: column; gap: 6px; margin-left: 6px; }
+  .pm-ap button { padding: 8px 10px; border: 1px solid var(--bd); border-radius: 8px; background: var(--inb); color: var(--txt); font-weight: 600; cursor: pointer; }
+  .pm-ap button.on { border-color: var(--accent); background: var(--bar); }
+  .pm-face { position: relative; width: 240px; height: 240px; border-radius: 50%; background: rgba(128,128,128,0.14); margin: 0 auto; touch-action: none; }
+  .pm-num { position: absolute; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 15px; pointer-events: none; }
+  .pm-num.on { background: var(--accent); color: #fff; font-weight: 700; }
+  .pm-hand { position: absolute; left: 119px; top: 30px; width: 2px; height: 90px; background: var(--accent); transform-origin: 50% 100%; pointer-events: none; }
+  .pm-pivot { position: absolute; left: 115px; top: 115px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); pointer-events: none; }
+  .pm-clk-btns { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
+  .pm-clk-btns button { padding: 10px 18px; border-radius: 10px; border: 1px solid var(--bd); background: var(--inb); color: var(--txt); font-weight: 600; cursor: pointer; }
+  .pm-clk-btns button.ok { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .vt-line { display: flex; align-items: center; gap: 10px; padding: 6px 16px; }
+  .vt-av { width: 28px; height: 28px; border-radius: 50%; color: #fff; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: none; }
+  .vt-nm { font-size: 14px; font-weight: 600; flex: 1; }
+  .vt-more { display: block; width: calc(100% - 32px); margin: 6px 16px; padding: 7px; border-radius: 8px; border: 1px solid var(--bd); background: none; color: var(--accent); font-size: 12px; font-weight: 600; cursor: pointer; }
   .downbtn {
     position: absolute; right: 14px; bottom: 12px; width: 42px; height: 42px; border-radius: 50%;
     background: var(--inb); border: 1px solid var(--bd); box-shadow: 0 2px 6px rgba(0,0,0,0.2); display: none;
@@ -895,7 +980,378 @@ function pollVoters(m) {
   });
   return Object.keys(seen).length;
 }
+/* ---- new group poll view (same as chat poll) ---- */
+var barW = {};
+var pendVote = {};
+// votes hidden for me? (only creator and admins see who voted)
+function pollIsHidden(m) { return !!Number(m.poll.hide_votes) && !(amAdmin || m.sender_id === myId); }
+function pollTotal(m) {
+  if (pollIsHidden(m) && m.poll.total_voters !== undefined) return Number(m.poll.total_voters) || 0;
+  return pollVoters(m);
+}
+function optCount(m, o) {
+  return (pollIsHidden(m) && o.count !== undefined) ? (Number(o.count) || 0) : (o.voters || []).length;
+}
+function repaintPoll(m) {
+  var old = msgs.querySelector('.mrow[data-id="' + m.id + '"] .poll');
+  if (!old) return;
+  old.parentNode.replaceChild(buildPoll(m), old);
+}
 function votePoll(m, optId) {
+  if (!socket) { toast("Not connected yet"); return; }
+  var my = pollMy(m);
+  var idx = my.indexOf(optId);
+  var next;
+  if (m.poll.multi) {
+    next = my.slice();
+    if (idx >= 0) next.splice(idx, 1);
+    else next.push(optId);
+  } else {
+    next = idx >= 0 ? [] : [optId];
+  }
+  var backup = JSON.stringify(m.poll);
+  var hidden = pollIsHidden(m);
+  var newTotal = hidden ? Math.max(0, pollTotal(m) + (next.length ? 1 : 0) - (my.length ? 1 : 0)) : 0;
+  m.poll.options.forEach(function (o) {
+    var had = my.indexOf(o.id) >= 0;
+    var will = next.indexOf(o.id) >= 0;
+    if (hidden) o.count = Math.max(0, optCount(m, o) + (will ? 1 : 0) - (had ? 1 : 0));
+    var vs = (o.voters || []).filter(function (v) { return Number(v.id) !== myId; });
+    if (will) vs.push({ id: myId, name: "You" });
+    o.voters = vs;
+  });
+  if (hidden) m.poll.total_voters = newTotal;
+  repaintPoll(m);
+  var pk = m.poll.id;
+  if (!pendVote[pk]) pendVote[pk] = { n: 0, next: [] };
+  pendVote[pk].n++;
+  pendVote[pk].next = next;
+  socket.emit("group_poll_vote", { groupId: gid, pollId: pk, optionIds: next }, function (r) {
+    pendVote[pk].n--;
+    if (pendVote[pk].n <= 0) delete pendVote[pk];
+    if (r && r.error) {
+      m.poll = JSON.parse(backup);
+      repaintPoll(m);
+      toast(r.error);
+    }
+  });
+}
+var VCOL = ["#ef4444", "#8b5cf6", "#10b981", "#f59e0b", "#06b6d4", "#ec4899", "#6366f1", "#14b8a6"];
+function vColor(v) { return VCOL[Number(v.id) % VCOL.length]; }
+function vInit(v) { return String(v.name || "?").slice(0, 1).toUpperCase(); }
+
+// time left for a poll with a timer
+function pollLeft(p) {
+  if (!p.closes_ms) return null;
+  var ms = Number(p.closes_ms) - Date.now();
+  if (ms <= 0) return { closed: true, text: "Closed" };
+  var mins = Math.floor(ms / 60000);
+  var d = Math.floor(mins / 1440);
+  var h = Math.floor((mins % 1440) / 60);
+  var mi = mins % 60;
+  var t;
+  if (d >= 365) {
+    var yr = Math.floor(d / 365);
+    var mon = Math.min(11, Math.floor((d % 365) / 30));
+    t = yr + "yr" + (mon ? " " + mon + "mon" : "");
+  } else if (d >= 30) {
+    var mo = Math.floor(d / 30);
+    var md = d % 30;
+    t = mo + "mon" + (md ? " " + md + "d" : "");
+  } else if (d >= 7) {
+    var w = Math.floor(d / 7);
+    var rd = d % 7;
+    t = w + "w" + (rd ? " " + rd + "d" : "");
+  } else if (d > 0) {
+    t = d + "d" + (h ? " " + h + "h" : "");
+  } else if (h > 0) {
+    t = h + "h" + (mi ? " " + mi + "m" : "");
+  } else {
+    t = mi > 0 ? mi + "m" : "<1m";
+  }
+  return { closed: false, text: t + " left", urgent: ms < 2 * 3600000 };
+}
+
+function editPollQuestion(m) {
+  var bx = openBox("Edit question");
+  var i = document.createElement("input");
+  i.className = "fld";
+  i.maxLength = 200;
+  i.value = m.poll.question || "";
+  bx.box.appendChild(i);
+  var er = document.createElement("div");
+  er.className = "remerr";
+  bx.box.appendChild(er);
+  var go = mkBtn("Save", "main", async function () {
+    var t = i.value.trim();
+    if (!t) { er.textContent = "Type a question"; return; }
+    go.disabled = true;
+    var r = await emitRes("group_poll_edit_question", { groupId: gid, pollId: m.poll.id, question: t });
+    if (r && r.error) { er.textContent = r.error; go.disabled = false; return; }
+    bx.close();
+  });
+  bx.box.appendChild(btnRow([go, mkBtn("Cancel", "", bx.close)]));
+  i.focus();
+}
+function addPollOption(m) {
+  var bx = openBox("Add an option");
+  var i = document.createElement("input");
+  i.className = "fld";
+  i.placeholder = "New option";
+  i.maxLength = 100;
+  bx.box.appendChild(i);
+  var er = document.createElement("div");
+  er.className = "remerr";
+  bx.box.appendChild(er);
+  var go = mkBtn("Add", "main", async function () {
+    var t = i.value.trim();
+    if (!t) { er.textContent = "Type an option"; return; }
+    go.disabled = true;
+    var r = await emitRes("group_poll_add_option", { groupId: gid, pollId: m.poll.id, text: t });
+    if (r && r.error) { er.textContent = r.error; go.disabled = false; return; }
+    bx.close();
+  });
+  bx.box.appendChild(btnRow([go, mkBtn("Cancel", "", bx.close)]));
+  i.focus();
+}
+
+function viewVotes(m) {
+  var bx = openBox("Votes");
+  var si = document.createElement("input");
+  si.className = "fld";
+  si.placeholder = "Search voters";
+  bx.box.appendChild(si);
+  var list = document.createElement("div");
+  list.className = "memlist";
+  bx.box.appendChild(list);
+  var openOpt = {};
+  function draw() {
+    list.innerHTML = "";
+    var q = si.value.trim().toLowerCase();
+    m.poll.options.forEach(function (o) {
+      var all = (o.voters || []).filter(function (v) {
+        return !q || String(v.name || "").toLowerCase().indexOf(q) >= 0;
+      });
+      var h = document.createElement("div");
+      h.className = "gi-sec";
+      h.textContent = o.text + " (" + (o.voters || []).length + ")";
+      list.appendChild(h);
+      if (!all.length) {
+        var n = document.createElement("div");
+        n.className = "irow";
+        n.style.color = "var(--sub)";
+        n.textContent = q ? "No match" : "No votes";
+        list.appendChild(n);
+        return;
+      }
+      var show = openOpt[o.id] ? all : all.slice(0, 10);
+      show.forEach(function (v) {
+        var r = document.createElement("div");
+        r.className = "vt-line";
+        var a = document.createElement("div");
+        a.className = "vt-av";
+        a.style.background = vColor(v);
+        a.textContent = vInit(v);
+        var nm = document.createElement("div");
+        nm.className = "vt-nm";
+        nm.textContent = Number(v.id) === myId ? "You" : v.name;
+        r.appendChild(a);
+        r.appendChild(nm);
+        list.appendChild(r);
+      });
+      if (all.length > 10) {
+        var mb = document.createElement("button");
+        mb.type = "button";
+        mb.className = "vt-more";
+        mb.textContent = openOpt[o.id] ? "Show less \u25B2" : "Show all " + all.length + " \u25BC";
+        mb.onclick = function () { openOpt[o.id] = !openOpt[o.id]; draw(); };
+        list.appendChild(mb);
+      }
+    });
+  }
+  si.oninput = draw;
+  draw();
+  bx.box.appendChild(btnRow([mkBtn("Close", "", bx.close)]));
+}
+
+function buildPoll(m) {
+  var p = m.poll;
+  var left = pollLeft(p);
+  var closed = !!(left && left.closed);
+  var my = pollMy(m);
+  var hiddenV = pollIsHidden(m);
+  var wrap = document.createElement("div");
+  wrap.className = "poll c-" + (p.color || "blue") + (p.multi ? " multi" : "");
+  var top = document.createElement("div");
+  top.className = "pl-top";
+  var q = document.createElement("div");
+  q.className = "pl-q";
+  q.textContent = p.question;
+  var tp = document.createElement("div");
+  tp.className = "pl-timer" + (left && left.urgent ? " urgent" : "");
+  tp.textContent = left ? (left.closed ? "\uD83D\uDD12 Closed" : "\u23F3 " + left.text) : "\u267E\uFE0F Unlimited";
+  top.appendChild(q);
+  top.appendChild(tp);
+  wrap.appendChild(top);
+
+  var total = pollTotal(m);
+  var sub = document.createElement("div");
+  sub.className = "pl-sub";
+  sub.textContent = (p.multi ? "Select one or more" : "Select one") + " \u2022 " + total + (total === 1 ? " vote" : " votes");
+  wrap.appendChild(sub);
+  if (Number(p.hide_votes)) {
+    var hn = document.createElement("div");
+    hn.className = "pl-hint";
+    hn.textContent = "\uD83D\uDD12 Only the creator and admins see who voted";
+    wrap.appendChild(hn);
+  }
+
+  if (p.reopened_ms && m.sender_id !== myId && !closed && my.length === 0) {
+    var rn = document.createElement("div");
+    rn.className = "pl-reopen";
+    rn.textContent = "Poll reopened. Please vote again";
+    wrap.appendChild(rn);
+  }
+
+  var max = 0;
+  p.options.forEach(function (o) { max = Math.max(max, optCount(m, o)); });
+  p.options.forEach(function (o) {
+    var vs = o.voters || [];
+    var cnt = optCount(m, o);
+    var on = my.indexOf(o.id) >= 0;
+    var lead = max > 0 && cnt === max;
+    var row = document.createElement("div");
+    row.className = "pl-opt" + (on ? " on" : "") + (lead ? " lead" : "");
+    var bar = document.createElement("div");
+    bar.className = "pl-bar";
+    var pctW = total ? Math.round(cnt * 100 / total) : 0;
+    var prevW = barW[o.id] || 0;
+    barW[o.id] = pctW;
+    bar.style.width = prevW + "%";
+    (function (b, w) {
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () { b.style.width = w + "%"; });
+      });
+    })(bar, pctW);
+    var body = document.createElement("div");
+    body.className = "pl-body";
+    var ck = document.createElement("span");
+    ck.className = "pl-ck";
+    ck.textContent = on ? "\u2713" : "";
+    var info = document.createElement("div");
+    info.className = "pl-info";
+    var tr = document.createElement("div");
+    tr.className = "pl-trow";
+    var t = document.createElement("span");
+    t.className = "pl-t";
+    t.textContent = o.text;
+    tr.appendChild(t);
+    if (lead) {
+      var cr = document.createElement("span");
+      cr.className = "pl-crown";
+      cr.textContent = "\uD83D\uDC51 Leader";
+      tr.appendChild(cr);
+    }
+    info.appendChild(tr);
+    if (cnt > 0 && !hiddenV) {
+      var stk = document.createElement("div");
+      stk.className = "pl-stack";
+      vs.slice(0, 3).forEach(function (v) {
+        var a = document.createElement("div");
+        a.className = "pl-av";
+        a.style.background = vColor(v);
+        a.textContent = vInit(v);
+        stk.appendChild(a);
+      });
+      if (cnt > 3) {
+        var dt = document.createElement("span");
+        dt.className = "pl-dots";
+        dt.textContent = "\u2022\u2022\u2022";
+        stk.appendChild(dt);
+      }
+      info.appendChild(stk);
+    }
+    var pn = document.createElement("span");
+    pn.className = "pl-n";
+    pn.appendChild(document.createTextNode(pctW + "%"));
+    var sm = document.createElement("small");
+    sm.textContent = cnt + (cnt === 1 ? " vote" : " votes");
+    pn.appendChild(sm);
+    body.appendChild(ck);
+    body.appendChild(info);
+    body.appendChild(pn);
+    row.appendChild(bar);
+    row.appendChild(body);
+    row.onclick = function (ev) {
+      if (selCount() > 0) return;
+      ev.stopPropagation();
+      if (closed) { toast("This poll is closed"); return; }
+      votePoll(m, o.id);
+    };
+    wrap.appendChild(row);
+  });
+
+  if (Number(p.allow_add) && !closed && p.options.length < 12) {
+    var ad = document.createElement("div");
+    ad.className = "pl-add";
+    ad.textContent = "\u2795 Add an option";
+    ad.onclick = function (ev) {
+      if (selCount() > 0) return;
+      ev.stopPropagation();
+      addPollOption(m);
+    };
+    wrap.appendChild(ad);
+  }
+
+  var pf = document.createElement("div");
+  pf.className = "pl-foot";
+  if (!hiddenV) {
+    var vb = document.createElement("button");
+    vb.type = "button";
+    vb.className = "pl-vv";
+    vb.textContent = "View votes";
+    vb.onclick = function (ev) {
+      if (selCount() > 0) return;
+      ev.stopPropagation();
+      viewVotes(m);
+    };
+    pf.appendChild(vb);
+  } else {
+    pf.appendChild(document.createElement("span"));
+  }
+  if (m.sender_id === myId && !closed) {
+    var cl = document.createElement("button");
+    cl.type = "button";
+    cl.className = "pl-vv";
+    cl.textContent = "Close poll";
+    cl.onclick = function (ev) {
+      if (selCount() > 0) return;
+      ev.stopPropagation();
+      if (!confirm("Close this poll now? Nobody can vote after this.")) return;
+      socket.emit("group_poll_close", { groupId: gid, pollId: p.id }, function (r) {
+        if (r && r.error) toast(r.error);
+      });
+    };
+    pf.appendChild(cl);
+  }
+  if (p.edited) {
+    var ed = document.createElement("span");
+    ed.className = "pl-edited";
+    ed.textContent = "edited";
+    pf.appendChild(ed);
+  }
+  wrap.appendChild(pf);
+  return wrap;
+}
+
+// refresh the timer text every 30 seconds (only the poll cards)
+setInterval(function () {
+  messages.forEach(function (x) {
+    if (x.poll && x.poll.closes_ms && !x.deleted) repaintPoll(x);
+  });
+}, 30000);
+
+function votePollOld(m, optId) {
   if (!socket) { toast("Not connected yet"); return; }
   var my = pollMy(m);
   var idx = my.indexOf(optId);
@@ -911,7 +1367,7 @@ function votePoll(m, optId) {
     if (r && r.error) toast(r.error);
   });
 }
-function viewVotes(m) {
+function viewVotesOld(m) {
   var bx = openBox("Votes");
   var list = document.createElement("div");
   list.className = "memlist";
@@ -940,7 +1396,7 @@ function viewVotes(m) {
   bx.box.appendChild(list);
   bx.box.appendChild(btnRow([mkBtn("Close", "", bx.close)]));
 }
-function buildPoll(m) {
+function buildPollOld(m) {
   var wrap = document.createElement("div");
   wrap.className = "poll" + (m.poll.multi ? " multi" : "");
   var q = document.createElement("div");
@@ -1572,6 +2028,7 @@ function updateSelUI() {
   var one = n === 1 ? sel[0] : null;
   var oneFile = !!(one && !one.deleted && (one.image_url || one.media_url) && !one.text);
   var plain = !!(one && !one.poll && !hasLoc(one));
+  var ownPoll = !!(one && one.poll && !one.deleted && one.sender_id === myId);
 
   $("selReply").style.display = (one && !one.deleted) ? "block" : "none";
   $("selStar").style.display = (n > 0 && !anyDeleted) ? "block" : "none";
@@ -1584,7 +2041,7 @@ function updateSelUI() {
   var isPinned = !!(one && pins.some(function (p) { return Number(p.message_id) === one.id; }));
   $("selPin").setAttribute("aria-label", isPinned ? "Unpin" : "Pin");
   $("selPin").style.color = isPinned ? "var(--accent)" : "";
-  $("selEdit").style.display = (one && !one.deleted && one.sender_id === myId && plain) ? "block" : "none";
+   $("selEdit").style.display = (one && !one.deleted && one.sender_id === myId && (plain || ownPoll)) ? "block" : "none";
   $("selCopy").style.display = (n > 0 && !anyDeleted && !oneFile) ? "block" : "none";
   $("selDown").style.display = oneFile ? "block" : "none";
   $("selInfo").style.display = (one && !one.deleted && (one.sender_id === myId || iAmAdmin)) ? "block" : "none";
@@ -1624,7 +2081,21 @@ $("selEdit").onclick = function () {
   var ids = selectedIds();
   if (ids.length !== 1) return;
   var m = byId[ids[0]];
-  if (!m || m.deleted || m.sender_id !== myId) return;
+   if (!m || m.deleted || m.sender_id !== myId) return;
+  if (m.poll) {
+    clearSelection();
+    var pl0 = pollLeft(m.poll);
+    if (pollTotal(m) > 0 && !(pl0 && pl0.closed)) {
+      if (Date.now() - new Date(m.created_at).getTime() > 15 * 60000) {
+        toast("After votes start, the question can be edited only for 15 minutes");
+        return;
+      }
+      editPollQuestion(m);
+    } else {
+      openPollMaker(m);
+    }
+    return;
+  }
   if (!editingId) savedDraft = inp.value;
   editingId = m.id;
   replyTo = null;
@@ -3349,7 +3820,558 @@ function closeMsgInfo() {
 }
 
 /* ---------- Poll and location (attach menu) ---------- */
-function openPollMaker() {
+function openPollMaker(editMsg) {
+  var ep = (editMsg && editMsg.poll) ? editMsg.poll : null;
+  var editing = !!ep;
+  var pdKey = "mychat_pdraft_" + (localStorage.getItem("mychat_user") || "") + "_g" + gid;
+  var pdDone = false;
+  var pd = null;
+  if (!editing) { try { pd = JSON.parse(localStorage.getItem(pdKey) || "null"); } catch (e) { pd = null; } }
+  var scr = document.createElement("div");
+  scr.className = "pm-screen";
+  function close() { scr.remove(); }
+
+  var head = document.createElement("div");
+  head.className = "pm-head";
+  var xb = document.createElement("button");
+  xb.type = "button";
+  xb.className = "pm-x";
+  xb.textContent = "\u2715";
+  xb.onclick = close;
+  var ttl = document.createElement("div");
+  ttl.className = "pm-title";
+  ttl.textContent = editing ? "Edit poll" : "Create poll";
+  head.appendChild(xb);
+  head.appendChild(ttl);
+  scr.appendChild(head);
+
+  var body = document.createElement("div");
+  body.className = "pm-body";
+  scr.appendChild(body);
+  function lbl(t) {
+    var d = document.createElement("div");
+    d.className = "pm-lbl";
+    d.textContent = t;
+    body.appendChild(d);
+  }
+
+  if (editing) {
+    var pl = pollLeft(ep);
+    if (pl && pl.closed) {
+      var cn = document.createElement("div");
+      cn.className = "pm-note";
+      cn.textContent = "This poll is closed. Saving will reopen it and clear all votes.";
+      body.appendChild(cn);
+    }
+  }
+
+  lbl("Question");
+  var q = document.createElement("input");
+  q.className = "pm-in";
+  q.placeholder = "Ask a question";
+  q.maxLength = 200;
+  if (editing) q.value = ep.question || "";
+  else if (pd) q.value = pd.q || "";
+  body.appendChild(q);
+
+  /* ----- options ----- */
+  lbl("Options");
+  var optWrap = document.createElement("div");
+  body.appendChild(optWrap);
+  var opts = [];
+  function isEmpty(o) { return o.inp.value.trim() === ""; }
+  function renumber() {
+    opts.forEach(function (o, n) {
+      o.inp.placeholder = "Option " + (n + 1);
+      o.hd.style.visibility = isEmpty(o) ? "hidden" : "visible";
+    });
+  }
+  function removeOpt(item) {
+    var idx = opts.indexOf(item);
+    if (idx < 0) return;
+    opts.splice(idx, 1);
+    item.row.remove();
+  }
+  function tidy() {
+    while (opts.length > 2 && isEmpty(opts[opts.length - 1]) && isEmpty(opts[opts.length - 2])) {
+      removeOpt(opts[opts.length - 1]);
+    }
+    while (opts.length < 2) addOpt("");
+    if (opts.length < 12 && !isEmpty(opts[opts.length - 1])) addOpt("");
+    renumber();
+  }
+  function addOpt(val) {
+    if (opts.length >= 12) return;
+    var row = document.createElement("div");
+    row.className = "pm-orow";
+    var hd = document.createElement("button");
+    hd.type = "button";
+    hd.className = "pm-drag";
+    hd.textContent = "\u2630";
+    var i = document.createElement("input");
+    i.className = "pm-in";
+    i.maxLength = 100;
+    i.value = val || "";
+    var rm = document.createElement("button");
+    rm.type = "button";
+    rm.className = "pm-rm";
+    rm.textContent = "\u2715";
+    var item = { row: row, inp: i, hd: hd };
+    i.oninput = function () {
+      if (opts[opts.length - 1] === item) tidy();
+      else renumber();
+    };
+    i.onblur = function () {
+      if (!isEmpty(item)) return;
+      setTimeout(function () {
+        var idx = opts.indexOf(item);
+        if (idx < 0) return;
+        if (idx < opts.length - 1 && opts.length > 2) removeOpt(item);
+        tidy();
+      }, 0);
+    };
+    rm.onclick = function () { removeOpt(item); tidy(); };
+    hd.onpointerdown = function (ev) {
+      ev.preventDefault();
+      row.classList.add("drag");
+      function move(e) {
+        var lastFilled = -1;
+        opts.forEach(function (o, n) { if (!isEmpty(o)) lastFilled = n; });
+        var from = opts.indexOf(item);
+        var to = opts.length - 1;
+        for (var n = 0; n < opts.length; n++) {
+          var r = opts[n].row.getBoundingClientRect();
+          if (e.clientY < r.top + r.height / 2) { to = n; break; }
+        }
+        if (to > lastFilled) to = lastFilled;
+        if (to === from || to < 0) return;
+        opts.splice(from, 1);
+        opts.splice(to, 0, item);
+        optWrap.insertBefore(row, opts[to + 1] ? opts[to + 1].row : null);
+      }
+      function up() {
+        document.removeEventListener("pointermove", move);
+        document.removeEventListener("pointerup", up);
+        document.removeEventListener("pointercancel", up);
+        row.classList.remove("drag");
+        renumber();
+      }
+      document.addEventListener("pointermove", move);
+      document.addEventListener("pointerup", up);
+      document.addEventListener("pointercancel", up);
+    };
+    row.appendChild(hd);
+    row.appendChild(i);
+    row.appendChild(rm);
+    optWrap.appendChild(row);
+    opts.push(item);
+    renumber();
+  }
+  if (editing && ep.options && ep.options.length) {
+    ep.options.forEach(function (o) { addOpt(o.text); });
+  } else if (pd && pd.o) {
+    pd.o.forEach(function (v) { addOpt(v); });
+  }
+  tidy();
+
+  /* ----- who can see the votes ----- */
+  lbl("Who can see the votes");
+  var hideV = editing ? !!Number(ep.hide_votes) : !!(pd && pd.hide);
+  var hWrap = document.createElement("div");
+  hWrap.className = "pm-seg";
+  body.appendChild(hWrap);
+  function drawHide() {
+    hWrap.innerHTML = "";
+    [["Everyone", false], ["Only me and admins", true]].forEach(function (p) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "pm-chip" + (hideV === p[1] ? " on" : "");
+      b.textContent = p[0];
+      b.onclick = function () { hideV = p[1]; drawHide(); };
+      hWrap.appendChild(b);
+    });
+  }
+  drawHide();
+
+  /* ----- round clock popup ----- */
+  function openClock(init, onOk) {
+    var st = { h: init.h, m: init.m, ap: init.ap, mode: "h" };
+    var ov = document.createElement("div");
+    ov.className = "pm-clk-ov";
+    var bx = document.createElement("div");
+    bx.className = "pm-clk";
+    ov.appendChild(bx);
+    var top = document.createElement("div");
+    top.className = "pm-clk-top";
+    var hi = document.createElement("input");
+    hi.className = "pm-clk-in";
+    hi.type = "text";
+    hi.inputMode = "numeric";
+    hi.maxLength = 2;
+    var colon = document.createElement("span");
+    colon.textContent = ":";
+    colon.style.fontSize = "30px";
+    var mi = document.createElement("input");
+    mi.className = "pm-clk-in";
+    mi.type = "text";
+    mi.inputMode = "numeric";
+    mi.maxLength = 2;
+    var apw = document.createElement("div");
+    apw.className = "pm-ap";
+    var bAM = document.createElement("button");
+    bAM.type = "button";
+    bAM.textContent = "AM";
+    var bPM = document.createElement("button");
+    bPM.type = "button";
+    bPM.textContent = "PM";
+    apw.appendChild(bAM);
+    apw.appendChild(bPM);
+    top.appendChild(hi);
+    top.appendChild(colon);
+    top.appendChild(mi);
+    top.appendChild(apw);
+    bx.appendChild(top);
+    var face = document.createElement("div");
+    face.className = "pm-face";
+    bx.appendChild(face);
+    var btns = document.createElement("div");
+    btns.className = "pm-clk-btns";
+    var bc = document.createElement("button");
+    bc.type = "button";
+    bc.textContent = "Cancel";
+    var bo = document.createElement("button");
+    bo.type = "button";
+    bo.className = "ok";
+    bo.textContent = "OK";
+    btns.appendChild(bc);
+    btns.appendChild(bo);
+    bx.appendChild(btns);
+    function sync() { hi.value = pad(st.h); mi.value = pad(st.m); }
+    function marks() {
+      hi.className = "pm-clk-in" + (st.mode === "h" ? " on" : "");
+      mi.className = "pm-clk-in" + (st.mode === "m" ? " on" : "");
+      bAM.className = st.ap === "AM" ? "on" : "";
+      bPM.className = st.ap === "PM" ? "on" : "";
+    }
+    function drawFace() {
+      face.innerHTML = "";
+      var hand = document.createElement("div");
+      hand.className = "pm-hand";
+      hand.style.transform = "rotate(" + (st.mode === "h" ? (st.h % 12) * 30 : st.m * 6) + "deg)";
+      face.appendChild(hand);
+      var pv = document.createElement("div");
+      pv.className = "pm-pivot";
+      face.appendChild(pv);
+      for (var k = 0; k < 12; k++) {
+        var label = st.mode === "h" ? (k === 0 ? 12 : k) : k * 5;
+        var a = k * 30 * Math.PI / 180;
+        var n = document.createElement("div");
+        var on = st.mode === "h" ? label === st.h : label === st.m;
+        n.className = "pm-num" + (on ? " on" : "");
+        n.style.left = (120 + 90 * Math.sin(a) - 16) + "px";
+        n.style.top = (120 - 90 * Math.cos(a) - 16) + "px";
+        n.textContent = st.mode === "m" ? pad(label) : String(label);
+        face.appendChild(n);
+      }
+      marks();
+    }
+    function pick(ev) {
+      var r = face.getBoundingClientRect();
+      var dx = ev.clientX - (r.left + r.width / 2);
+      var dy = ev.clientY - (r.top + r.height / 2);
+      var ang = Math.atan2(dx, -dy) * 180 / Math.PI;
+      if (ang < 0) ang += 360;
+      if (st.mode === "h") {
+        var h = Math.round(ang / 30) % 12;
+        st.h = h === 0 ? 12 : h;
+      } else {
+        st.m = Math.round(ang / 6) % 60;
+      }
+      sync();
+      drawFace();
+    }
+    var dragging = false;
+    face.onpointerdown = function (ev) {
+      dragging = true;
+      try { face.setPointerCapture(ev.pointerId); } catch (x) {}
+      pick(ev);
+    };
+    face.onpointermove = function (ev) { if (dragging) pick(ev); };
+    face.onpointerup = function () {
+      if (!dragging) return;
+      dragging = false;
+      if (st.mode === "h") { st.mode = "m"; drawFace(); }
+    };
+    face.onpointercancel = function () { dragging = false; };
+    hi.onfocus = function () { st.mode = "h"; drawFace(); hi.select(); };
+    mi.onfocus = function () { st.mode = "m"; drawFace(); mi.select(); };
+    hi.oninput = function () {
+      hi.value = hi.value.replace(/\D/g, "");
+      var v = Number(hi.value);
+      if (v >= 1 && v <= 12) { st.h = v; drawFace(); }
+    };
+    mi.oninput = function () {
+      mi.value = mi.value.replace(/\D/g, "");
+      var v = Number(mi.value);
+      if (mi.value !== "" && v >= 0 && v <= 59) { st.m = v; drawFace(); }
+    };
+    hi.onblur = sync;
+    mi.onblur = sync;
+    bAM.onclick = function () { st.ap = "AM"; marks(); };
+    bPM.onclick = function () { st.ap = "PM"; marks(); };
+    bc.onclick = function () { ov.remove(); };
+    ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
+    bo.onclick = function () {
+      ov.remove();
+      onOk({ h: st.h, m: st.m, ap: st.ap });
+    };
+    sync();
+    drawFace();
+    scr.appendChild(ov);
+  }
+
+  function ymd(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function toClock(d) {
+    var h24 = d.getHours();
+    return { h: (h24 % 12) || 12, m: d.getMinutes(), ap: h24 >= 12 ? "PM" : "AM" };
+  }
+
+  /* ----- auto close ----- */
+  lbl("\u23F0 Auto close");
+  var tMode = "none";
+  var dflt = new Date(Date.now() + 3600000);
+  var cDate = ymd(dflt);
+  var cT = toClock(dflt);
+  if (editing && ep.closes_ms && Number(ep.closes_ms) > Date.now()) {
+    var ed0 = new Date(Number(ep.closes_ms));
+    tMode = "custom";
+    cDate = ymd(ed0);
+    cT = toClock(ed0);
+  }
+  if (!editing && pd && pd.tMode) {
+    tMode = pd.tMode;
+    if (pd.cT) cT = pd.cT;
+    if (pd.cDate && pd.cDate >= ymd(new Date())) cDate = pd.cDate;
+  }
+  var chips = document.createElement("div");
+  chips.className = "pm-seg";
+  body.appendChild(chips);
+  var custom = document.createElement("div");
+  custom.className = "pm-custom";
+  var dInp = document.createElement("input");
+  dInp.type = "date";
+  dInp.className = "pm-in";
+  dInp.min = ymd(new Date());
+  dInp.value = cDate;
+  dInp.onchange = function () { cDate = dInp.value; };
+  var tBtn = document.createElement("button");
+  tBtn.type = "button";
+  tBtn.className = "pm-in pm-tbtn";
+  tBtn.onclick = function () { openClock(cT, function (v) { cT = v; drawTimer(); }); };
+  custom.appendChild(dInp);
+  custom.appendChild(tBtn);
+  body.appendChild(custom);
+  var TM = [["Never", "none"], ["1 hour", "1h"], ["24 hours", "24h"], ["3 days", "3d"], ["1 week", "1w"], ["Custom", "custom"]];
+  function drawTimer() {
+    chips.innerHTML = "";
+    TM.forEach(function (p) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "pm-chip" + (tMode === p[1] ? " on" : "");
+      b.textContent = p[0];
+      b.onclick = function () { tMode = p[1]; drawTimer(); };
+      chips.appendChild(b);
+    });
+    custom.style.display = tMode === "custom" ? "flex" : "none";
+    tBtn.textContent = "\u23F0 " + pad(cT.h) + ":" + pad(cT.m) + " " + cT.ap;
+  }
+  drawTimer();
+
+  /* ----- remind people who have not voted ----- */
+  lbl("\uD83D\uDD14 Remind people who have not voted");
+  var rMode = "none";
+  var rd0 = new Date(Date.now() + 3600000);
+  var rDate = ymd(rd0);
+  var rT = toClock(rd0);
+  if (editing && ep.remind_ms && Number(ep.remind_ms) > Date.now()) {
+    var rd1 = new Date(Number(ep.remind_ms));
+    rMode = "custom";
+    rDate = ymd(rd1);
+    rT = toClock(rd1);
+  }
+  if (!editing && pd && pd.rMode) {
+    rMode = pd.rMode;
+    if (pd.rT) rT = pd.rT;
+    if (pd.rDate && pd.rDate >= ymd(new Date())) rDate = pd.rDate;
+  }
+  var rChips = document.createElement("div");
+  rChips.className = "pm-seg";
+  body.appendChild(rChips);
+  var rCustom = document.createElement("div");
+  rCustom.className = "pm-custom";
+  var rDInp = document.createElement("input");
+  rDInp.type = "date";
+  rDInp.className = "pm-in";
+  rDInp.min = ymd(new Date());
+  rDInp.value = rDate;
+  rDInp.onchange = function () { rDate = rDInp.value; };
+  var rTBtn = document.createElement("button");
+  rTBtn.type = "button";
+  rTBtn.className = "pm-in pm-tbtn";
+  rTBtn.onclick = function () { openClock(rT, function (v) { rT = v; drawRemind(); }); };
+  rCustom.appendChild(rDInp);
+  rCustom.appendChild(rTBtn);
+  body.appendChild(rCustom);
+  var RM = [["No reminder", "none"], ["Now", "now"], ["1 hour before", "1h"], ["At closing time", "close"], ["Custom", "custom"]];
+  function drawRemind() {
+    rChips.innerHTML = "";
+    RM.forEach(function (p) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "pm-chip" + (rMode === p[1] ? " on" : "");
+      b.textContent = p[0];
+      b.onclick = function () { rMode = p[1]; drawRemind(); };
+      rChips.appendChild(b);
+    });
+    rCustom.style.display = rMode === "custom" ? "flex" : "none";
+    rTBtn.textContent = "\u23F0 " + pad(rT.h) + ":" + pad(rT.m) + " " + rT.ap;
+  }
+  drawRemind();
+  var rHint = document.createElement("div");
+  rHint.className = "pm-hint";
+  rHint.textContent = "Sent personally to members who have not voted, not in the chat.";
+  body.appendChild(rHint);
+
+  /* ----- settings ----- */
+  lbl("Settings");
+  function toggle(text, on) {
+    var l = document.createElement("label");
+    l.className = "pm-row";
+    var c = document.createElement("input");
+    c.type = "checkbox";
+    c.checked = !!on;
+    l.appendChild(c);
+    l.appendChild(document.createTextNode(text));
+    body.appendChild(l);
+    return c;
+  }
+  var cb = toggle("Allow multiple answers", (editing && ep.multi) || (pd && pd.multi));
+  var ab = toggle("Let members add options", (editing && Number(ep.allow_add) === 1) || (pd && pd.add));
+
+  lbl("Colour");
+  var color = (editing && ep.color) ? ep.color : ((pd && pd.color) || "blue");
+  var HEX = { blue: "#60a5fa", yellow: "#facc15", green: "#4ade80", purple: "#c084fc", pink: "#fb7185" };
+  var cw = document.createElement("div");
+  cw.className = "pm-colors";
+  body.appendChild(cw);
+  function drawColors() {
+    cw.innerHTML = "";
+    Object.keys(HEX).forEach(function (k) {
+      var d = document.createElement("div");
+      d.className = "pm-dot" + (k === color ? " on" : "");
+      d.style.background = HEX[k];
+      d.onclick = function () { color = k; drawColors(); };
+      cw.appendChild(d);
+    });
+  }
+  drawColors();
+
+  /* ----- draft saving ----- */
+  function savePD() {
+    if (editing || pdDone) return;
+    var d = {
+      q: q.value,
+      o: opts.map(function (o) { return o.inp.value; }).filter(function (v) { return v.trim() !== ""; }),
+      multi: cb.checked, add: ab.checked, color: color, hide: hideV,
+      tMode: tMode, cT: cT, cDate: dInp.value,
+      rMode: rMode, rT: rT, rDate: rDInp.value
+    };
+    var empty = !d.q.trim() && d.o.length === 0;
+    try {
+      if (empty) localStorage.removeItem(pdKey);
+      else localStorage.setItem(pdKey, JSON.stringify(d));
+    } catch (e) {}
+  }
+  var pdTimer = null;
+  ["input", "change", "click"].forEach(function (ev) {
+    scr.addEventListener(ev, function () {
+      clearTimeout(pdTimer);
+      pdTimer = setTimeout(savePD, 400);
+    });
+  });
+
+  var er = document.createElement("div");
+  er.className = "pm-err";
+  body.appendChild(er);
+
+  var foot = document.createElement("div");
+  foot.className = "pm-foot";
+  var send = mkBtn(editing ? "Save poll" : "Send poll", "pm-send", async function () {
+    var question = q.value.trim();
+    var list = opts.map(function (o) { return o.inp.value.trim(); }).filter(Boolean);
+    if (!question) { er.textContent = "Type a question"; return; }
+    if (list.length < 2) { er.textContent = "Add at least 2 options"; return; }
+    var seen = {};
+    for (var k = 0; k < list.length; k++) {
+      var key = list[k].toLowerCase();
+      if (seen[key]) { er.textContent = "Option \"" + list[k] + "\" is repeated"; return; }
+      seen[key] = true;
+    }
+    var closesAt = 0;
+    if (tMode === "1h") closesAt = Date.now() + 3600000;
+    else if (tMode === "24h") closesAt = Date.now() + 24 * 3600000;
+    else if (tMode === "3d") closesAt = Date.now() + 72 * 3600000;
+    else if (tMode === "1w") closesAt = Date.now() + 168 * 3600000;
+    else if (tMode === "custom") {
+      var dp = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dInp.value);
+      if (!dp) { er.textContent = "Pick a closing date"; return; }
+      var h24 = (cT.h % 12) + (cT.ap === "PM" ? 12 : 0);
+      closesAt = new Date(+dp[1], +dp[2] - 1, +dp[3], h24, cT.m, 0, 0).getTime();
+      if (closesAt < Date.now() + 60000) { er.textContent = "Pick a future closing time"; return; }
+    }
+    var remindAt = 0;
+    if (rMode === "now") remindAt = Date.now() + 60000;
+    else if (rMode === "1h" || rMode === "close") {
+      if (!closesAt) { er.textContent = "Pick an auto close time first"; return; }
+      remindAt = rMode === "1h" ? closesAt - 3600000 : closesAt - 60000;
+    } else if (rMode === "custom") {
+      var rp = /^(\d{4})-(\d{2})-(\d{2})$/.exec(rDInp.value);
+      if (!rp) { er.textContent = "Pick a reminder date"; return; }
+      var rh24 = (rT.h % 12) + (rT.ap === "PM" ? 12 : 0);
+      remindAt = new Date(+rp[1], +rp[2] - 1, +rp[3], rh24, rT.m, 0, 0).getTime();
+    }
+    if (remindAt) {
+      if (remindAt < Date.now() + 30000) { er.textContent = "Reminder time must be in the future"; return; }
+      if (closesAt && remindAt >= closesAt) { er.textContent = "Reminder must be before the poll closes"; return; }
+    }
+    send.disabled = true;
+    var payload = {
+      groupId: gid, question: question, options: list, multi: cb.checked,
+      closesAt: closesAt, color: color, allowAdd: ab.checked,
+      hideVotes: hideV, remindAt: remindAt
+    };
+    var r;
+    if (editing) {
+      payload.pollId = ep.id;
+      r = await emitRes("group_poll_edit", payload);
+    } else {
+      if (replyTo) payload.replyTo = replyTo.id;
+      r = await emitRes("group_poll_create", payload);
+    }
+    if (r && r.error) { er.textContent = r.error; send.disabled = false; return; }
+    pdDone = true;
+    try { localStorage.removeItem(pdKey); } catch (e) {}
+    if (!editing && replyTo) { replyTo = null; updateReplyBar(); }
+    close();
+  });
+  foot.appendChild(send);
+  scr.appendChild(foot);
+
+  app.appendChild(scr);
+  q.focus();
+}
+
+function openPollMakerOld() {
   var bx = openBox("Create poll");
   bx.box.style.overflowY = "auto";
   var q = document.createElement("input");
@@ -3518,9 +4540,18 @@ function connectSocket() {
     if (Number(d.group_id) !== gid) return;
     var m = byId[Number(d.message_id)];
     if (!m || !d.poll) return;
-    m.poll = d.poll;
+       m.poll = d.poll;
     m.poll.multi = !!Number(m.poll.multi);
     m.poll.options = m.poll.options || [];
+    // my tap is still being saved: keep my tick as I tapped it
+    var pv = pendVote[m.poll.id];
+    if (pv && pv.n > 0) {
+      m.poll.options.forEach(function (o) {
+        var vs = (o.voters || []).filter(function (v) { return Number(v.id) !== myId; });
+        if (pv.next.indexOf(o.id) >= 0) vs.push({ id: myId, name: "You" });
+        o.voters = vs;
+      });
+    }
     render("keep");
   });
 
