@@ -68,11 +68,25 @@ function showReminder(data) {
   });
 }
 
+// Number on the home-screen icon (the server sends it as "count")
+function setBadge(data) {
+  try {
+    if (!data || typeof data.count !== "number") return Promise.resolve();
+    var n = Math.min(Math.floor(data.count), 99);
+    var nav = self.navigator;
+    if (n > 0 && nav.setAppBadge) return nav.setAppBadge(n).catch(function () {});
+    if (n <= 0 && nav.clearAppBadge) return nav.clearAppBadge().catch(function () {});
+  } catch (e) {}
+  return Promise.resolve();
+}
+
 self.addEventListener("push", function (event) {
   var data = {};
   try {
     data = event.data ? event.data.json() : {};
   } catch (e) {}
+
+   event.waitUntil(setBadge(data));
 
   // Reminder
   if (data.kind === "reminder") {
