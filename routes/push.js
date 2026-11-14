@@ -43,6 +43,16 @@ router.get("/key", auth, function (req, res) {
   res.json({ key: process.env.VAPID_PUBLIC_KEY || "" });
 });
 
+// Unread messages for the icon number
+router.get("/unread", auth, async function (req, res) {
+  try {
+    res.json({ count: await unreadTotal(req.user.id) });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
 // Save this browser's subscription
 router.post("/subscribe", auth, async function (req, res) {
   try {
@@ -286,6 +296,49 @@ function previewOf(msg) {
   return "New message";
 }
 
+// Total unread MESSAGES for the icon number (max 99).
+// Muted and hidden/locked chats and groups are NOT counted.
+async function unreadTotal(uid) {
+  uid = Number(uid);
+  let total = 0;
+  try {
+    const [c] = await db.query(
+      "SELECT COUNT(*) AS n FROM messages m " +
+      "JOIN chats ch ON ch.id = m.chat_id " +
+      "LEFT JOIN chat_prefs p ON p.chat_id = m.chat_id AND p.user_id = ? " +
+      "WHERE (ch.user1_id = ? OR ch.user2_id = ?) " +
+      "AND m.sender_id <> ? AND m.seen = 0 AND m.deleted = 0 " +
+      "AND m.id > COALESCE(p.cleared_upto, 0) " +
+      "AND COALESCE(p.muted, 0) = 0 AND COALESCE(p.locked, 0) = 0 " +
+      "AND NOT EXISTS (SELECT 1 FROM message_hidden h WHERE h.message_id = m.id AND h.user_id = ?) " +
+      "AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE b.blocker_id = ? AND b.blocked_id = m.sender_id)",
+      [uid, uid, uid, uid, uid, uid]
+    );
+    total += Number(c[0].n) || 0;
+  } catch (e) {
+    console.error("unread chats failed", e);
+  }
+  try {
+    const [g] = await db.query(
+      "SELECT COUNT(*) AS n FROM group_messages gm " +
+      "JOIN group_members mm ON mm.group_id = gm.group_id AND mm.user_id = ? " +
+      "LEFT JOIN group_prefs p ON p.group_id = gm.group_id AND p.user_id = ? " +
+      "WHERE gm.sender_id <> ? AND gm.deleted = 0 AND gm.is_system = 0 " +
+      "AND gm.id >= mm.visible_from " +
+      "AND gm.id > COALESCE(p.cleared_upto, 0) " +
+      "AND gm.id > COALESCE((SELECT r.last_read_id FROM group_reads r WHERE r.group_id = gm.group_id AND r.user_id = ?), 0) " +
+      "AND COALESCE(p.locked, 0) = 0 " +
+      "AND NOT (COALESCE(p.muted, 0) = 1 AND (p.muted_until IS NULL OR p.muted_until > ?)) " +
+      "AND NOT EXISTS (SELECT 1 FROM group_message_hidden h WHERE h.message_id = gm.id AND h.user_id = ?)",
+      [uid, uid, uid, uid, new Date(), uid]
+    );
+    total += Number(g[0].n) || 0;
+  } catch (e) {
+    console.error("unread groups failed", e);
+  }
+  return Math.min(total, 99);
+}
+
 // Called by server.js when a new message is created.
 // toId = the person who receives the message.
 async function notifyMessage(toId, msg) {
@@ -325,12 +378,13 @@ async function notifyMessage(toId, msg) {
       body = mode === 1 ? previewOf(msg) : "New message";
     }
 
+       const count = await unreadTotal(toId);
     const payload = JSON.stringify({
       kind: "msg",
+      count: count,
       title: title,
       body: body,
       tag: "chat-" + chatId,
-      chatId: locked ? 0 : chatId,
       canReply: !locked,
       msgId: Number(msg.id)
     });
@@ -401,8 +455,10 @@ async function notifyGroupMessage(toId, msg) {
       body = mode === 1 ? who + ": " + previewOf(msg) : who + " sent a message";
     }
 
+        const count = await unreadTotal(toId);
     const payload = JSON.stringify({
       kind: "msg",
+      count: count,
       title: title,
       body: body,
       tag: "group-" + groupId,
@@ -444,7 +500,8 @@ async function notifyReminder(toId, payload) {
     );
     if (subs.length === 0) return;
 
-    const data = JSON.stringify(payload || {});
+    const out = Object.assign({}, payload || {}, { count: await unreadTotal(toId) });
+    const data = JSON.stringify(out);
     for (const s of subs) {
       try {
         await webpush.sendNotification(
