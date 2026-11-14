@@ -281,6 +281,7 @@ if (!localStorage.getItem("mychat_token")) {
 </div>
 
 <script src="/socket.io/socket.io.js"></script>
+   <script src="call.js"></script>
 <script>
 var token = localStorage.getItem("mychat_token");
 var myName = localStorage.getItem("mychat_user") || "";
@@ -1134,6 +1135,7 @@ function fetchPresence() {
 
 function connectSocket() {
   socket = io({ auth: { token: token } });
+     if (window.MyChatCall) window.MyChatCall.init({ socket: socket, myId: myId });
   if (window.MyChatPanic && window.MyChatPanic.registerSocket) window.MyChatPanic.registerSocket(socket);
 
   // Closing the page or tab: disconnect, so the other phone does not see me online
