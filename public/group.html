@@ -134,7 +134,7 @@
   .pl-av:first-child { margin-left: 0; }
   .pl-dots { color: #64748b; font-size: 12px; font-weight: 900; letter-spacing: 1px; margin-left: 3px; }
   .pl-n { font-size: 14px; font-weight: 700; color: #475569; flex: none; text-align: right; line-height: 1.2; }
-  .pl-n small { display: block; font-size: 11px; font-weight: 600; color: #94a3b8; }
+  .pl-n small { display: block; font-size: 11px; font-weight: 600; color: #334155; }
   .pl-add { margin-top: 2px; padding: 9px 12px; border-radius: 10px; border: 1.5px dashed #3b82f6; background: #eff6ff; color: #2563eb; font-size: 13px; font-weight: 600; cursor: pointer; text-align: center; }
   .pl-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; padding-top: 6px; border-top: 1px solid #f1f5f9; }
   .pl-vv { border: 0; background: none; color: #2563eb; font-size: 13px; font-weight: 600; cursor: pointer; padding: 2px 0; }
@@ -1280,24 +1280,6 @@ function buildPoll(m) {
       tr.appendChild(cr);
     }
     info.appendChild(tr);
-    if (cnt > 0 && !hiddenV) {
-      var stk = document.createElement("div");
-      stk.className = "pl-stack";
-      vs.slice(0, 3).forEach(function (v) {
-        var a = document.createElement("div");
-        a.className = "pl-av";
-        a.style.background = vColor(v);
-        a.textContent = vInit(v);
-        stk.appendChild(a);
-      });
-      if (cnt > 3) {
-        var dt = document.createElement("span");
-        dt.className = "pl-dots";
-        dt.textContent = "\u2022\u2022\u2022";
-        stk.appendChild(dt);
-      }
-      info.appendChild(stk);
-    }
     var pn = document.createElement("span");
     pn.className = "pl-n";
     pn.appendChild(document.createTextNode(pctW + "%"));
