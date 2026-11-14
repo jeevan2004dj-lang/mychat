@@ -1000,8 +1000,18 @@ function readSendAt(value) {
   return { when: when };
 }
 
+// Reads the repeat choice: "once", "daily" or "days" (0 = Sun ... 6 = Sat)
+function readRepeat(body) {
+  const type = ["daily", "days"].indexOf(body.repeatType) >= 0 ? body.repeatType : "once";
+  let days = (Array.isArray(body.repeatDays) ? body.repeatDays : []).map(Number)
+    .filter(function (n) { return n >= 0 && n <= 6 && Math.floor(n) === n; });
+  days = Array.from(new Set(days)).sort();
+  if (type === "days" && days.length === 0) return { error: "Pick at least one day" };
+  return { type: type, days: type === "days" ? days.join(",") : null };
+}
+
 const SCHED_COLUMNS =
-  "id, chat_id, text, media_url, media_type, media_name, " +
+  "id, chat_id, text, media_url, media_type, media_name, repeat_type, repeat_days, " +
   "DATE_FORMAT(send_at, '%Y-%m-%dT%H:%i:%sZ') AS send_at";
 
 // List my pending scheduled messages in this chat
@@ -1055,8 +1065,11 @@ router.post("/:id/scheduled", async (req, res) => {
     }
     if (!text && !mediaUrl) return res.status(400).json({ error: "Type a message or choose a file" });
 
-    const t = readSendAt(body.sendAt);
+     const t = readSendAt(body.sendAt);
     if (t.error) return res.status(400).json({ error: t.error });
+
+    const rp = readRepeat(body);
+    if (rp.error) return res.status(400).json({ error: rp.error });
 
     const [cnt] = await db.query(
       "SELECT COUNT(*) AS n FROM scheduled_messages WHERE chat_id = ? AND sender_id = ? AND status = 'pending'",
@@ -1067,9 +1080,9 @@ router.post("/:id/scheduled", async (req, res) => {
     }
 
     const [ins] = await db.query(
-      "INSERT INTO scheduled_messages (chat_id, sender_id, text, media_url, media_type, media_name, send_at, status) " +
-      "VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')",
-      [chatId, me, text, mediaUrl, mediaType, mediaName, toUtcSql(t.when)]
+           "INSERT INTO scheduled_messages (chat_id, sender_id, text, media_url, media_type, media_name, send_at, status, repeat_type, repeat_days) " +
+      "VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)",
+      [chatId, me, text, mediaUrl, mediaType, mediaName, toUtcSql(t.when), rp.type, rp.days]
     );
     res.json({ ok: true, id: ins.insertId });
   } catch (e) {
@@ -1104,10 +1117,13 @@ router.put("/:id/scheduled/:sid", async (req, res) => {
     const t = readSendAt(body.sendAt);
     if (t.error) return res.status(400).json({ error: t.error });
 
+       const rp = readRepeat(body);
+    if (rp.error) return res.status(400).json({ error: rp.error });
+
     const [up] = await db.query(
-      "UPDATE scheduled_messages SET text = ?, send_at = ? " +
+      "UPDATE scheduled_messages SET text = ?, send_at = ?, repeat_type = ?, repeat_days = ? " +
       "WHERE id = ? AND chat_id = ? AND sender_id = ? AND status = 'pending'",
-      [text, toUtcSql(t.when), sid, chatId, me]
+      [text, toUtcSql(t.when), rp.type, rp.days, sid, chatId, me]
     );
     if (!up.affectedRows) return res.status(404).json({ error: "Not found. It may already be sent." });
     res.json({ ok: true });
