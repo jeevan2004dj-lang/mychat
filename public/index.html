@@ -696,7 +696,9 @@ async function newGroup() {
     showErr("Cannot reach the server");
   }
 }
-document.getElementById("newGroupBtn").onclick = newGroup;
+document.getElementById("newGroupBtn").onclick = function () {
+  window.location.href = "newgroup.html";
+};
 
 function sortChats() {
   chats.sort(function (a, b) {
