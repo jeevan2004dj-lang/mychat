@@ -163,6 +163,8 @@
   .pm-orow { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
   .pm-orow .pm-in { flex: 1; min-width: 0; }
   .pm-rm { flex: none; width: 34px; height: 34px; border: 0; border-radius: 50%; background: rgba(128,128,128,0.18); color: var(--txt); font-size: 14px; cursor: pointer; }
+  .pm-drag { flex: none; width: 30px; height: 34px; border: 0; background: none; color: var(--sub); font-size: 18px; cursor: grab; touch-action: none; }
+.pm-orow.drag { background: rgba(128,128,128,0.15); border-radius: 12px; }
   .pm-add { width: 100%; padding: 11px; border: 1.5px dashed var(--accent); border-radius: 12px; background: none; color: var(--accent); font-size: 14px; font-weight: 600; cursor: pointer; }
   .pm-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; font-size: 15px; border-bottom: 1px solid var(--bd); }
   .pm-row input { width: 20px; height: 20px; }
@@ -2736,62 +2738,117 @@ function openPollMaker(editMsg) {
   body.appendChild(q);
 
   /* ----- options: new empty box appears by itself, every box has a remove button ----- */
-  lbl("Options");
-  var optWrap = document.createElement("div");
-  body.appendChild(optWrap);
-  var opts = [];
-  function renumber() {
-    opts.forEach(function (o, n) { o.inp.placeholder = "Option " + (n + 1); });
+ lbl("Options");
+var optWrap = document.createElement("div");
+body.appendChild(optWrap);
+var opts = [];
+
+function isEmpty(o) { return o.inp.value.trim() === ""; }
+
+function renumber() {
+  opts.forEach(function (o, n) {
+    o.inp.placeholder = "Option " + (n + 1);
+    // drag handle only for boxes that have text
+    o.hd.style.visibility = isEmpty(o) ? "hidden" : "visible";
+  });
+}
+function removeOpt(item) {
+  var idx = opts.indexOf(item);
+  if (idx < 0) return;
+  opts.splice(idx, 1);
+  item.row.remove();
+}
+// keep min 2 boxes, only ONE empty box at the end
+function tidy() {
+  while (opts.length > 2 && isEmpty(opts[opts.length - 1]) && isEmpty(opts[opts.length - 2])) {
+    removeOpt(opts[opts.length - 1]);
   }
-  function ensureTail() {
-    while (opts.length < 2) addOpt("");
-    if (opts.length < 12 && opts[opts.length - 1].inp.value.trim() !== "") addOpt("");
-  }
-  function addOpt(val) {
-    if (opts.length >= 12) return;
-    var row = document.createElement("div");
-    row.className = "pm-orow";
-    var i = document.createElement("input");
-    i.className = "pm-in";
-    i.maxLength = 100;
-    i.value = val || "";
-    var rm = document.createElement("button");
-    rm.type = "button";
-    rm.className = "pm-rm";
-    rm.textContent = "\u2715";
-    var item = { row: row, inp: i };
-    i.oninput = function () {
-      if (opts[opts.length - 1] === item) { ensureTail(); renumber(); }
-    };
-    i.onblur = function () {
-      if (i.value.trim() !== "") return;
+  while (opts.length < 2) addOpt("");
+  if (opts.length < 12 && !isEmpty(opts[opts.length - 1])) addOpt("");
+  renumber();
+}
+
+function addOpt(val) {
+  if (opts.length >= 12) return;
+  var row = document.createElement("div");
+  row.className = "pm-orow";
+
+  var hd = document.createElement("button");
+  hd.type = "button";
+  hd.className = "pm-drag";
+  hd.textContent = "\u2630";
+
+  var i = document.createElement("input");
+  i.className = "pm-in";
+  i.maxLength = 100;
+  i.value = val || "";
+
+  var rm = document.createElement("button");
+  rm.type = "button";
+  rm.className = "pm-rm";
+  rm.textContent = "\u2715";
+
+  var item = { row: row, inp: i, hd: hd };
+
+  i.oninput = function () {
+    if (opts[opts.length - 1] === item) tidy();
+    else renumber();
+  };
+  i.onblur = function () {
+    if (!isEmpty(item)) return;
+    setTimeout(function () {
       var idx = opts.indexOf(item);
       if (idx < 0) return;
-      /* an empty box in the middle is removed; empty boxes at the end stay */
-      var laterFilled = opts.slice(idx + 1).some(function (o) { return o.inp.value.trim() !== ""; });
-      if (laterFilled && opts.length > 2) {
-        opts.splice(idx, 1);
-        row.remove();
-        ensureTail();
-        renumber();
+      // empty box that is not the last one -> remove it
+      if (idx < opts.length - 1 && opts.length > 2) removeOpt(item);
+      tidy();
+    }, 0);
+  };
+  rm.onclick = function () { removeOpt(item); tidy(); };
+
+  /* drag to reorder */
+  hd.onpointerdown = function (ev) {
+    ev.preventDefault();
+    row.classList.add("drag");
+    function move(e) {
+      var lastFilled = -1;
+      opts.forEach(function (o, n) { if (!isEmpty(o)) lastFilled = n; });
+      var from = opts.indexOf(item);
+      var to = opts.length - 1;
+      for (var n = 0; n < opts.length; n++) {
+        var r = opts[n].row.getBoundingClientRect();
+        if (e.clientY < r.top + r.height / 2) { to = n; break; }
       }
-    };
-    rm.onclick = function () {
-      opts.splice(opts.indexOf(item), 1);
-      row.remove();
-      ensureTail();
+      if (to > lastFilled) to = lastFilled;   // never go below the last filled box
+      if (to === from || to < 0) return;
+      opts.splice(from, 1);
+      opts.splice(to, 0, item);
+      optWrap.insertBefore(row, opts[to + 1] ? opts[to + 1].row : null);
+    }
+    function up() {
+      document.removeEventListener("pointermove", move);
+      document.removeEventListener("pointerup", up);
+      document.removeEventListener("pointercancel", up);
+      row.classList.remove("drag");
       renumber();
-    };
-    row.appendChild(i);
-    row.appendChild(rm);
-    optWrap.appendChild(row);
-    opts.push(item);
-    renumber();
-  }
-  if (editing && ep.options && ep.options.length) {
-    ep.options.forEach(function (o) { addOpt(o.text); });
-  }
-  ensureTail();
+    }
+    document.addEventListener("pointermove", move);
+    document.addEventListener("pointerup", up);
+    document.addEventListener("pointercancel", up);
+  };
+
+  row.appendChild(hd);
+  row.appendChild(i);
+  row.appendChild(rm);
+  optWrap.appendChild(row);
+  opts.push(item);
+  renumber();
+}
+
+if (editing && ep.options && ep.options.length) {
+  ep.options.forEach(function (o) { addOpt(o.text); });
+}
+tidy();
 
   lbl("Settings");
   function toggle(text, on) {
