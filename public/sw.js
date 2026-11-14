@@ -252,7 +252,8 @@ function declineCall(callId) {
 }
 // Open a page: reuse an open window if there is one
 function openUrl(url) {
-  return self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (list) {
+  return self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (all) {
+    var list = all.filter(function (c) { return c.frameType !== "nested"; });
     if (list.length && list[0].navigate) {
       return list[0].navigate(url).then(function (c) { return c && c.focus(); });
     }
