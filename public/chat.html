@@ -418,6 +418,15 @@
     .mcol .msg.autoreply.haspic .mtext { max-width: 56%; margin-bottom: 14px; }
   }
   #send { touch-action: none; }
+    /* call lines */
+  .mrow.callrow { justify-content: center; padding-top: 16px !important; padding-bottom: 16px !important; }
+  .mrow.callrow .mcol { align-items: center; max-width: 90%; }
+  .mrow.callrow .mcol .msg { border-radius: 14px; padding: 6px 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.12); background: var(--inb); font-weight: 600; }
+  .mrow.callrow .meta { float: none; margin: 0 0 0 8px; }
+  .mrow.callrow .tick { display: none; }
+  .mrow.callrow.call-missed .mcol .msg { color: #d23b3b; background: #fdf0f0; border: 1px solid #f3cccc; }
+  .mrow.callrow.call-video .mcol .msg { color: #1d4ed8; background: #e8f0ff; border: 1px solid #bcd3ff; }
+  .mrow.callrow.call-voice .mcol .msg { color: #1f8a4c; background: #e6f6ec; border: 1px solid #b7e2c7; }
   .remprev { margin: 0 16px 8px; padding: 6px 10px; border-left: 3px solid var(--accent); background: rgba(128,128,128,0.12); border-radius: 6px; font-size: 13px; color: var(--txt); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .remnote { margin: 0 16px 8px; font-size: 12px; color: var(--sub); }
   .remerr { margin: 0 16px 6px; font-size: 13px; color: #b3402f; min-height: 16px; }
@@ -1530,6 +1539,16 @@ function linkify(el, text) {
   if (last < text.length) el.appendChild(document.createTextNode(text.slice(last)));
 }
 function buildRow(m) {
+     var ckind = callKind(m);
+  if (ckind) row.classList.add("callrow", "call-" + ckind);
+  function callKind(m) {
+  if (m.deleted) return "";
+  var t = String(m.text || "");
+  if (/^Missed (voice|video) call$/.test(t) || t === "Declined call") return "missed";
+  if (t.indexOf("\uD83C\uDFA5 Video call ") === 0) return "video";
+  if (t.indexOf("\uD83D\uDCDE Voice call ") === 0) return "voice";
+  return "";
+}
   var mine = m.sender_id === myId;
   var row = document.createElement("div");
   row.className = "mrow " + (mine ? "out" : "in") + (selected[m.id] ? " sel" : "");
