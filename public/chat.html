@@ -744,6 +744,8 @@ var iBlocked = false;
 var unreadFrom = 0;
 var unreadAt = 0;
 var hasOlder = false;
+  var hasNewer = false;
+var loadingNewer = false;
 var loadingOlder = false;
 var selected = {};
 var replyTo = null;
@@ -1514,6 +1516,13 @@ function render(mode) {
     msgs.appendChild(rowEl);
   });
 
+  if (hasNewer) {
+    var newer = document.createElement("div");
+    newer.className = "olderrow";
+    newer.textContent = "Load newer messages";
+    newer.onclick = function () { loadNewer(); };
+    msgs.appendChild(newer);
+  }
   highlightAll();
   if (window.twemoji) twemoji.parse(msgs);
   if (mode === "bottom") msgs.scrollTop = msgs.scrollHeight;
@@ -1765,7 +1774,7 @@ function buildRow(m) {
 
 /* ---------- Down arrow with new message count ---------- */
 function updateDown() {
-  var near = isNearBottom();
+  var near = isNearBottom() && !hasNewer;
   if (near) newCount = 0;
   downBtn.style.display = near ? "none" : "flex";
   dcount.style.display = newCount > 0 ? "flex" : "none";
@@ -1775,10 +1784,12 @@ function updateDown() {
 msgs.addEventListener("scroll", function () {
   updateDown();
   if (msgs.scrollTop < 60 && hasOlder && !loadingOlder) loadOlder();
+  if (hasNewer && !loadingNewer && isNearBottom()) loadNewer();
   if (unreadFrom && unreadAt && Date.now() - unreadAt > 3000 && isNearBottom()) clearUnread();
 });
 
 downBtn.onclick = function () {
+  if (hasNewer) { hasNewer = false; reloadMessages(); return; }
   newCount = 0;
   msgs.scrollTo({ top: msgs.scrollHeight, behavior: "smooth" });
   updateDown();
@@ -1820,6 +1831,7 @@ async function reloadMessages() {
     addMessages(r.data.messages || []);
     hasOlder = !!r.data.has_older;
     pins = r.data.pins || [];
+        hasNewer = false;
     iBlocked = !!r.data.blocked;
     unreadFrom = 0;
     paintPins();
@@ -1844,16 +1856,47 @@ function jumpTo(id) {
   setTimeout(function () { el.classList.remove("flash"); }, 1500);
 }
 
-// jump to any message, loading older pages first when needed
+// load a block of messages starting at one message (for far back days and search)
+async function loadWindow(id) {
+  var r = await api("GET", "/" + chatId + "/messages?fwd=" + id + "&incl=1");
+  if (!r.ok || !(r.data.messages || []).length) return false;
+  messages = [];
+  byId = {};
+  selected = {};
+  mergeStarred(r.data.starred);
+  addMessages(r.data.messages);
+  hasOlder = !!r.data.has_older;
+  hasNewer = !!r.data.has_newer;
+  render("keep");
+  return true;
+}
+
+async function loadNewer() {
+  if (loadingNewer || !hasNewer || messages.length === 0) return;
+  loadingNewer = true;
+  try {
+    var r = await api("GET", "/" + chatId + "/messages?fwd=" + messages[messages.length - 1].id);
+    if (r.ok) {
+      var top = msgs.scrollTop;
+      mergeStarred(r.data.starred);
+      addMessages(r.data.messages || []);
+      hasNewer = !!r.data.has_newer;
+      render("keep");
+      msgs.scrollTop = top;
+    }
+  } catch (e) {
+    showErr("Cannot load newer messages");
+  }
+  loadingNewer = false;
+}
+
+// jump to any message, even far back
 async function goToMessage(id, at) {
   id = Number(id);
-  var tries = 0;
-  while (!byId[id] && hasOlder && tries < 30) {
-    tries++;
-    var iso = "";
-    if (at) { var dd = new Date(at); if (!isNaN(dd.getTime())) iso = dd.toISOString(); }
-    var got = await loadOlder(iso || undefined);
-    if (!got) break;
+  if (!byId[id]) {
+    toast("Loading...");
+    if (!(await loadWindow(id))) { toast("Message not available"); return; }
+    await loadOlder();
   }
   if (!byId[id]) { toast("Message not available"); return; }
   jumpTo(id);
@@ -1877,13 +1920,11 @@ async function jumpToDate(val) {
 
   var fid = Number(first.id);
   var ft = new Date(first.created_at);
-  var tries = 0;
-  while (!byId[fid] && hasOlder && tries < 30) {
-    tries++;
-    var got = await loadOlder(ft.toISOString());
-    if (!got) break;
+  if (!byId[fid]) {
+    toast("Loading...");
+    if (!(await loadWindow(fid))) { toast("Could not load that day"); return; }
+    await loadOlder();
   }
-  if (!byId[fid]) { toast("Could not load that day"); return; }
 
   jumpTo(fid);
   if (ft.toDateString() !== start.toDateString()) {
@@ -3370,6 +3411,11 @@ function connectSocket() {
   socket.on("new_message", function (m) {
     if (Number(m.chat_id) !== chatId) return;
     var mine = Number(m.sender_id) === myId;
+        if (hasNewer) {
+      if (mine) { hasNewer = false; reloadMessages(); }
+      else { newCount++; updateDown(); socket.emit("delivered", { chatId: chatId, messageId: m.id }); }
+      return;
+    }
     var wasNear = isNearBottom();
     addMessages([m]);
     render(mine || wasNear ? "bottom" : "keep");
@@ -3805,12 +3851,9 @@ async function gotoMatch(pos, seq) {
   matchPos = pos;
   curId = id;
   $("sCnt").textContent = (pos + 1) + " of " + matchList.length;
-  var tries = 0;
-  while (!byId[id] && hasOlder && tries < 30) {
-    tries++;
-    var got = await loadOlder(new Date(mt.created_at).toISOString());
-    if (!got) break;
-    if (seq !== searchSeq) return;
+   if (!byId[id]) {
+    if (!(await loadWindow(id))) { toast("Could not load that message"); return; }
+    await loadOlder();
   }
   if (seq !== searchSeq) return;
   if (!byId[id]) { toast("Could not load that message"); return; }
