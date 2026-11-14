@@ -416,7 +416,13 @@
     /* ----- list view ----- */
     function card(it) {
       var c = mk("div", "border:1px solid #e2e9e2;border-radius:12px;padding:10px 12px;margin-bottom:10px");
-      c.appendChild(mk("div", "font-size:13px;font-weight:600;color:#1f8a4c;margin-bottom:4px", "Sends " + fmtWhen(it.send_at)));
+            var rtxt = "";
+      if (it.repeat_type === "daily") rtxt = " \u00B7 Every day";
+      else if (it.repeat_type === "days") {
+        var DNAME = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+        rtxt = " \u00B7 " + String(it.repeat_days || "").split(",").filter(Boolean).map(function (d) { return DNAME[Number(d)]; }).join(", ");
+      }
+      c.appendChild(mk("div", "font-size:13px;font-weight:600;color:#1f8a4c;margin-bottom:4px", "Sends " + fmtWhen(it.send_at) + rtxt));
       if (it.media_url) c.appendChild(mk("div", "font-size:13px;color:#4a5a50;margin-bottom:2px", mediaLabel(it)));
       if (it.text) {
         var t = mk("div", "font-size:14px;color:#1c2a21;white-space:pre-wrap;word-break:break-word;max-height:4.2em;overflow:hidden");
@@ -523,7 +529,38 @@
       when.min = toLocalInput(new Date(Date.now() + 60000));
       when.max = toLocalInput(new Date(Date.now() + 364 * 86400000));
       when.value = it ? toLocalInput(new Date(it.send_at)) : "";
-      body.appendChild(when);
+           body.appendChild(when);
+
+      body.appendChild(mk("div", "font-size:13px;color:#6b7b71;margin-top:4px", "Repeat"));
+      var rType = it && it.repeat_type ? it.repeat_type : "once";
+      var rDays = it && it.repeat_days ? String(it.repeat_days).split(",").filter(Boolean).map(Number) : [];
+      var typeRow = mk("div", "display:flex;gap:6px;flex-wrap:wrap");
+      var dayRow = mk("div", "display:flex;gap:6px;flex-wrap:wrap");
+      var DN = [["Mon", 1], ["Tue", 2], ["Wed", 3], ["Thu", 4], ["Fri", 5], ["Sat", 6], ["Sun", 0]];
+      function chip(text, on, fn) {
+        var b = mk("button", "padding:8px 12px;border-radius:18px;font-size:13px;font-weight:600;cursor:pointer;border:1px solid #4caf7a;" + (on ? "background:#4caf7a;color:#fff" : "background:#fff;color:#1f5a36"), text);
+        b.type = "button";
+        b.onclick = fn;
+        return b;
+      }
+      function drawRepeat() {
+        typeRow.innerHTML = "";
+        [["Once", "once"], ["Daily", "daily"], ["Pick days", "days"]].forEach(function (o) {
+          typeRow.appendChild(chip(o[0], rType === o[1], function () { rType = o[1]; drawRepeat(); }));
+        });
+        dayRow.innerHTML = "";
+        dayRow.style.display = rType === "days" ? "flex" : "none";
+        DN.forEach(function (d) {
+          dayRow.appendChild(chip(d[0], rDays.indexOf(d[1]) >= 0, function () {
+            var i = rDays.indexOf(d[1]);
+            if (i >= 0) rDays.splice(i, 1); else rDays.push(d[1]);
+            drawRepeat();
+          }));
+        });
+      }
+      drawRepeat();
+      body.appendChild(typeRow);
+      body.appendChild(dayRow);
       body.appendChild(msg);
 
       var go = mk("button", GREEN, it ? "Save changes" : "Schedule");
@@ -535,11 +572,12 @@
         if (!text && !pickedFile && !(it && it.media_url)) { msg.textContent = "Type a message or choose a file"; return; }
         if (!when.value) { msg.textContent = "Pick a date and time"; return; }
         var at = new Date(when.value);
-        if (isNaN(at.getTime()) || at.getTime() < Date.now() + 30000) { msg.textContent = "Pick a time in the future"; return; }
+             if (isNaN(at.getTime()) || at.getTime() < Date.now() + 30000) { msg.textContent = "Pick a time in the future"; return; }
+        if (rType === "days" && rDays.length === 0) { msg.textContent = "Pick at least one day"; return; }
         go.disabled = true;
         try {
           if (it) {
-            await call("PUT", CH + "/" + it.id, { text: text, sendAt: at.toISOString() });
+            await call("PUT", CH + "/" + it.id, { text: text, sendAt: at.toISOString(), repeatType: rType, repeatDays: rDays });
           } else {
             var media = null;
             if (pickedFile) {
@@ -547,7 +585,7 @@
               msg.textContent = "Uploading file...";
               media = await upload(pickedFile);
             }
-            await call("POST", CH, { text: text, media: media, sendAt: at.toISOString() });
+            await call("POST", CH, { text: text, media: media, sendAt: at.toISOString(), repeatType: rType, repeatDays: rDays });
           }
           await load();
           drawList();
