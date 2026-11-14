@@ -273,7 +273,9 @@ function cleanPollInput(data) {
     .filter(Boolean).slice(0, 6);
   if (!question) return { error: "Type a question" };
   if (options.length < 2) return { error: "Add at least 2 options" };
-  return { question: question, options: options, multi: !!(data && data.multi) };
+   const hrs = Number(data && data.hours);
+  const closes = [1, 8, 24, 72].indexOf(hrs) >= 0 ? Date.now() + hrs * 3600000 : null;
+  return { question: question, options: options, multi: !!(data && data.multi), closes_ms: closes, allow_add: !!(data && data.allowAdd) };
 }
 
 function cleanIds(list) {
@@ -1326,8 +1328,8 @@ io.on("connection", function (socket) {
       );
       const mid = result.insertId;
       const [pr] = await db.query(
-        "INSERT INTO polls (scope, target_id, message_id, question, multi) VALUES ('chat', ?, ?, ?, ?)",
-        [chatId, mid, pi.question, pi.multi ? 1 : 0]
+                "INSERT INTO polls (scope, target_id, message_id, question, multi, closes_ms, allow_add) VALUES ('chat', ?, ?, ?, ?, ?, ?)",
+            [chatId, mid, pi.question, pi.multi ? 1 : 0, pi.closes_ms, pi.allow_add ? 1 : 0]
       );
       await db.query(
         "INSERT INTO poll_options (poll_id, text) VALUES ?",
@@ -1383,7 +1385,9 @@ io.on("connection", function (socket) {
       if (!chat || !isMember(chat, me)) return ack && ack({ error: "Not allowed" });
 
       const blockers = await blockedBetween(me, otherOf(chat, me));
-      if (blockers.length) return ack && ack({ error: "Cannot vote in this chat" });
+         if (blockers.length) return ack && ack({ error: "Cannot vote in this chat" });
+      const [cl] = await db.query("SELECT 1 FROM polls WHERE id = ? AND closes_ms IS NOT NULL AND closes_ms <= ?", [pollId, Date.now()]);
+      if (cl.length) return ack && ack({ error: "This poll is closed" });
 
       const [p] = await db.query(
         "SELECT p.id, p.message_id, p.multi, m.deleted FROM polls p " +
@@ -1418,7 +1422,44 @@ io.on("connection", function (socket) {
       if (ack) ack({ error: "Server error" });
     }
   });
+  // CHAT: add an option to a poll (only if the creator allowed it)
+  socket.on("poll_add_option", async function (data, ack) {
+    try {
+      const chatId = Number(data && data.chatId);
+      const pollId = Number(data && data.pollId);
+      const text = String((data && data.text) || "").trim().slice(0, 100);
+      if (!chatId || !pollId || !text) return ack && ack({ error: "Type an option" });
+      const chat = await getChat(chatId);
+      if (!chat || !isMember(chat, me)) return ack && ack({ error: "Not allowed" });
+      const blockers = await blockedBetween(me, otherOf(chat, me));
+      if (blockers.length) return ack && ack({ error: "Cannot change this poll" });
 
+      const [p] = await db.query(
+        "SELECT p.id, p.message_id, p.allow_add, p.closes_ms, m.deleted FROM polls p " +
+        "JOIN messages m ON m.id = p.message_id " +
+        "WHERE p.id = ? AND p.scope = 'chat' AND p.target_id = ?",
+        [pollId, chatId]
+      );
+      if (!p.length || Number(p[0].deleted) === 1) return ack && ack({ error: "Poll not found" });
+      if (Number(p[0].allow_add) !== 1) return ack && ack({ error: "Adding options is not allowed" });
+      if (p[0].closes_ms && Number(p[0].closes_ms) <= Date.now()) return ack && ack({ error: "This poll is closed" });
+
+      const [cnt] = await db.query("SELECT COUNT(*) AS n FROM poll_options WHERE poll_id = ?", [pollId]);
+      if (Number(cnt[0].n) >= 6) return ack && ack({ error: "Maximum 6 options" });
+      const [dup] = await db.query("SELECT 1 FROM poll_options WHERE poll_id = ? AND LOWER(text) = LOWER(?)", [pollId, text]);
+      if (dup.length) return ack && ack({ error: "This option already exists" });
+
+      await db.query("INSERT INTO poll_options (poll_id, text, added_by) VALUES (?, ?, ?)", [pollId, text, me]);
+      const poll = await groupsRoutes.getPoll("chat", Number(p[0].message_id));
+      const payload = { chat_id: chatId, message_id: Number(p[0].message_id), poll: poll };
+      io.to("user:" + otherOf(chat, me)).emit("poll_update", payload);
+      io.to("user:" + me).emit("poll_update", payload);
+      if (ack) ack({ ok: true });
+    } catch (e) {
+      console.error(e);
+      if (ack) ack({ error: "Server error" });
+    }
+  });
   // Edit my own message
   socket.on("edit_message", async function (data, ack) {
     try {
