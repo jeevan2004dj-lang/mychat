@@ -103,7 +103,7 @@ a { color: inherit; text-decoration: none; }
 
 .mid { flex: 1; min-width: 0; }
 
-.name { font-size: 16px; font-weight: 600; }
+.list .name { font-weight: 500; }
 
 .last {
   font-size: 14px;
