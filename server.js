@@ -278,7 +278,6 @@ function cleanPollInput(data) {
   const at = Number(data && data.closesAt);
   if (at > 0) {
     if (at < Date.now() + 20000) return { error: "Pick a future closing time" };
-    if (at > Date.now() + 366 * 86400000) return { error: "Pick a time within one year" };
     closes = Math.floor(at);
   } else {
     const hrs = Number(data && data.hours);
