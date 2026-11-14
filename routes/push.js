@@ -466,5 +466,50 @@ async function notifyReminder(toId, payload) {
 }
 
 router.notifyReminder = notifyReminder;
+// Called by server.js for an incoming call, and to close the call notification.
+// payload = { kind: "call" | "call_end", title, body, tag, callId, chatId, video, locked }
+async function notifyCall(toId, payload) {
+  try {
+    const [subs] = await db.query(
+      "SELECT id, endpoint, p256dh, auth FROM push_subs WHERE user_id = ?",
+      [toId]
+    );
+    if (subs.length === 0) return;
 
+    const data = JSON.stringify(payload || {});
+    for (const s of subs) {
+      try {
+        await webpush.sendNotification(
+          { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+          data,
+          { TTL: 30, urgency: "high" }
+        );
+      } catch (e) {
+        if (e.statusCode === 404 || e.statusCode === 410) {
+          await db.query("DELETE FROM push_subs WHERE id = ?", [s.id]);
+        } else {
+          console.error("Push error", e.statusCode, e.body || e.message);
+        }
+      }
+    }
+  } catch (e) {
+    console.error("notifyCall failed", e);
+  }
+}
+
+router.notifyCall = notifyCall;
+
+// Decline button on the call notification
+router.post("/call-decline", auth, async function (req, res) {
+  try {
+    const callId = Number(req.body && req.body.callId);
+    if (!callId) return res.json({ ok: true });
+    const fn = req.app.get("callDecline");
+    if (fn) await fn(req.user.id, callId);
+    res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
 module.exports = router;
