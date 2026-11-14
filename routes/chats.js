@@ -155,12 +155,15 @@ async function sendChatList(req, res, locked) {
        FROM chats c
        JOIN users u ON u.id = IF(c.user1_id = ?, c.user2_id, c.user1_id)
        LEFT JOIN chat_prefs p ON p.chat_id = c.id AND p.user_id = ?
-              LEFT JOIN messages lm ON lm.id = (
-         SELECT m2.id FROM messages m2
-         WHERE m2.chat_id = c.id
-           AND NOT EXISTS (SELECT 1 FROM message_hidden h WHERE h.message_id = m2.id AND h.user_id = ?)
-         ORDER BY m2.created_at DESC, m2.id DESC LIMIT 1
-       )
+                    LEFT JOIN (
+         SELECT m2.chat_id,
+                CAST(SUBSTRING(MAX(CONCAT(DATE_FORMAT(m2.created_at, '%Y%m%d%H%i%s'), LPAD(m2.id, 12, '0'))), 15) AS UNSIGNED) AS mid
+         FROM messages m2
+         LEFT JOIN message_hidden h ON h.message_id = m2.id AND h.user_id = ?
+         WHERE h.message_id IS NULL
+         GROUP BY m2.chat_id
+       ) lmx ON lmx.chat_id = c.id
+       LEFT JOIN messages lm ON lm.id = lmx.mid
        WHERE (c.user1_id = ? OR c.user2_id = ?)
                  AND (COALESCE(p.cleared_upto, 0) = 0 OR (lm.id IS NOT NULL AND lm.id > p.cleared_upto))
          AND COALESCE(p.locked, 0) = ?`,
