@@ -2537,6 +2537,21 @@ app.delete("/api/reminders/:id", apiAuth, async function (req, res) {
 });
 
 /* ---------- Scheduled messages: send the ones that are due ---------- */
+// Next time a repeating message is sent (days: 0 = Sun ... 6 = Sat, India time)
+function nextRepeatAt(prevIso, type, daysStr) {
+  const IST = 330 * 60000;
+  const days = String(daysStr || "").split(",").filter(Boolean).map(Number);
+  let t = new Date(prevIso).getTime();
+  if (isNaN(t)) return null;
+  for (let i = 0; i < 400; i++) {
+    t += 86400000;
+    if (t <= Date.now()) continue;
+    if (type === "daily") return t;
+    if (days.indexOf(new Date(t + IST).getUTCDay()) >= 0) return t;
+  }
+  return null;
+}
+
 let schedBusy = false;
 
 async function deliverDueScheduled() {
@@ -2544,7 +2559,8 @@ async function deliverDueScheduled() {
   schedBusy = true;
   try {
     const [due] = await db.query(
-      "SELECT id, chat_id, sender_id, text, media_url, media_type, media_name " +
+            "SELECT id, chat_id, sender_id, text, media_url, media_type, media_name, repeat_type, repeat_days, " +
+      "DATE_FORMAT(send_at, '%Y-%m-%dT%H:%i:%sZ') AS send_at_iso " +
       "FROM scheduled_messages " +
       "WHERE status = 'pending' AND send_at <= UTC_TIMESTAMP() " +
       "ORDER BY send_at ASC, id ASC LIMIT 50"
@@ -2554,10 +2570,21 @@ async function deliverDueScheduled() {
       const s = due[i];
       try {
         // Claim it first, so it can never be sent twice or after a cancel
-        const [claim] = await db.query(
-          "UPDATE scheduled_messages SET status = 'sent' WHERE id = ? AND status = 'pending'",
-          [s.id]
-        );
+               const nextAt = (s.repeat_type === "daily" || s.repeat_type === "days")
+          ? nextRepeatAt(s.send_at_iso, s.repeat_type, s.repeat_days) : null;
+        let claim;
+        if (nextAt) {
+          // repeating: keep it pending and move it to the next day
+          [claim] = await db.query(
+            "UPDATE scheduled_messages SET send_at = ? WHERE id = ? AND status = 'pending' AND send_at <= UTC_TIMESTAMP()",
+            [new Date(nextAt).toISOString().slice(0, 19).replace("T", " "), s.id]
+          );
+        } else {
+          [claim] = await db.query(
+            "UPDATE scheduled_messages SET status = 'sent' WHERE id = ? AND status = 'pending'",
+            [s.id]
+          );
+        }
         if (!claim.affectedRows) continue;
 
         const chat = await getChat(Number(s.chat_id));
@@ -2947,7 +2974,9 @@ async function ensureChatExtras() {
     await groupsRoutes.ensureSchema();
     await addColTo("messages", "lat", "DOUBLE NULL");
     await addColTo("messages", "lng", "DOUBLE NULL");
-    await addColTo("messages", "loc_label", "VARCHAR(200) NULL");
+        await addColTo("messages", "loc_label", "VARCHAR(200) NULL");
+    await addColTo("scheduled_messages", "repeat_type", "VARCHAR(10) NOT NULL DEFAULT 'once'");
+    await addColTo("scheduled_messages", "repeat_days", "VARCHAR(20) NULL");
     await addColTo("messages", "poll_id", "INT NULL");
     await db.query(
       "CREATE TABLE IF NOT EXISTS chat_stars (" +
