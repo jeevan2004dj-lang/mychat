@@ -497,7 +497,7 @@ router.get("/:id/messages", async (req, res) => {
         `SELECT m.id, m.created_at FROM messages m
          WHERE m.chat_id = ? AND m.id > ? AND m.deleted = 0 AND m.text LIKE ?
            AND NOT EXISTS (SELECT 1 FROM message_hidden h WHERE h.message_id = m.id AND h.user_id = ?)
-         ORDER BY m.id DESC LIMIT 500`,
+                  ORDER BY m.created_at DESC, m.id DESC LIMIT 500`,
         [chatId, cleared, like, me]
       );
       return res.json({ matches: sm });
