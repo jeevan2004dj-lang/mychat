@@ -389,6 +389,21 @@ function getDraft(chatId) {
   }
 }
 
+/* Poll draft saved in chat.html: returns the question (cut with ...) or "" */
+function getPollDraft(chatId) {
+  try {
+    var raw = localStorage.getItem("mychat_pdraft_" + (localStorage.getItem("mychat_user") || "") + "_" + chatId);
+    if (!raw) return null;
+    var d = JSON.parse(raw);
+    if (!d) return null;
+    var t = String(d.q || "").trim();
+    if (t.length > 30) t = t.slice(0, 30) + "...";
+    return t;
+  } catch (e) {
+    return null;
+  }
+}
+
 /* GROUPS: draft saved in group.html */
 function getGroupDraft(gid) {
   try {
@@ -1029,13 +1044,20 @@ function render() {
     if (typingMap[c.id]) {
       ls.className = "last typingtxt";
       ls.textContent = "typing...";
-    } else if (getDraft(c.id) && openChatId !== c.id) {
+       } else if (getDraft(c.id) && openChatId !== c.id) {
       ls.className = "last";
       var dl = document.createElement("span");
       dl.className = "draftlabel";
       dl.textContent = "Draft: ";
       ls.appendChild(dl);
       ls.appendChild(document.createTextNode(getDraft(c.id)));
+    } else if (getPollDraft(c.id) !== null && openChatId !== c.id) {
+      ls.className = "last";
+      var pdl = document.createElement("span");
+      pdl.className = "draftlabel";
+      pdl.textContent = "Draft poll: ";
+      ls.appendChild(pdl);
+      ls.appendChild(document.createTextNode("\uD83D\uDCCA " + getPollDraft(c.id)));
     } else {
       ls.className = "last" + (unread > 0 ? " bold" : "");
       if (c.last_text && Number(c.last_sender) === myId) {
@@ -1875,7 +1897,7 @@ window.addEventListener("pageshow", function (ev) {
     split.addEventListener("pointerup", up);
   });
 })();
-connectSocket();
+window.addEventListener("storage", function () { render(); }); connectSocket();
 
 /* ---------- Busy banner, round search button, online fix ---------- */
 if (window.MyChatPanic && window.MyChatPanic.registerSocket) window.MyChatPanic.registerSocket(socket);
