@@ -1082,12 +1082,20 @@ function pollLeft(p) {
   var h = Math.floor((mins % 1440) / 60);
   var mi = mins % 60;
   var t;
-  if (d >= 7) {
+   if (d >= 365) {
+    var yr = Math.floor(d / 365);
+    var mon = Math.min(11, Math.floor((d % 365) / 30));
+    t = yr + "yr" + (mon ? " " + mon + "mon" : "");
+  } else if (d >= 30) {
+    var mo = Math.floor(d / 30);
+    var md = d % 30;
+    t = mo + "mon" + (md ? " " + md + "d" : "");
+  } else if (d >= 7) {
     var w = Math.floor(d / 7);
     var rd = d % 7;
     t = w + "w" + (rd ? " " + rd + "d" : "");
   } else if (d > 0) {
-    t = d + "d" + (h ? " " + h + "h" : "");
+     t = d + "d" + (h ? " " + h + "h" : "");
   } else if (h > 0) {
     t = h + "h" + (mi ? " " + mi + "m" : "");
   } else {
