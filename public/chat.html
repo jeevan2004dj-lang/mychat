@@ -168,7 +168,8 @@
 .pm-orow.drag { background: rgba(128,128,128,0.15); border-radius: 12px; }
   .pm-add { width: 100%; padding: 11px; border: 1.5px dashed var(--accent); border-radius: 12px; background: none; color: var(--accent); font-size: 14px; font-weight: 600; cursor: pointer; }
   .pm-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; font-size: 15px; border-bottom: 1px solid var(--bd); }
-  .pm-row input { width: 20px; height: 20px; }
+   .pm-row input { width: 20px; height: 20px; }
+  .pm-row, .pm-chip, .pm-dot { touch-action: manipulation; }
   .pm-colors { display: flex; gap: 12px; }
   .pm-dot { width: 34px; height: 34px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; }
   .pm-dot.on { border-color: var(--txt); }
@@ -3120,8 +3121,12 @@ function savePD() {
     else localStorage.setItem(pdKey, JSON.stringify(d));
   } catch (e) {}
 }
-["input", "change", "click", "pointerup"].forEach(function (ev) {
-  scr.addEventListener(ev, function () { setTimeout(savePD, 0); });
+var pdTimer = null;
+["input", "change", "click"].forEach(function (ev) {
+  scr.addEventListener(ev, function () {
+    clearTimeout(pdTimer);
+    pdTimer = setTimeout(savePD, 400);
+  });
 });
   var er = document.createElement("div");
   er.className = "pm-err";
