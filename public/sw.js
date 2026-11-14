@@ -80,6 +80,37 @@ self.addEventListener("push", function (event) {
     return;
   }
 
+  // Incoming call
+  if (data.kind === "call") {
+    var locked = !!data.locked;
+    event.waitUntil(notify(locked ? "MyChat call" : (data.title || "MyChat call"), {
+      body: locked ? "" : (data.body || "Incoming call"),
+      badge: "/badge-96.png",
+      tag: data.tag || "call",
+      renotify: true,
+      requireInteraction: true,
+      vibrate: [500, 300, 500, 300, 500, 300, 500],
+      actions: [
+        { action: "call-accept", title: "Accept" },
+        { action: "call-decline", title: "Decline" }
+      ],
+      data: { kind: "call", callId: Number(data.callId) || 0 }
+    }));
+    return;
+  }
+
+  // Call is over or answered: close the call notification
+  if (data.kind === "call_end") {
+    var ctag = data.tag || "call";
+    event.waitUntil(
+      self.registration.showNotification("Call ended", { tag: ctag, silent: true })
+        .then(function () { return self.registration.getNotifications({ tag: ctag }); })
+        .then(function (list) { list.forEach(function (n) { n.close(); }); })
+        .catch(function () {})
+    );
+    return;
+  }
+  
   // Normal message
   if (data.kind === "msg") {
     var gotIt = Promise.resolve();
@@ -168,7 +199,21 @@ function taskAction(key, action) {
     });
   });
 }
-
+// Decline button on a call notification
+function declineCall(callId) {
+  return caches.open("mychat-cfg")
+    .then(function (c) { return c.match("/tok"); })
+    .then(function (r) { return r ? r.text() : ""; })
+    .then(function (tok) {
+      if (!tok || !callId) return;
+      return fetch("/api/push/call-decline", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
+        body: JSON.stringify({ callId: callId })
+      });
+    })
+    .catch(function () {});
+}
 // Open a page: reuse an open window if there is one
 function openUrl(url) {
   return self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (list) {
@@ -185,6 +230,19 @@ function openUrl(url) {
 self.addEventListener("notificationclick", function (event) {
   event.notification.close();
 
+  // Call notification: Accept, Decline, or tap
+  var nd = event.notification.data || {};
+  if (nd.kind === "call") {
+    if (event.action === "call-decline") {
+      event.waitUntil(declineCall(nd.callId));
+      return;
+    }
+    var curl = (event.action === "call-accept" && nd.callId)
+      ? "/index.html?acceptcall=" + nd.callId
+      : "/index.html";
+    event.waitUntil(openUrl(curl).catch(function () {}));
+    return;
+  }
   if (event.action === "reply") {
     var text = String(event.reply || "").trim();
     var cid = event.notification.data && event.notification.data.chatId;
