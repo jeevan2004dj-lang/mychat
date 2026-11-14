@@ -83,7 +83,7 @@ function setBadge(data) {
   } catch (e) {}
   return Promise.resolve();
 }
-// Tell the server "I got it". Retries up to 4 times, 3 seconds apart.
+// Tell the server "I got it". Retries up to 20 times, 5 seconds apart.
 function ackDelivered(msgId, left) {
   return caches.open("mychat-cfg")
     .then(function (c) { return c.match("/tok"); })
@@ -100,7 +100,7 @@ function ackDelivered(msgId, left) {
     })
     .catch(function () {
       if (left <= 0) return;
-      return new Promise(function (r) { setTimeout(r, 3000); })
+      return new Promise(function (r) { setTimeout(r, 5000); })
         .then(function () { return ackDelivered(msgId, left - 1); });
     });
 }
@@ -159,7 +159,7 @@ self.addEventListener("push", function (event) {
   
   // Normal message
     if (data.kind === "msg") {
-    var gotIt = data.msgId ? ackDelivered(data.msgId, 4) : Promise.resolve();
+    var gotIt = data.msgId ? ackDelivered(data.msgId, 20) : Promise.resolve();
     if (data.muted) {
       event.waitUntil(Promise.all([gotIt, flashClose("muted-" + (data.tag || "msg"))]));
       return;
