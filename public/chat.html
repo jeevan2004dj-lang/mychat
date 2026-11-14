@@ -1056,7 +1056,11 @@ function addMessages(list) {
     byId[m.id] = m;
     messages.push(m);
   });
-  messages.sort(function (a, b) { return a.id - b.id; });
+  messages.sort(function (a, b) {
+    var ta = new Date(a.created_at).getTime();
+    var tb = new Date(b.created_at).getTime();
+    return (ta - tb) || (a.id - b.id);
+  });
 }
 
 function isNearBottom() {
