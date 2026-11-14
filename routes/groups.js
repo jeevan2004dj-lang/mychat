@@ -475,7 +475,7 @@ async function loadPolls(scope, mids) {
   const map = {};
   if (!mids || !mids.length) return map;
   const [ps] = await db.query(
-    "SELECT id, message_id, question, multi, closes_ms, allow_add, color, edited, reopened_ms FROM polls WHERE scope = ? AND message_id IN (?)",
+    "SELECT id, message_id, question, multi, closes_ms, allow_add, color, edited, reopened_ms, hide_votes, remind_ms FROM polls WHERE scope = ? AND message_id IN (?)",
     [scope, mids]
   );
   if (!ps.length) return map;
@@ -496,6 +496,8 @@ async function loadPolls(scope, mids) {
             color: p.color || "blue",
       edited: Number(p.edited) === 1 ? 1 : 0,
       reopened_ms: p.reopened_ms ? Number(p.reopened_ms) : null,
+      hide_votes: Number(p.hide_votes) === 1 ? 1 : 0,
+      remind_ms: p.remind_ms ? Number(p.remind_ms) : null,
       options: []
     };
     map[Number(p.message_id)] = byPoll[Number(p.id)];
@@ -519,6 +521,21 @@ async function getPoll(scope, messageId) {
   return m[Number(messageId)] || null;
 }
 router.loadPolls = loadPolls;
+
+// hide votes: other members see only their own vote and the counts
+function maskPolls(pollMap, rows, me, iAmAdmin) {
+  rows.forEach(function (r) {
+    const p = pollMap[Number(r.id)];
+    if (!p || !p.hide_votes || iAmAdmin || Number(r.sender_id) === me) return;
+    const seen = {};
+    p.options.forEach(function (o) { o.voters.forEach(function (v) { seen[v.id] = true; }); });
+    p.total_voters = Object.keys(seen).length;
+    p.options.forEach(function (o) {
+      o.count = o.voters.length;
+      o.voters = o.voters.filter(function (v) { return Number(v.id) === me; });
+    });
+  });
+}
 router.getPoll = getPoll;
 router.isAdminOf = isAdminOf;
 router.getPerms = getPerms;
@@ -1015,7 +1032,8 @@ router.get("/:id/messages", async function (req, res) {
         map[k].push({ user_id: Number(r.user_id), emoji: r.emoji });
       });
       const pollIds = rows.filter(function (r) { return r.poll_id; }).map(function (r) { return Number(r.id); });
-      pollMap = await loadPolls("group", pollIds);
+           pollMap = await loadPolls("group", pollIds);
+      maskPolls(pollMap, rows, me, await isAdminOf(gid, me));
       const [st] = await db.query(
         "SELECT message_id FROM group_stars WHERE user_id = ? AND message_id IN (?)",
         [me, mids]
@@ -1292,7 +1310,8 @@ router.get("/:id/starred", async function (req, res) {
       [me, gid, vi.low, me]
     );
     const pollIds = rows.filter(function (r) { return r.poll_id; }).map(function (r) { return Number(r.id); });
-    const pollMap = await loadPolls("group", pollIds);
+        const pollMap = await loadPolls("group", pollIds);
+    maskPolls(pollMap, rows, me, await isAdminOf(gid, me));
     res.json({ messages: rows.map(function (r) { return mapMessage(r, pollMap, null); }) });
   } catch (e) {
     console.error(e);
