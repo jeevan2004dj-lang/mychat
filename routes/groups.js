@@ -690,10 +690,20 @@ router.post("/", async function (req, res) {
 
     const ids = [me];
     for (let i = 0; i < list.length; i++) {
-      const raw = list[i];
-      const txt = raw && typeof raw === "object" ? (raw.username || raw.mobile || raw.id) : raw;
-      if (!String(txt || "").trim()) continue;
-      const u = await findUser(txt);
+           const raw = list[i];
+      let u = null;
+      let txt = "";
+      if (raw && typeof raw === "object" && toId(raw.id)) {
+        // picked from my chats: look up by user id
+        txt = String(raw.id);
+        const [ur] = await db.query("SELECT id, username FROM users WHERE id = ?", [toId(raw.id)]);
+        if (ur.length) u = { id: Number(ur[0].id), username: ur[0].username };
+      } else {
+        // typed username or mobile number
+        txt = raw && typeof raw === "object" ? (raw.username || raw.mobile || "") : raw;
+        if (!String(txt || "").trim()) continue;
+        u = await findUser(txt);
+      }
       if (!u) return res.status(400).json({ error: "User not found: " + String(txt).trim() });
       if (ids.indexOf(u.id) < 0) ids.push(u.id);
     }
