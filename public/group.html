@@ -139,6 +139,9 @@
   .pl-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; padding-top: 6px; border-top: 1px solid #f1f5f9; }
   .pl-vv { border: 0; background: none; color: #2563eb; font-size: 13px; font-weight: 600; cursor: pointer; padding: 2px 0; }
   .pl-edited { font-size: 11px; color: #64748b; font-style: italic; }
+    .pl-top { flex-direction: column; gap: 6px; }
+  .pl-timer { align-self: flex-start; }
+  .pl-crown { margin-left: 10px; }
   /* Create poll screen */
   .pm-screen { position: absolute; inset: 0; z-index: 85; background: var(--inb); color: var(--txt); display: flex; flex-direction: column; }
   .pm-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 8px; border-bottom: 1px solid var(--bd); }
@@ -983,6 +986,14 @@ function pollVoters(m) {
 /* ---- new group poll view (same as chat poll) ---- */
 var barW = {};
 var pendVote = {};
+  var pollSort = {};
+function sortedOpts(m) {
+  var mode = pollSort[m.poll.id] || 0;
+  var list = m.poll.options.map(function (o, i) { return { o: o, i: i, c: optCount(m, o) }; });
+  if (mode === 1) list.sort(function (a, b) { return b.c - a.c || a.i - b.i; });
+  else if (mode === 2) list.sort(function (a, b) { return a.c - b.c || a.i - b.i; });
+  return list.map(function (x) { return x.o; });
+}
 // votes hidden for me? (only creator and admins see who voted)
 function pollIsHidden(m) { return !!Number(m.poll.hide_votes) && !(amAdmin || m.sender_id === myId); }
 function pollTotal(m) {
@@ -1215,7 +1226,7 @@ function buildPoll(m) {
 
   var max = 0;
   p.options.forEach(function (o) { max = Math.max(max, optCount(m, o)); });
-  p.options.forEach(function (o) {
+   sortedOpts(m).forEach(function (o) {
     var vs = o.voters || [];
     var cnt = optCount(m, o);
     var on = my.indexOf(o.id) >= 0;
@@ -1319,6 +1330,18 @@ function buildPoll(m) {
   } else {
     pf.appendChild(document.createElement("span"));
   }
+   var sb = document.createElement("button");
+  sb.type = "button";
+  sb.className = "pl-vv";
+  var sm0 = pollSort[p.id] || 0;
+  sb.textContent = sm0 === 1 ? "\u2193 High to low" : (sm0 === 2 ? "\u2191 Low to high" : "\u21C5 Sort");
+  sb.onclick = function (ev) {
+    if (selCount() > 0) return;
+    ev.stopPropagation();
+    pollSort[p.id] = ((pollSort[p.id] || 0) + 1) % 3;
+    repaintPoll(m);
+  };
+  pf.appendChild(sb);
   if (m.sender_id === myId && !closed) {
     var cl = document.createElement("button");
     cl.type = "button";
@@ -4549,10 +4572,10 @@ function connectSocket() {
       m.poll.options.forEach(function (o) {
         var vs = (o.voters || []).filter(function (v) { return Number(v.id) !== myId; });
         if (pv.next.indexOf(o.id) >= 0) vs.push({ id: myId, name: "You" });
-        o.voters = vs;
+               o.voters = vs;
       });
     }
-    render("keep");
+    repaintPoll(m);
   });
 
   socket.on("group_typing", function (d) {
