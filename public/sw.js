@@ -83,7 +83,35 @@ function setBadge(data) {
   } catch (e) {}
   return Promise.resolve();
 }
+// Tell the server "I got it". Retries up to 4 times, 3 seconds apart.
+function ackDelivered(msgId, left) {
+  return caches.open("mychat-cfg")
+    .then(function (c) { return c.match("/tok"); })
+    .then(function (r) { return r ? r.text() : ""; })
+    .then(function (tok) {
+      if (!tok) return;
+      return fetch("/api/push/delivered", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
+        body: JSON.stringify({ messageId: msgId })
+      }).then(function (res) {
+        if (!res.ok) throw new Error("failed");
+      });
+    })
+    .catch(function () {
+      if (left <= 0) return;
+      return new Promise(function (r) { setTimeout(r, 3000); })
+        .then(function () { return ackDelivered(msgId, left - 1); });
+    });
+}
 
+// Muted chat: show a notification and close it at once
+function flashClose(tag) {
+  return self.registration.showNotification("MyChat", { tag: tag, silent: true })
+    .then(function () { return self.registration.getNotifications({ tag: tag }); })
+    .then(function (list) { list.forEach(function (n) { n.close(); }); })
+    .catch(function () {});
+}
 self.addEventListener("push", function (event) {
   var data = {};
   try {
@@ -130,21 +158,11 @@ self.addEventListener("push", function (event) {
   }
   
   // Normal message
-  if (data.kind === "msg") {
-    var gotIt = Promise.resolve();
-    if (data.msgId) {
-      gotIt = caches.open("mychat-cfg")
-        .then(function (c) { return c.match("/tok"); })
-        .then(function (r) { return r ? r.text() : ""; })
-        .then(function (tok) {
-          if (!tok) return;
-          return fetch("/api/push/delivered", {
-            method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
-            body: JSON.stringify({ messageId: data.msgId })
-          });
-        })
-        .catch(function () {});
+    if (data.kind === "msg") {
+    var gotIt = data.msgId ? ackDelivered(data.msgId, 4) : Promise.resolve();
+    if (data.muted) {
+      event.waitUntil(Promise.all([gotIt, flashClose("muted-" + (data.tag || "msg"))]));
+      return;
     }
     event.waitUntil(Promise.all([showMessage(data), gotIt]));
     return;
