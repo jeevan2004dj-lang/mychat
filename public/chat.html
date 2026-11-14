@@ -1539,8 +1539,6 @@ function linkify(el, text) {
   if (last < text.length) el.appendChild(document.createTextNode(text.slice(last)));
 }
 function buildRow(m) {
-     var ckind = callKind(m);
-  if (ckind) row.classList.add("callrow", "call-" + ckind);
   function callKind(m) {
   if (m.deleted) return "";
   var t = String(m.text || "");
@@ -1553,6 +1551,8 @@ function buildRow(m) {
   var row = document.createElement("div");
   row.className = "mrow " + (mine ? "out" : "in") + (selected[m.id] ? " sel" : "");
   row.setAttribute("data-id", String(m.id));
+    var ckind = callKind(m);
+  if (ckind) row.classList.add("callrow", "call-" + ckind);
 
   var col = document.createElement("div");
   col.className = "mcol";
