@@ -133,11 +133,10 @@
   .pl-av { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #fff; margin-left: -5px; font-size: 9px; font-weight: 700; color: #fff; display: flex; align-items: center; justify-content: center; }
   .pl-av:first-child { margin-left: 0; }
   .pl-dots { color: #64748b; font-size: 12px; font-weight: 900; letter-spacing: 1px; margin-left: 3px; }
-  .pl-n { display: flex; align-items: center; gap: 6px; flex: none; white-space: nowrap; font-size: 13px; line-height: 1.2; }
-  .pl-n .pl-vp { background: #fff; border: 1px solid #cbd5e1; border-radius: 999px; padding: 4px 10px; color: #64748b; font-size: 12px; font-weight: 400; }
-  .pl-n .pl-vp b { font-weight: 700; color: #0f172a; font-size: 13px; }
-  .pl-n .pl-pc { background: #e2e8f0; border: 1px solid #cbd5e1; border-radius: 999px; padding: 4px 10px; color: #0f172a; font-weight: 400; }
-  .pl-add { margin-top: 2px; padding: 9px 12px; border-radius: 10px; border: 1.5px dashed #3b82f6; background: #eff6ff; color: #2563eb; font-size: 13px; font-weight: 600; cursor: pointer; text-align: center; }
+    .pl-n { display: inline-flex; align-items: center; gap: 6px; flex: none; white-space: nowrap; background: #fff; border: 1px solid #cbd5e1; border-radius: 999px; padding: 3px 4px 3px 10px; font-size: 12px; line-height: 1.2; }
+  .pl-n .pl-vt { color: #64748b; font-weight: 400; }
+  .pl-n .pl-vc { font-weight: 700; color: #0f172a; font-size: 13px; }
+  .pl-n .pl-pc { background: #e2e8f0; border-radius: 999px; padding: 2px 8px; color: #0f172a; font-weight: 400; }  .pl-add { margin-top: 2px; padding: 9px 12px; border-radius: 10px; border: 1.5px dashed #3b82f6; background: #eff6ff; color: #2563eb; font-size: 13px; font-weight: 600; cursor: pointer; text-align: center; }
   .pl-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; padding-top: 6px; border-top: 1px solid #f1f5f9; }
   .pl-vv { border: 0; background: none; color: #2563eb; font-size: 13px; font-weight: 600; cursor: pointer; padding: 2px 0; }
   .pl-edited { font-size: 11px; color: #64748b; font-style: italic; }
@@ -1281,18 +1280,19 @@ function buildPoll(m) {
       tr.appendChild(cr);
     }
     info.appendChild(tr);
-           var pn = document.createElement("span");
+              var pn = document.createElement("span");
     pn.className = "pl-n";
-    var vp = document.createElement("span");
-    vp.className = "pl-vp";
-    var vb2 = document.createElement("b");
-    vb2.textContent = String(cnt);
-    vp.appendChild(vb2);
-    vp.appendChild(document.createTextNode(cnt === 1 ? " vote" : " votes"));
+    var vt = document.createElement("span");
+    vt.className = "pl-vt";
+    var vc = document.createElement("b");
+    vc.className = "pl-vc";
+    vc.textContent = String(cnt);
+    vt.appendChild(vc);
+    vt.appendChild(document.createTextNode(cnt === 1 ? " vote" : " votes"));
     var pc = document.createElement("span");
     pc.className = "pl-pc";
     pc.textContent = pctW + "%";
-    pn.appendChild(vp);
+    pn.appendChild(vt);
     pn.appendChild(pc);
        body.appendChild(ck);
     body.appendChild(info);
