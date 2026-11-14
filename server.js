@@ -265,17 +265,37 @@ function cleanLoc(l) {
   return { lat: lat, lng: lng, label: String(l.label || "").trim().slice(0, 100) };
 }
 
-// Poll sent by the page: { question, options[], multi }
+// Poll sent by the page: { question, options[], multi, closesAt, color, allowAdd }
 function cleanPollInput(data) {
   const question = String((data && data.question) || "").trim().slice(0, 200);
   const raw = Array.isArray(data && data.options) ? data.options : [];
   const options = raw.map(function (x) { return String(x || "").trim().slice(0, 100); })
-    .filter(Boolean).slice(0, 6);
+    .filter(Boolean).slice(0, 12);
   if (!question) return { error: "Type a question" };
   if (options.length < 2) return { error: "Add at least 2 options" };
-   const hrs = Number(data && data.hours);
-  const closes = [1, 8, 24, 72].indexOf(hrs) >= 0 ? Date.now() + hrs * 3600000 : null;
-  return { question: question, options: options, multi: !!(data && data.multi), closes_ms: closes, allow_add: !!(data && data.allowAdd) };
+
+  let closes = null;
+  const at = Number(data && data.closesAt);
+  if (at > 0) {
+    if (at < Date.now() + 20000) return { error: "Pick a future closing time" };
+    if (at > Date.now() + 366 * 86400000) return { error: "Pick a time within one year" };
+    closes = Math.floor(at);
+  } else {
+    const hrs = Number(data && data.hours);
+    closes = [1, 8, 24, 72].indexOf(hrs) >= 0 ? Date.now() + hrs * 3600000 : null;
+  }
+
+  const colors = ["blue", "yellow", "green", "purple", "pink"];
+  const color = colors.indexOf(data && data.color) >= 0 ? data.color : "blue";
+
+  return {
+    question: question,
+    options: options,
+    multi: !!(data && data.multi),
+    closes_ms: closes,
+    allow_add: !!(data && data.allowAdd),
+    color: color
+  };
 }
 
 function cleanIds(list) {
@@ -1328,8 +1348,8 @@ io.on("connection", function (socket) {
       );
       const mid = result.insertId;
       const [pr] = await db.query(
-                "INSERT INTO polls (scope, target_id, message_id, question, multi, closes_ms, allow_add) VALUES ('chat', ?, ?, ?, ?, ?, ?)",
-            [chatId, mid, pi.question, pi.multi ? 1 : 0, pi.closes_ms, pi.allow_add ? 1 : 0]
+                        "INSERT INTO polls (scope, target_id, message_id, question, multi, closes_ms, allow_add, color) VALUES ('chat', ?, ?, ?, ?, ?, ?, ?)",
+        [chatId, mid, pi.question, pi.multi ? 1 : 0, pi.closes_ms, pi.allow_add ? 1 : 0, pi.color]
       );
       await db.query(
         "INSERT INTO poll_options (poll_id, text) VALUES ?",
@@ -1445,13 +1465,76 @@ io.on("connection", function (socket) {
       if (p[0].closes_ms && Number(p[0].closes_ms) <= Date.now()) return ack && ack({ error: "This poll is closed" });
 
       const [cnt] = await db.query("SELECT COUNT(*) AS n FROM poll_options WHERE poll_id = ?", [pollId]);
-      if (Number(cnt[0].n) >= 6) return ack && ack({ error: "Maximum 6 options" });
+            if (Number(cnt[0].n) >= 12) return ack && ack({ error: "Maximum 12 options" });
       const [dup] = await db.query("SELECT 1 FROM poll_options WHERE poll_id = ? AND LOWER(text) = LOWER(?)", [pollId, text]);
       if (dup.length) return ack && ack({ error: "This option already exists" });
 
       await db.query("INSERT INTO poll_options (poll_id, text, added_by) VALUES (?, ?, ?)", [pollId, text, me]);
       const poll = await groupsRoutes.getPoll("chat", Number(p[0].message_id));
       const payload = { chat_id: chatId, message_id: Number(p[0].message_id), poll: poll };
+      io.to("user:" + otherOf(chat, me)).emit("poll_update", payload);
+      io.to("user:" + me).emit("poll_update", payload);
+      if (ack) ack({ ok: true });
+    } catch (e) {
+      console.error(e);
+      if (ack) ack({ error: "Server error" });
+    }
+  });
+    // CHAT: edit my own poll (before any vote), or reopen a closed poll (all votes are deleted)
+  socket.on("poll_edit", async function (data, ack) {
+    try {
+      const chatId = Number(data && data.chatId);
+      const pollId = Number(data && data.pollId);
+      if (!chatId || !pollId) return ack && ack({ error: "Invalid" });
+      const pi = cleanPollInput(data);
+      if (pi.error) return ack && ack({ error: pi.error });
+
+      const chat = await getChat(chatId);
+      if (!chat || !isMember(chat, me)) return ack && ack({ error: "Not allowed" });
+      const blockers = await blockedBetween(me, otherOf(chat, me));
+      if (blockers.length) return ack && ack({ error: "Cannot change this poll" });
+
+      const [p] = await db.query(
+        "SELECT p.id, p.message_id, p.closes_ms, p.reopened_ms, m.sender_id, m.deleted FROM polls p " +
+        "JOIN messages m ON m.id = p.message_id " +
+        "WHERE p.id = ? AND p.scope = 'chat' AND p.target_id = ?",
+        [pollId, chatId]
+      );
+      if (!p.length || Number(p[0].deleted) === 1) return ack && ack({ error: "Poll not found" });
+      if (Number(p[0].sender_id) !== Number(me)) return ack && ack({ error: "Only the creator can edit" });
+
+      const mid = Number(p[0].message_id);
+      const closed = !!(p[0].closes_ms && Number(p[0].closes_ms) <= Date.now());
+      const [vc] = await db.query("SELECT COUNT(*) AS n FROM poll_votes WHERE poll_id = ?", [pollId]);
+      if (!closed && Number(vc[0].n) > 0) {
+        return ack && ack({ error: "Voting has started. This poll cannot be edited" });
+      }
+      const reopened = closed ? Date.now() : (p[0].reopened_ms ? Number(p[0].reopened_ms) : null);
+
+      const conn = await db.getConnection();
+      try {
+        await conn.beginTransaction();
+        await conn.query("DELETE FROM poll_votes WHERE poll_id = ?", [pollId]);
+        await conn.query("DELETE FROM poll_options WHERE poll_id = ?", [pollId]);
+        await conn.query(
+          "INSERT INTO poll_options (poll_id, text) VALUES ?",
+          [pi.options.map(function (t) { return [pollId, t]; })]
+        );
+        await conn.query(
+          "UPDATE polls SET question = ?, multi = ?, closes_ms = ?, allow_add = ?, color = ?, edited = 1, reopened_ms = ? WHERE id = ?",
+          [pi.question, pi.multi ? 1 : 0, pi.closes_ms, pi.allow_add ? 1 : 0, pi.color, reopened, pollId]
+        );
+        await conn.query("UPDATE messages SET text = ? WHERE id = ?", [pi.question, mid]);
+        await conn.commit();
+      } catch (e2) {
+        await conn.rollback();
+        throw e2;
+      } finally {
+        conn.release();
+      }
+
+      const poll = await groupsRoutes.getPoll("chat", mid);
+      const payload = { chat_id: chatId, message_id: mid, poll: poll };
       io.to("user:" + otherOf(chat, me)).emit("poll_update", payload);
       io.to("user:" + me).emit("poll_update", payload);
       if (ack) ack({ ok: true });
