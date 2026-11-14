@@ -1087,9 +1087,9 @@ io.on("connection", function (socket) {
         [groupId, me, pi.question, replyTo]
       );
       const mid = result.insertId;
-      const [pr] = await db.query(
-        "INSERT INTO polls (scope, target_id, message_id, question, multi) VALUES ('group', ?, ?, ?, ?)",
-        [groupId, mid, pi.question, pi.multi ? 1 : 0]
+          const [pr] = await db.query(
+        "INSERT INTO polls (scope, target_id, message_id, question, multi, closes_ms, allow_add, color) VALUES ('group', ?, ?, ?, ?, ?, ?, ?)",
+        [groupId, mid, pi.question, pi.multi ? 1 : 0, pi.closes_ms, pi.allow_add ? 1 : 0, pi.color]
       );
       await db.query(
         "INSERT INTO poll_options (poll_id, text) VALUES ?",
@@ -1143,6 +1143,9 @@ io.on("connection", function (socket) {
       const ids = await gMembers(groupId);
       if (ids.indexOf(Number(me)) < 0) return ack && ack({ error: "Not allowed" });
 
+           const [cl] = await db.query("SELECT 1 FROM polls WHERE id = ? AND closes_ms IS NOT NULL AND closes_ms <= ?", [pollId, Date.now()]);
+      if (cl.length) return ack && ack({ error: "This poll is closed" });
+
       const [p] = await db.query(
         "SELECT p.id, p.message_id, p.multi, gm.deleted FROM polls p " +
         "JOIN group_messages gm ON gm.id = p.message_id " +
@@ -1169,6 +1172,145 @@ io.on("connection", function (socket) {
       const poll = await groupsRoutes.getPoll("group", Number(p[0].message_id));
       const payload = { group_id: groupId, message_id: Number(p[0].message_id), poll: poll };
       ids.forEach(function (id) { io.to("user:" + id).emit("group_poll_update", payload); });
+      if (ack) ack({ ok: true });
+    } catch (e) {
+      console.error(e);
+      if (ack) ack({ error: "Server error" });
+    }
+  });
+
+   // GROUPS: poll helpers
+  async function gPollInfo(groupId, pollId) {
+    const [p] = await db.query(
+      "SELECT p.id, p.message_id, p.allow_add, p.closes_ms, p.reopened_ms, gm.sender_id, gm.deleted, " +
+      "TIMESTAMPDIFF(SECOND, gm.created_at, NOW()) AS age FROM polls p " +
+      "JOIN group_messages gm ON gm.id = p.message_id " +
+      "WHERE p.id = ? AND p.scope = 'group' AND p.target_id = ?",
+      [pollId, groupId]
+    );
+    return p.length && Number(p[0].deleted) !== 1 ? p[0] : null;
+  }
+  async function gPollSend(groupId, mid, ids) {
+    const poll = await groupsRoutes.getPoll("group", mid);
+    const payload = { group_id: groupId, message_id: mid, poll: poll };
+    ids.forEach(function (id) { io.to("user:" + id).emit("group_poll_update", payload); });
+  }
+
+  // GROUPS: add an option (only if the creator allowed it)
+  socket.on("group_poll_add_option", async function (data, ack) {
+    try {
+      const groupId = Number(data && data.groupId);
+      const pollId = Number(data && data.pollId);
+      const text = String((data && data.text) || "").trim().slice(0, 100);
+      if (!groupId || !pollId || !text) return ack && ack({ error: "Type an option" });
+      const ids = await gMembers(groupId);
+      if (ids.indexOf(Number(me)) < 0) return ack && ack({ error: "Not allowed" });
+      const p = await gPollInfo(groupId, pollId);
+      if (!p) return ack && ack({ error: "Poll not found" });
+      if (Number(p.allow_add) !== 1) return ack && ack({ error: "Adding options is not allowed" });
+      if (p.closes_ms && Number(p.closes_ms) <= Date.now()) return ack && ack({ error: "This poll is closed" });
+      const [cnt] = await db.query("SELECT COUNT(*) AS n FROM poll_options WHERE poll_id = ?", [pollId]);
+      if (Number(cnt[0].n) >= 12) return ack && ack({ error: "Maximum 12 options" });
+      const [dup] = await db.query("SELECT 1 FROM poll_options WHERE poll_id = ? AND LOWER(text) = LOWER(?)", [pollId, text]);
+      if (dup.length) return ack && ack({ error: "This option already exists" });
+      await db.query("INSERT INTO poll_options (poll_id, text, added_by) VALUES (?, ?, ?)", [pollId, text, me]);
+      await gPollSend(groupId, Number(p.message_id), ids);
+      if (ack) ack({ ok: true });
+    } catch (e) {
+      console.error(e);
+      if (ack) ack({ error: "Server error" });
+    }
+  });
+
+  // GROUPS: creator closes the poll now
+  socket.on("group_poll_close", async function (data, ack) {
+    try {
+      const groupId = Number(data && data.groupId);
+      const pollId = Number(data && data.pollId);
+      if (!groupId || !pollId) return ack && ack({ error: "Invalid" });
+      const ids = await gMembers(groupId);
+      if (ids.indexOf(Number(me)) < 0) return ack && ack({ error: "Not allowed" });
+      const p = await gPollInfo(groupId, pollId);
+      if (!p) return ack && ack({ error: "Poll not found" });
+      if (Number(p.sender_id) !== Number(me)) return ack && ack({ error: "Only the creator can close" });
+      if (p.closes_ms && Number(p.closes_ms) <= Date.now()) return ack && ack({ error: "Already closed" });
+      await db.query("UPDATE polls SET closes_ms = ? WHERE id = ?", [Date.now(), pollId]);
+      await gPollSend(groupId, Number(p.message_id), ids);
+      if (ack) ack({ ok: true });
+    } catch (e) {
+      console.error(e);
+      if (ack) ack({ error: "Server error" });
+    }
+  });
+
+  // GROUPS: creator edits only the question (15 minutes, even after votes)
+  socket.on("group_poll_edit_question", async function (data, ack) {
+    try {
+      const groupId = Number(data && data.groupId);
+      const pollId = Number(data && data.pollId);
+      const question = String((data && data.question) || "").trim().slice(0, 200);
+      if (!groupId || !pollId || !question) return ack && ack({ error: "Type a question" });
+      const ids = await gMembers(groupId);
+      if (ids.indexOf(Number(me)) < 0) return ack && ack({ error: "Not allowed" });
+      const p = await gPollInfo(groupId, pollId);
+      if (!p) return ack && ack({ error: "Poll not found" });
+      if (Number(p.sender_id) !== Number(me)) return ack && ack({ error: "Only the creator can edit" });
+      if (Number(p.age) > 900) return ack && ack({ error: "The question can be edited only for 15 minutes" });
+      const mid = Number(p.message_id);
+      await db.query("UPDATE polls SET question = ?, edited = 1 WHERE id = ?", [question, pollId]);
+      await db.query("UPDATE group_messages SET text = ? WHERE id = ?", [question, mid]);
+      await gPollSend(groupId, mid, ids);
+      if (ack) ack({ ok: true });
+    } catch (e) {
+      console.error(e);
+      if (ack) ack({ error: "Server error" });
+    }
+  });
+
+  // GROUPS: edit my own poll before any vote, or reopen a closed poll (all votes are deleted)
+  socket.on("group_poll_edit", async function (data, ack) {
+    try {
+      const groupId = Number(data && data.groupId);
+      const pollId = Number(data && data.pollId);
+      if (!groupId || !pollId) return ack && ack({ error: "Invalid" });
+      const pi = cleanPollInput(data);
+      if (pi.error) return ack && ack({ error: pi.error });
+      const ids = await gMembers(groupId);
+      if (ids.indexOf(Number(me)) < 0) return ack && ack({ error: "Not allowed" });
+      const p = await gPollInfo(groupId, pollId);
+      if (!p) return ack && ack({ error: "Poll not found" });
+      if (Number(p.sender_id) !== Number(me)) return ack && ack({ error: "Only the creator can edit" });
+
+      const mid = Number(p.message_id);
+      const closed = !!(p.closes_ms && Number(p.closes_ms) <= Date.now());
+      const [vc] = await db.query("SELECT COUNT(*) AS n FROM poll_votes WHERE poll_id = ?", [pollId]);
+      if (!closed && Number(vc[0].n) > 0) {
+        return ack && ack({ error: "Voting has started. This poll cannot be edited" });
+      }
+      const reopened = closed ? Date.now() : (p.reopened_ms ? Number(p.reopened_ms) : null);
+
+      const conn = await db.getConnection();
+      try {
+        await conn.beginTransaction();
+        await conn.query("DELETE FROM poll_votes WHERE poll_id = ?", [pollId]);
+        await conn.query("DELETE FROM poll_options WHERE poll_id = ?", [pollId]);
+        await conn.query(
+          "INSERT INTO poll_options (poll_id, text) VALUES ?",
+          [pi.options.map(function (t) { return [pollId, t]; })]
+        );
+        await conn.query(
+          "UPDATE polls SET question = ?, multi = ?, closes_ms = ?, allow_add = ?, color = ?, edited = 1, reopened_ms = ? WHERE id = ?",
+          [pi.question, pi.multi ? 1 : 0, pi.closes_ms, pi.allow_add ? 1 : 0, pi.color, reopened, pollId]
+        );
+        await conn.query("UPDATE group_messages SET text = ? WHERE id = ?", [pi.question, mid]);
+        await conn.commit();
+      } catch (e2) {
+        await conn.rollback();
+        throw e2;
+      } finally {
+        conn.release();
+      }
+      await gPollSend(groupId, mid, ids);
       if (ack) ack({ ok: true });
     } catch (e) {
       console.error(e);
