@@ -432,6 +432,16 @@
   .remnote { margin: 0 16px 8px; font-size: 12px; color: var(--sub); }
   .remerr { margin: 0 16px 6px; font-size: 13px; color: #b3402f; min-height: 16px; }
   .reminp { margin: 0 10px 6px; padding: 10px; border: 1px solid var(--bd); border-radius: 10px; font-size: 16px; background: var(--inb); color: var(--txt); font-family: inherit; width: calc(100% - 20px); }
+  .pf-hero { text-align: center; padding: 20px 12px 10px; }
+  .pf-av { width: 110px; height: 110px; border-radius: 50%; margin: 0 auto 10px; background: var(--accent) center/cover no-repeat; color: #fff; font-size: 34px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .pf-nm { font-size: 22px; font-weight: 600; color: var(--txt); }
+  .pf-st { font-size: 13px; color: var(--sub); margin-top: 2px; min-height: 16px; }
+  .pf-acts { display: flex; gap: 8px; padding: 8px 4px 14px; }
+  .pf-act { flex: 1; border: 1px solid var(--bd); border-radius: 12px; background: var(--inb); color: var(--accent); padding: 10px 0; font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .pf-sec { border-top: 8px solid rgba(128,128,128,0.12); }
+  .pf-row { display: flex; align-items: center; gap: 10px; padding: 14px 8px; font-size: 15px; color: var(--txt); border: 0; border-bottom: 1px solid var(--bd); background: none; width: 100%; text-align: left; cursor: pointer; font-family: inherit; }
+  .pf-row .pr { margin-left: auto; font-size: 13px; color: var(--sub); }
+  .pf-row.red { color: #d23b3b; }
 </style>
 </head>
 <body>
@@ -3761,8 +3771,119 @@ function openAv() {
 function closeAv() { $("avView").style.display = "none"; }
 $("av").style.cursor = "pointer";
 $("nm").style.cursor = "pointer";
-$("av").onclick = openAv;
-$("nm").onclick = openAv;
+function openProfile() {
+  var scr = document.createElement("div");
+  scr.className = "pm-screen";
+  function close() { scr.remove(); }
+
+  var head = document.createElement("div");
+  head.className = "pm-head";
+  var xb = document.createElement("button");
+  xb.type = "button";
+  xb.className = "pm-x";
+  xb.textContent = "\u2190";
+  xb.onclick = close;
+  var ttl = document.createElement("div");
+  ttl.className = "pm-title";
+  ttl.textContent = "Contact info";
+  head.appendChild(xb);
+  head.appendChild(ttl);
+  scr.appendChild(head);
+
+  var body = document.createElement("div");
+  body.className = "pm-body";
+  scr.appendChild(body);
+
+  // photo, name, status
+  var hero = document.createElement("div");
+  hero.className = "pf-hero";
+  var av = document.createElement("div");
+  av.className = "pf-av";
+  if (otherAvatar) {
+    av.style.backgroundImage = 'url("' + otherAvatar.replace("/upload/", "/upload/w_400,h_400,c_fill,g_face/") + '")';
+  } else {
+    av.textContent = String(otherName || "").slice(0, 2).toUpperCase();
+  }
+  av.onclick = function () { close(); openAv(); };
+  var nm = document.createElement("div");
+  nm.className = "pf-nm";
+  nm.textContent = otherName;
+  var sts = document.createElement("div");
+  sts.className = "pf-st";
+  sts.textContent = $("st").textContent;
+  hero.appendChild(av);
+  hero.appendChild(nm);
+  hero.appendChild(sts);
+  body.appendChild(hero);
+
+  // quick buttons
+  var acts = document.createElement("div");
+  acts.className = "pf-acts";
+  function act(html, label, fn) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "pf-act";
+    b.innerHTML = html;
+    b.appendChild(document.createTextNode(label));
+    b.onclick = fn;
+    acts.appendChild(b);
+  }
+  act($("callBtn").innerHTML, "Audio", function () { close(); startCall(false); });
+  act($("vidBtn").innerHTML, "Video", function () { close(); startCall(true); });
+  act($("srchBtn").innerHTML, "Search", function () { close(); openSearch(); });
+  act($("selEdit").innerHTML, "Name", function () { close(); $("avRename").onclick(); });
+  body.appendChild(acts);
+
+  function sec() {
+    var d = document.createElement("div");
+    d.className = "pf-sec";
+    body.appendChild(d);
+    return d;
+  }
+  function row(parent, text, right, red, fn) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "pf-row" + (red ? " red" : "");
+    var t = document.createElement("span");
+    t.textContent = text;
+    var r = document.createElement("span");
+    r.className = "pr";
+    r.textContent = right || "";
+    b.appendChild(t);
+    b.appendChild(r);
+    b.onclick = fn;
+    parent.appendChild(b);
+    return r;
+  }
+
+  var s1 = sec();
+  row(s1, "\uD83D\uDDBC\uFE0F Media, links and docs", "", false, function () { close(); openGallery(); });
+  row(s1, "\u2B50 Starred messages", "", false, function () { close(); openStarred(); });
+
+  var s2 = sec();
+  var muted = false;
+  var mr = row(s2, "\uD83D\uDD14 Mute notifications", "Off", false, async function () {
+    var r = await api("POST", "/" + chatId + "/prefs", { muted: !muted });
+    if (!r.ok) { toast("Could not change"); return; }
+    muted = !muted;
+    mr.textContent = muted ? "Muted" : "Off";
+  });
+  api("GET", "").then(function (r) {
+    if (!r.ok) return;
+    (r.data.chats || []).forEach(function (c) {
+      if (Number(c.id) === chatId) muted = Number(c.muted) === 1;
+    });
+    mr.textContent = muted ? "Muted" : "Off";
+  });
+
+  var s3 = sec();
+  row(s3, "\uD83D\uDEAB " + (iBlocked ? "Unblock " : "Block ") + otherName, "", true, function () { close(); toggleBlock(); });
+  row(s3, "\uD83D\uDDD1\uFE0F Clear chat", "", true, function () { close(); clearChat(); });
+
+  app.appendChild(scr);
+}
+$("av").onclick = openProfile;
+$("nm").onclick = openProfile;
 $("avClose").onclick = closeAv;
 $("avView").onclick = function (e) { if (e.target === this) closeAv(); };
 
