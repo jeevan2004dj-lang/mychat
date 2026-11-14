@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="style.css">
 <script src="appearance.js"></script>
 <script src="backup.js"></script>
+<script src="badge.js"></script>
   <style>
   html, body { height: 100%; }
   .shell { display: flex; width: 100%; height: 100%; background: var(--inb); }
@@ -916,6 +917,14 @@ function chatBadge() {
     if (Number(g.muted) === 1) return;
     if ((Number(g.unread) || 0) > 0) total += 1;
   });
+   // icon number: ask the server again only when the unread messages changed
+  var um = 0;
+  chats.forEach(function (c) { if (Number(c.muted) !== 1) um += Number(c.unread) || 0; });
+  groups.forEach(function (g) { if (Number(g.muted) !== 1) um += Number(g.unread) || 0; });
+  if (um !== window.__iconMsgs) {
+    window.__iconMsgs = um;
+    if (window.MyChatBadge) window.MyChatBadge.refresh();
+  }
   if (total > 0) {
     el.textContent = total > 99 ? "99+" : String(total);
     el.style.display = "block";
