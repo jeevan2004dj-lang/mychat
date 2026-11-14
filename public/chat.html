@@ -9,6 +9,7 @@
   <script src="panic.js"></script>
 <link rel="stylesheet" href="style.css">
 <script src="appearance.js"></script>
+<script src="badge.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" rel="stylesheet">
 
 <style>
@@ -3335,6 +3336,9 @@ function openLocationSender() {
 function tellSeen() {
   if (socket && document.visibilityState === "visible") {
     socket.emit("mark_seen", { chatId: chatId });
+    setTimeout(function () {
+      if (window.MyChatBadge) window.MyChatBadge.refresh();
+    }, 600);
   }
 }
 
