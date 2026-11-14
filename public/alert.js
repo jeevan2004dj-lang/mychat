@@ -299,8 +299,6 @@
     btn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>';
     var badge = mk("span", "position:absolute;top:2px;right:0;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#4caf7a;color:#fff;font-size:11px;font-weight:600;line-height:16px;text-align:center;box-sizing:border-box;display:none");
     btn.appendChild(badge);
-    calBtn.parentNode.insertBefore(btn, calBtn.nextSibling);
-    clockBtn = btn;
 
     async function call(method, url, body) {
       var res = await fetch(url, { method: method, headers: hdr(), body: body ? JSON.stringify(body) : undefined });
@@ -570,7 +568,7 @@
       box.appendChild(body);
     }
 
-    btn.onclick = function (e) { e.stopPropagation(); openPanel(); };
+    window.MyChatSched = { open: openPanel, count: function () { return items.length; } };
 
     /* count goes down when a scheduled message is sent; reminder list stays fresh */
     if (window.io) {
@@ -787,46 +785,24 @@
     return;
   }
 
-  /* ---- Chat page: alert button + picker ---- */
+   /* ---- Chat page: items for the last 3 dots menu (chat.html) ---- */
   var chatId = Number(new URLSearchParams(location.search).get("id"));
-  var dots = document.createElement("button");
-  dots.className = "iconbtn";
-  dots.type = "button";
-  dots.setAttribute("aria-label", "Menu");
-  dots.style.cssText = "font-size:24px;line-height:1;color:var(--txt)";
-  dots.innerHTML = "&#8942;";
-  var anchor = clockBtn || calBtn;
-  anchor.parentNode.insertBefore(dots, anchor.nextSibling);
-
-  dots.onclick = function (e) {
-    e.stopPropagation();
-    var old = document.getElementById("chatMenu");
-    if (old) { old.remove(); return; }
-    var m = mk("div", "position:fixed;top:64px;right:12px;z-index:250;background:#fff;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,.25);overflow:hidden");
-    m.id = "chatMenu";
-    var it = mk("button", "display:block;width:100%;border:none;background:none;padding:13px 20px;font-size:15px;color:#1f5a36;cursor:pointer;text-align:left;white-space:nowrap", "Special alert");
-    it.onclick = function () { m.remove(); openSpecial(); };
-    m.appendChild(it);
-    var rm = mk("button", "display:block;width:100%;border:none;background:none;padding:13px 20px;font-size:15px;color:#1f5a36;cursor:pointer;text-align:left;white-space:nowrap;border-top:1px solid #edf1ed", "Reminders");
-    rm.onclick = function () { m.remove(); if (window.MyChatReminders) window.MyChatReminders.open(); };
-            m.appendChild(rm);
-    var ap = mk("button", "display:block;width:100%;border:none;background:none;padding:13px 20px;font-size:15px;color:#1f5a36;cursor:pointer;text-align:left;white-space:nowrap;border-top:1px solid #edf1ed", "Appearance");
-    ap.onclick = function () {
-      m.remove();
-      var nm = (document.getElementById("nm") || {}).textContent || "Chat";
-      var emb = window.self !== window.top ? "&embed=1" : "";
-      location.href = "settings.html?chat=" + chatId + "&name=" + encodeURIComponent(nm) + emb;
-    };
-        m.appendChild(ap);
-    var hl = mk("button", "display:block;width:100%;border:none;background:none;padding:13px 20px;font-size:15px;color:#1f5a36;cursor:pointer;text-align:left;white-space:nowrap;border-top:1px solid #edf1ed", "Hide and lock");
-    hl.onclick = function () { m.remove(); hideAndLock("chat", chatId); };
-    m.appendChild(hl);
-    document.body.appendChild(m);
+  window.MyChatChatMenu = {
+    items: function () {
+      var n = window.MyChatSched ? window.MyChatSched.count() : 0;
+      return [
+        ["Scheduled messages" + (n ? " (" + n + ")" : ""), function () { if (window.MyChatSched) window.MyChatSched.open(); }],
+        ["Reminders", function () { if (window.MyChatReminders) window.MyChatReminders.open(); }],
+        ["Special alert", openSpecial],
+        ["Appearance", function () {
+          var nm = (document.getElementById("nm") || {}).textContent || "Chat";
+          var emb = window.self !== window.top ? "&embed=1" : "";
+          location.href = "settings.html?chat=" + chatId + "&name=" + encodeURIComponent(nm) + emb;
+        }],
+        ["Hide and lock", function () { hideAndLock("chat", chatId); }]
+      ];
+    }
   };
-  document.addEventListener("click", function () {
-    var o = document.getElementById("chatMenu");
-    if (o) o.remove();
-  });
   /* ---------- Hide and lock this chat ---------- */
   async function lockApi(method, url, body) {
     var res = await fetch(url, { method: method, headers: hdr(), body: body ? JSON.stringify(body) : undefined });
