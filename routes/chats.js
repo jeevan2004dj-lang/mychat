@@ -518,6 +518,17 @@ router.get("/:id/messages", async (req, res) => {
     const params = [chatId, cleared, me];
     let cond = "";
     let limit = before ? 100 : 200;
+        const fwd = Number(req.query.fwd) || 0;
+    let dir = "DESC";
+    if (fwd) {
+      const [fm] = await db.query("SELECT created_at FROM messages WHERE id = ? AND chat_id = ?", [fwd, chatId]);
+      if (!fm.length) return res.json({ messages: [], has_older: false, has_newer: false });
+      const op = req.query.incl ? ">=" : ">";
+      cond += " AND (m.created_at > ? OR (m.created_at = ? AND m.id " + op + " ?))";
+      params.push(fm[0].created_at, fm[0].created_at, fwd);
+      dir = "ASC";
+      limit = 100;
+    }
     if (before) {
             const [bm] = await db.query("SELECT created_at FROM messages WHERE id = ? AND chat_id = ?", [before, chatId]);
       if (bm.length) {
@@ -548,7 +559,7 @@ router.get("/:id/messages", async (req, res) => {
            AND NOT EXISTS (
              SELECT 1 FROM message_hidden h WHERE h.message_id = m.id AND h.user_id = ?
            )${cond}
-                 ORDER BY m.created_at DESC, m.id DESC LIMIT ?
+                 ORDER BY m.created_at ${dir}, m.id ${dir} LIMIT ?
        ) t ORDER BY created_at ASC, id ASC`,
       params
     );
@@ -581,7 +592,21 @@ router.get("/:id/messages", async (req, res) => {
       );
       hasOlder = x.length > 0;
     }
-
+    let hasNewer = false;
+    if (fwd && msgs.length) {
+      const last = msgs[msgs.length - 1];
+      const [nx] = await db.query(
+        `SELECT 1 FROM messages m
+         WHERE m.chat_id = ?
+           AND (m.created_at > ? OR (m.created_at = ? AND m.id > ?))
+           AND NOT EXISTS (
+             SELECT 1 FROM message_hidden h WHERE h.message_id = m.id AND h.user_id = ?
+           )
+         LIMIT 1`,
+        [chatId, last.created_at, last.created_at, last.id, me]
+      );
+      hasNewer = nx.length > 0;
+    }
     // Reactions of these messages
     if (msgs.length) {
       const ids = msgs.map(function (m) { return Number(m.id); });
@@ -621,6 +646,7 @@ router.get("/:id/messages", async (req, res) => {
       other_avatar: (o.length && otherPhotoOn) ? o[0].avatar_url : null,
       messages: msgs,
       has_older: hasOlder,
+            has_newer: hasNewer,
       blocked: bl.length > 0,
       starred: starredIds,
       pins: await getChatPins(chatId, me, cleared)
@@ -1172,7 +1198,7 @@ router.get("/:id/starred", async (req, res) => {
       "FROM chat_stars s JOIN messages m ON m.id = s.message_id " +
       "WHERE s.user_id = ? AND m.chat_id = ? AND m.deleted = 0 AND m.id > ? " +
       "AND NOT EXISTS (SELECT 1 FROM message_hidden h WHERE h.message_id = m.id AND h.user_id = ?) " +
-      "ORDER BY m.id DESC LIMIT 200",
+            "ORDER BY m.created_at DESC, m.id DESC LIMIT 200",
       [me, chatId, cleared, me]
     );
     const pollMap = await groupsRoutes.loadPolls("chat",
@@ -1258,8 +1284,17 @@ router.get("/:id/media", async (req, res) => {
       "FROM messages m WHERE m.chat_id = ? AND m.deleted = 0 AND m.id > ? " +
       "AND NOT EXISTS (SELECT 1 FROM message_hidden h WHERE h.message_id = m.id AND h.user_id = ?)" + typeCond;
     const before = Number(req.query.before) || 0;
-    if (before) { sql += " AND m.id < ?"; params.push(before); }
-    sql += " ORDER BY m.id DESC LIMIT 31";
+        if (before) {
+      const [bm] = await db.query("SELECT created_at FROM messages WHERE id = ? AND chat_id = ?", [before, chatId]);
+      if (bm.length) {
+        sql += " AND (m.created_at < ? OR (m.created_at = ? AND m.id < ?))";
+        params.push(bm[0].created_at, bm[0].created_at, before);
+      } else {
+        sql += " AND m.id < ?";
+        params.push(before);
+      }
+    }
+    sql += " ORDER BY m.created_at DESC, m.id DESC LIMIT 31";
     const [rows] = await db.query(sql, params);
     res.json({ items: rows.slice(0, 30), has_more: rows.length > 30 });
   } catch (e) {
