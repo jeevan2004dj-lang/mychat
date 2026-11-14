@@ -151,6 +151,32 @@
   .pl-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; padding-top: 6px; border-top: 1px solid #f1f5f9; }
   .pl-vv { border: 0; background: none; color: #2563eb; font-size: 13px; font-weight: 600; cursor: pointer; padding: 2px 0; }
   .pl-edited { font-size: 11px; color: #64748b; font-style: italic; }
+    /* Create poll screen */
+  .pm-screen { position: absolute; inset: 0; z-index: 85; background: var(--inb); color: var(--txt); display: flex; flex-direction: column; }
+  .pm-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 8px; border-bottom: 1px solid var(--bd); }
+  .pm-x { border: 0; background: none; color: var(--txt); font-size: 22px; padding: 6px 10px; cursor: pointer; }
+  .pm-title { flex: 1; font-size: 18px; font-weight: 600; }
+  .pm-body { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 16px 16px; }
+  .pm-lbl { font-size: 13px; font-weight: 600; color: var(--sub); margin: 16px 0 6px; }
+  .pm-note { font-size: 13px; color: #92400e; background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 8px 10px; margin-top: 12px; }
+  .pm-in { width: 100%; box-sizing: border-box; padding: 11px 12px; border: 1px solid var(--bd); border-radius: 12px; font-size: 16px; background: var(--inb); color: var(--txt); font-family: inherit; }
+  .pm-orow { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .pm-orow .pm-in { flex: 1; min-width: 0; }
+  .pm-rm { flex: none; width: 34px; height: 34px; border: 0; border-radius: 50%; background: rgba(128,128,128,0.18); color: var(--txt); font-size: 14px; cursor: pointer; }
+  .pm-add { width: 100%; padding: 11px; border: 1.5px dashed var(--accent); border-radius: 12px; background: none; color: var(--accent); font-size: 14px; font-weight: 600; cursor: pointer; }
+  .pm-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; font-size: 15px; border-bottom: 1px solid var(--bd); }
+  .pm-row input { width: 20px; height: 20px; }
+  .pm-colors { display: flex; gap: 12px; }
+  .pm-dot { width: 34px; height: 34px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; }
+  .pm-dot.on { border-color: var(--txt); }
+  .pm-clock { font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+  .pm-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .pm-chip { padding: 7px 12px; border: 1px solid var(--bd); border-radius: 16px; background: var(--inb); color: var(--txt); font-size: 13px; font-weight: 600; cursor: pointer; }
+  .pm-chip.on { border-color: var(--accent); background: var(--bar); }
+  .pm-err { min-height: 18px; font-size: 13px; color: #b3402f; margin-top: 10px; }
+  .pm-foot { flex: none; padding: 10px 16px 14px; border-top: 1px solid var(--bd); }
+  .pm-send { width: 100%; padding: 13px; border: 0; border-radius: 24px; background: var(--accent); color: #fff; font-size: 16px; font-weight: 600; cursor: pointer; }
+  .pm-send:disabled { opacity: 0.5; }
   .vt-line { display: flex; align-items: center; gap: 10px; padding: 6px 16px; }
   .vt-av { width: 28px; height: 28px; border-radius: 50%; color: #fff; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: none; }
   .vt-nm { font-size: 14px; font-weight: 600; flex: 1; }
@@ -1874,6 +1900,7 @@ function updateSelUI() {
   var anyDeleted = sel.some(function (m) { return m.deleted; });
   var one = n === 1 ? sel[0] : null;
   var plain = !!(one && !one.poll && !hasLoc(one));
+  var ownPoll = !!(one && one.poll && !one.deleted && one.sender_id === myId);
 
   $("selReply").style.display = (one && !one.deleted) ? "block" : "none";
   $("selStar").style.display = (n > 0 && !anyDeleted) ? "block" : "none";
@@ -1885,7 +1912,7 @@ function updateSelUI() {
   var isPinned = !!(one && pins.some(function (p) { return Number(p.message_id) === one.id; }));
   $("selPin").setAttribute("aria-label", isPinned ? "Unpin" : "Pin");
   $("selPin").style.color = isPinned ? "var(--accent)" : "";
-  $("selEdit").style.display = (one && !one.deleted && one.sender_id === myId && plain) ? "block" : "none";
+  $("selEdit").style.display = (one && !one.deleted && one.sender_id === myId && (plain || ownPoll)) ? "block" : "none";
   var onePhoto = !!(one && !one.deleted && one.image_url && !one.text);
   $("selCopy").style.display = (n > 0 && !anyDeleted && !onePhoto) ? "block" : "none";
   $("selDown").style.display = onePhoto ? "block" : "none";
@@ -1931,6 +1958,11 @@ $("selEdit").onclick = function () {
   if (ids.length !== 1) return;
   var m = byId[ids[0]];
   if (!m || m.deleted || m.sender_id !== myId) return;
+  if (m.poll) {
+    clearSelection();
+    openPollMaker(m);
+    return;
+  }
   if (!editingId) savedDraft = inp.value;
   editingId = m.id;
   replyTo = null;
@@ -2634,73 +2666,211 @@ document.addEventListener("click", function () { $("gmenu").style.display = "non
 $("infoBtn").onclick = openMenu;
 
 /* ---------- Poll and location (attach menu) ---------- */
-function openPollMaker() {
-  var bx = openBox("Create poll");
-  bx.box.style.overflowY = "auto";
+function openPollMaker(editMsg) {
+  var ep = (editMsg && editMsg.poll) ? editMsg.poll : null;
+  var editing = !!ep;
+  var scr = document.createElement("div");
+  scr.className = "pm-screen";
+  function close() { scr.remove(); }
+
+  var head = document.createElement("div");
+  head.className = "pm-head";
+  var xb = document.createElement("button");
+  xb.type = "button";
+  xb.className = "pm-x";
+  xb.textContent = "\u2715";
+  xb.onclick = close;
+  var ttl = document.createElement("div");
+  ttl.className = "pm-title";
+  ttl.textContent = editing ? "Edit poll" : "Create poll";
+  head.appendChild(xb);
+  head.appendChild(ttl);
+  scr.appendChild(head);
+
+  var body = document.createElement("div");
+  body.className = "pm-body";
+  scr.appendChild(body);
+  function lbl(t) {
+    var d = document.createElement("div");
+    d.className = "pm-lbl";
+    d.textContent = t;
+    body.appendChild(d);
+  }
+
+  if (editing) {
+    var pl = pollLeft(ep);
+    if (pl && pl.closed) {
+      var cn = document.createElement("div");
+      cn.className = "pm-note";
+      cn.textContent = "This poll is closed. Saving will reopen it and clear all votes.";
+      body.appendChild(cn);
+    }
+  }
+
+  lbl("Question");
   var q = document.createElement("input");
-  q.className = "fld";
+  q.className = "pm-in";
   q.placeholder = "Ask a question";
   q.maxLength = 200;
-  bx.box.appendChild(q);
+  if (editing) q.value = ep.question || "";
+  body.appendChild(q);
+
+  lbl("Options");
   var optWrap = document.createElement("div");
-  bx.box.appendChild(optWrap);
+  body.appendChild(optWrap);
   var opts = [];
-  function addOpt() {
-    if (opts.length >= 6) { toast("Maximum 6 options"); return; }
-    var i = document.createElement("input");
-    i.className = "fld";
-    i.placeholder = "Option " + (opts.length + 1);
-    i.maxLength = 100;
-    opts.push(i);
-    optWrap.appendChild(i);
+  function renumber() {
+    opts.forEach(function (o, n) { o.inp.placeholder = "Option " + (n + 1); });
   }
-  addOpt();
-  addOpt();
-  bx.box.appendChild(mkBtn("+ Add option", "addopt", addOpt));
-  var cl = document.createElement("label");
-  cl.className = "chk";
-  var cb = document.createElement("input");
-  cb.type = "checkbox";
-  cl.appendChild(cb);
-  cl.appendChild(document.createTextNode("Allow multiple answers"));
-  bx.box.appendChild(cl);
-    var tl = document.createElement("label");
-  tl.className = "chk";
-  tl.appendChild(document.createTextNode("Poll closes:"));
-  var ts = document.createElement("select");
-  ts.style.marginLeft = "8px";
-  [["No timer", 0], ["1 hour", 1], ["8 hours", 8], ["1 day", 24], ["3 days", 72]].forEach(function (o) {
-    var op = document.createElement("option");
-    op.value = String(o[1]);
-    op.textContent = o[0];
-    ts.appendChild(op);
-  });
-  tl.appendChild(ts);
-  bx.box.appendChild(tl);
-  var al = document.createElement("label");
-  al.className = "chk";
-  var ab = document.createElement("input");
-  ab.type = "checkbox";
-  al.appendChild(ab);
-  al.appendChild(document.createTextNode("Members can add options"));
-  bx.box.appendChild(al);
+  function addOpt(val) {
+    if (opts.length >= 12) { toast("Maximum 12 options"); return; }
+    var row = document.createElement("div");
+    row.className = "pm-orow";
+    var i = document.createElement("input");
+    i.className = "pm-in";
+    i.maxLength = 100;
+    i.value = val || "";
+    var rm = document.createElement("button");
+    rm.type = "button";
+    rm.className = "pm-rm";
+    rm.textContent = "\u2715";
+    var item = { row: row, inp: i };
+    rm.onclick = function () {
+      if (opts.length <= 2) { toast("At least 2 options"); return; }
+      opts.splice(opts.indexOf(item), 1);
+      row.remove();
+      renumber();
+    };
+    row.appendChild(i);
+    row.appendChild(rm);
+    optWrap.appendChild(row);
+    opts.push(item);
+    renumber();
+  }
+  if (editing && ep.options && ep.options.length) {
+    ep.options.forEach(function (o) { addOpt(o.text); });
+  } else {
+    addOpt("");
+    addOpt("");
+  }
+  var addBtn = document.createElement("button");
+  addBtn.type = "button";
+  addBtn.className = "pm-add";
+  addBtn.textContent = "\u2795 Add option";
+  addBtn.onclick = function () { addOpt(""); };
+  body.appendChild(addBtn);
+
+  lbl("Settings");
+  function toggle(text, on) {
+    var l = document.createElement("label");
+    l.className = "pm-row";
+    var c = document.createElement("input");
+    c.type = "checkbox";
+    c.checked = !!on;
+    l.appendChild(c);
+    l.appendChild(document.createTextNode(text));
+    body.appendChild(l);
+    return c;
+  }
+  var cb = toggle("Allow multiple answers", editing && ep.multi);
+  var ab = toggle("Members can add options", editing && Number(ep.allow_add) === 1);
+
+  lbl("Colour");
+  var color = (editing && ep.color) ? ep.color : "blue";
+  var HEX = { blue: "#60a5fa", yellow: "#facc15", green: "#4ade80", purple: "#c084fc", pink: "#fb7185" };
+  var cw = document.createElement("div");
+  cw.className = "pm-colors";
+  body.appendChild(cw);
+  function drawColors() {
+    cw.innerHTML = "";
+    Object.keys(HEX).forEach(function (k) {
+      var d = document.createElement("div");
+      d.className = "pm-dot" + (k === color ? " on" : "");
+      d.style.background = HEX[k];
+      d.onclick = function () { color = k; drawColors(); };
+      cw.appendChild(d);
+    });
+  }
+  drawColors();
+
+  lbl("\u23F0 Poll closes");
+  var tHours = 0;
+  var tCustom = 0;
+  if (editing && ep.closes_ms && Number(ep.closes_ms) > Date.now()) tCustom = Number(ep.closes_ms);
+  var clock = document.createElement("div");
+  clock.className = "pm-clock";
+  body.appendChild(clock);
+  var chips = document.createElement("div");
+  chips.className = "pm-chips";
+  body.appendChild(chips);
+  var cust = document.createElement("input");
+  cust.type = "datetime-local";
+  cust.className = "pm-in";
+  body.appendChild(cust);
+  var PRE = [["No timer", 0], ["1 hour", 1], ["8 hours", 8], ["1 day", 24], ["3 days", 72], ["1 week", 168]];
+  function drawClock() {
+    if (tCustom) {
+      clock.textContent = "Closes " + new Date(tCustom).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
+    } else if (tHours) {
+      clock.textContent = "Closes in " + tHours + (tHours === 1 ? " hour" : " hours");
+    } else {
+      clock.textContent = "No timer (stays open)";
+    }
+    chips.innerHTML = "";
+    PRE.forEach(function (p) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "pm-chip" + (!tCustom && tHours === p[1] ? " on" : "");
+      b.textContent = p[0];
+      b.onclick = function () { tHours = p[1]; tCustom = 0; cust.value = ""; drawClock(); };
+      chips.appendChild(b);
+    });
+  }
+  cust.onchange = function () {
+    var ms = cust.value ? new Date(cust.value).getTime() : 0;
+    if (ms && ms > Date.now() + 60000) { tCustom = ms; tHours = 0; er.textContent = ""; }
+    else if (ms) { er.textContent = "Pick a future closing time"; }
+    drawClock();
+  };
+
   var er = document.createElement("div");
-  er.className = "remerr";
-  bx.box.appendChild(er);
-  var send = mkBtn("Send poll", "main", async function () {
+  er.className = "pm-err";
+  body.appendChild(er);
+  drawClock();
+
+  var foot = document.createElement("div");
+  foot.className = "pm-foot";
+  var send = mkBtn(editing ? "Save poll" : "Send poll", "pm-send", async function () {
     var question = q.value.trim();
-    var list = opts.map(function (i) { return i.value.trim(); }).filter(Boolean);
+    var list = opts.map(function (o) { return o.inp.value.trim(); }).filter(Boolean);
     if (!question) { er.textContent = "Type a question"; return; }
     if (list.length < 2) { er.textContent = "Add at least 2 options"; return; }
+    var seen = {};
+    for (var k = 0; k < list.length; k++) {
+      var key = list[k].toLowerCase();
+      if (seen[key]) { er.textContent = "Option \"" + list[k] + "\" is repeated"; return; }
+      seen[key] = true;
+    }
+    var closesAt = tCustom || (tHours ? Date.now() + tHours * 3600000 : 0);
+    if (closesAt && closesAt < Date.now() + 60000) { er.textContent = "Pick a future closing time"; return; }
     send.disabled = true;
-       var payload = { chatId: chatId, question: question, options: list, multi: cb.checked, hours: Number(ts.value), allowAdd: ab.checked };
-    if (replyTo) payload.replyTo = replyTo.id;
-    var r = await emitRes("poll_create", payload);
+    var payload = { chatId: chatId, question: question, options: list, multi: cb.checked, closesAt: closesAt, color: color, allowAdd: ab.checked };
+    var r;
+    if (editing) {
+      payload.pollId = ep.id;
+      r = await emitRes("poll_edit", payload);
+    } else {
+      if (replyTo) payload.replyTo = replyTo.id;
+      r = await emitRes("poll_create", payload);
+    }
     if (r && r.error) { er.textContent = r.error; send.disabled = false; return; }
-    if (replyTo) { replyTo = null; updateReplyBar(); }
-    bx.close();
+    if (!editing && replyTo) { replyTo = null; updateReplyBar(); }
+    close();
   });
-  bx.box.appendChild(btnRow([send, mkBtn("Cancel", "", bx.close)]));
+  foot.appendChild(send);
+  scr.appendChild(foot);
+
+  app.appendChild(scr);
   q.focus();
 }
 function openLocationSender() {
