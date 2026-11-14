@@ -1480,6 +1480,67 @@ io.on("connection", function (socket) {
     }
   });
     // CHAT: edit my own poll (before any vote), or reopen a closed poll (all votes are deleted)
+   // CHAT: creator closes the poll now
+  socket.on("poll_close", async function (data, ack) {
+    try {
+      const chatId = Number(data && data.chatId);
+      const pollId = Number(data && data.pollId);
+      if (!chatId || !pollId) return ack && ack({ error: "Invalid" });
+      const chat = await getChat(chatId);
+      if (!chat || !isMember(chat, me)) return ack && ack({ error: "Not allowed" });
+      const [p] = await db.query(
+        "SELECT p.id, p.message_id, p.closes_ms, m.sender_id, m.deleted FROM polls p " +
+        "JOIN messages m ON m.id = p.message_id " +
+        "WHERE p.id = ? AND p.scope = 'chat' AND p.target_id = ?",
+        [pollId, chatId]
+      );
+      if (!p.length || Number(p[0].deleted) === 1) return ack && ack({ error: "Poll not found" });
+      if (Number(p[0].sender_id) !== Number(me)) return ack && ack({ error: "Only the creator can close" });
+      if (p[0].closes_ms && Number(p[0].closes_ms) <= Date.now()) return ack && ack({ error: "Already closed" });
+      await db.query("UPDATE polls SET closes_ms = ? WHERE id = ?", [Date.now(), pollId]);
+      const poll = await groupsRoutes.getPoll("chat", Number(p[0].message_id));
+      const payload = { chat_id: chatId, message_id: Number(p[0].message_id), poll: poll };
+      io.to("user:" + otherOf(chat, me)).emit("poll_update", payload);
+      io.to("user:" + me).emit("poll_update", payload);
+      if (ack) ack({ ok: true });
+    } catch (e) {
+      console.error(e);
+      if (ack) ack({ error: "Server error" });
+    }
+  });
+
+  // CHAT: creator edits only the question (allowed for 15 minutes, even after votes)
+  socket.on("poll_edit_question", async function (data, ack) {
+    try {
+      const chatId = Number(data && data.chatId);
+      const pollId = Number(data && data.pollId);
+      const question = String((data && data.question) || "").trim().slice(0, 200);
+      if (!chatId || !pollId || !question) return ack && ack({ error: "Type a question" });
+      const chat = await getChat(chatId);
+      if (!chat || !isMember(chat, me)) return ack && ack({ error: "Not allowed" });
+      const [p] = await db.query(
+        "SELECT p.id, p.message_id, m.sender_id, m.deleted, TIMESTAMPDIFF(SECOND, m.created_at, NOW()) AS age FROM polls p " +
+        "JOIN messages m ON m.id = p.message_id " +
+        "WHERE p.id = ? AND p.scope = 'chat' AND p.target_id = ?",
+        [pollId, chatId]
+      );
+      if (!p.length || Number(p[0].deleted) === 1) return ack && ack({ error: "Poll not found" });
+      if (Number(p[0].sender_id) !== Number(me)) return ack && ack({ error: "Only the creator can edit" });
+      if (Number(p[0].age) > 900) return ack && ack({ error: "The question can be edited only for 15 minutes" });
+      const mid = Number(p[0].message_id);
+      await db.query("UPDATE polls SET question = ?, edited = 1 WHERE id = ?", [question, pollId]);
+      await db.query("UPDATE messages SET text = ? WHERE id = ?", [question, mid]);
+      const poll = await groupsRoutes.getPoll("chat", mid);
+      const payload = { chat_id: chatId, message_id: mid, poll: poll };
+      io.to("user:" + otherOf(chat, me)).emit("poll_update", payload);
+      io.to("user:" + me).emit("poll_update", payload);
+      if (ack) ack({ ok: true });
+    } catch (e) {
+      console.error(e);
+      if (ack) ack({ error: "Server error" });
+    }
+  });
+
   socket.on("poll_edit", async function (data, ack) {
     try {
       const chatId = Number(data && data.chatId);
