@@ -132,7 +132,7 @@
   .pl-reopen { margin-bottom: 10px; padding: 6px 10px; border-radius: 8px; background: #fffbeb; border: 1px solid #fde68a; color: #92400e; font-size: 12px; font-weight: 600; }
   .pl-opt { position: relative; border-radius: 12px; border: 1.5px solid #94a3b8; background: #fff; cursor: pointer; overflow: hidden; margin-bottom: 10px; }
   .pl-opt.on { border-color: var(--pc); background: var(--pcl); }
-  .pl-bar { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--pcd); opacity: 0.55; }
+  .pl-bar { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--pcd); opacity: 0.55; transition: width 0.7s ease; }
   .pl-opt.on .pl-bar { opacity: 1; }
   .pl-body { position: relative; display: flex; align-items: center; gap: 10px; padding: 9px 11px; }
   .pl-ck { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #94a3b8; background: #fff; flex: none; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #fff; }
@@ -1053,6 +1053,7 @@ function pollVoters(m) {
   });
   return Object.keys(seen).length;
 }
+var barW = {};
 function repaintPoll(m) {
   var old = msgs.querySelector('.mrow[data-id="' + m.id + '"] .poll');
   if (!old) return;
@@ -1121,6 +1122,27 @@ function pollLeft(p) {
   return { closed: false, text: t + " left", urgent: ms < 2 * 3600000 };
 }
 
+function editPollQuestion(m) {
+  var bx = openBox("Edit question");
+  var i = document.createElement("input");
+  i.className = "fld";
+  i.maxLength = 200;
+  i.value = m.poll.question || "";
+  bx.box.appendChild(i);
+  var er = document.createElement("div");
+  er.className = "remerr";
+  bx.box.appendChild(er);
+  var go = mkBtn("Save", "main", async function () {
+    var t = i.value.trim();
+    if (!t) { er.textContent = "Type a question"; return; }
+    go.disabled = true;
+    var r = await emitRes("poll_edit_question", { chatId: chatId, pollId: m.poll.id, question: t });
+    if (r && r.error) { er.textContent = r.error; go.disabled = false; return; }
+    bx.close();
+  });
+  bx.box.appendChild(btnRow([go, mkBtn("Cancel", "", bx.close)]));
+  i.focus();
+}
 function addPollOption(m) {
   var bx = openBox("Add an option");
   var i = document.createElement("input");
@@ -1245,7 +1267,15 @@ function buildPoll(m) {
     row.className = "pl-opt" + (on ? " on" : "") + (lead ? " lead" : "");
     var bar = document.createElement("div");
     bar.className = "pl-bar";
-    bar.style.width = (total ? Math.round(cnt * 100 / total) : 0) + "%";
+       var pctW = total ? Math.round(cnt * 100 / total) : 0;
+    var prevW = barW[o.id] || 0;
+    barW[o.id] = pctW;
+    bar.style.width = prevW + "%";
+    (function (b, w) {
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () { b.style.width = w + "%"; });
+      });
+    })(bar, pctW);
     var body = document.createElement("div");
     body.className = "pl-body";
     var ck = document.createElement("span");
@@ -1328,7 +1358,22 @@ pn.appendChild(sm);
     ev.stopPropagation();
     viewVotes(m);
   };
-  pf.appendChild(vb);
+   pf.appendChild(vb);
+  if (m.sender_id === myId && !closed) {
+    var cl = document.createElement("button");
+    cl.type = "button";
+    cl.className = "pl-vv";
+    cl.textContent = "Close poll";
+    cl.onclick = function (ev) {
+      if (selCount() > 0) return;
+      ev.stopPropagation();
+      if (!confirm("Close this poll now? Nobody can vote after this.")) return;
+      socket.emit("poll_close", { chatId: chatId, pollId: p.id }, function (r) {
+        if (r && r.error) toast(r.error);
+      });
+    };
+    pf.appendChild(cl);
+  }
   if (p.edited) {
     var ed = document.createElement("span");
     ed.className = "pl-edited";
@@ -2010,9 +2055,18 @@ $("selEdit").onclick = function () {
   if (ids.length !== 1) return;
   var m = byId[ids[0]];
   if (!m || m.deleted || m.sender_id !== myId) return;
-  if (m.poll) {
+   if (m.poll) {
     clearSelection();
-    openPollMaker(m);
+    var pl0 = pollLeft(m.poll);
+    if (pollVoters(m) > 0 && !(pl0 && pl0.closed)) {
+      if (Date.now() - new Date(m.created_at).getTime() > 15 * 60000) {
+        toast("After votes start, the question can be edited only for 15 minutes");
+        return;
+      }
+      editPollQuestion(m);
+    } else {
+      openPollMaker(m);
+    }
     return;
   }
   if (!editingId) savedDraft = inp.value;
