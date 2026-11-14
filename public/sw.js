@@ -22,8 +22,11 @@ self.addEventListener("activate", function (event) {
 function showMessage(data) {
   var tag = data.tag || "msg";
   return self.registration.getNotifications({ tag: tag }).then(function (list) {
-    var lines = [];
+       var lines = [];
+    var n = 0;
     if (list.length && list[0].data && list[0].data.lines) lines = list[0].data.lines.slice();
+    if (list.length && list[0].data && list[0].data.n) n = Number(list[0].data.n) || 0;
+    n++;
     if (data.body) lines.push(String(data.body));
     if (lines.length > 5) lines = lines.slice(-5);
 
@@ -34,13 +37,13 @@ function showMessage(data) {
       tag: tag,
       renotify: true,
       vibrate: [200, 100, 200],
-      data: { chatId: data.chatId || 0, groupId: data.groupId || 0, lines: lines }
+      data: { chatId: data.chatId || 0, groupId: data.groupId || 0, lines: lines, n: n }
     };
     // Reply button is for one-to-one chats only (not groups)
     if (data.canReply && data.chatId) {
       opts.actions = [{ action: "reply", type: "text", title: "Reply", placeholder: "Type a reply" }];
-    }
-    return notify(data.title || "New message", opts);
+       var baseTitle = data.title || "New message";
+    return notify(n > 1 ? baseTitle + " (" + n + ")" : baseTitle, opts);
   });
 }
 
