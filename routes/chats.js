@@ -108,7 +108,7 @@ async function lockedGroups(me) {
        FROM chat_groups g
        JOIN group_members m ON m.group_id = g.id AND m.user_id = ?
        JOIN group_prefs p ON p.group_id = g.id AND p.user_id = ? AND p.locked = 1
-       LEFT JOIN (
+                    LEFT JOIN (
          SELECT gm2.group_id, MAX(gm2.id) AS mid
          FROM group_messages gm2
          LEFT JOIN group_message_hidden h2 ON h2.message_id = gm2.id AND h2.user_id = ?
@@ -155,14 +155,12 @@ async function sendChatList(req, res, locked) {
        FROM chats c
        JOIN users u ON u.id = IF(c.user1_id = ?, c.user2_id, c.user1_id)
        LEFT JOIN chat_prefs p ON p.chat_id = c.id AND p.user_id = ?
-       LEFT JOIN (
-         SELECT m2.chat_id, MAX(m2.id) AS mid
-         FROM messages m2
-         LEFT JOIN message_hidden h ON h.message_id = m2.id AND h.user_id = ?
-         WHERE h.message_id IS NULL
-         GROUP BY m2.chat_id
-       ) lmx ON lmx.chat_id = c.id
-       LEFT JOIN messages lm ON lm.id = lmx.mid
+              LEFT JOIN messages lm ON lm.id = (
+         SELECT m2.id FROM messages m2
+         WHERE m2.chat_id = c.id
+           AND NOT EXISTS (SELECT 1 FROM message_hidden h WHERE h.message_id = m2.id AND h.user_id = ?)
+         ORDER BY m2.created_at DESC, m2.id DESC LIMIT 1
+       )
        WHERE (c.user1_id = ? OR c.user2_id = ?)
                  AND (COALESCE(p.cleared_upto, 0) = 0 OR (lm.id IS NOT NULL AND lm.id > p.cleared_upto))
          AND COALESCE(p.locked, 0) = ?`,
@@ -518,8 +516,14 @@ router.get("/:id/messages", async (req, res) => {
     let cond = "";
     let limit = before ? 100 : 200;
     if (before) {
-      cond += " AND m.id < ?";
-      params.push(before);
+            const [bm] = await db.query("SELECT created_at FROM messages WHERE id = ? AND chat_id = ?", [before, chatId]);
+      if (bm.length) {
+        cond += " AND (m.created_at < ? OR (m.created_at = ? AND m.id < ?))";
+        params.push(bm[0].created_at, bm[0].created_at, before);
+      } else {
+        cond += " AND m.id < ?";
+        params.push(before);
+      }
       if (from && !isNaN(from.getTime())) {
         cond += " AND m.created_at >= ?";
         params.push(from);
@@ -541,8 +545,8 @@ router.get("/:id/messages", async (req, res) => {
            AND NOT EXISTS (
              SELECT 1 FROM message_hidden h WHERE h.message_id = m.id AND h.user_id = ?
            )${cond}
-         ORDER BY m.id DESC LIMIT ?
-       ) t ORDER BY id ASC`,
+                 ORDER BY m.created_at DESC, m.id DESC LIMIT ?
+       ) t ORDER BY created_at ASC, id ASC`,
       params
     );
 
@@ -556,15 +560,21 @@ router.get("/:id/messages", async (req, res) => {
     // Are there still older messages?
     let hasOlder = false;
     const ref = msgs.length ? Number(msgs[0].id) : before;
-    if (ref) {
+       if (ref) {
+      let refAt = msgs.length ? msgs[0].created_at : null;
+      if (!refAt) {
+        const [rb] = await db.query("SELECT created_at FROM messages WHERE id = ?", [ref]);
+        refAt = rb.length ? rb[0].created_at : null;
+      }
       const [x] = await db.query(
         `SELECT 1 FROM messages m
-         WHERE m.chat_id = ? AND m.id > ? AND m.id < ?
+         WHERE m.chat_id = ? AND m.id > ?
+           AND (m.created_at < ? OR (m.created_at = ? AND m.id < ?))
            AND NOT EXISTS (
              SELECT 1 FROM message_hidden h WHERE h.message_id = m.id AND h.user_id = ?
            )
          LIMIT 1`,
-        [chatId, cleared, ref, me]
+        [chatId, cleared, refAt, refAt, ref, me]
       );
       hasOlder = x.length > 0;
     }
@@ -1268,7 +1278,7 @@ router.get("/:id/export", async (req, res) => {
       "FROM messages m JOIN users u ON u.id = m.sender_id " +
       "WHERE m.chat_id = ? AND m.id > ? AND m.deleted = 0 " +
       "AND NOT EXISTS (SELECT 1 FROM message_hidden h WHERE h.message_id = m.id AND h.user_id = ?) " +
-      "ORDER BY m.id ASC LIMIT 20000",
+            "ORDER BY m.created_at ASC, m.id ASC LIMIT 20000",
       [chatId, cleared, me]
     );
     const p2 = function (n) { return n < 10 ? "0" + n : "" + n; };
