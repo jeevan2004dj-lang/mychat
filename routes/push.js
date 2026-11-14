@@ -358,7 +358,7 @@ async function notifyMessage(toId, msg) {
       [chatId, toId]
     );
     const pr = prefs.length ? prefs[0] : {};
-    if (Number(pr.muted) === 1) return;
+        const muted = Number(pr.muted) === 1;
     const locked = Number(pr.locked) === 1;
 
     // His notification choice
@@ -368,7 +368,7 @@ async function notifyMessage(toId, msg) {
 
     let title = "New message";
     let body = "";
-    if (!locked && mode !== 3) {
+       if (!locked && !muted && mode !== 3) {
       let name = String(pr.nickname || "").trim();
       if (!name) {
         const [su] = await db.query("SELECT username FROM users WHERE id = ?", [Number(msg.sender_id)]);
@@ -386,7 +386,8 @@ async function notifyMessage(toId, msg) {
       body: body,
            tag: "chat-" + chatId,
       chatId: locked ? 0 : chatId,
-      canReply: !locked,
+            canReply: !locked && !muted,
+      muted: muted,
       msgId: Number(msg.id)
     });
 
@@ -395,7 +396,7 @@ async function notifyMessage(toId, msg) {
         await webpush.sendNotification(
           { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
           payload,
-          { TTL: 3600, urgency: "high" }
+          { TTL: 2419200, urgency: "high" }
         );
       } catch (e) {
         if (e.statusCode === 404 || e.statusCode === 410) {
@@ -474,7 +475,7 @@ async function notifyGroupMessage(toId, msg) {
         await webpush.sendNotification(
           { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
           payload,
-          { TTL: 3600, urgency: "high" }
+          { TTL: 2419200, urgency: "high" }
         );
       } catch (e) {
         if (e.statusCode === 404 || e.statusCode === 410) {
