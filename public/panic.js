@@ -70,8 +70,12 @@
   });
 
   /* ---------- full logout ---------- */
-  async function steps() {
+   async function steps() {
     disconnectAll();
+    try {
+      if (window.MyChatBadge) window.MyChatBadge.clear();
+      else if (navigator.clearAppBadge) navigator.clearAppBadge();
+    } catch (e) {}
     try {
       var reg = await navigator.serviceWorker.getRegistration();
       var sub = reg ? await reg.pushManager.getSubscription() : null;
