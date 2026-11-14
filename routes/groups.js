@@ -140,7 +140,10 @@ function ensureSchema() {
         "poll_id INT NOT NULL, option_id INT NOT NULL, user_id INT NOT NULL, " +
         "PRIMARY KEY (poll_id, option_id, user_id))"
       );
-
+      // poll timer, members can add options, who added an option
+      await addCol("polls", "closes_ms", "BIGINT NULL");
+      await addCol("polls", "allow_add", "TINYINT NOT NULL DEFAULT 0");
+      await addCol("poll_options", "added_by", "INT NULL");
       // blocked contacts
       await db.query(
         "CREATE TABLE IF NOT EXISTS user_blocks (" +
@@ -469,7 +472,7 @@ async function loadPolls(scope, mids) {
   const map = {};
   if (!mids || !mids.length) return map;
   const [ps] = await db.query(
-    "SELECT id, message_id, question, multi FROM polls WHERE scope = ? AND message_id IN (?)",
+       "SELECT id, message_id, question, multi, closes_ms, allow_add FROM polls WHERE scope = ? AND message_id IN (?)",
     [scope, mids]
   );
   if (!ps.length) return map;
@@ -484,7 +487,9 @@ async function loadPolls(scope, mids) {
     byPoll[Number(p.id)] = {
       id: Number(p.id),
       question: p.question,
-      multi: Number(p.multi) === 1 ? 1 : 0,
+           multi: Number(p.multi) === 1 ? 1 : 0,
+      closes_ms: p.closes_ms ? Number(p.closes_ms) : null,
+      allow_add: Number(p.allow_add) === 1 ? 1 : 0,
       options: []
     };
     map[Number(p.message_id)] = byPoll[Number(p.id)];
