@@ -144,6 +144,9 @@ function ensureSchema() {
       await addCol("polls", "closes_ms", "BIGINT NULL");
       await addCol("polls", "allow_add", "TINYINT NOT NULL DEFAULT 0");
       await addCol("poll_options", "added_by", "INT NULL");
+            await addCol("polls", "color", "VARCHAR(10) NOT NULL DEFAULT 'blue'");
+      await addCol("polls", "edited", "TINYINT NOT NULL DEFAULT 0");
+      await addCol("polls", "reopened_ms", "BIGINT NULL");
       // blocked contacts
       await db.query(
         "CREATE TABLE IF NOT EXISTS user_blocks (" +
@@ -472,7 +475,7 @@ async function loadPolls(scope, mids) {
   const map = {};
   if (!mids || !mids.length) return map;
   const [ps] = await db.query(
-       "SELECT id, message_id, question, multi, closes_ms, allow_add FROM polls WHERE scope = ? AND message_id IN (?)",
+    "SELECT id, message_id, question, multi, closes_ms, allow_add, color, edited, reopened_ms FROM polls WHERE scope = ? AND message_id IN (?)",
     [scope, mids]
   );
   if (!ps.length) return map;
@@ -490,6 +493,9 @@ async function loadPolls(scope, mids) {
            multi: Number(p.multi) === 1 ? 1 : 0,
       closes_ms: p.closes_ms ? Number(p.closes_ms) : null,
       allow_add: Number(p.allow_add) === 1 ? 1 : 0,
+            color: p.color || "blue",
+      edited: Number(p.edited) === 1 ? 1 : 0,
+      reopened_ms: p.reopened_ms ? Number(p.reopened_ms) : null,
       options: []
     };
     map[Number(p.message_id)] = byPoll[Number(p.id)];
