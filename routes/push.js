@@ -384,7 +384,8 @@ async function notifyMessage(toId, msg) {
       count: count,
       title: title,
       body: body,
-      tag: "chat-" + chatId,
+           tag: "chat-" + chatId,
+      chatId: locked ? 0 : chatId,
       canReply: !locked,
       msgId: Number(msg.id)
     });
