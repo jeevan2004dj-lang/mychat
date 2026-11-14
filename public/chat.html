@@ -1054,6 +1054,7 @@ function pollVoters(m) {
   return Object.keys(seen).length;
 }
 var barW = {};
+var pendVote = {};
 function repaintPoll(m) {
   var old = msgs.querySelector('.mrow[data-id="' + m.id + '"] .poll');
   if (!old) return;
@@ -1077,8 +1078,14 @@ function votePoll(m, optId) {
     if (next.indexOf(o.id) >= 0) vs.push({ id: myId, name: "You" });
     o.voters = vs;
   });
-  repaintPoll(m);
-  socket.emit("poll_vote", { chatId: chatId, pollId: m.poll.id, optionIds: next }, function (r) {
+   repaintPoll(m);
+  var pk = m.poll.id;
+  if (!pendVote[pk]) pendVote[pk] = { n: 0, next: [] };
+  pendVote[pk].n++;
+  pendVote[pk].next = next;
+  socket.emit("poll_vote", { chatId: chatId, pollId: pk, optionIds: next }, function (r) {
+    pendVote[pk].n--;
+    if (pendVote[pk].n <= 0) delete pendVote[pk];
     if (r && r.error) {
       m.poll.options.forEach(function (o, i) { o.voters = backup[i]; });
       repaintPoll(m);
@@ -3398,9 +3405,18 @@ function connectSocket() {
     if (Number(d.chat_id) !== chatId) return;
     var m = byId[Number(d.message_id)];
     if (!m || !d.poll) return;
-    m.poll = d.poll;
+       m.poll = d.poll;
     m.poll.multi = !!Number(m.poll.multi);
     m.poll.options = m.poll.options || [];
+    // my tap is still being saved: keep my tick as I tapped it
+    var pv = pendVote[m.poll.id];
+    if (pv && pv.n > 0) {
+      m.poll.options.forEach(function (o) {
+        var vs = (o.voters || []).filter(function (v) { return Number(v.id) !== myId; });
+        if (pv.next.indexOf(o.id) >= 0) vs.push({ id: myId, name: "You" });
+        o.voters = vs;
+      });
+    }
     render("keep");
   });
 
