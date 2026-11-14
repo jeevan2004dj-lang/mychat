@@ -41,8 +41,9 @@ function showMessage(data) {
     };
     // Reply button is for one-to-one chats only (not groups)
     if (data.canReply && data.chatId) {
-      opts.actions = [{ action: "reply", type: "text", title: "Reply", placeholder: "Type a reply" }];
-       var baseTitle = data.title || "New message";
+           opts.actions = [{ action: "reply", type: "text", title: "Reply", placeholder: "Type a reply" }];
+    }
+    var baseTitle = data.title || "New message";
     return notify(n > 1 ? baseTitle + " (" + n + ")" : baseTitle, opts);
   });
 }
