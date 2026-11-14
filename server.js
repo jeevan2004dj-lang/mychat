@@ -285,7 +285,16 @@ function cleanPollInput(data) {
   }
 
   const colors = ["blue", "yellow", "green", "purple", "pink"];
-  const color = colors.indexOf(data && data.color) >= 0 ? data.color : "blue";
+    const color = colors.indexOf(data && data.color) >= 0 ? data.color : "blue";
+
+  // remind people who have not voted (group polls): exact time in ms
+  let remind = null;
+  const rat = Number(data && data.remindAt);
+  if (rat > 0) {
+    if (rat < Date.now() + 20000) return { error: "Pick a future reminder time" };
+    if (closes && rat >= closes) return { error: "Reminder must be before the poll closes" };
+    remind = Math.floor(rat);
+  }
 
   return {
     question: question,
@@ -293,7 +302,9 @@ function cleanPollInput(data) {
     multi: !!(data && data.multi),
     closes_ms: closes,
     allow_add: !!(data && data.allowAdd),
-    color: color
+    color: color,
+    hide_votes: !!(data && data.hideVotes),
+    remind_ms: remind
   };
 }
 
@@ -1088,8 +1099,8 @@ io.on("connection", function (socket) {
       );
       const mid = result.insertId;
           const [pr] = await db.query(
-        "INSERT INTO polls (scope, target_id, message_id, question, multi, closes_ms, allow_add, color) VALUES ('group', ?, ?, ?, ?, ?, ?, ?)",
-        [groupId, mid, pi.question, pi.multi ? 1 : 0, pi.closes_ms, pi.allow_add ? 1 : 0, pi.color]
+               "INSERT INTO polls (scope, target_id, message_id, question, multi, closes_ms, allow_add, color, hide_votes, remind_ms) VALUES ('group', ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [groupId, mid, pi.question, pi.multi ? 1 : 0, pi.closes_ms, pi.allow_add ? 1 : 0, pi.color, pi.hide_votes ? 1 : 0, pi.remind_ms]
       );
       await db.query(
         "INSERT INTO poll_options (poll_id, text) VALUES ?",
@@ -1169,9 +1180,7 @@ io.on("connection", function (socket) {
           [valid.map(function (oid) { return [pollId, oid, me]; })]
         );
       }
-      const poll = await groupsRoutes.getPoll("group", Number(p[0].message_id));
-      const payload = { group_id: groupId, message_id: Number(p[0].message_id), poll: poll };
-      ids.forEach(function (id) { io.to("user:" + id).emit("group_poll_update", payload); });
+           await gPollSend(groupId, Number(p[0].message_id), ids);
       if (ack) ack({ ok: true });
     } catch (e) {
       console.error(e);
@@ -1190,10 +1199,40 @@ io.on("connection", function (socket) {
     );
     return p.length && Number(p[0].deleted) !== 1 ? p[0] : null;
   }
+   // hide votes: others see only their own vote + the counts
+  function maskPoll(poll, uid, canSee) {
+    if (!poll || !Number(poll.hide_votes) || canSee) return poll;
+    const seen = {};
+    poll.options.forEach(function (o) { o.voters.forEach(function (v) { seen[v.id] = true; }); });
+    const copy = Object.assign({}, poll);
+    copy.total_voters = Object.keys(seen).length;
+    copy.options = poll.options.map(function (o) {
+      return Object.assign({}, o, {
+        count: o.voters.length,
+        voters: o.voters.filter(function (v) { return Number(v.id) === Number(uid); })
+      });
+    });
+    return copy;
+  }
   async function gPollSend(groupId, mid, ids) {
     const poll = await groupsRoutes.getPoll("group", mid);
-    const payload = { group_id: groupId, message_id: mid, poll: poll };
-    ids.forEach(function (id) { io.to("user:" + id).emit("group_poll_update", payload); });
+    if (!poll) return;
+    const [cr] = await db.query("SELECT sender_id FROM group_messages WHERE id = ?", [mid]);
+    const creator = cr.length ? Number(cr[0].sender_id) : 0;
+    const [ad] = await db.query(
+      "SELECT m.user_id FROM group_members m JOIN chat_groups g ON g.id = m.group_id " +
+      "WHERE m.group_id = ? AND (m.is_admin = 1 OR m.user_id = g.created_by)",
+      [groupId]
+    );
+    const admins = ad.map(function (r) { return Number(r.user_id); });
+    ids.forEach(function (id) {
+      const see = id === creator || admins.indexOf(id) >= 0;
+      io.to("user:" + id).emit("group_poll_update", {
+        group_id: groupId,
+        message_id: mid,
+        poll: maskPoll(poll, id, see)
+      });
+    });
   }
 
   // GROUPS: add an option (only if the creator allowed it)
@@ -1299,8 +1338,8 @@ io.on("connection", function (socket) {
           [pi.options.map(function (t) { return [pollId, t]; })]
         );
         await conn.query(
-          "UPDATE polls SET question = ?, multi = ?, closes_ms = ?, allow_add = ?, color = ?, edited = 1, reopened_ms = ? WHERE id = ?",
-          [pi.question, pi.multi ? 1 : 0, pi.closes_ms, pi.allow_add ? 1 : 0, pi.color, reopened, pollId]
+                   "UPDATE polls SET question = ?, multi = ?, closes_ms = ?, allow_add = ?, color = ?, hide_votes = ?, remind_ms = ?, reminded = 0, edited = 1, reopened_ms = ? WHERE id = ?",
+          [pi.question, pi.multi ? 1 : 0, pi.closes_ms, pi.allow_add ? 1 : 0, pi.color, pi.hide_votes ? 1 : 0, pi.remind_ms, reopened, pollId]
         );
         await conn.query("UPDATE group_messages SET text = ? WHERE id = ?", [pi.question, mid]);
         await conn.commit();
@@ -2437,6 +2476,65 @@ async function deliverDueReminders() {
   remBusy = false;
 }
 
+/* ---------- Group polls: remind people who have not voted ---------- */
+let pollRemBusy = false;
+
+async function deliverDuePollReminders() {
+  if (pollRemBusy) return;
+  pollRemBusy = true;
+  try {
+    const now = Date.now();
+    const [due] = await db.query(
+      "SELECT p.id, p.message_id, p.target_id, p.question, gm.sender_id FROM polls p " +
+      "JOIN group_messages gm ON gm.id = p.message_id " +
+      "WHERE p.scope = 'group' AND p.reminded = 0 AND p.remind_ms IS NOT NULL AND p.remind_ms <= ? " +
+      "AND (p.closes_ms IS NULL OR p.closes_ms > ?) AND gm.deleted = 0 LIMIT 20",
+      [now, now]
+    );
+    for (let i = 0; i < due.length; i++) {
+      const p = due[i];
+      try {
+        const [claim] = await db.query("UPDATE polls SET reminded = 1 WHERE id = ? AND reminded = 0", [p.id]);
+        if (!claim.affectedRows) continue;
+        const gid = Number(p.target_id);
+        const [gg] = await db.query("SELECT name FROM chat_groups WHERE id = ?", [gid]);
+        const gname = gg.length ? String(gg[0].name) : "";
+        const [who] = await db.query(
+          "SELECT m.user_id FROM group_members m WHERE m.group_id = ? AND m.visible_from <= ? AND m.user_id <> ? " +
+          "AND NOT EXISTS (SELECT 1 FROM poll_votes v WHERE v.poll_id = ? AND v.user_id = m.user_id)",
+          [gid, Number(p.message_id), Number(p.sender_id), p.id]
+        );
+        for (let k = 0; k < who.length; k++) {
+          const uid = Number(who[k].user_id);
+          let locked = false;
+          try {
+            const [lp] = await db.query("SELECT locked FROM group_prefs WHERE group_id = ? AND user_id = ?", [gid, uid]);
+            locked = lp.length > 0 && Number(lp[0].locked) === 1;
+          } catch (e3) {
+            locked = false;
+          }
+          const payload = locked
+            ? { kind: "reminder", title: "Reminder", body: "", tag: "pollrem-" + p.id, chatId: 0, groupId: 0 }
+            : {
+                kind: "reminder",
+                title: gname ? "Vote reminder: " + gname : "Vote reminder",
+                body: "\uD83D\uDCCA " + String(p.question || "").slice(0, 120),
+                tag: "pollrem-" + p.id,
+                chatId: 0,
+                groupId: gid
+              };
+          if (pushRoutes.notifyReminder) await pushRoutes.notifyReminder(uid, payload);
+        }
+      } catch (e2) {
+        console.error("Poll reminder failed", p.id, e2);
+      }
+    }
+  } catch (e) {
+    console.error("Poll reminder check failed", e);
+  }
+  pollRemBusy = false;
+}
+
 /* ---------- Busy mode: tell phones when a busy period starts or ends ---------- */
 let busyTimerBusy = false;
 
@@ -2527,8 +2625,12 @@ async function ensureGroupTables() {
       await db.query("ALTER TABLE chat_groups ADD COLUMN avatar_url VARCHAR(500) NULL");
       console.log("Added column chat_groups.avatar_url");
     }
-    // new group message columns and tables (from routes/groups.js)
+        // new group message columns and tables (from routes/groups.js)
     await groupsRoutes.ensureSchema();
+    // poll: hide votes, reminder time, reminder already sent
+    await addColTo("polls", "hide_votes", "TINYINT NOT NULL DEFAULT 0");
+    await addColTo("polls", "remind_ms", "BIGINT NULL");
+    await addColTo("polls", "reminded", "TINYINT NOT NULL DEFAULT 0");
     // reminders can now belong to a group
     const [rcols] = await db.query(
       "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'reminders' AND COLUMN_NAME = 'is_group'"
@@ -2612,7 +2714,8 @@ ensurePrivacyColumns().then(ensureHideTables).then(ensureNotifColumn).then(ensur
   server.listen(PORT, () => {
     console.log("MyChat running on http://localhost:" + PORT);
     setInterval(deliverDueScheduled, 15 * 1000);
-    setInterval(deliverDueReminders, 15 * 1000);
+        setInterval(deliverDueReminders, 15 * 1000);
+    setInterval(deliverDuePollReminders, 15 * 1000);
     setInterval(checkBusy, 15 * 1000);
     setInterval(tasksRoutes.runReminders, 15 * 1000);
   });
