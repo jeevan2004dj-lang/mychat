@@ -696,8 +696,18 @@ async function newGroup() {
     showErr("Cannot reach the server");
   }
 }
+function openNewGroupRight() {
+  openChatId = null;
+  openGroupId = null;
+  frame.removeAttribute("data-id");
+  frame.src = "newgroup.html?embed=1";
+  frame.style.display = "block";
+  placeholder.style.display = "none";
+  render();
+}
 document.getElementById("newGroupBtn").onclick = function () {
-  window.location.href = "newgroup.html";
+  if (isWide()) openNewGroupRight();
+  else window.location.href = "newgroup.html";
 };
 
 function sortChats() {
