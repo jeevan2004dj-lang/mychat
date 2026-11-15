@@ -13,11 +13,9 @@
   function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
 
   var css =
-    ".cp-fab{position:fixed;right:14px;bottom:calc(132px + env(safe-area-inset-bottom,0px));z-index:8999;width:56px;height:56px;border:0;border-radius:50%;background:var(--accent,#4caf7a);color:#fff;font-size:24px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.3)}" +
-    ".cp-fab b{position:absolute;top:-4px;right:-2px;min-width:18px;height:18px;border-radius:9px;background:#d23b3b;color:#fff;font-size:11px;line-height:18px;padding:0 5px;display:none}" +
+        ".cp-fab{position:fixed;right:14px;bottom:80px;z-index:8999;width:56px;height:56px;border:0;border-radius:50%;background:var(--accent,#4caf7a);color:#fff;font-size:24px;cursor:grab;touch-action:none;box-shadow:0 4px 14px rgba(0,0,0,.3)}" +    ".cp-fab b{position:absolute;top:-4px;right:-2px;min-width:18px;height:18px;border-radius:9px;background:#d23b3b;color:#fff;font-size:11px;line-height:18px;padding:0 5px;display:none}" +
     ".cp-panel{position:fixed;right:0;bottom:0;z-index:9000;display:none;flex-direction:column;background:var(--inb,#fff);color:var(--txt,#1c2a21);border:1px solid var(--bd,#ccc);border-radius:16px 0 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.3);overflow:hidden;touch-action:none}" +
-    ".cp-h{flex:none;height:42px;display:flex;align-items:center;gap:4px;padding:0 6px;background:var(--bar,#dff3e4);border-bottom:1px solid var(--bd,#ccc);font-weight:600;font-size:15px}" +
-    ".cp-h span{flex:1;padding-left:6px}" +
+        ".cp-h{flex:none;height:42px;display:flex;align-items:center;gap:4px;padding:0 6px;background:var(--bar,#dff3e4);border-bottom:1px solid var(--bd,#ccc);font-weight:600;font-size:15px;cursor:grab;user-select:none;-webkit-user-select:none}" +    ".cp-h span{flex:1;padding-left:6px}" +
     ".cp-h button{border:0;background:none;color:inherit;font-size:20px;width:36px;height:36px;cursor:pointer}" +
     ".cp-b{display:none}" +
     ".cp-f{flex:1;min-height:0;width:100%;border:0;background:var(--inb,#fff)}" +
@@ -63,12 +61,20 @@
   document.body.appendChild(panel);
   document.body.appendChild(fab);
 
+    function placeFab() {
+    var W = window.innerWidth, H = window.innerHeight;
+    fab.style.right = clamp(st.fr == null ? 14 : st.fr, 0, W - 56) + "px";
+    fab.style.bottom = clamp(st.fb == null ? 80 : st.fb, 0, H - 56) + "px";
+  }
   function layout() {
     var W = window.innerWidth, H = window.innerHeight;
     var w = clamp(st.w || Math.min(W, 420), 260, W);
     var h = clamp(st.h || Math.round(H * 0.5), 200, H - 60);
     panel.style.width = w + "px";
     panel.style.height = h + "px";
+    panel.style.right = clamp(st.r || 0, 0, W - w) + "px";
+    panel.style.bottom = clamp(st.b || 0, 0, H - h) + "px";
+    placeFab();
   }
 
   function setOpen(on) {
@@ -81,7 +87,61 @@
       countUnread();
     }
   }
-  fab.onclick = function () { setOpen(true); };
+   placeFab();
+
+  // button: tap opens, drag moves
+  fab.addEventListener("pointerdown", function (e) {
+    e.preventDefault();
+    try { fab.setPointerCapture(e.pointerId); } catch (x) {}
+    var x0 = e.clientX, y0 = e.clientY;
+    var r0 = st.fr == null ? 14 : st.fr, b0 = st.fb == null ? 80 : st.fb;
+    var moved = false;
+    function mv(ev) {
+      var dx = ev.clientX - x0, dy = ev.clientY - y0;
+      if (!moved && Math.abs(dx) + Math.abs(dy) < 8) return;
+      moved = true;
+      st.fr = clamp(r0 - dx, 0, window.innerWidth - 56);
+      st.fb = clamp(b0 - dy, 0, window.innerHeight - 56);
+      placeFab();
+    }
+    function up(ev) {
+      fab.removeEventListener("pointermove", mv);
+      fab.removeEventListener("pointerup", up);
+      fab.removeEventListener("pointercancel", up);
+      if (moved) save();
+      else if (ev.type === "pointerup") setOpen(true);
+    }
+    fab.addEventListener("pointermove", mv);
+    fab.addEventListener("pointerup", up);
+    fab.addEventListener("pointercancel", up);
+  });
+
+  // panel: drag the header to move it
+  head.addEventListener("pointerdown", function (e) {
+    if (e.target.tagName === "BUTTON") return;
+    e.preventDefault();
+    try { head.setPointerCapture(e.pointerId); } catch (x) {}
+    cover.style.display = "block";
+    var x0 = e.clientX, y0 = e.clientY;
+    var r0 = parseFloat(panel.style.right) || 0, b0 = parseFloat(panel.style.bottom) || 0;
+    function mv(ev) {
+      var W = window.innerWidth, H = window.innerHeight;
+      st.r = clamp(r0 - (ev.clientX - x0), 0, W - panel.offsetWidth);
+      st.b = clamp(b0 - (ev.clientY - y0), 0, H - panel.offsetHeight);
+      panel.style.right = st.r + "px";
+      panel.style.bottom = st.b + "px";
+    }
+    function up() {
+      head.removeEventListener("pointermove", mv);
+      head.removeEventListener("pointerup", up);
+      head.removeEventListener("pointercancel", up);
+      cover.style.display = "none";
+      save();
+    }
+    head.addEventListener("pointermove", mv);
+    head.addEventListener("pointerup", up);
+    head.addEventListener("pointercancel", up);
+  });
   xb.onclick = function () { setOpen(false); };
   back.onclick = function () { frame.src = "index.html"; };
 
