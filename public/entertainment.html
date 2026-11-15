@@ -37,7 +37,7 @@
   .en-feed { height: 100%; overflow-y: scroll; scroll-snap-type: y mandatory; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
   .en-slide { position: relative; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; display: flex; align-items: center; justify-content: center; overflow: hidden; }
   .en-slide .bg { position: absolute; inset: 0; background-size: cover; background-position: center; filter: blur(20px) brightness(.5); transform: scale(1.1); }
-  .en-slide .pl { position: relative; width: 100%; aspect-ratio: 16 / 9; }
+ .en-slide .pl { position: relative; height: 100%; aspect-ratio: 9 / 16; max-width: 100%; }
   .en-slide .pl iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; }
   .en-slide .tap { position: absolute; inset: 0; z-index: 3; }
   .en-info { position: absolute; left: 14px; right: 80px; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); z-index: 4; color: #fff; pointer-events: none; text-shadow: 0 1px 4px rgba(0,0,0,.8); }
@@ -48,6 +48,13 @@
   .en-prog { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; z-index: 6; background: rgba(255,255,255,.25); }
   .en-prog i { display: block; height: 100%; width: 0; background: #ff3b5c; }
   .en-sx { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); left: 12px; z-index: 7; width: 40px; height: 40px; border: 0; border-radius: 50%; background: rgba(255,255,255,.25); color: #fff; font-size: 20px; cursor: pointer; }
+  .en-lang { padding: 8px; border: 1px solid var(--bd); border-radius: 16px; background: var(--inb); color: var(--txt); font-size: 14px; font-family: inherit; }
+  .en-searchbar { display: flex; gap: 8px; padding: 10px 12px; flex: none; background: var(--inb); }
+  .en-searchbar input { flex: 1; min-width: 0; padding: 10px 14px; border: 1px solid var(--bd); border-radius: 22px; font-size: 16px; outline: none; background: var(--inb); color: var(--txt); font-family: inherit; }
+  .en-searchbar button { padding: 0 16px; border: 0; border-radius: 22px; background: var(--accent); color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .en-title { font-size: 17px !important; }
+  .en-meta { font-size: 14px !important; }
+  .en-chip { font-size: 15px !important; }
 </style>
 </head>
 <body>
@@ -59,11 +66,21 @@ if (!localStorage.getItem("mychat_token")) window.location.href = "login.html";
   <header class="en-top">
     <button class="en-back" id="back" type="button" aria-label="Back">&#8592;</button>
     <h1>Entertainment</h1>
+        <select class="en-lang" id="lang">
+      <option value="te">Telugu</option>
+      <option value="hi">Hindi</option>
+      <option value="en">English</option>
+      <option value="ta">Tamil</option>
+    </select>
     <button class="en-shortsbtn" id="shortsBtn" type="button">Shorts</button>
   </header>
+  <div class="en-searchbar">
+    <input id="q" type="search" placeholder="Search videos" autocomplete="off">
+    <button id="qBtn" type="button">Search</button>
+  </div>
   <div class="en-chips" id="chips">
-    <button class="en-chip on" data-t="trending" type="button">Trending</button>
-    <button class="en-chip" data-t="music" type="button">Music</button>
+        <button class="en-chip on" data-t="trending" type="button">Trending</button>
+    <button class="en-chip" data-t="songs" type="button">Songs</button>
     <button class="en-chip" data-t="comedy" type="button">Comedy</button>
     <button class="en-chip" data-t="movies" type="button">Movies</button>
   </div>
@@ -85,6 +102,7 @@ var token = localStorage.getItem("mychat_token");
 var me = localStorage.getItem("mychat_user") || "";
 var list = document.getElementById("list");
 var topic = "trending";
+var lang = localStorage.getItem("mychat_ytlang") || "te";
 
 function hdr() { return { Authorization: "Bearer " + token }; }
 
@@ -113,11 +131,11 @@ function msg(t) {
   list.appendChild(p);
 }
 
-async function loadTopic(t) {
+async function loadTopic(t, url) {
   topic = t;
   msg("Loading...");
   try {
-    var items = await api("/api/youtube/topic?name=" + encodeURIComponent(t));
+   var items = await api(url || ("/api/youtube/topic?name=" + encodeURIComponent(t) + "&lang=" + lang));
     if (topic !== t) return;
     if (!items.length) { msg("No videos found."); return; }
     list.innerHTML = "";
@@ -302,7 +320,7 @@ async function openShorts() {
   shorts.style.display = "block";
   feed.innerHTML = '<p class="en-msg" style="color:#fff">Loading...</p>';
   try {
-    var items = await api("/api/youtube/shorts");
+ var items = await api("/api/youtube/shorts?lang=" + lang);
     if (!items.length) { feed.innerHTML = '<p class="en-msg" style="color:#fff">No videos found.</p>'; return; }
     feed.innerHTML = "";
     if (io2) io2.disconnect();
@@ -335,6 +353,25 @@ document.addEventListener("visibilitychange", function () {
 
 document.getElementById("back").onclick = function () { window.location.href = "index.html"; };
 
+var langSel = document.getElementById("lang");
+langSel.value = lang;
+langSel.onchange = function () {
+  lang = langSel.value;
+  localStorage.setItem("mychat_ytlang", lang);
+  document.getElementById("q").value = "";
+  Array.prototype.forEach.call(document.querySelectorAll(".en-chip"), function (x) {
+    x.classList.toggle("on", x.getAttribute("data-t") === "trending");
+  });
+  loadTopic("trending");
+};
+function doSearch() {
+  var q = document.getElementById("q").value.trim();
+  if (q.length < 2) return;
+  Array.prototype.forEach.call(document.querySelectorAll(".en-chip"), function (x) { x.classList.remove("on"); });
+  loadTopic("s:" + q, "/api/youtube/search?q=" + encodeURIComponent(q) + "&lang=" + lang);
+}
+document.getElementById("qBtn").onclick = doSearch;
+document.getElementById("q").onkeydown = function (e) { if (e.key === "Enter") doSearch(); };
 loadTopic("trending");
 </script>
 </body>
