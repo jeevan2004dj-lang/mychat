@@ -221,7 +221,7 @@ if (!localStorage.getItem("mychat_token")) {
       <h1 id="siteName">MyChat</h1>
       <span class="who" id="who"></span>
      <button class="logout" id="moreBtn" type="button" aria-label="Menu">&#8942;</button>
-      <div class="menu" id="menu"><button id="logout" type="button">Logout</button></div>
+      <div class="menu" id="menu"><button id="settingsItem" type="button">Settings</button><button id="logout" type="button">Logout</button></div>
     </header>
 
     <header class="topbar" id="selbar" style="display:none">
@@ -312,6 +312,10 @@ function logout() {
   window.location.href = "login.html";
 }
 document.getElementById("logout").onclick = logout;
+document.getElementById("settingsItem").onclick = function () {
+  if (isWide() && window.openSettingsRight) window.openSettingsRight();
+  else window.location.href = "settings.html";
+};
 document.getElementById("moreBtn").onclick = function (e) {
   e.stopPropagation();
   document.getElementById("menu").classList.toggle("open");
