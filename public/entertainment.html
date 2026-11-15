@@ -174,6 +174,11 @@
   .en-player.nolist { --pvh: min(80vh, calc(100vw * 9 / 16)); }
   .en-player.nolist[style*="flex"] { grid-template-columns: calc(var(--pvh) * 16 / 9); justify-content: center; }
 }
+@media (min-width: 701px) {
+  .en-x { top: 64px !important; right: 12px !important; }
+  .en-ltog { top: 112px !important; right: 12px !important; }
+}
+  .en-pv { display: none !important; }
 </style>
 </head>
 <body>
@@ -369,30 +374,39 @@ function killHome() {
   if (homePlayer) { try { homePlayer.destroy(); } catch (x) {} homePlayer = null; }
 Array.prototype.slice.call(playerBox.children).forEach(function (n) { if (!n.classList.contains("en-pv")) n.remove(); });
 }
+function syncIdx(k) {
+  playIdx = k;
+  try { sessionStorage.setItem("mychat_ent_play", JSON.stringify({ list: playList, idx: k, topic: topic })); } catch (e) {}
+  drawNext();
+}
 function playId(id) {
   killHome();
   var tok = playTok;
   var holder = document.createElement("div");
   playerBox.appendChild(holder);
+  var ids = playList.map(function (v) { return v.id; });
+  var start = playIdx;
   loadYT(function () {
     if (tok !== playTok) return;
     homePlayer = new YT.Player(holder, {
-      videoId: id,
       width: "100%",
       height: "100%",
       playerVars: { autoplay: 1, playsinline: 1, rel: 0 },
       events: {
-       onStateChange: function (e) {
-          if (e.data === 0) { playNext(); return; }
-          clearTimeout(pvTimer);
-          if (e.data === 2) playerBox.classList.add("showpv");
-          else if (e.data === 1) pvTimer = setTimeout(function () { playerBox.classList.remove("showpv"); }, 3000);
+        onReady: function (e) {
+          try { e.target.loadPlaylist(ids, start); } catch (x) {}
+        },
+        onStateChange: function (e) {
+          try {
+            var k = e.target.getPlaylistIndex();
+            if (tok === playTok && k >= 0 && k !== playIdx) syncIdx(k);
+          } catch (x) {}
         }
       }
     });
   });
 }
-function playAt(i) {
+  function playAt(i) {
   if (i < 0 || i >= playList.length) return;
   playIdx = i;
  playId(playList[i].id);
