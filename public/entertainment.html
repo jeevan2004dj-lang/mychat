@@ -132,6 +132,10 @@
   html.cp-kbv .en-player .box { height: var(--kbh, 100vh) !important; }
   html.cp-kbv .en-x { display: none !important; }
 }
+/* video fixed, only Up next scrolls */
+.en-player { overflow: hidden !important; }
+.en-player .box, .en-player .en-pinfo { flex: none !important; }
+.en-player .en-next { flex: 1 1 auto !important; min-height: 0 !important; overflow-y: auto !important; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 </style>
 </head>
 <body>
