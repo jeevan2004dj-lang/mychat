@@ -25,7 +25,15 @@
     ".cp-c{position:absolute;left:-6px;top:-6px;width:32px;height:32px;cursor:nwse-resize;z-index:7}" +
     ".cp-c:after{content:'';position:absolute;left:9px;top:9px;width:10px;height:10px;border-top:3px solid var(--sub,#3f7a57);border-left:3px solid var(--sub,#3f7a57)}";
   var sty = document.createElement("style");
-  sty.textContent = css;
+    var phoneCss =
+    "@media (max-width:700px){" +
+    ".cp-panel{width:100%!important;right:0!important;bottom:0!important;padding-top:14px;box-sizing:border-box;border-radius:14px 14px 0 0}" +
+    ".cp-l,.cp-c{display:none}" +
+    ".cp-t{left:0;right:0;top:0;height:14px}" +
+    ".cp-t:after{content:'';position:absolute;left:50%;top:5px;width:44px;height:4px;margin-left:-22px;border-radius:2px;background:var(--sub,#3f7a57)}" +
+    ".cp-panel.cp-chat .cp-h{display:none}" +
+    "}";
+  sty.textContent = css + phoneCss;
   document.head.appendChild(sty);
 
   function el(tag, cls, txt) {
@@ -34,7 +42,8 @@
     if (txt !== undefined) e.textContent = txt;
     return e;
   }
-  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function maxH() { var H = window.innerHeight; return window.innerWidth <= 700 ? Math.round(H * 0.75) : H - 60; }
 
   var fab = el("button", "cp-fab", "\uD83D\uDCAC");
   fab.type = "button";
@@ -69,7 +78,7 @@
   function layout() {
     var W = window.innerWidth, H = window.innerHeight;
     var w = clamp(st.w || Math.min(W, 420), 260, W);
-    var h = clamp(st.h || Math.round(H * 0.5), 200, H - 60);
+      var h = clamp(st.h || Math.round(H * 0.5), 160, maxH());
     panel.style.width = w + "px";
     panel.style.height = h + "px";
     panel.style.right = clamp(st.r || 0, 0, W - w) + "px";
@@ -143,6 +152,7 @@
     head.addEventListener("pointercancel", up);
   });
   xb.onclick = function () { setOpen(false); };
+  window.MyChatPanel = { phone: function () { return window.innerWidth <= 700; }, close: function () { setOpen(false); } };
   back.onclick = function () { frame.src = "index.html"; };
 
   // inside the panel: hide the bottom bar (Chats / Entertainment / Tasks) and show Back when a chat is open
@@ -154,7 +164,8 @@
       d.head.appendChild(s);
       var p = w.location.pathname;
       var atList = p === "/" || /index\.html$/.test(p);
-      back.style.display = atList ? "none" : "block";
+            back.style.display = atList ? "none" : "block";
+      panel.classList.toggle("cp-chat", !atList);
       title.textContent = atList ? "Chats" : "Chat";
     } catch (e) {}
   };
@@ -168,7 +179,7 @@
       var w0 = panel.offsetWidth, h0 = panel.offsetHeight, x0 = e.clientX, y0 = e.clientY;
       function mv(ev) {
         if (dirW) st.w = clamp(w0 - (ev.clientX - x0), 260, window.innerWidth);
-        if (dirH) st.h = clamp(h0 - (ev.clientY - y0), 200, window.innerHeight - 60);
+             if (dirH) st.h = clamp(h0 - (ev.clientY - y0), 160, maxH());
         layout();
       }
       function up() {
