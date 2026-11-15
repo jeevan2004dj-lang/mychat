@@ -180,7 +180,7 @@
 }
   .en-pv { display: none !important; }
 @media (max-width: 700px) {
-   .en-x { top: calc(50px + env(safe-area-inset-top, 0px)) !important; }
+  .en-x { display: none !important; }
 }
 .en-x, .en-ltog { transition: opacity .25s; }
 .en-x.xhide, .en-ltog.xhide { opacity: 0 !important; pointer-events: none !important; }
@@ -473,18 +473,24 @@ function drawNext() {
   });
   nextList.appendChild(grid);
 }
+var enHist = false;
 function openPlayer(id) {
   var idx = -1;
   for (var i = 0; i < playList.length; i++) if (playList[i].id === id) idx = i;
   player.style.display = "flex";
+  if (!enHist) { try { history.pushState({ enp: 1 }, ""); enHist = true; } catch (e) {} }
   playAt(idx);
 }
 function closePlayer() {
   killHome();
   nextList.innerHTML = "";
-player.style.display = "none";
+  player.style.display = "none";
   try { sessionStorage.removeItem("mychat_ent_play"); } catch (e) {}
+  if (enHist) { enHist = false; try { history.back(); } catch (e) {} }
 }
+window.addEventListener("popstate", function () {
+  if (enHist) { enHist = false; closePlayer(); }
+});
 document.getElementById("playerX").onclick = closePlayer;
 document.getElementById("prevBtn").onclick = function () { playAt(playIdx - 1); };
 document.getElementById("nextBtn").onclick = playNext;
@@ -523,8 +529,6 @@ window.addEventListener("blur", function () {
     }
   }, 0);
 });
-
-/* ---------- Shorts view ---------- */
 
 /* ---------- Shorts view ---------- */
 var shorts = document.getElementById("shorts");
