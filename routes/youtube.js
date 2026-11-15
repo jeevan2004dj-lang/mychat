@@ -19,7 +19,38 @@ if (!KEY) console.error("YOUTUBE_API_KEY missing");
 
 const API = "https://www.googleapis.com/youtube/v3/";
 const MIN = 60 * 1000;
+const HOUR = 60 * MIN;
 const cache = {}; // key -> { at, data }
+
+const LANGS = {
+  te: "Telugu",
+  hi: "Hindi",
+  en: "English",
+  ta: "Tamil"
+};
+const TOPIC_WORDS = {
+  trending: "trending videos",
+  songs: "songs",
+  comedy: "comedy scenes",
+  movies: "movie trailers"
+};
+
+// ---- Daily limits (kept in memory, reset when Render restarts) ----
+const SEARCH_LIMIT_DAY = 95;   // all users together (YouTube allows about 100)
+const USER_LIMIT_DAY = 15;     // new searches per user per day
+let budget = { day: "", used: 0 };
+const userUsed = {};           // "userId:day" -> count
+
+function today() {
+  // YouTube quota resets at midnight Pacific time
+  return new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+}
+function useBudget() {
+  const d = today();
+  if (budget.day !== d) budget = { day: d, used: 0 };
+  if (budget.used >= SEARCH_LIMIT_DAY) throw new Error("Daily limit reached");
+  budget.used++;
+}
 
 async function yt(path, params) {
   const u = new URL(API + path);
@@ -36,6 +67,13 @@ async function yt(path, params) {
   return d;
 }
 
+// "PT1M5S" -> 65 seconds
+function secs(iso) {
+  const m = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(String(iso || ""));
+  if (!m) return 0;
+  return (Number(m[1]) || 0) * 3600 + (Number(m[2]) || 0) * 60 + (Number(m[3]) || 0);
+}
+
 function pick(v) {
   const t = (v.snippet && v.snippet.thumbnails) || {};
   const th = t.medium || t.high || t.default || {};
@@ -44,39 +82,36 @@ function pick(v) {
     title: v.snippet ? v.snippet.title : "",
     channel: v.snippet ? v.snippet.channelTitle : "",
     thumb: th.url || "",
-    views: v.statistics ? Number(v.statistics.viewCount) || 0 : 0
+    views: v.statistics ? Number(v.statistics.viewCount) || 0 : 0,
+    sec: v.contentDetails ? secs(v.contentDetails.duration) : 0
   };
 }
 
-// Most popular videos (about 1 point). categoryId is optional.
-async function popular(categoryId) {
-  const p = {
-    part: "snippet,statistics",
-    chart: "mostPopular",
-    regionCode: "IN",
-    maxResults: "24"
-  };
-  if (categoryId) p.videoCategoryId = categoryId;
-  const d = await yt("videos", p);
-  return (d.items || []).map(pick);
-}
-
-// Search (100 points) + one videos.list call (about 1 point) to get the view counts
-async function searched(q, shortOnly) {
+// Search (100 points) + one videos.list (about 1 point) for views and length
+async function searched(q, lang, shortOnly) {
+  useBudget();
   const p = {
     part: "snippet",
     q: q,
     type: "video",
     regionCode: "IN",
+    relevanceLanguage: lang,
     videoEmbeddable: "true",
-    maxResults: "20"
+    maxResults: shortOnly ? "40" : "24"
   };
   if (shortOnly) p.videoDuration = "short";
   const s = await yt("search", p);
   const ids = (s.items || []).map(function (x) { return x.id && x.id.videoId; }).filter(Boolean);
   if (!ids.length) return [];
-  const d = await yt("videos", { part: "snippet,statistics", id: ids.join(",") });
-  return (d.items || []).map(pick);
+  const d = await yt("videos", { part: "snippet,statistics,contentDetails", id: ids.join(",") });
+  let out = (d.items || []).map(pick);
+  if (shortOnly) out = out.filter(function (v) { return v.sec > 0 && v.sec <= 60; });
+  return out;
+}
+
+function fresh(key, ttl) {
+  const c = cache[key];
+  return !!(c && Date.now() - c.at < ttl);
 }
 
 // Keeps the answer in memory. If YouTube fails, send the old answer.
@@ -93,31 +128,64 @@ async function cached(key, ttl, fn) {
   }
 }
 
-const TOPICS = {
-  trending: function () { return popular(""); },
-  music: function () { return popular("10"); },
-  comedy: function () { return popular("23"); },
-  movies: function () { return searched("latest movie trailers", false); }
-};
-const TOPIC_TTL = { trending: 20 * MIN, music: 20 * MIN, comedy: 20 * MIN, movies: 30 * MIN };
+function getLang(v) {
+  v = String(v || "te").toLowerCase();
+  return LANGS[v] ? v : "te";
+}
 
+// each user may start only a few NEW searches a day (saved copies are free)
+function userOk(uid) {
+  const k = uid + ":" + today();
+  userUsed[k] = (userUsed[k] || 0) + 1;
+  return userUsed[k] <= USER_LIMIT_DAY;
+}
+
+// Chips: Trending, Songs, Comedy, Movies
 router.get("/topic", auth, async function (req, res) {
   try {
     if (!KEY) return res.status(500).json({ error: "YouTube is not set up" });
-    const name = String(req.query.name || "trending").toLowerCase();
-    if (!TOPICS[name]) return res.status(400).json({ error: "Unknown topic" });
-    const items = await cached("topic:" + name, TOPIC_TTL[name], TOPICS[name]);
+    let name = String(req.query.name || "trending").toLowerCase();
+    if (name === "music") name = "songs";
+    if (!TOPIC_WORDS[name]) return res.status(400).json({ error: "Unknown topic" });
+    const lang = getLang(req.query.lang);
+    const q = (LANGS[lang] + " " + TOPIC_WORDS[name]).toLowerCase();
+    const items = await cached("t:" + lang + ":" + name, 6 * HOUR, function () {
+      return searched(q, lang, false);
+    });
     res.json({ items: items });
   } catch (e) {
     res.status(502).json({ error: "Could not load videos right now" });
   }
 });
 
+// Search box
+router.get("/search", auth, async function (req, res) {
+  try {
+    if (!KEY) return res.status(500).json({ error: "YouTube is not set up" });
+    const lang = getLang(req.query.lang);
+    const q = String(req.query.q || "").toLowerCase().replace(/\s+/g, " ").trim().slice(0, 60);
+    if (q.length < 2) return res.status(400).json({ error: "Type at least 2 letters" });
+    const key = "s:" + lang + ":" + q;
+    const ttl = 3 * HOUR;
+    if (!fresh(key, ttl) && !userOk(req.user.id)) {
+      return res.status(429).json({ error: "Search limit reached for today" });
+    }
+    const items = await cached(key, ttl, function () {
+      return searched(LANGS[lang].toLowerCase() + " " + q, lang, false);
+    });
+    res.json({ items: items });
+  } catch (e) {
+    res.status(502).json({ error: "Could not load videos right now" });
+  }
+});
+
+// Shorts: videos of 60 seconds or less
 router.get("/shorts", auth, async function (req, res) {
   try {
     if (!KEY) return res.status(500).json({ error: "YouTube is not set up" });
-    const items = await cached("shorts", 30 * MIN, function () {
-      return searched("#shorts", true);
+    const lang = getLang(req.query.lang);
+    const items = await cached("sh:" + lang, 6 * HOUR, function () {
+      return searched(LANGS[lang].toLowerCase() + " shorts", lang, true);
     });
     res.json({ items: items });
   } catch (e) {
