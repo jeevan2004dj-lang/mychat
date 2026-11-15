@@ -62,6 +62,14 @@
   .en-ssearch input { flex: 1; min-width: 0; padding: 9px 14px; border: 0; border-radius: 20px; background: rgba(255,255,255,.25); color: #fff; font-size: 16px; outline: none; }
   .en-ssearch input::placeholder { color: rgba(255,255,255,.7); }
   .en-ssearch button { width: 40px; height: 40px; border: 0; border-radius: 50%; background: rgba(255,255,255,.25); color: #fff; font-size: 18px; cursor: pointer; }
+  .en-player { justify-content: flex-start !important; padding-top: env(safe-area-inset-top, 0px); }
+  .en-player .box { flex: none; }
+  .en-next { flex: 1; overflow-y: auto; width: 100%; max-width: 860px; margin: 0 auto; padding: 12px; box-sizing: border-box; background: var(--bg); }
+  .en-next h3 { margin: 0 0 10px; font-size: 14px; color: var(--txt); }
+  .en-nitem { display: flex; gap: 10px; margin-bottom: 12px; cursor: pointer; }
+  .en-nitem img { width: 140px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; flex: none; background: var(--bd); }
+  .en-nitem .t { font-size: 13px; font-weight: 600; color: var(--txt); line-height: 1.3; }
+  .en-nitem .m { font-size: 12px; color: var(--sub); margin-top: 3px; }
 </style>
 </head>
 <body>
@@ -97,6 +105,7 @@ if (!localStorage.getItem("mychat_token")) window.location.href = "login.html";
 <div class="en-player" id="player">
   <button class="en-x" id="playerX" type="button">&#10005;</button>
   <div class="box" id="playerBox"></div>
+  <div class="en-next" id="nextList"></div>
 </div>
 
 <div class="en-shorts" id="shorts">
@@ -148,7 +157,8 @@ async function loadTopic(t, url) {
   try {
    var items = await api(url || ("/api/youtube/topic?name=" + encodeURIComponent(t) + "&lang=" + lang));
     if (topic !== t) return;
-    if (!items.length) { msg("No videos found."); return; }
+       if (!items.length) { msg("No videos found."); return; }
+    playList = items;
     list.innerHTML = "";
     items.forEach(function (v) {
       var c = document.createElement("div");
@@ -185,13 +195,77 @@ document.getElementById("chips").onclick = function (e) {
 /* ---------- Player (Home view) ---------- */
 var player = document.getElementById("player");
 var playerBox = document.getElementById("playerBox");
+var playList = [], playIdx = -1, homePlayer = null, playTok = 0;
+var nextList = document.getElementById("nextList");
+
+function killHome() {
+  playTok++;
+  if (homePlayer) { try { homePlayer.destroy(); } catch (x) {} homePlayer = null; }
+  playerBox.innerHTML = "";
+}
+function playId(id) {
+  killHome();
+  var tok = playTok;
+  var holder = document.createElement("div");
+  playerBox.appendChild(holder);
+  loadYT(function () {
+    if (tok !== playTok) return;
+    homePlayer = new YT.Player(holder, {
+      videoId: id,
+      width: "100%",
+      height: "100%",
+      playerVars: { autoplay: 1, playsinline: 1, rel: 0 },
+      events: {
+        onStateChange: function (e) { if (e.data === 0) playNext(); }
+      }
+    });
+  });
+}
+function playAt(i) {
+  if (i < 0 || i >= playList.length) return;
+  playIdx = i;
+  playId(playList[i].id);
+  drawNext();
+  nextList.scrollTop = 0;
+}
+function playNext() {
+  if (playIdx >= 0 && playIdx + 1 < playList.length) playAt(playIdx + 1);
+}
+function drawNext() {
+  nextList.innerHTML = "";
+  var h = document.createElement("h3");
+  h.textContent = "Next videos";
+  nextList.appendChild(h);
+  playList.forEach(function (v, i) {
+    if (i === playIdx) return;
+    var r = document.createElement("div");
+    r.className = "en-nitem";
+    var img = document.createElement("img");
+    img.loading = "lazy";
+    img.src = v.thumb;
+    img.alt = "";
+    var box = document.createElement("div");
+    var t = document.createElement("div");
+    t.className = "t";
+    t.textContent = v.title;
+    var m = document.createElement("div");
+    m.className = "m";
+    m.textContent = v.channel + " \u00B7 " + fmtViews(v.views);
+    box.appendChild(t); box.appendChild(m);
+    r.appendChild(img); r.appendChild(box);
+    r.onclick = function () { playAt(i); };
+    nextList.appendChild(r);
+  });
+}
 function openPlayer(id) {
-  playerBox.innerHTML = '<iframe src="https://www.youtube.com/embed/' + encodeURIComponent(id) +
-    '?autoplay=1&playsinline=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>';
+  var idx = -1;
+  for (var i = 0; i < playList.length; i++) if (playList[i].id === id) idx = i;
   player.style.display = "flex";
+  playAt(idx);
 }
 function closePlayer() {
-  playerBox.innerHTML = "";
+  killHome();
+  nextList.innerHTML = "";
   player.style.display = "none";
 }
 document.getElementById("playerX").onclick = closePlayer;
