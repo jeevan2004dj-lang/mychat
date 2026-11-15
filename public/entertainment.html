@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Entertainment</title>
+<script src="lock.js"></script>
+<script src="panic.js"></script>
+<link rel="stylesheet" href="style.css">
+<script src="appearance.js"></script>
+<style>
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--txt); font-family: inherit; }
+  .en-app { display: flex; flex-direction: column; height: 100%; max-width: 860px; margin: 0 auto; background: var(--bg); }
+  .en-top { display: flex; align-items: center; gap: 10px; height: 56px; padding: 0 12px; flex: none; border-bottom: 1px solid var(--bd); background: var(--bar); }
+  .en-top h1 { flex: 1; margin: 0; font-size: 20px; color: var(--txt); }
+  .en-back { width: 38px; height: 38px; border: 0; border-radius: 50%; background: none; color: var(--txt); font-size: 22px; cursor: pointer; }
+  .en-shortsbtn { padding: 7px 14px; border: 1px solid var(--accent); border-radius: 18px; background: var(--inb); color: var(--txt); font-size: 13px; font-weight: 600; cursor: pointer; }
+  .en-chips { display: flex; gap: 8px; padding: 10px 12px; overflow-x: auto; flex: none; border-bottom: 1px solid var(--bd); background: var(--inb); }
+  .en-chip { flex: none; padding: 7px 14px; border: 1px solid var(--bd); border-radius: 18px; background: var(--inb); color: var(--txt); font-size: 14px; cursor: pointer; }
+  .en-chip.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .en-list { flex: 1; overflow-y: auto; padding: 12px; }
+  .en-card { margin-bottom: 18px; cursor: pointer; }
+  .en-thumb { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px; background: var(--bd); display: block; }
+  .en-title { margin: 8px 2px 2px; font-size: 15px; font-weight: 600; color: var(--txt); line-height: 1.3; }
+  .en-meta { margin: 0 2px; font-size: 12px; color: var(--sub); }
+  .en-msg { padding: 30px 16px; text-align: center; color: var(--sub); font-size: 14px; }
+
+  /* video player (Home view) */
+  .en-player { display: none; position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.92); flex-direction: column; justify-content: center; }
+  .en-player .box { position: relative; width: 100%; max-width: 860px; margin: 0 auto; aspect-ratio: 16 / 9; }
+  .en-player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .en-x { position: fixed; top: calc(12px + env(safe-area-inset-top, 0px)); right: 12px; z-index: 60; width: 40px; height: 40px; border: 0; border-radius: 50%; background: rgba(255,255,255,.25); color: #fff; font-size: 20px; cursor: pointer; }
+
+  /* Shorts view */
+  .en-shorts { display: none; position: fixed; inset: 0; z-index: 40; background: #000; }
+  .en-feed { height: 100%; overflow-y: scroll; scroll-snap-type: y mandatory; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  .en-slide { position: relative; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .en-slide .bg { position: absolute; inset: 0; background-size: cover; background-position: center; filter: blur(20px) brightness(.5); transform: scale(1.1); }
+  .en-slide .pl { position: relative; width: 100%; aspect-ratio: 16 / 9; }
+  .en-slide .pl iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; }
+  .en-slide .tap { position: absolute; inset: 0; z-index: 3; }
+  .en-info { position: absolute; left: 14px; right: 80px; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); z-index: 4; color: #fff; pointer-events: none; text-shadow: 0 1px 4px rgba(0,0,0,.8); }
+  .en-info b { display: block; font-size: 15px; }
+  .en-info span { font-size: 12px; opacity: .85; }
+  .en-like { position: absolute; right: 14px; bottom: calc(70px + env(safe-area-inset-bottom, 0px)); z-index: 5; width: 52px; height: 52px; border: 0; border-radius: 50%; background: rgba(255,255,255,.2); color: #fff; font-size: 26px; cursor: pointer; }
+  .en-like.on { color: #ff3b5c; }
+  .en-prog { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; z-index: 6; background: rgba(255,255,255,.25); }
+  .en-prog i { display: block; height: 100%; width: 0; background: #ff3b5c; }
+  .en-sx { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); left: 12px; z-index: 7; width: 40px; height: 40px; border: 0; border-radius: 50%; background: rgba(255,255,255,.25); color: #fff; font-size: 20px; cursor: pointer; }
+</style>
+</head>
+<body>
+<script>
+if (!localStorage.getItem("mychat_token")) window.location.href = "login.html";
+</script>
+
+<div class="en-app">
+  <header class="en-top">
+    <button class="en-back" id="back" type="button" aria-label="Back">&#8592;</button>
+    <h1>Entertainment</h1>
+    <button class="en-shortsbtn" id="shortsBtn" type="button">Shorts</button>
+  </header>
+  <div class="en-chips" id="chips">
+    <button class="en-chip on" data-t="trending" type="button">Trending</button>
+    <button class="en-chip" data-t="music" type="button">Music</button>
+    <button class="en-chip" data-t="comedy" type="button">Comedy</button>
+    <button class="en-chip" data-t="movies" type="button">Movies</button>
+  </div>
+  <main class="en-list" id="list"></main>
+</div>
+
+<div class="en-player" id="player">
+  <button class="en-x" id="playerX" type="button">&#10005;</button>
+  <div class="box" id="playerBox"></div>
+</div>
+
+<div class="en-shorts" id="shorts">
+  <button class="en-sx" id="shortsX" type="button">&#10005;</button>
+  <div class="en-feed" id="feed"></div>
+</div>
+
+<script>
+var token = localStorage.getItem("mychat_token");
+var me = localStorage.getItem("mychat_user") || "";
+var list = document.getElementById("list");
+var topic = "trending";
+
+function hdr() { return { Authorization: "Bearer " + token }; }
+
+async function api(path) {
+  var r = await fetch(path, { headers: hdr() });
+  if (r.status === 401) { window.location.href = "login.html"; throw new Error("login"); }
+  var d = await r.json();
+  if (!r.ok) throw new Error(d.error || "Error");
+  return d.items || [];
+}
+
+function fmtViews(n) {
+  n = Number(n) || 0;
+  if (n >= 1e7) return (n / 1e7).toFixed(1).replace(".0", "") + " Cr views";
+  if (n >= 1e5) return (n / 1e5).toFixed(1).replace(".0", "") + " L views";
+  if (n >= 1e3) return (n / 1e3).toFixed(1).replace(".0", "") + "K views";
+  return n + " views";
+}
+
+/* ---------- Home view ---------- */
+function msg(t) {
+  list.innerHTML = "";
+  var p = document.createElement("p");
+  p.className = "en-msg";
+  p.textContent = t;
+  list.appendChild(p);
+}
+
+async function loadTopic(t) {
+  topic = t;
+  msg("Loading...");
+  try {
+    var items = await api("/api/youtube/topic?name=" + encodeURIComponent(t));
+    if (topic !== t) return;
+    if (!items.length) { msg("No videos found."); return; }
+    list.innerHTML = "";
+    items.forEach(function (v) {
+      var c = document.createElement("div");
+      c.className = "en-card";
+      var img = document.createElement("img");
+      img.className = "en-thumb";
+      img.loading = "lazy";
+      img.src = v.thumb;
+      img.alt = "";
+      var ti = document.createElement("p");
+      ti.className = "en-title";
+      ti.textContent = v.title;
+      var me2 = document.createElement("p");
+      me2.className = "en-meta";
+      me2.textContent = v.channel + " \u00B7 " + fmtViews(v.views);
+      c.appendChild(img); c.appendChild(ti); c.appendChild(me2);
+      c.onclick = function () { openPlayer(v.id); };
+      list.appendChild(c);
+    });
+    list.scrollTop = 0;
+  } catch (e) {
+    if (topic === t) msg("Could not load videos. Try again later.");
+  }
+}
+
+document.getElementById("chips").onclick = function (e) {
+  var b = e.target.closest(".en-chip");
+  if (!b) return;
+  Array.prototype.forEach.call(document.querySelectorAll(".en-chip"), function (x) { x.classList.remove("on"); });
+  b.classList.add("on");
+  loadTopic(b.getAttribute("data-t"));
+};
+
+/* ---------- Player (Home view) ---------- */
+var player = document.getElementById("player");
+var playerBox = document.getElementById("playerBox");
+function openPlayer(id) {
+  playerBox.innerHTML = '<iframe src="https://www.youtube.com/embed/' + encodeURIComponent(id) +
+    '?autoplay=1&playsinline=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>';
+  player.style.display = "flex";
+}
+function closePlayer() {
+  playerBox.innerHTML = "";
+  player.style.display = "none";
+}
+document.getElementById("playerX").onclick = closePlayer;
+player.onclick = function (e) { if (e.target === player) closePlayer(); };
+
+/* ---------- Shorts view ---------- */
+var shorts = document.getElementById("shorts");
+var feed = document.getElementById("feed");
+var ytReady = false, ytLoading = false, ytWait = [];
+var cur = null;        // { player, slide, timer }
+var likesKey = "mychat_likes_" + me;
+
+function getLikes() {
+  try { return JSON.parse(localStorage.getItem(likesKey) || "{}"); } catch (e) { return {}; }
+}
+function setLike(id, on) {
+  var l = getLikes();
+  if (on) l[id] = 1; else delete l[id];
+  try { localStorage.setItem(likesKey, JSON.stringify(l)); } catch (e) {}
+}
+
+function loadYT(cb) {
+  if (ytReady) { cb(); return; }
+  ytWait.push(cb);
+  if (ytLoading) return;
+  ytLoading = true;
+  window.onYouTubeIframeAPIReady = function () {
+    ytReady = true;
+    ytWait.forEach(function (f) { f(); });
+    ytWait = [];
+  };
+  var s = document.createElement("script");
+  s.src = "https://www.youtube.com/iframe_api";
+  document.head.appendChild(s);
+}
+
+function stopCurrent() {
+  if (!cur) return;
+  clearInterval(cur.timer);
+  try { cur.player.destroy(); } catch (e) {}
+  var pl = cur.slide.querySelector(".pl");
+  pl.innerHTML = "";
+  cur.slide.querySelector(".en-prog i").style.width = "0";
+  cur = null;
+}
+
+function playSlide(slide) {
+  if (cur && cur.slide === slide) return;
+  stopCurrent();
+  var id = slide.getAttribute("data-id");
+  var pl = slide.querySelector(".pl");
+  var holder = document.createElement("div");
+  pl.appendChild(holder);
+  var bar = slide.querySelector(".en-prog i");
+  var state = { slide: slide, player: null, timer: null };
+  cur = state;
+  loadYT(function () {
+    if (cur !== state) return;
+    state.player = new YT.Player(holder, {
+      videoId: id,
+      width: "100%",
+      height: "100%",
+      playerVars: { autoplay: 1, playsinline: 1, controls: 0, rel: 0, modestbranding: 1, fs: 0, disablekb: 1 },
+      events: {
+        onReady: function (e) { try { e.target.playVideo(); } catch (x) {} },
+        onStateChange: function (e) {
+          if (e.data === 0) { try { e.target.seekTo(0); e.target.playVideo(); } catch (x) {} }
+        }
+      }
+    });
+    state.timer = setInterval(function () {
+      try {
+        var d = state.player.getDuration();
+        var t = state.player.getCurrentTime();
+        if (d > 0) bar.style.width = Math.min(100, (t / d) * 100) + "%";
+      } catch (x) {}
+    }, 300);
+    var ifr = pl.querySelector("iframe");
+    if (ifr) ifr.style.pointerEvents = "none";
+  });
+}
+
+function buildSlide(v) {
+  var s = document.createElement("div");
+  s.className = "en-slide";
+  s.setAttribute("data-id", v.id);
+
+  var bg = document.createElement("div");
+  bg.className = "bg";
+  bg.style.backgroundImage = 'url("' + String(v.thumb).replace(/"/g, "") + '")';
+
+  var pl = document.createElement("div");
+  pl.className = "pl";
+
+  var tap = document.createElement("div");
+  tap.className = "tap";
+  tap.onclick = function () {
+    if (!cur || cur.slide !== s || !cur.player) return;
+    try {
+      if (cur.player.getPlayerState() === 1) cur.player.pauseVideo();
+      else cur.player.playVideo();
+    } catch (x) {}
+  };
+
+  var info = document.createElement("div");
+  info.className = "en-info";
+  var b = document.createElement("b");
+  b.textContent = v.title;
+  var sp = document.createElement("span");
+  sp.textContent = v.channel + " \u00B7 " + fmtViews(v.views);
+  info.appendChild(b); info.appendChild(sp);
+
+  var like = document.createElement("button");
+  like.type = "button";
+  like.className = "en-like" + (getLikes()[v.id] ? " on" : "");
+  like.innerHTML = getLikes()[v.id] ? "\u2665" : "\u2661";
+  like.onclick = function (e) {
+    e.stopPropagation();
+    var on = !like.classList.contains("on");
+    like.classList.toggle("on", on);
+    like.innerHTML = on ? "\u2665" : "\u2661";
+    setLike(v.id, on);
+  };
+
+  var prog = document.createElement("div");
+  prog.className = "en-prog";
+  prog.appendChild(document.createElement("i"));
+
+  s.appendChild(bg); s.appendChild(pl); s.appendChild(tap);
+  s.appendChild(info); s.appendChild(like); s.appendChild(prog);
+  return s;
+}
+
+var io2 = null;
+async function openShorts() {
+  closePlayer();
+  shorts.style.display = "block";
+  feed.innerHTML = '<p class="en-msg" style="color:#fff">Loading...</p>';
+  try {
+    var items = await api("/api/youtube/shorts");
+    if (!items.length) { feed.innerHTML = '<p class="en-msg" style="color:#fff">No videos found.</p>'; return; }
+    feed.innerHTML = "";
+    if (io2) io2.disconnect();
+    io2 = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (en.isIntersecting && en.intersectionRatio >= 0.7) playSlide(en.target);
+      });
+    }, { root: feed, threshold: [0.7] });
+    items.forEach(function (v) {
+      var s = buildSlide(v);
+      feed.appendChild(s);
+      io2.observe(s);
+    });
+  } catch (e) {
+    feed.innerHTML = '<p class="en-msg" style="color:#fff">Could not load videos. Try again later.</p>';
+  }
+}
+function closeShorts() {
+  stopCurrent();
+  if (io2) { io2.disconnect(); io2 = null; }
+  feed.innerHTML = "";
+  shorts.style.display = "none";
+}
+document.getElementById("shortsBtn").onclick = openShorts;
+document.getElementById("shortsX").onclick = closeShorts;
+
+document.addEventListener("visibilitychange", function () {
+  if (document.hidden && cur && cur.player) { try { cur.player.pauseVideo(); } catch (x) {} }
+});
+
+document.getElementById("back").onclick = function () { window.location.href = "index.html"; };
+
+loadTopic("trending");
+</script>
+</body>
+</html>
