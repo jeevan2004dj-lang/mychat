@@ -19,6 +19,7 @@ app.use("/api/chats", require("./routes/chats"));
 app.use("/api/push", pushRoutes);
 app.use("/api/tasks", tasksRoutes);
 app.use("/api/groups", groupsRoutes); // GROUPS
+app.use("/api/youtube", require("./routes/youtube"));
 app.use("/api/backup", require("./routes/backup"));
 
 app.get("/api/health", async (req, res) => {
