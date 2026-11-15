@@ -195,10 +195,21 @@ router.get("/shorts", auth, async function (req, res) {
       });
       return res.json({ items: sitems });
     }
-    const items = await cached("sh:" + lang, 6 * HOUR, function () {
-      return searched(LANGS[lang].toLowerCase() + " shorts", lang, true);
-    });
-    res.json({ items: items });
+        const seen = {};
+    const all = [];
+    const names = Object.keys(TOPIC_WORDS);
+    for (const name of names) {
+      try {
+        const items = await cached("sh:" + lang + ":" + name, 6 * HOUR, function () {
+          return searched(LANGS[lang].toLowerCase() + " " + TOPIC_WORDS[name] + " shorts", lang, true);
+        });
+        items.forEach(function (v) {
+          if (!seen[v.id]) { seen[v.id] = 1; all.push(v); }
+        });
+      } catch (e) {}
+    }
+    if (!all.length) return res.status(502).json({ error: "Could not load videos right now" });
+    res.json({ items: all });
   } catch (e) {
     res.status(502).json({ error: "Could not load videos right now" });
   }
