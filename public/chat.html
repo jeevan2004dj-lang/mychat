@@ -3331,6 +3331,11 @@ document.addEventListener("click", function () { $("gmenu").style.display = "non
 $("infoBtn").onclick = openMenu;
 $("closeBtn").innerHTML = icon(P.close);
 $("closeBtn").onclick = function () { try { window.parent.MyChatPanel.close(); } catch (e) {} };
+  $("backBtn").addEventListener("click", function (e) {
+  if (!window.__mini) return;
+  e.preventDefault();
+  try { window.parent.MyChatPanel.back(); } catch (x) {}
+});
 
 /* ---------- Poll and location (attach menu) ---------- */
 function openPollMaker(editMsg) {
