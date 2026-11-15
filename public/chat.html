@@ -3958,7 +3958,12 @@ function connectSocket() {
       else { newCount++; updateDown(); socket.emit("delivered", { chatId: chatId, messageId: m.id }); }
       return;
     }
-    var wasNear = isNearBottom();
+      var wasNear = isNearBottom();
+    if (mine) {
+      for (var pi = 0; pi < pendingList.length; pi++) {
+        if (pendingList[pi].text === m.text) { dropPending(pendingList[pi]); break; }
+      }
+    }
     addMessages([m]);
     render(mine || wasNear ? "bottom" : "keep");
     if (!mine) {
@@ -4205,10 +4210,16 @@ function sendPending() {
     p.inflight = true;
     var payload = { chatId: chatId, text: p.text };
     if (p.reply_to) payload.replyTo = p.reply_to;
-    socket.emit("send_message", payload, function (r) {
-      dropPending(p);
-      if (r && r.error) showErr(r.error);
-      render("keep");
+        socket.emit("send_message", payload, function (r) {
+      if (r && r.error) {
+        dropPending(p);
+        showErr(r.error);
+        render("keep");
+        return;
+      }
+      setTimeout(function () {
+        if (byId[p.id]) { dropPending(p); render("keep"); }
+      }, 3000);
     });
   });
 }
