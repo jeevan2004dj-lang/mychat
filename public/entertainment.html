@@ -136,16 +136,30 @@
 .en-player { overflow: hidden !important; }
 .en-player .box, .en-player .en-pinfo { flex: none !important; }
 .en-player .en-next { flex: 1 1 auto !important; min-height: 0 !important; overflow-y: auto !important; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+/* PC half screen (701px to 899px): video on top, cards 2 per row */
 @media (min-width: 701px) {
-  .en-player .box { width: 100% !important; height: 62vh !important; max-height: none !important; aspect-ratio: auto !important; margin: 0 !important; background: #000 !important; }
+  .en-player .box { width: 100% !important; height: min(calc(100vw * 9 / 16), 42vh) !important; max-height: none !important; aspect-ratio: auto !important; margin: 0 !important; background: #000 !important; }
   .en-player .en-pinfo { width: 100% !important; max-width: none !important; margin: 0 !important; padding: 8px 16px !important; }
   .en-player .en-pinfo h2 { font-size: 16px !important; }
   .en-player .en-next { padding: 8px 16px 16px !important; }
-  .en-player .en-ngrid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)) !important; gap: 0 12px !important; align-items: start !important; }
+  .en-player .en-ngrid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 0 12px !important; align-items: start !important; }
   .en-player .en-ncard { min-width: 0 !important; margin-bottom: 12px !important; }
   .en-player .en-nthumb img { width: 100% !important; height: auto !important; aspect-ratio: 16 / 9 !important; object-fit: cover !important; border-radius: 8px !important; }
   .en-player .en-nt { font-size: 13px !important; margin-top: 6px !important; }
   .en-player .en-nm { font-size: 11px !important; }
+}
+/* PC full screen (900px or wider): video left, small list right */
+@media (min-width: 900px) {
+  .en-player[style*="flex"] { display: grid !important; grid-template-columns: minmax(0, 1fr) 400px; grid-template-rows: auto minmax(0, 1fr); }
+  .en-player .box { grid-column: 1; grid-row: 1; height: min(calc((100vw - 400px) * 9 / 16), 72vh) !important; }
+  .en-player .en-pinfo { grid-column: 1; grid-row: 2; align-self: start; padding: 10px 16px !important; }
+  .en-player .en-pinfo h2 { font-size: 18px !important; }
+  .en-player .en-next { grid-column: 2; grid-row: 1 / span 2; min-height: 0 !important; padding: 12px 12px 16px 0 !important; }
+  .en-player .en-ngrid { grid-template-columns: minmax(0, 1fr) !important; gap: 0 !important; }
+  .en-player .en-ncard { display: grid !important; grid-template-columns: 168px minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 10px; margin-bottom: 10px !important; }
+  .en-player .en-nthumb { grid-row: 1 / span 2; }
+  .en-player .en-nt { margin-top: 0 !important; font-size: 13px !important; align-self: start; }
+  .en-player .en-nm { align-self: start; }
 }
 </style>
 </head>
