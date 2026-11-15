@@ -97,7 +97,12 @@
     fab.style.display = on ? "none" : "block";
     if (on) {
       layout();
-      if (!frame.getAttribute("src")) frame.src = "index.html";
+    var cur = "";
+      try { cur = frame.contentWindow.location.pathname; } catch (e) {}
+      if (!frame.getAttribute("src") || (cur && cur !== "/" && !/index\.html$/.test(cur))) {
+        panel.classList.remove("cp-chat");
+        frame.src = "index.html";
+      }
     } else {
       countUnread();
     }
