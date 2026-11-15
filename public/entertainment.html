@@ -733,7 +733,10 @@ document.addEventListener("visibilitychange", function () {
   if (document.hidden && cur && cur.player) { try { cur.player.pauseVideo(); } catch (x) {} }
 });
 
-document.getElementById("back").onclick = function () { window.location.href = "index.html"; };
+document.getElementById("back").onclick = function () {
+  try { sessionStorage.removeItem("mychat_ent_play"); } catch (e) {}
+  window.location.href = "index.html";
+};
 
 var langSel = document.getElementById("lang");
 langSel.value = lang;
@@ -763,7 +766,8 @@ if (lastPlay && lastPlay.list && lastPlay.list.length && lastPlay.idx >= 0) {
   shown = 0;
   showMore();
   fillScreen();
-  player.style.display = "flex";
+    player.style.display = "flex";
+  try { history.pushState({ enp: 1 }, ""); enHist = true; } catch (e) {}
   playAt(lastPlay.idx);
 } else {
   loadTopic("home");
