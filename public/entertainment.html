@@ -75,7 +75,8 @@
   .en-gbar button { flex: 1; min-height: 52px; padding: 6px 0; border: 0; background: none; color: var(--sub); font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .en-gbar button b { display: block; width: 60px; height: 30px; line-height: 28px; margin: 0 auto 2px; box-sizing: border-box; font-size: 18px; border-radius: 15px; border: 1px solid transparent; }
   .en-gbar button.on { color: var(--txt); }
-  .en-gbar button.on b { background: #c7dcff; border-color: #f97316; }
+ .en-gbar button.on b { background: #c7dcff; border-color: #f97316; }
+  .en-up { display: none; position: fixed; right: 16px; bottom: 76px; z-index: 30; width: 42px; height: 42px; border: 1px solid var(--bd); border-radius: 50%; background: var(--inb); color: var(--txt); box-shadow: 0 2px 6px rgba(0,0,0,.2); align-items: center; justify-content: center; cursor: pointer; padding: 0; }
 </style>
 </head>
 <body>
@@ -106,7 +107,8 @@ if (!localStorage.getItem("mychat_token")) window.location.href = "login.html";
     <button class="en-chip" data-t="comedy" type="button">Comedy</button>
     <button class="en-chip" data-t="movies" type="button">Movies</button>
   </div>
-    <main class="en-list" id="list"></main>
+   <main class="en-list" id="list"></main>
+  <button class="en-up" id="upBtn" type="button" aria-label="Go to top" onclick="document.getElementById('list').scrollTo({ top: 0, behavior: 'smooth' })"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg></button>
   <nav class="en-gbar">
     <button type="button" onclick="window.location.href='index.html'"><b>&#128172;</b>Chats</button>
     <button type="button" class="on"><b>&#127916;</b>Entertainment</button>
@@ -204,7 +206,8 @@ function fillScreen() {
   }
 }
 list.onscroll = function () {
-  if (shown < playList.length && list.scrollTop + list.clientHeight > list.scrollHeight - 400) showMore();
+   if (shown < playList.length && list.scrollTop + list.clientHeight > list.scrollHeight - 400) showMore();
+  document.getElementById("upBtn").style.display = list.scrollTop > 300 ? "flex" : "none";
 };
 
 async function loadTopic(t, url) {
