@@ -114,6 +114,11 @@
 .en-pv { position: absolute; top: 50%; transform: translateY(-50%); z-index: 6; width: 46px; height: 46px; border: 0; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; font-size: 20px; cursor: pointer; padding: 0; }
 .en-pprev { left: 18%; }
 .en-pnext { right: 18%; }
+.en-pv { top: auto !important; bottom: 10px; transform: none !important; width: 38px; height: 38px; font-size: 16px; opacity: 0; pointer-events: none; transition: opacity .25s; }
+.en-pprev { left: 70px !important; right: auto !important; }
+.en-pnext { left: 116px !important; right: auto !important; }
+.en-player .box.showpv .en-pv { opacity: 1; pointer-events: auto; }
+@media (hover: hover) { .en-player .box:hover .en-pv { opacity: 1; pointer-events: auto; } }
 </style>
 </head>
 <body>
@@ -286,6 +291,7 @@ var player = document.getElementById("player");
 var playerBox = document.getElementById("playerBox");
 var playList = [], playIdx = -1, homePlayer = null, playTok = 0;
 var nextList = document.getElementById("nextList");
+var pvTimer = null;
 
 function killHome() {
   playTok++;
@@ -305,7 +311,12 @@ function playId(id) {
       height: "100%",
       playerVars: { autoplay: 1, playsinline: 1, rel: 0 },
       events: {
-        onStateChange: function (e) { if (e.data === 0) playNext(); }
+       onStateChange: function (e) {
+          if (e.data === 0) { playNext(); return; }
+          clearTimeout(pvTimer);
+          if (e.data === 2) playerBox.classList.add("showpv");
+          else if (e.data === 1) pvTimer = setTimeout(function () { playerBox.classList.remove("showpv"); }, 3000);
+        }
       }
     });
   });
