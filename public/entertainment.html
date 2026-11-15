@@ -111,6 +111,9 @@
 .en-pnav { flex: none; display: flex; gap: 10px; padding: 0 12px 8px; }
 .en-pnav button { flex: 1; padding: 9px 0; border: 1px solid var(--bd); border-radius: 20px; background: var(--inb); color: var(--txt); font-size: 14px; font-weight: 600; cursor: pointer; }
 .en-next { flex: 1 !important; min-height: 0; overflow-y: auto !important; }
+.en-pv { position: absolute; top: 50%; transform: translateY(-50%); z-index: 6; width: 46px; height: 46px; border: 0; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; font-size: 20px; cursor: pointer; padding: 0; }
+.en-pprev { left: 18%; }
+.en-pnext { right: 18%; }
 </style>
 </head>
 <body>
@@ -155,9 +158,9 @@ if (!localStorage.getItem("mychat_token")) window.location.href = "login.html";
 
 <div class="en-player" id="player">
   <button class="en-x" id="playerX" type="button">&#10005;</button>
-  <div class="box" id="playerBox"></div>
+  <div class="box" id="playerBox"><button class="en-pv en-pprev" id="prevBtn" type="button">&#9198;</button><button class="en-pv en-pnext" id="nextBtn" type="button">&#9197;</button></div>
    <div class="en-pinfo" id="playerInfo"></div>
-  <div class="en-pnav"><button id="prevBtn" type="button">&#9198; Previous</button><button id="nextBtn" type="button">Next &#9197;</button></div>
+  
   <div class="en-next" id="nextList"></div>
 </div>
 
@@ -287,7 +290,7 @@ var nextList = document.getElementById("nextList");
 function killHome() {
   playTok++;
   if (homePlayer) { try { homePlayer.destroy(); } catch (x) {} homePlayer = null; }
-  playerBox.innerHTML = "";
+Array.prototype.slice.call(playerBox.children).forEach(function (n) { if (!n.classList.contains("en-pv")) n.remove(); });
 }
 function playId(id) {
   killHome();
