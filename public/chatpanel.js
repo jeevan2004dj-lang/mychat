@@ -1,42 +1,48 @@
 /* chatpanel.js
-   Chat panel for the Entertainment page.
-   - Tap the chat button: your chat list opens, then the chat you pick.
-   - Resize it: drag the top edge (height), left edge (width) or top-left corner (both).
-   - The video keeps playing while you chat. */
+   Chat for the Entertainment page.
+   - The chat button shows ONLY while a long video or a Short is playing.
+   - Tap it: a chat picker opens (search icon, 5 chats visible, A to Z).
+   - Pick a chat: a floating live chat opens over the video (phone).
+   - Keyboard open: the video grows to fill the space above the keyboard.
+   - Wide screens: the chat opens as a small card at the bottom right. */
 (function () {
   var token = localStorage.getItem("mychat_token");
   if (!token) return;
 
-  var KEY = "mychat_panel";
+  var KEY = "mychat_cp2";
   var st = {};
   try { st = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { st = {}; }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
 
   var css =
-        ".cp-fab{position:fixed;right:14px;bottom:80px;z-index:8999;width:56px;height:56px;border:0;border-radius:50%;background:var(--accent,#4caf7a);color:#fff;font-size:24px;cursor:grab;touch-action:none;box-shadow:0 4px 14px rgba(0,0,0,.3)}" +    ".cp-fab b{position:absolute;top:-4px;right:-2px;min-width:18px;height:18px;border-radius:9px;background:#d23b3b;color:#fff;font-size:11px;line-height:18px;padding:0 5px;display:none}" +
-    ".cp-panel{position:fixed;right:0;bottom:0;z-index:9000;display:none;flex-direction:column;background:var(--inb,#fff);color:var(--txt,#1c2a21);border:1px solid var(--bd,#ccc);border-radius:16px 0 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.3);overflow:hidden;touch-action:none}" +
-        ".cp-h{flex:none;height:42px;display:flex;align-items:center;gap:4px;padding:0 6px;background:var(--bar,#dff3e4);border-bottom:1px solid var(--bd,#ccc);font-weight:600;font-size:15px;cursor:grab;user-select:none;-webkit-user-select:none}" +    ".cp-h span{flex:1;padding-left:6px}" +
+    ".cp-fab{position:fixed;right:14px;bottom:18px;z-index:8999;width:56px;height:56px;border:0;border-radius:50%;background:var(--accent,#1D9E75);color:#fff;font-size:24px;cursor:grab;touch-action:none;box-shadow:0 4px 14px rgba(0,0,0,.35);display:none}" +
+    ".cp-fab b{position:absolute;top:-4px;right:-2px;min-width:18px;height:18px;border-radius:9px;background:#d23b3b;color:#fff;font-size:11px;line-height:18px;padding:0 5px;display:none}" +
+    ".cp-panel{position:fixed;z-index:9000;display:none;flex-direction:column;overflow:hidden;right:12px;bottom:12px;width:380px;height:480px;max-height:calc(100% - 24px);background:var(--inb,#fff);color:var(--txt,#1c2a21);border:1px solid var(--bd,#ccc);border-radius:16px;box-shadow:0 6px 24px rgba(0,0,0,.3)}" +
+    ".cp-h{flex:none;height:42px;display:flex;align-items:center;gap:4px;padding:0 6px;background:var(--bar,#dff3e4);border-bottom:1px solid var(--bd,#ccc);font-weight:600;font-size:15px}" +
+    ".cp-h span{flex:1;padding-left:6px}" +
     ".cp-h button{border:0;background:none;color:inherit;font-size:20px;width:36px;height:36px;cursor:pointer}" +
-    ".cp-b{display:none}" +
     ".cp-f{flex:1;min-height:0;width:100%;border:0;background:var(--inb,#fff)}" +
-    ".cp-cover{position:absolute;inset:0;display:none;z-index:5}" +
-    ".cp-t{position:absolute;top:-6px;left:28px;right:0;height:16px;cursor:ns-resize;z-index:6}" +
-    ".cp-l{position:absolute;left:-6px;top:28px;bottom:0;width:16px;cursor:ew-resize;z-index:6}" +
-    ".cp-c{position:absolute;left:-6px;top:-6px;width:32px;height:32px;cursor:nwse-resize;z-index:7}" +
-    ".cp-c:after{content:'';position:absolute;left:9px;top:9px;width:10px;height:10px;border-top:3px solid var(--sub,#3f7a57);border-left:3px solid var(--sub,#3f7a57)}";
-  var sty = document.createElement("style");
-    var phoneCss =
+    ".cp-sheet{position:fixed;z-index:9001;display:none;right:12px;bottom:12px;width:380px;max-width:calc(100% - 24px);height:284px;background:#262624;color:#fff;border-radius:14px;overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,.4);font-family:inherit}" +
+    ".cp-sh{height:44px;display:flex;align-items:center;gap:10px;padding:0 12px;font-size:15px;box-sizing:border-box}" +
+    ".cp-sh small{font-size:12px;color:#b4b2a9}" +
+    ".cp-sh button{border:0;background:none;color:#fff;padding:6px;display:flex;align-items:center;cursor:pointer}" +
+    ".cp-q{flex:1;min-width:0;height:32px;border:0;border-radius:16px;background:rgba(255,255,255,.92);color:#222;font-size:16px;padding:0 12px;outline:none;font-family:inherit;box-sizing:border-box}" +
+    ".cp-list{height:240px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}" +
+    ".cp-row{height:48px;display:flex;gap:10px;align-items:center;padding:0 12px;cursor:pointer;box-sizing:border-box}" +
+    ".cp-row:active{background:rgba(255,255,255,.08)}" +
+    ".cp-av{width:32px;height:32px;flex:none;border-radius:50%;background:#534AB7 center/cover no-repeat;display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff}" +
+    ".cp-rt{min-width:0}" +
+    ".cp-rn{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+    ".cp-rs{font-size:11px;color:#b4b2a9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+    ".cp-note{padding:18px;font-size:13px;color:#b4b2a9;text-align:center}" +
     "@media (max-width:700px){" +
-    ".cp-panel{width:100%!important;right:0!important;bottom:0!important;padding-top:14px;box-sizing:border-box;border-radius:14px 14px 0 0}" +
-    ".cp-l,.cp-c{display:none}" +
-    ".cp-t{left:0;right:0;top:0;height:14px}" +
-    ".cp-t:after{content:'';position:absolute;left:50%;top:5px;width:44px;height:4px;margin-left:-22px;border-radius:2px;background:var(--sub,#3f7a57)}" +
-   ".cp-panel.cp-chat .cp-h{display:none}" +
-    ".cp-panel.cp-live{background:transparent!important;border:0;border-radius:0;box-shadow:none;padding-top:0!important;bottom:auto!important}" +
-    ".cp-panel.cp-live .cp-f{background:transparent}" +
-    ".cp-panel.cp-live .cp-t{display:none}" +
+    ".cp-panel{left:0;right:0;width:100%;max-height:none;border:0;border-radius:0;box-shadow:none;background:transparent}" +
+    ".cp-h{display:none}" +
+    ".cp-f{background:transparent}" +
+    ".cp-sheet{left:0;right:0;width:100%;max-width:none;bottom:0;border-radius:14px 14px 0 0}" +
     "}";
-  sty.textContent = css + phoneCss;
+  var sty = document.createElement("style");
+  sty.textContent = css;
   document.head.appendChild(sty);
 
   function el(tag, cls, txt) {
@@ -45,76 +51,224 @@
     if (txt !== undefined) e.textContent = txt;
     return e;
   }
-   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
-  function maxH() { var H = window.innerHeight; return window.innerWidth <= 700 ? Math.round(H * 0.75) : H - 60; }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function isPhone() { return window.innerWidth <= 700; }
+  function svg(inner) {
+    return '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + inner + "</svg>";
+  }
+  var I_SEARCH = '<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>';
+  var I_BACK = '<line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>';
+  var I_CLOSE = '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>';
+  function iconBtn(inner, label, fn) {
+    var b = el("button");
+    b.type = "button";
+    b.setAttribute("aria-label", label);
+    b.innerHTML = svg(inner);
+    b.onclick = fn;
+    return b;
+  }
 
+  var view = "none";     // none | pick | chat
+  var mode = "";         // "" | long | short  (what is playing)
+  var liveSent = false;
+
+  /* ---------- chat button ---------- */
   var fab = el("button", "cp-fab", "\uD83D\uDCAC");
   fab.type = "button";
   fab.setAttribute("aria-label", "Open chat");
   var badge = el("b");
   fab.appendChild(badge);
 
+  /* ---------- chat panel (iframe) ---------- */
   var panel = el("div", "cp-panel");
   var head = el("div", "cp-h");
-  var back = el("button", "cp-b", "\u2190");
+  var back = el("button", "", "\u2190");
   back.type = "button";
   back.setAttribute("aria-label", "Back to chats");
-  var title = el("span", "", "Chats");
+  var title = el("span", "", "Chat");
   var xb = el("button", "", "\u2715");
   xb.type = "button";
   xb.setAttribute("aria-label", "Close chat");
   head.appendChild(back); head.appendChild(title); head.appendChild(xb);
   var frame = el("iframe", "cp-f");
   frame.title = "Chat";
-  var cover = el("div", "cp-cover");
-  var rt = el("div", "cp-t"), rl = el("div", "cp-l"), rc = el("div", "cp-c");
-  panel.appendChild(head); panel.appendChild(frame); panel.appendChild(cover);
-  panel.appendChild(rt); panel.appendChild(rl); panel.appendChild(rc);
+  panel.appendChild(head); panel.appendChild(frame);
+
+  /* ---------- chat picker ---------- */
+  var sheet = el("div", "cp-sheet");
+  var sh = el("div", "cp-sh");
+  var list = el("div", "cp-list");
+  sheet.appendChild(sh); sheet.appendChild(list);
+  var qInp = el("input", "cp-q");
+  qInp.type = "search";
+  qInp.placeholder = "Search chats";
+  qInp.autocomplete = "off";
+  qInp.setAttribute("enterkeyhint", "search");
+  var chats = [], loaded = false, searching = false, query = "";
+
   document.body.appendChild(panel);
+  document.body.appendChild(sheet);
   document.body.appendChild(fab);
 
-    function placeFab() {
-    var W = window.innerWidth, H = window.innerHeight;
-    fab.style.right = clamp(st.fr == null ? 14 : st.fr, 0, W - 56) + "px";
-    fab.style.bottom = clamp(st.fb == null ? 80 : st.fb, 0, H - 56) + "px";
+  function get(path) {
+    return fetch(path, { headers: { Authorization: "Bearer " + token } })
+      .then(function (r) { return r.ok ? r.json() : {}; })
+      .catch(function () { return {}; });
   }
-  function layout() {
+
+  function lastText(c) {
+    var keys = ["last_text", "last_message", "last_msg", "lastMessage"];
+    for (var i = 0; i < keys.length; i++) {
+      if (typeof c[keys[i]] === "string" && c[keys[i]]) return c[keys[i]];
+    }
+    return "";
+  }
+
+  function drawHead() {
+    sh.innerHTML = "";
+    if (searching) {
+      sh.appendChild(iconBtn(I_BACK, "Back", endSearch));
+      sh.appendChild(qInp);
+    } else {
+      sh.appendChild(el("span", "", "Chats"));
+      sh.appendChild(el("small", "", "A to Z"));
+      var sp = el("span");
+      sp.style.flex = "1";
+      sh.appendChild(sp);
+      sh.appendChild(iconBtn(I_SEARCH, "Search chats", startSearch));
+      sh.appendChild(iconBtn(I_CLOSE, "Close", closeAll));
+    }
+  }
+
+  function drawList() {
+    list.innerHTML = "";
+    if (!loaded) { list.appendChild(el("div", "cp-note", "Loading...")); return; }
+    var q = query.trim().toLowerCase();
+    var a = chats.filter(function (c) {
+      return !q || String(c.other_name || "").toLowerCase().indexOf(q) >= 0;
+    });
+    a.sort(function (x, y) {
+      return String(x.other_name || "").localeCompare(String(y.other_name || ""), undefined, { sensitivity: "base" });
+    });
+    if (!a.length) { list.appendChild(el("div", "cp-note", "No chats found")); return; }
+    a.forEach(function (c) {
+      var row = el("div", "cp-row");
+      var av = el("div", "cp-av");
+      if (c.other_avatar) {
+        av.style.backgroundImage = 'url("' + String(c.other_avatar).replace("/upload/", "/upload/w_100,h_100,c_fill,g_face/").replace(/"/g, "") + '")';
+      } else {
+        av.textContent = String(c.other_name || "?").slice(0, 1).toUpperCase();
+      }
+      var tx = el("div", "cp-rt");
+      tx.appendChild(el("div", "cp-rn", c.other_name || "Chat"));
+      var sub = lastText(c);
+      if (sub) tx.appendChild(el("div", "cp-rs", sub));
+      row.appendChild(av); row.appendChild(tx);
+      row.onclick = function () { openChat(c); };
+      list.appendChild(row);
+    });
+    list.scrollTop = 0;
+  }
+
+  function startSearch() {
+    searching = true;
+    query = "";
+    qInp.value = "";
+    drawHead();
+    drawList();
+    qInp.focus();
+  }
+  function endSearch() {
+    searching = false;
+    query = "";
+    qInp.value = "";
+    qInp.blur();
+    drawHead();
+    drawList();
+    layout();
+  }
+  qInp.oninput = function () { query = qInp.value; drawList(); };
+  qInp.onkeydown = function (e) { if (e.key === "Enter") qInp.blur(); };
+
+  function loadChats() {
+    get("/api/chats").then(function (r) {
+      chats = r.chats || [];
+      loaded = true;
+      drawList();
+    });
+  }
+
+  /* ---------- open / close ---------- */
+  function clearFrame() { try { frame.src = "about:blank"; } catch (e) {} }
+
+  function openPicker() {
+    view = "pick";
+    searching = false;
+    query = "";
+    qInp.value = "";
+    panel.style.display = "none";
+    clearFrame();
+    sheet.style.display = "block";
+    fab.style.display = "none";
+    drawHead();
+    drawList();
+    loadChats();
+    layout();
+  }
+
+  function openChat(c) {
+    view = "chat";
+    searching = false;
+    try { qInp.blur(); } catch (e) {}
+    sheet.style.display = "none";
+    title.textContent = c.other_name || "Chat";
+    frame.src = "chat.html?id=" + encodeURIComponent(c.id) + "&name=" + encodeURIComponent(c.other_name || "Chat");
+    panel.style.display = "flex";
+    fab.style.display = "none";
+    layout();
+  }
+
+  function closeAll() {
+    view = "none";
+    searching = false;
+    sheet.style.display = "none";
+    panel.style.display = "none";
+    clearFrame();
+    layout();
+    syncFab();
+    countUnread();
+  }
+
+  function goBack() { if (view === "chat") openPicker(); }
+
+  back.onclick = goBack;
+  xb.onclick = closeAll;
+
+  window.MyChatPanel = {
+    phone: function () { return isPhone(); },
+    close: closeAll,
+    back: goBack,
+    live: function () { return liveSent; }
+  };
+
+  /* ---------- chat button: place, drag, tap ---------- */
+  function placeFab() {
     var W = window.innerWidth, H = window.innerHeight;
-    var w = clamp(st.w || Math.min(W, 420), 260, W);
-      var h = clamp(st.h || Math.round(H * 0.5), 160, maxH());
-    panel.style.width = w + "px";
-   panel.style.height = h + "px";
-    document.documentElement.style.setProperty("--cptop", (window.innerWidth <= 700 ? H - h - clamp(st.b || 0, 0, H - h) : 0) + "px");
-    panel.style.right = clamp(st.r || 0, 0, W - w) + "px";
-    panel.style.bottom = clamp(st.b || 0, 0, H - h) + "px";
+    var r = st.fr == null ? 14 : st.fr;
+    var b = st.fb == null ? (mode === "short" ? 12 : 18) : st.fb;
+    fab.style.right = clamp(r, 0, W - 56) + "px";
+    fab.style.bottom = clamp(b, 0, H - 56) + "px";
+  }
+  function syncFab() {
+    fab.style.display = (mode && view === "none") ? "block" : "none";
     placeFab();
   }
 
-  function setOpen(on) {
-   panel.style.display = on ? "flex" : "none";
-    document.documentElement.classList.toggle("cp-open", on);
-    kbLayout();
-    fab.style.display = on ? "none" : "block";
-    if (on) {
-      layout();
-    var cur = "";
-      try { cur = frame.contentWindow.location.pathname; } catch (e) {}
-      if (!frame.getAttribute("src") || (cur && cur !== "/" && !/index\.html$/.test(cur))) {
-        panel.classList.remove("cp-chat");
-        frame.src = "index.html";
-      }
-    } else {
-      countUnread();
-    }
-  }
-   placeFab();
-
-  // button: tap opens, drag moves
   fab.addEventListener("pointerdown", function (e) {
     e.preventDefault();
     try { fab.setPointerCapture(e.pointerId); } catch (x) {}
     var x0 = e.clientX, y0 = e.clientY;
-    var r0 = st.fr == null ? 14 : st.fr, b0 = st.fb == null ? 80 : st.fb;
+    var r0 = parseFloat(fab.style.right) || 14, b0 = parseFloat(fab.style.bottom) || 18;
     var moved = false;
     function mv(ev) {
       var dx = ev.clientX - x0, dy = ev.clientY - y0;
@@ -129,136 +283,111 @@
       fab.removeEventListener("pointerup", up);
       fab.removeEventListener("pointercancel", up);
       if (moved) save();
-      else if (ev.type === "pointerup") setOpen(true);
+      else if (ev.type === "pointerup") openPicker();
     }
     fab.addEventListener("pointermove", mv);
     fab.addEventListener("pointerup", up);
     fab.addEventListener("pointercancel", up);
   });
 
-  // panel: drag the header to move it
-  head.addEventListener("pointerdown", function (e) {
-    if (e.target.tagName === "BUTTON") return;
-    e.preventDefault();
-    try { head.setPointerCapture(e.pointerId); } catch (x) {}
-    cover.style.display = "block";
-    var x0 = e.clientX, y0 = e.clientY;
-    var r0 = parseFloat(panel.style.right) || 0, b0 = parseFloat(panel.style.bottom) || 0;
-    function mv(ev) {
-      var W = window.innerWidth, H = window.innerHeight;
-      st.r = clamp(r0 - (ev.clientX - x0), 0, W - panel.offsetWidth);
-      st.b = clamp(b0 - (ev.clientY - y0), 0, H - panel.offsetHeight);
-      panel.style.right = st.r + "px";
-      panel.style.bottom = st.b + "px";
-    }
-    function up() {
-      head.removeEventListener("pointermove", mv);
-      head.removeEventListener("pointerup", up);
-      head.removeEventListener("pointercancel", up);
-      cover.style.display = "none";
-      save();
-    }
-    head.addEventListener("pointermove", mv);
-    head.addEventListener("pointerup", up);
-    head.addEventListener("pointercancel", up);
-  });
-  xb.onclick = function () { setOpen(false); };
-  window.MyChatPanel = { phone: function () { return window.innerWidth <= 700; }, close: function () { setOpen(false); }, live: function () { return live; } };
-  back.onclick = function () { frame.src = "index.html"; };
+  /* ---------- layout: keyboard, live chat, picker above keyboard ---------- */
+  function wantLive() { return view === "chat" && isPhone(); }
 
-  // inside the panel: hide the bottom bar (Chats / Entertainment / Tasks) and show Back when a chat is open
-  frame.onload = function () {
-    try {      var d = frame.contentDocument, w = frame.contentWindow;
-      var s = d.createElement("style");
-      s.textContent = ".gbar{display:none!important}.fab,.downbtn{bottom:16px!important}.leftpane .list{padding-bottom:80px!important}";
-      d.head.appendChild(s);
-      var p = w.location.pathname;
-      var atList = p === "/" || /index\.html$/.test(p);
-            back.style.display = atList ? "none" : "block";
-      panel.classList.toggle("cp-chat", !atList);
-      title.textContent = atList ? "Chats" : "Chat";
-    } catch (e) {}
-  };
-
-  /* resize */
-  function track(handle, dirW, dirH) {
-    handle.addEventListener("pointerdown", function (e) {
-      e.preventDefault();
-      try { handle.setPointerCapture(e.pointerId); } catch (x) {}
-      cover.style.display = "block";
-      var w0 = panel.offsetWidth, h0 = panel.offsetHeight, x0 = e.clientX, y0 = e.clientY;
-      function mv(ev) {
-        if (dirW) st.w = clamp(w0 - (ev.clientX - x0), 260, window.innerWidth);
-             if (dirH) st.h = clamp(h0 - (ev.clientY - y0), 160, maxH());
-        layout();
-      }
-      function up() {
-        handle.removeEventListener("pointermove", mv);
-        handle.removeEventListener("pointerup", up);
-        handle.removeEventListener("pointercancel", up);
-        cover.style.display = "none";
-        save();
-      }
-      handle.addEventListener("pointermove", mv);
-      handle.addEventListener("pointerup", up);
-      handle.addEventListener("pointercancel", up);
-    });
+  function postLive() {
+    try { frame.contentWindow.postMessage({ mychatLive: wantLive() }, "*"); } catch (e) {}
   }
-  track(rt, false, true);
-  track(rl, true, false);
-   track(rc, true, true);
+
+  function layout() {
+    var root = document.documentElement;
+    var vv = window.visualViewport;
+    var H = window.innerHeight;
+    var kb = !!vv && (H - vv.height - vv.offsetTop > 100);
+    var phone = isPhone();
+
+    // picker: sit just above the keyboard
+    if (view === "pick") {
+      var gap = (phone && kb) ? Math.max(0, H - vv.height - vv.offsetTop) : 0;
+      sheet.style.bottom = gap ? gap + "px" : "";
+    }
+
+    // live chat on the phone
+    if (view === "chat" && phone) {
+      if (kb) {
+        panel.style.top = vv.offsetTop + "px";
+        panel.style.bottom = "auto";
+        panel.style.height = vv.height + "px";
+        root.classList.add("cp-kbv");
+        root.style.setProperty("--kbh", vv.height + "px");
+        window.scrollTo(0, 0);
+      } else {
+        panel.style.top = "auto";
+        panel.style.bottom = "0px";
+        panel.style.height = clamp(Math.round(H * 0.45), 260, 400) + "px";
+        root.classList.remove("cp-kbv");
+      }
+    } else {
+      panel.style.top = "";
+      panel.style.bottom = "";
+      panel.style.height = "";
+      root.classList.remove("cp-kbv");
+    }
+
+    var lv = wantLive();
+    if (lv !== liveSent) { liveSent = lv; postLive(); }
+    placeFab();
+  }
+
+  frame.addEventListener("load", function () {
+    if (view !== "chat") return;
+    liveSent = wantLive();
+    postLive();
+    setTimeout(postLive, 150);
+    setTimeout(layout, 80);
+  });
+
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", layout);
+    window.visualViewport.addEventListener("scroll", layout);
+  }
   window.addEventListener("resize", layout);
 
-  /* keyboard open + video playing + chat open = live mode (phone only) */
-  var live = false;
-  function kbLayout() {
-    var vv = window.visualViewport;
-    if (!vv) return;
+  /* ---------- watch what is playing (long video or Short) ---------- */
+  function curMode() {
+    var s = document.getElementById("shorts");
     var p = document.getElementById("player");
-    var video = !!p && getComputedStyle(p).display !== "none";
-    var kb = window.innerHeight - vv.height - vv.offsetTop > 100;
-    var on = window.innerWidth <= 700 && panel.style.display === "flex" && kb && video && panel.classList.contains("cp-chat");
-    var root = document.documentElement;
-    if (on) {
-      panel.classList.add("cp-live");
-      panel.style.top = vv.offsetTop + "px";
-      panel.style.height = vv.height + "px";
-      root.classList.add("cp-kbv");
-      root.style.setProperty("--kbh", vv.height + "px");
-      window.scrollTo(0, 0);
-    } else if (live) {
-      panel.classList.remove("cp-live");
-      panel.style.top = "";
-      root.classList.remove("cp-kbv");
-      layout();
-    }
-    if (on !== live) {
-      live = on;
-      try { frame.contentWindow.postMessage({ mychatLive: on }, "*"); } catch (e) {}
-    }
+    if (s && getComputedStyle(s).display !== "none") return "short";
+    if (p && getComputedStyle(p).display !== "none") return "long";
+    return "";
   }
-  if (window.visualViewport) {
-    window.visualViewport.addEventListener("resize", kbLayout);
-    window.visualViewport.addEventListener("scroll", kbLayout);
+  function refreshMode() {
+    var m = curMode();
+    if (m === mode) return;
+    mode = m;
+    if (view !== "none") closeAll();
+    else syncFab();
   }
-  window.addEventListener("resize", kbLayout);
-  frame.addEventListener("load", function () { setTimeout(kbLayout, 80); });
+  if (window.MutationObserver) {
+    var mo = new MutationObserver(refreshMode);
+    ["player", "shorts"].forEach(function (id) {
+      var n = document.getElementById(id);
+      if (n) mo.observe(n, { attributes: true, attributeFilter: ["style", "class"] });
+    });
+  }
+  setInterval(refreshMode, 500);
 
-  /* number of chats with new messages (muted chats not counted) */
-  function get(path) {
-    return fetch(path, { headers: { Authorization: "Bearer " + token } })
-      .then(function (r) { return r.ok ? r.json() : {}; })
-      .catch(function () { return {}; });
-  }
+  /* ---------- number of chats with new messages (muted not counted) ---------- */
   function countUnread() {
     Promise.all([get("/api/chats"), get("/api/groups")]).then(function (r) {
       var n = 0;
-           (r[0].chats || []).forEach(function (c) { if (Number(c.muted) !== 1) n += Number(c.unread) || 0; });
+      (r[0].chats || []).forEach(function (c) { if (Number(c.muted) !== 1) n += Number(c.unread) || 0; });
       (r[1].groups || []).forEach(function (g) { if (Number(g.muted) !== 1 && Number(g.locked) !== 1) n += Number(g.unread) || 0; });
       badge.textContent = n > 99 ? "99+" : String(n);
       badge.style.display = n > 0 ? "block" : "none";
     });
   }
   countUnread();
-  setInterval(function () { if (panel.style.display !== "flex") countUnread(); }, 20000);
+  setInterval(function () { if (view === "none") countUnread(); }, 20000);
+
+  refreshMode();
+  placeFab();
 })();
