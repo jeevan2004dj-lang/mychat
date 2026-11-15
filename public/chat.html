@@ -2521,7 +2521,11 @@ function livePopup() {
   else { livePop.style.left = "10px"; livePop.style.right = "auto"; }
 }
 var _updSel = updateSelUI;
-updateSelUI = function () { _updSel(); livePopup(); };
+updateSelUI = function () {
+  _updSel();
+  if (liveOn() && !searching) $("normalbar").style.display = "flex";
+  livePopup();
+};
 document.addEventListener("click", function (e) {
   if (!liveOn() || selCount() === 0) return;
   if (e.target.closest && (e.target.closest(".mrow") || e.target.closest("#livePop") || e.target.closest(".overlay"))) return;
