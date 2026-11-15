@@ -442,6 +442,61 @@
   .pf-row { display: flex; align-items: center; gap: 10px; padding: 14px 8px; font-size: 15px; color: var(--txt); border: 0; border-bottom: 1px solid var(--bd); background: none; width: 100%; text-align: left; cursor: pointer; font-family: inherit; }
   .pf-row .pr { margin-left: auto; font-size: 13px; color: var(--sub); }
   .pf-row.red { color: #d23b3b; }
+    /* Location cards (light colours) */
+  .lcard { min-width: 240px; max-width: 100%; background: #fff; color: #1e293b; border: 2px solid #bfdbfe; border-radius: 14px; padding: 12px; }
+  .lcard.live { background: #f0fdf4; border-color: #bbf7d0; }
+  .lcard.end { background: #f8fafc; border-color: #e2e8f0; }
+  .lc-head { display: flex; align-items: center; gap: 10px; }
+  .lc-ic { width: 38px; height: 38px; border-radius: 50%; background: #dbeafe; color: #2563eb; display: flex; align-items: center; justify-content: center; flex: none; }
+  .lcard.live .lc-ic { background: #dcfce7; color: #16a34a; }
+  .lcard.end .lc-ic { background: #e2e8f0; color: #64748b; }
+  .lc-tt { flex: 1; min-width: 0; }
+  .lc-t { font-size: 15px; font-weight: 700; color: #0f172a; overflow-wrap: anywhere; }
+  .lc-s { font-size: 12px; color: #64748b; margin-top: 1px; }
+  .lc-wave { position: relative; width: 36px; height: 36px; flex: none; display: flex; align-items: center; justify-content: center; color: #16a34a; }
+  .lc-wave i { position: absolute; inset: 0; border-radius: 50%; border: 2px solid #16a34a; opacity: 0; transform: scale(.35); animation: lcw 2.4s ease-out infinite; }
+  .lc-wave i:nth-child(2) { animation-delay: .8s; }
+  .lc-wave i:nth-child(3) { animation-delay: 1.6s; }
+  @keyframes lcw { 0% { opacity: .8; transform: scale(.35); } 100% { opacity: 0; transform: scale(1); } }
+  .lc-until { margin-top: 10px; font-size: 12px; color: #64748b; }
+  .lc-until b { display: block; font-size: 16px; color: #0f172a; margin-top: 1px; }
+  .lc-bar { height: 6px; border-radius: 3px; background: #bbf7d0; margin: 10px 0 6px; overflow: hidden; }
+  .lc-bar span { display: block; height: 100%; background: #22c55e; border-radius: 3px; }
+  .lc-left { font-size: 13px; font-weight: 700; color: #15803d; }
+  .lc-btn { display: block; width: 100%; box-sizing: border-box; padding: 11px; border: 0; border-radius: 11px; font-size: 14px; font-weight: 700; margin-top: 10px; cursor: pointer; text-align: center; text-decoration: none; font-family: inherit; }
+  .lc-btn.blue { background: #2563eb; color: #fff; }
+  .lc-btn.green { background: #22c55e; color: #fff; }
+  .lc-btn.line { background: #fff; border: 1.5px solid #cbd5e1; color: #334155; }
+  .lc-btn.red { background: #fff; border: 1.5px solid #fca5a5; color: #dc2626; }
+  .lc-two { display: flex; gap: 8px; }
+  .lc-two .lc-btn { flex: 1; }
+  .lc-link { display: block; text-align: center; margin-top: 8px; color: #15803d; font-weight: 600; font-size: 14px; text-decoration: none; cursor: pointer; }
+  @media (prefers-reduced-motion: reduce) { .lc-wave i { animation: none; opacity: .4; transform: scale(.8); } }
+
+  /* Share location page */
+  .ll-opt { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; border: 1.5px solid var(--bd); border-radius: 14px; background: none; color: var(--txt); text-align: left; margin: 8px 0; font-family: inherit; cursor: pointer; }
+  .ll-opt.on { border-color: var(--accent); background: rgba(76,175,122,0.1); }
+  .ll-ic { width: 40px; height: 40px; border-radius: 50%; background: rgba(76,175,122,0.18); display: flex; align-items: center; justify-content: center; font-size: 19px; flex: none; }
+  .ll-opt b { display: block; font-size: 15px; }
+  .ll-opt small { color: var(--sub); font-size: 12px; }
+  .ll-rad { margin-left: auto; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--sub); flex: none; }
+  .ll-opt.on .ll-rad { border-color: var(--accent); background: radial-gradient(var(--accent) 45%, transparent 50%); }
+  .ll-box { border: 1px solid var(--bd); border-radius: 16px; padding: 12px; margin-top: 12px; }
+  .ll-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+  .ll-dh { text-align: center; font-size: 11px; color: var(--sub); padding: 2px 0; }
+  .ll-dy { aspect-ratio: 1; border: 0; border-radius: 50%; background: none; color: var(--txt); font-size: 13px; cursor: pointer; }
+  .ll-dy.off { opacity: .3; pointer-events: none; }
+  .ll-dy.on { background: var(--accent); color: #fff; font-weight: 700; }
+  .ll-tops { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 10px; }
+  .ll-tb { width: 70px; height: 56px; border: 2px solid var(--bd); border-radius: 12px; background: none; font-size: 30px; text-align: center; color: var(--txt); font-family: inherit; outline: none; }
+  .ll-tb.on { border-color: var(--accent); background: rgba(76,175,122,0.15); }
+  .ll-ap { display: flex; flex-direction: column; gap: 6px; margin-left: 6px; }
+  .ll-ap button { padding: 7px 10px; border: 1px solid var(--bd); border-radius: 8px; background: none; color: var(--txt); font-weight: 600; font-size: 13px; cursor: pointer; }
+  .ll-ap button.on { border-color: var(--accent); background: rgba(76,175,122,0.15); }
+  .ll-face { display: block; margin: 0 auto; width: 220px; height: 220px; touch-action: none; }
+  .ll-sum { margin-top: 14px; padding: 11px 12px; border-radius: 10px; background: rgba(76,175,122,0.12); font-size: 14px; }
+  .ll-sum.err { background: rgba(210,59,59,0.12); color: #d23b3b; }
+  .ll-note { font-size: 12px; color: var(--sub); margin-top: 10px; line-height: 1.4; }
 </style>
 </head>
 <body>
@@ -1438,7 +1493,236 @@ setInterval(function () {
     if (x.poll && x.poll.closes_ms && !x.deleted) repaintPoll(x);
   });
 }, 30000);
+/* ---------- Location and live location cards ---------- */
+var MAPPIN = '<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>';
+var liveMap = {};
+var watchId = null, lastPos = null, liveTimer = null, wakeLock = null;
+
+function fmtDur(ms) {
+  var mins = Math.ceil(ms / 60000);
+  var d = Math.floor(mins / 1440), h = Math.floor((mins % 1440) / 60), mi = mins % 60, o = [];
+  if (d) o.push(d + " d");
+  if (h) o.push(h + " h");
+  if (mi || !o.length) o.push(mi + " min");
+  return o.join(" ");
+}
+function liveLeft(lv) {
+  var ms = Number(lv.ends_ms) - Date.now();
+  if (lv.stopped || ms <= 0) return { ended: true };
+  return { ended: false, ms: ms, text: fmtDur(ms) };
+}
+function fmtEndAt(ms) {
+  var d = new Date(Number(ms));
+  var t = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
+  if (d.toDateString() === new Date().toDateString()) return "Today, " + t;
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }) + ", " + t;
+}
+function lcEl(tag, cls, txt) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (txt !== undefined) e.textContent = txt;
+  return e;
+}
+function lcBtn(cls, txt, fn) {
+  var b = lcEl("button", "lc-btn " + cls, txt);
+  b.type = "button";
+  b.onclick = function (ev) {
+    if (selCount() > 0) return;
+    ev.stopPropagation();
+    fn();
+  };
+  return b;
+}
+
 function buildLoc(m) {
+  var lv = liveMap[m.id] || null;
+  var mine = m.sender_id === myId;
+  var st = lv ? liveLeft(lv) : null;
+  var running = !!lv && !st.ended;
+  var card = lcEl("div", "lcard" + (lv ? (running ? " live" : " end") : ""));
+  var head = lcEl("div", "lc-head");
+  var ic = lcEl("div", "lc-ic");
+  ic.innerHTML = icon(MAPPIN);
+  var tt = lcEl("div", "lc-tt");
+  head.appendChild(ic);
+  head.appendChild(tt);
+  card.appendChild(head);
+
+  function gmap(cls, text) {
+    var a = lcEl("a", "lc-btn " + cls, text);
+    a.href = mapsUrl(m);
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.onclick = function (ev) {
+      ev.preventDefault();
+      if (selCount() > 0) return;
+      ev.stopPropagation();
+      window.open(mapsUrl(m), "_blank", "noopener");
+    };
+    return a;
+  }
+
+  // normal (send once) location
+  if (!lv) {
+    tt.appendChild(lcEl("div", "lc-t", m.loc_label || "Location"));
+    tt.appendChild(lcEl("div", "lc-s", m.lat.toFixed(5) + ", " + m.lng.toFixed(5)));
+    card.appendChild(gmap("blue", "Open in Google Maps"));
+    return card;
+  }
+
+  card.setAttribute("data-k", (lv.stopped ? "s" : "r") + "|" + lv.ends_ms + "|" + (st.ended ? "e" : st.text));
+
+  // live location that ended
+  if (st.ended) {
+    tt.appendChild(lcEl("div", "lc-t", "Live location ended"));
+    tt.appendChild(lcEl("div", "lc-s", mine ? "Your live sharing ended" : otherName + "\u2019s live sharing ended"));
+    var last = lcEl("div", "lc-until", "Last seen");
+    last.appendChild(lcEl("b", "", fmtEndAt(lv.last_ms || new Date(m.created_at).getTime())));
+    card.appendChild(last);
+    card.appendChild(gmap("line", "View last location"));
+    return card;
+  }
+
+  // live location running
+  tt.appendChild(lcEl("div", "lc-t", mine ? "You are sharing live" : otherName));
+  tt.appendChild(lcEl("div", "lc-s", mine ? otherName + " can see where you are" : "Sharing live location"));
+  var wv = lcEl("span", "lc-wave");
+  wv.innerHTML = "<i></i><i></i><i></i>" + smallIcon(MAPPIN, 18);
+  head.appendChild(wv);
+
+  var un = lcEl("div", "lc-until", "Until");
+  un.appendChild(lcEl("b", "", fmtEndAt(lv.ends_ms)));
+  card.appendChild(un);
+
+  var total = Number(lv.ends_ms) - new Date(m.created_at).getTime();
+  var pct = total > 0 ? Math.max(2, Math.min(100, Math.round(st.ms * 100 / total))) : 100;
+  var bar = lcEl("div", "lc-bar");
+  var fill = lcEl("span");
+  fill.style.width = pct + "%";
+  bar.appendChild(fill);
+  card.appendChild(bar);
+  card.appendChild(lcEl("div", "lc-left", "\u23F3 Ends in " + st.text));
+
+  if (mine) {
+    var two = lcEl("div", "lc-two");
+    two.appendChild(lcBtn("line", "Extend time", function () { extendLive(m); }));
+    two.appendChild(lcBtn("red", "Stop sharing", function () { stopLive(m); }));
+    card.appendChild(two);
+  } else {
+    card.appendChild(gmap("green", "Open in Google Maps"));
+    var dr = lcEl("a", "lc-link", "Directions");
+    dr.href = "https://www.google.com/maps/dir/?api=1&destination=" + m.lat + "," + m.lng;
+    dr.target = "_blank";
+    dr.rel = "noopener noreferrer";
+    dr.onclick = function (ev) {
+      if (selCount() > 0) { ev.preventDefault(); return; }
+      ev.stopPropagation();
+    };
+    card.appendChild(dr);
+  }
+  return card;
+}
+
+// redraw one card only when its text changes (so the waves do not restart)
+function repaintLoc(m) {
+  var old = msgs.querySelector('.mrow[data-id="' + m.id + '"] .lcard');
+  if (!old) return;
+  var nw = buildLoc(m);
+  if (nw.getAttribute("data-k") === old.getAttribute("data-k")) return;
+  old.parentNode.replaceChild(nw, old);
+}
+setInterval(function () {
+  messages.forEach(function (x) { if (liveMap[x.id] && !x.deleted) repaintLoc(x); });
+}, 15000);
+
+async function loadLive(quiet) {
+  try {
+    var res = await fetch("/api/live/" + chatId, { headers: { Authorization: "Bearer " + token } });
+    if (res.status === 401) { logout(); return; }
+    var d = await res.json();
+    (d.items || []).forEach(function (r) {
+      liveMap[Number(r.message_id)] = { ends_ms: Number(r.ends_ms), stopped: Number(r.stopped) ? 1 : 0, last_ms: Number(r.last_ms) || 0 };
+    });
+    if (!quiet) render("keep");
+    syncWatch();
+  } catch (e) {}
+}
+
+function stopLive(m) {
+  if (!confirm("Stop sharing your live location?")) return;
+  emitRes("live_stop", { chatId: chatId, messageId: m.id }).then(function (r) {
+    if (r && r.error) toast(r.error);
+  });
+}
+function extendLive(m) {
+  var lv = liveMap[m.id];
+  if (!lv) return;
+  var bx = openBox("Extend time");
+  var er = document.createElement("div");
+  er.className = "remerr";
+  bx.box.appendChild(er);
+  function go(min) {
+    var at = Math.max(Number(lv.ends_ms), Date.now()) + min * 60000;
+    emitRes("live_extend", { chatId: chatId, messageId: m.id, endsAt: at }).then(function (r) {
+      if (r && r.error) { er.textContent = r.error; return; }
+      bx.close();
+    });
+  }
+  bx.box.appendChild(btnRow([
+    mkBtn("+ 15 minutes", "", function () { go(15); }),
+    mkBtn("+ 1 hour", "", function () { go(60); }),
+    mkBtn("+ 8 hours", "", function () { go(480); }),
+    mkBtn("Cancel", "", bx.close)
+  ]));
+}
+
+/* ---------- Live location: my phone sends my position ---------- */
+function myActiveLive() {
+  return messages.filter(function (x) {
+    var lv = liveMap[x.id];
+    return lv && !x.deleted && x.sender_id === myId && !liveLeft(lv).ended;
+  });
+}
+function syncWatch() {
+  if (!myActiveLive().length) { stopWatch(); return; }
+  if (watchId === null && navigator.geolocation) {
+    watchId = navigator.geolocation.watchPosition(function (p) {
+      lastPos = { lat: p.coords.latitude, lng: p.coords.longitude };
+    }, function () {
+      toast("Cannot read your location. Allow location access");
+    }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+  }
+  if (!liveTimer) liveTimer = setInterval(sendLive, 10000);
+  try {
+    if (navigator.wakeLock && !wakeLock) {
+      navigator.wakeLock.request("screen").then(function (s) {
+        wakeLock = s;
+        s.addEventListener("release", function () { wakeLock = null; });
+      }).catch(function () {});
+    }
+  } catch (e) {}
+}
+function stopWatch() {
+  if (watchId !== null) { try { navigator.geolocation.clearWatch(watchId); } catch (e) {} watchId = null; }
+  clearInterval(liveTimer);
+  liveTimer = null;
+  lastPos = null;
+  try { if (wakeLock) wakeLock.release(); } catch (e) {}
+  wakeLock = null;
+}
+function sendLive() {
+  var act = myActiveLive();
+  if (!act.length) { stopWatch(); return; }
+  if (!lastPos || !socket || !socket.connected) return;
+  act.forEach(function (x) {
+    socket.emit("live_update", { chatId: chatId, messageId: x.id, lat: lastPos.lat, lng: lastPos.lng });
+  });
+}
+document.addEventListener("visibilitychange", function () {
+  if (document.visibilityState === "visible") syncWatch();
+});
+
+function buildLocOld(m) {
   var d = document.createElement("div");
   d.className = "loc";
   var t = document.createElement("div");
@@ -3382,6 +3666,202 @@ try { localStorage.removeItem(pdKey); } catch (e) {}
 }
 function openLocationSender() {
   if (!navigator.geolocation) { toast("Location is not supported on this device"); return; }
+  var MS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  var DN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  var TM = [["15 min", "15"], ["1 hour", "60"], ["8 hours", "480"], ["Custom", "custom"]];
+  var now = new Date();
+  var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  var maxDay = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 7);
+  var live = true, mode = "60", selDay = new Date(today.getTime()), cm = "h", mOff = 0;
+  var def = new Date(now.getTime() + 3600000);
+  var h = (def.getHours() % 12) || 12;
+  var mi = Math.round(def.getMinutes() / 5) * 5;
+  var ap = def.getHours() >= 12 ? "PM" : "AM";
+  if (mi === 60) { mi = 0; h = h === 12 ? 1 : h + 1; }
+
+  var scr = document.createElement("div");
+  scr.className = "pm-screen";
+  scr.innerHTML =
+    '<div class="pm-head"><button type="button" class="pm-x" id="ll-x">\u2715</button><div class="pm-title">Share location</div></div>' +
+    '<div class="pm-body">' +
+      '<button type="button" class="ll-opt" id="ll-o1"><span class="ll-ic">\uD83D\uDCCD</span><span><b>Current location</b><small>Send once</small></span><span class="ll-rad"></span></button>' +
+      '<button type="button" class="ll-opt on" id="ll-o2"><span class="ll-ic">\uD83D\uDCE1</span><span><b>Live location</b><small>Keeps updating while MyChat is open</small></span><span class="ll-rad"></span></button>' +
+      '<div id="ll-live">' +
+        '<div class="pm-lbl">\u23F0 Share for</div><div class="pm-chips" id="ll-chips"></div>' +
+        '<div id="ll-cust" style="display:none">' +
+          '<div class="ll-box"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">' +
+            '<button type="button" class="pm-x" id="ll-prev" style="font-size:18px;padding:2px 10px">\u2039</button><b id="ll-mon" style="font-size:14px"></b>' +
+            '<button type="button" class="pm-x" id="ll-next" style="font-size:18px;padding:2px 10px">\u203A</button></div>' +
+            '<div class="ll-grid" id="ll-cal"></div></div>' +
+          '<div class="ll-box"><div class="ll-tops">' +
+            '<input class="ll-tb" id="ll-bh" type="text" inputmode="numeric" maxlength="2"><span style="font-size:28px">:</span>' +
+            '<input class="ll-tb" id="ll-bm" type="text" inputmode="numeric" maxlength="2">' +
+            '<div class="ll-ap"><button type="button" id="ll-bam">AM</button><button type="button" id="ll-bpm">PM</button></div></div>' +
+            '<svg class="ll-face" id="ll-face" viewBox="0 0 200 200"></svg></div>' +
+        '</div>' +
+        '<div class="ll-sum" id="ll-sum"></div>' +
+        '<p class="ll-note">Live sharing works only while MyChat stays open on your phone.</p>' +
+      '</div>' +
+    '</div>' +
+    '<div class="pm-foot"><div class="pm-err" id="ll-err"></div><button type="button" class="pm-send" id="ll-go">Start sharing</button></div>';
+
+  function Q(id) { return scr.querySelector("#" + id); }
+  var bh = Q("ll-bh"), bm = Q("ll-bm"), bam = Q("ll-bam"), bpm = Q("ll-bpm");
+  var face = Q("ll-face"), sum = Q("ll-sum"), go = Q("ll-go"), err = Q("ll-err");
+
+  function endDate() {
+    if (mode !== "custom") return new Date(Date.now() + Number(mode) * 60000);
+    var h24 = (h % 12) + (ap === "PM" ? 12 : 0);
+    return new Date(selDay.getFullYear(), selDay.getMonth(), selDay.getDate(), h24, mi, 0, 0);
+  }
+  function update() {
+    var d = endDate(), ms = d.getTime() - Date.now(), ok = ms >= 60000;
+    sum.className = "ll-sum" + (ok ? "" : " err");
+    sum.textContent = ok ? "Sharing ends: " + fmtEndAt(d.getTime()) + " (in " + fmtDur(ms) + ")" : "Pick a future time";
+    go.disabled = live && !ok;
+    err.textContent = "";
+  }
+  function drawChips() {
+    var c = Q("ll-chips");
+    c.innerHTML = "";
+    TM.forEach(function (t) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "pm-chip" + (mode === t[1] ? " on" : "");
+      b.textContent = t[0];
+      b.onclick = function () {
+        mode = t[1];
+        drawChips();
+        Q("ll-cust").style.display = mode === "custom" ? "block" : "none";
+        update();
+      };
+      c.appendChild(b);
+    });
+  }
+  function drawCal() {
+    var vm = new Date(today.getFullYear(), today.getMonth() + mOff, 1);
+    Q("ll-mon").textContent = MS[vm.getMonth()] + " " + vm.getFullYear();
+    Q("ll-prev").style.visibility = mOff ? "visible" : "hidden";
+    Q("ll-next").style.visibility = mOff ? "hidden" : "visible";
+    var g = Q("ll-cal");
+    g.innerHTML = "";
+    DN.forEach(function (n) {
+      var d = document.createElement("div");
+      d.className = "ll-dh";
+      d.textContent = n.slice(0, 1);
+      g.appendChild(d);
+    });
+    for (var i = 0; i < vm.getDay(); i++) g.appendChild(document.createElement("div"));
+    var days = new Date(vm.getFullYear(), vm.getMonth() + 1, 0).getDate();
+    for (var k = 1; k <= days; k++) {
+      (function (k) {
+        var dt = new Date(vm.getFullYear(), vm.getMonth(), k);
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "ll-dy" + ((dt < today || dt > maxDay) ? " off" : "") + (dt.getTime() === selDay.getTime() ? " on" : "");
+        b.textContent = String(k);
+        b.onclick = function () { selDay = dt; drawCal(); update(); };
+        g.appendChild(b);
+      })(k);
+    }
+  }
+  function sync() {
+    bh.value = pad(h);
+    bm.value = pad(mi);
+    bh.className = "ll-tb" + (cm === "h" ? " on" : "");
+    bm.className = "ll-tb" + (cm === "m" ? " on" : "");
+    bam.className = ap === "AM" ? "on" : "";
+    bpm.className = ap === "PM" ? "on" : "";
+  }
+  function drawFace() {
+    var ang = cm === "h" ? (h % 12) * 30 : mi * 6;
+    var hx = 100 + 66 * Math.sin(ang * Math.PI / 180), hy = 100 - 66 * Math.cos(ang * Math.PI / 180);
+    var s = '<circle cx="100" cy="100" r="96" fill="rgba(128,128,128,0.14)"/>' +
+      '<line x1="100" y1="100" x2="' + hx + '" y2="' + hy + '" stroke="#4caf7a" stroke-width="2"/>' +
+      '<circle cx="100" cy="100" r="4" fill="#4caf7a"/><circle cx="' + hx + '" cy="' + hy + '" r="17" fill="#4caf7a"/>';
+    for (var k = 0; k < 12; k++) {
+      var a = k * 30 * Math.PI / 180, x = 100 + 72 * Math.sin(a), y = 100 - 72 * Math.cos(a);
+      var lab = cm === "h" ? (k === 0 ? 12 : k) : k * 5;
+      var on = cm === "h" ? lab === h : lab === mi;
+      s += '<text x="' + x + '" y="' + (y + 5) + '" text-anchor="middle" font-size="14" fill="' + (on ? "#fff" : "currentColor") + '"' +
+        (on ? ' font-weight="700"' : "") + ">" + (cm === "m" ? pad(lab) : lab) + "</text>";
+    }
+    face.innerHTML = s;
+  }
+  function pick(ev) {
+    var r = face.getBoundingClientRect();
+    var dx = ev.clientX - (r.left + r.width / 2), dy = ev.clientY - (r.top + r.height / 2);
+    var ang = Math.atan2(dx, -dy) * 180 / Math.PI;
+    if (ang < 0) ang += 360;
+    if (cm === "h") { var v = Math.round(ang / 30) % 12; h = v === 0 ? 12 : v; }
+    else mi = Math.round(ang / 6) % 60;
+    sync(); drawFace(); update();
+  }
+  var drag = false;
+  face.addEventListener("pointerdown", function (e) { drag = true; try { face.setPointerCapture(e.pointerId); } catch (x) {} pick(e); });
+  face.addEventListener("pointermove", function (e) { if (drag) pick(e); });
+  face.addEventListener("pointerup", function () { if (!drag) return; drag = false; if (cm === "h") { cm = "m"; sync(); drawFace(); } });
+  bh.onfocus = function () { cm = "h"; sync(); drawFace(); bh.select(); };
+  bm.onfocus = function () { cm = "m"; sync(); drawFace(); bm.select(); };
+  bh.oninput = function () {
+    bh.value = bh.value.replace(/\D/g, "");
+    var v = Number(bh.value);
+    if (bh.value !== "" && v >= 1 && v <= 12) { h = v; drawFace(); update(); if (bh.value.length === 2) bm.focus(); }
+  };
+  bm.oninput = function () {
+    bm.value = bm.value.replace(/\D/g, "");
+    var v = Number(bm.value);
+    if (bm.value !== "" && v >= 0 && v <= 59) { mi = v; drawFace(); update(); }
+  };
+  bh.onblur = sync;
+  bm.onblur = sync;
+  bam.onclick = function () { ap = "AM"; sync(); update(); };
+  bpm.onclick = function () { ap = "PM"; sync(); update(); };
+  Q("ll-prev").onclick = function () { mOff = 0; drawCal(); };
+  Q("ll-next").onclick = function () { mOff = 1; drawCal(); };
+
+  function setLive(on) {
+    live = on;
+    Q("ll-o1").className = "ll-opt" + (on ? "" : " on");
+    Q("ll-o2").className = "ll-opt" + (on ? " on" : "");
+    Q("ll-live").style.display = on ? "block" : "none";
+    go.textContent = on ? "Start sharing" : "Send current location";
+    update();
+  }
+  Q("ll-o1").onclick = function () { setLive(false); };
+  Q("ll-o2").onclick = function () { setLive(true); };
+  Q("ll-x").onclick = function () { scr.remove(); };
+
+  go.onclick = function () {
+    var d = endDate();
+    if (live && d.getTime() < Date.now() + 60000) { err.textContent = "Pick a future time"; return; }
+    go.disabled = true;
+    err.textContent = "Getting your location...";
+    navigator.geolocation.getCurrentPosition(async function (pos) {
+      var lat = pos.coords.latitude, lng = pos.coords.longitude, r;
+      if (live) {
+        var pl = { chatId: chatId, lat: lat, lng: lng, endsAt: d.getTime() };
+        if (replyTo) pl.replyTo = replyTo.id;
+        r = await emitRes("live_start", pl);
+      } else {
+        var ps = { chatId: chatId, text: "", location: { lat: lat, lng: lng, label: "" } };
+        if (replyTo) ps.replyTo = replyTo.id;
+        r = await emitRes("send_message", ps);
+      }
+      if (r && r.error) { err.textContent = r.error; go.disabled = false; return; }
+      if (replyTo) { replyTo = null; updateReplyBar(); }
+      scr.remove();
+    }, function () {
+      err.textContent = "Could not get your location. Allow location access";
+      go.disabled = false;
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+  };
+
+  drawChips(); drawCal(); sync(); drawFace(); update();
+  app.appendChild(scr);
+}
+function openLocationSenderOld() {
+  if (!navigator.geolocation) { toast("Location is not supported on this device"); return; }
   toast("Getting your location...");
   navigator.geolocation.getCurrentPosition(function (pos) {
     var lat = pos.coords.latitude, lng = pos.coords.longitude;
@@ -3439,6 +3919,7 @@ function connectSocket() {
   socket.on("connect", function () {
     showErr("");
     socket.emit("chat_open", { chatId: chatId });
+        loadLive();
     socket.emit("app_visible", { visible: document.visibilityState === "visible" });
     socket.emit("get_presence", { userId: otherId }, showPresence);
     tellSeen();
@@ -3447,6 +3928,10 @@ function connectSocket() {
   socket.on("new_message", function (m) {
     if (Number(m.chat_id) !== chatId) return;
     var mine = Number(m.sender_id) === myId;
+        if (m.live) {
+      liveMap[Number(m.id)] = m.live;
+      setTimeout(syncWatch, 300);
+    }
         if (hasNewer) {
       if (mine) { hasNewer = false; reloadMessages(); }
       else { newCount++; updateDown(); socket.emit("delivered", { chatId: chatId, messageId: m.id }); }
@@ -3561,7 +4046,22 @@ function connectSocket() {
     else if (d.action === "blocked") { iBlocked = !!d.blocked; applyBlock(); }
     else if (d.action === "cleared") reloadMessages();
   });
+  socket.on("live_pos", function (d) {
+    if (Number(d.chat_id) !== chatId) return;
+    var m = byId[Number(d.message_id)];
+    if (m) { m.lat = Number(d.lat); m.lng = Number(d.lng); }
+    var lv = liveMap[Number(d.message_id)];
+    if (lv) lv.last_ms = Number(d.last_ms);
+  });
 
+  socket.on("live_state", function (d) {
+    if (Number(d.chat_id) !== chatId) return;
+    var id = Number(d.message_id);
+    liveMap[id] = { ends_ms: Number(d.ends_ms), stopped: Number(d.stopped) ? 1 : 0, last_ms: Number(d.last_ms) || 0 };
+    var m = byId[id];
+    if (m) repaintLoc(m);
+    syncWatch();
+  });
   socket.on("name_update", function (d) {
     if (Number(d.user_id) !== otherId) return;
     fetch("/api/chats", { headers: { Authorization: "Bearer " + token } })
@@ -3625,7 +4125,7 @@ async function loadOld() {
     mergeStarred(data.starred);
     addMessages(data.messages || []);
     hasOlder = !!data.has_older;
-
+    await loadLive(true);
     // first message from him that I have not read yet: the "unread" line goes above it
     for (var i = 0; i < messages.length; i++) {
       var x = messages[i];
