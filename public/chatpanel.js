@@ -1,8 +1,8 @@
 /* chatpanel.js
    Chat for the Entertainment page.
    - The chat button shows ONLY while a long video or a Short is playing.
-   - Tap it: a chat picker opens (search icon, 5 chats visible, A to Z).
-   - Pick a chat: a floating live chat opens over the video (phone).
+   - Tap it: a picker opens with chats AND groups, A to Z, with a search icon.
+   - Pick one: a floating live chat opens over the video (phone).
    - Keyboard open: the video grows to fill the space above the keyboard.
    - Wide screens: the chat opens as a small card at the bottom right. */
 (function () {
@@ -31,8 +31,10 @@
     ".cp-row{height:48px;display:flex;gap:10px;align-items:center;padding:0 12px;cursor:pointer;box-sizing:border-box}" +
     ".cp-row:active{background:rgba(255,255,255,.08)}" +
     ".cp-av{width:32px;height:32px;flex:none;border-radius:50%;background:#534AB7 center/cover no-repeat;display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff}" +
-    ".cp-rt{min-width:0}" +
-    ".cp-rn{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+    ".cp-rt{min-width:0;flex:1}" +
+    ".cp-top{display:flex;align-items:center;gap:6px;min-width:0}" +
+    ".cp-rn{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}" +
+    ".cp-tag{flex:none;font-size:10px;padding:1px 6px;border-radius:8px;background:rgba(255,255,255,.18);color:#dff3e4}" +
     ".cp-rs{font-size:11px;color:#b4b2a9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
     ".cp-note{padding:18px;font-size:13px;color:#b4b2a9;text-align:center}" +
     "@media (max-width:700px){" +
@@ -94,17 +96,17 @@
   frame.title = "Chat";
   panel.appendChild(head); panel.appendChild(frame);
 
-  /* ---------- chat picker ---------- */
+  /* ---------- picker (chats and groups) ---------- */
   var sheet = el("div", "cp-sheet");
   var sh = el("div", "cp-sh");
   var list = el("div", "cp-list");
   sheet.appendChild(sh); sheet.appendChild(list);
   var qInp = el("input", "cp-q");
   qInp.type = "search";
-  qInp.placeholder = "Search chats";
+  qInp.placeholder = "Search chats and groups";
   qInp.autocomplete = "off";
   qInp.setAttribute("enterkeyhint", "search");
-  var chats = [], loaded = false, searching = false, query = "";
+  var items = [], loaded = false, searching = false, query = "";
 
   document.body.appendChild(panel);
   document.body.appendChild(sheet);
@@ -130,12 +132,12 @@
       sh.appendChild(iconBtn(I_BACK, "Back", endSearch));
       sh.appendChild(qInp);
     } else {
-      sh.appendChild(el("span", "", "Chats"));
+      sh.appendChild(el("span", "", "Chats and groups"));
       sh.appendChild(el("small", "", "A to Z"));
       var sp = el("span");
       sp.style.flex = "1";
       sh.appendChild(sp);
-      sh.appendChild(iconBtn(I_SEARCH, "Search chats", startSearch));
+      sh.appendChild(iconBtn(I_SEARCH, "Search", startSearch));
       sh.appendChild(iconBtn(I_CLOSE, "Close", closeAll));
     }
   }
@@ -144,25 +146,28 @@
     list.innerHTML = "";
     if (!loaded) { list.appendChild(el("div", "cp-note", "Loading...")); return; }
     var q = query.trim().toLowerCase();
-    var a = chats.filter(function (c) {
-      return !q || String(c.other_name || "").toLowerCase().indexOf(q) >= 0;
+    var a = items.filter(function (c) {
+      return !q || String(c.name || "").toLowerCase().indexOf(q) >= 0;
     });
     a.sort(function (x, y) {
-      return String(x.other_name || "").localeCompare(String(y.other_name || ""), undefined, { sensitivity: "base" });
+      return String(x.name || "").localeCompare(String(y.name || ""), undefined, { sensitivity: "base" });
     });
-    if (!a.length) { list.appendChild(el("div", "cp-note", "No chats found")); return; }
+    if (!a.length) { list.appendChild(el("div", "cp-note", "Nothing found")); return; }
     a.forEach(function (c) {
+      var isG = c.kind === "group";
       var row = el("div", "cp-row");
       var av = el("div", "cp-av");
-      if (c.other_avatar) {
-        av.style.backgroundImage = 'url("' + String(c.other_avatar).replace("/upload/", "/upload/w_100,h_100,c_fill,g_face/").replace(/"/g, "") + '")';
+      if (c.avatar) {
+        av.style.backgroundImage = 'url("' + String(c.avatar).replace("/upload/", "/upload/w_100,h_100,c_fill" + (isG ? "" : ",g_face") + "/").replace(/"/g, "") + '")';
       } else {
-        av.textContent = String(c.other_name || "?").slice(0, 1).toUpperCase();
+        av.textContent = String(c.name || "?").slice(0, 1).toUpperCase();
       }
       var tx = el("div", "cp-rt");
-      tx.appendChild(el("div", "cp-rn", c.other_name || "Chat"));
-      var sub = lastText(c);
-      if (sub) tx.appendChild(el("div", "cp-rs", sub));
+      var top = el("div", "cp-top");
+      top.appendChild(el("span", "cp-rn", c.name));
+      if (isG) top.appendChild(el("span", "cp-tag", "Group"));
+      tx.appendChild(top);
+      if (c.sub) tx.appendChild(el("div", "cp-rs", c.sub));
       row.appendChild(av); row.appendChild(tx);
       row.onclick = function () { openChat(c); };
       list.appendChild(row);
@@ -191,8 +196,16 @@
   qInp.onkeydown = function (e) { if (e.key === "Enter") qInp.blur(); };
 
   function loadChats() {
-    get("/api/chats").then(function (r) {
-      chats = r.chats || [];
+    Promise.all([get("/api/chats"), get("/api/groups")]).then(function (r) {
+      var out = [];
+      (r[0].chats || []).forEach(function (c) {
+        out.push({ kind: "chat", id: c.id, name: c.other_name || "Chat", avatar: c.other_avatar || "", sub: lastText(c) });
+      });
+      (r[1].groups || []).forEach(function (g) {
+        if (Number(g.locked) === 1) return;
+        out.push({ kind: "group", id: g.id, name: g.name || "Group", avatar: g.avatar_url || "", sub: lastText(g) });
+      });
+      items = out;
       loaded = true;
       drawList();
     });
@@ -221,8 +234,12 @@
     searching = false;
     try { qInp.blur(); } catch (e) {}
     sheet.style.display = "none";
-    title.textContent = c.other_name || "Chat";
-    frame.src = "chat.html?id=" + encodeURIComponent(c.id) + "&name=" + encodeURIComponent(c.other_name || "Chat");
+    title.textContent = c.name || "Chat";
+    if (c.kind === "group") {
+      frame.src = "group.html?id=" + encodeURIComponent(c.id) + "&name=" + encodeURIComponent(c.name || "Group") + "&embed=1";
+    } else {
+      frame.src = "chat.html?id=" + encodeURIComponent(c.id) + "&name=" + encodeURIComponent(c.name || "Chat");
+    }
     panel.style.display = "flex";
     fab.style.display = "none";
     layout();
