@@ -147,13 +147,22 @@ router.get("/topic", auth, async function (req, res) {
     let name = String(req.query.name || "trending").toLowerCase();
     if (name === "music") name = "songs";
     if (!TOPIC_WORDS[name]) return res.status(400).json({ error: "Unknown topic" });
-    const lang = getLang(req.query.lang);
-    const q = (LANGS[lang] + " " + TOPIC_WORDS[name]).toLowerCase();
-    const items = await cached("t:" + lang + ":" + name, 6 * HOUR, function () {
-      return searched(q, lang, false);
+       const lang = getLang(req.query.lang);
+    const q = String(req.query.q || "").toLowerCase().replace(/\s+/g, " ").trim().slice(0, 60);
+    if (q.length >= 2) {
+      const skey = "shq:" + lang + ":" + q;
+      if (!fresh(skey, 3 * HOUR) && !userOk(req.user.id)) {
+        return res.status(429).json({ error: "Search limit reached for today" });
+      }
+      const sitems = await cached(skey, 3 * HOUR, function () {
+        return searched(LANGS[lang].toLowerCase() + " " + q + " shorts", lang, true);
+      });
+      return res.json({ items: sitems });
+    }
+    const items = await cached("sh:" + lang, 6 * HOUR, function () {
+      return searched(LANGS[lang].toLowerCase() + " shorts", lang, true);
     });
-    res.json({ items: items });
-  } catch (e) {
+    res.json({ items: items });  } catch (e) {
     res.status(502).json({ error: "Could not load videos right now" });
   }
 });
