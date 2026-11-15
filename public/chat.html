@@ -497,6 +497,25 @@
   .ll-sum { margin-top: 14px; padding: 11px 12px; border-radius: 10px; background: rgba(76,175,122,0.12); font-size: 14px; }
   .ll-sum.err { background: rgba(210,59,59,0.12); color: #d23b3b; }
   .ll-note { font-size: 12px; color: var(--sub); margin-top: 10px; line-height: 1.4; }
+  #pmEmoji { display: none; }
+  #closeBtn { display: none; }
+  html.mini #pmEmoji { display: block; }
+  html.mini #closeBtn { display: inline-flex !important; }
+  html.mini .back, html.embed.mini .back { display: inline-flex !important; }
+  html.mini .chatbar { height: 44px; padding: 4px 6px; }
+  html.mini .chatbar .avatar { width: 30px; height: 30px; font-size: 11px; margin-right: 4px; }
+  html.mini .chatbar .who p.name { font-size: 14px; }
+  html.mini .chatbar .who p.status { font-size: 11px; }
+  html.mini #vidBtn, html.mini #callBtn, html.mini #srchBtn, html.mini #emojiBtn { display: none !important; }
+  html.mini .gmenu { top: 44px; }
+  html.mini .inputbar { padding: 4px 6px; gap: 4px; }
+  html.mini .inputbar .iconbtn { padding: 4px; }
+  html.mini #inp { height: 34px; font-size: 15px; padding: 0 10px; }
+  html.mini .send { width: 34px; height: 34px; }
+  html.mini .plusmenu { bottom: 50px; }
+  html.mini .emojipanel { height: 150px; }
+  html.mini .mcol .msg { font-size: 14px; padding: 4px 8px; }
+  html.mini .msgs { padding: 4px 2px; }
 </style>
 </head>
 <body>
@@ -518,7 +537,11 @@
     window.location.replace("index.html" + (id ?
       "?open=" + encodeURIComponent(id) + "&name=" + encodeURIComponent(p.get("name") || "") : ""));
   }
-  window.__embed = embed;
+    window.__embed = embed;
+  var mini = false;
+  try { mini = embed && window.parent !== window && !!window.parent.MyChatPanel && window.parent.MyChatPanel.phone(); } catch (e) {}
+  window.__mini = mini;
+  if (mini) document.documentElement.classList.add("mini");
 })();
 </script>
 
@@ -533,9 +556,9 @@
         <button class="iconbtn" id="vidBtn" type="button" aria-label="Video call" style="display:none"></button>
     <button class="iconbtn" id="callBtn" type="button" aria-label="Voice call"></button>
     <button class="iconbtn" id="srchBtn" type="button" aria-label="Search in chat"></button>
-    <button class="iconbtn" id="infoBtn" type="button" aria-label="Menu"></button>
+       <button class="iconbtn" id="infoBtn" type="button" aria-label="Menu"></button>
+    <button class="iconbtn" id="closeBtn" type="button" aria-label="Close panel"></button>
   </header>
-
   <header class="chatbar" id="selbar" style="display:none">
     <button class="iconbtn" id="selClose" type="button" aria-label="Cancel"></button>
     <span class="count" id="selCount">1</span>
@@ -605,6 +628,7 @@
   </footer>
 
   <div class="plusmenu" id="plusMenu">
+       <button type="button" id="pmEmoji">😊 Emoji</button>
     <button type="button" id="pmPhoto">🖼️ Photo</button>
     <button type="button" id="pmCam">📷 Camera</button>
     <button type="button" id="pmAudio">🎵 Audio</button>
@@ -3184,6 +3208,15 @@ function openMenu(ev) {
   var gm = $("gmenu");
   if (gm.style.display === "flex") { gm.style.display = "none"; return; }
   gm.innerHTML = "";
+  if (window.__mini) {
+    [["Video call", function () { startCall(true); }], ["Audio call", function () { startCall(false); }], ["Search in chat", openSearch]].forEach(function (it) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.textContent = it[0];
+      b.onclick = function () { gm.style.display = "none"; it[1](); };
+      gm.appendChild(b);
+    });
+  }
   [
     ["Starred messages", openStarred],
     ["Media, links and docs", openGallery],
@@ -3201,6 +3234,8 @@ function openMenu(ev) {
 }
 document.addEventListener("click", function () { $("gmenu").style.display = "none"; });
 $("infoBtn").onclick = openMenu;
+$("closeBtn").innerHTML = icon(P.close);
+$("closeBtn").onclick = function () { try { window.parent.MyChatPanel.close(); } catch (e) {} };
 
 /* ---------- Poll and location (attach menu) ---------- */
 function openPollMaker(editMsg) {
@@ -4352,6 +4387,7 @@ $("plusBtn").onclick = function (e) {
   pm.style.display = pm.style.display === "flex" ? "none" : "flex";
 };
 document.addEventListener("click", function () { $("plusMenu").style.display = "none"; });
+$("pmEmoji").onclick = function () { pickMode = "input"; reactTarget = null; openEmoji(); };
 $("pmPhoto").onclick = function () { $("filePhoto").click(); };
 $("pmCam").onclick = function () { $("fileCam").click(); };
 $("pmAudio").onclick = function () { $("fileAudio").click(); };
