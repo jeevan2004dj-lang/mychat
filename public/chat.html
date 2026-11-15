@@ -1903,6 +1903,8 @@ async function loadNewer() {
 // jump to any message, even far back
 async function goToMessage(id, at) {
   id = Number(id);
+  var ps = $("profScr");
+  if (ps) ps.remove();
   if (!byId[id]) {
     toast("Loading...");
     if (!(await loadWindow(id))) { toast("Message not available"); return; }
@@ -2660,8 +2662,32 @@ $("rbClose").onclick = function () {
 };
 
 /* ---------- Header 3 dots menu ---------- */
+function openPageBox(title) {
+  var scr = document.createElement("div");
+  scr.className = "pm-screen";
+  var head = document.createElement("div");
+  head.className = "pm-head";
+  var xb = document.createElement("button");
+  xb.type = "button";
+  xb.className = "pm-x";
+  xb.textContent = "\u2190";
+  var ttl = document.createElement("div");
+  ttl.className = "pm-title";
+  ttl.textContent = title;
+  head.appendChild(xb);
+  head.appendChild(ttl);
+  scr.appendChild(head);
+  var body = document.createElement("div");
+  body.className = "pm-body";
+  body.style.padding = "0";
+  scr.appendChild(body);
+  function close() { scr.remove(); }
+  xb.onclick = close;
+  app.appendChild(scr);
+  return { ov: scr, box: body, close: close };
+}
 async function openStarred() {
-  var bx = openBox("Starred messages");
+  var bx = openPageBox("Starred messages");
   var list = document.createElement("div");
   list.className = "memlist";
   list.appendChild(noteLine("Loading..."));
@@ -2733,7 +2759,7 @@ function openGallery() {
   gal.docs = null;
   gal.tab = "media";
   gal.busy = {};
-  var bx = openBox("Media, links and docs");
+  var bx = openPageBox("Media, links and docs");
   var tabs = document.createElement("div");
   tabs.className = "gal-tabs";
   var body = document.createElement("div");
@@ -3785,7 +3811,8 @@ function openProfile() {
   xb.onclick = close;
   var ttl = document.createElement("div");
   ttl.className = "pm-title";
-  ttl.textContent = "Contact info";
+ttl.textContent = "Contact info";
+  scr.id = "profScr";
   head.appendChild(xb);
   head.appendChild(ttl);
   scr.appendChild(head);
@@ -3857,8 +3884,8 @@ function openProfile() {
   }
 
   var s1 = sec();
-  row(s1, "\uD83D\uDDBC\uFE0F Media, links and docs", "", false, function () { close(); openGallery(); });
-  row(s1, "\u2B50 Starred messages", "", false, function () { close(); openStarred(); });
+ row(s1, "\uD83D\uDDBC\uFE0F Media, links and docs", "", false, function () { openGallery(); });
+ row(s1, "\u2B50 Starred messages", "", false, function () { openStarred(); });
 
   var s2 = sec();
   var muted = false;
