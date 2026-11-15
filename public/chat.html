@@ -2520,6 +2520,10 @@ function livePopup() {
   if (m.sender_id === myId) { livePop.style.right = "10px"; livePop.style.left = "auto"; }
   else { livePop.style.left = "10px"; livePop.style.right = "auto"; }
 }
+document.addEventListener("mousedown", function (e) {
+  if (!liveOn()) return;
+  if (e.target.closest && (e.target.closest(".mrow") || e.target.closest("#livePop"))) e.preventDefault();
+});
 var _updSel = updateSelUI;
 updateSelUI = function () {
   _updSel();
