@@ -650,7 +650,7 @@ app.set("markDelivered", markDelivered);
 // When a user comes online, all messages waiting for him become "delivered"
 async function markPendingDelivered(me) {
   const [rows] = await db.query(
-    `SELECT DISTINCT m.chat_id, m.sender_id
+    `SELECT m.id, m.chat_id, m.sender_id
      FROM messages m
      JOIN chats c ON c.id = m.chat_id
      WHERE m.delivered = 0 AND m.sender_id <> ?
@@ -660,15 +660,15 @@ async function markPendingDelivered(me) {
   if (rows.length === 0) return;
 
   await db.query(
-    `UPDATE messages m
-     JOIN chats c ON c.id = m.chat_id
-     SET m.delivered = 1
-     WHERE m.delivered = 0 AND m.sender_id <> ?
-       AND (c.user1_id = ? OR c.user2_id = ?)`,
-    [me, me, me]
+    "UPDATE messages SET delivered = 1 WHERE id IN (?)",
+    [rows.map(function (r) { return r.id; })]
   );
 
+  const sent = {};
   rows.forEach(function (r) {
+    const k = r.sender_id + ":" + r.chat_id;
+    if (sent[k]) return;
+    sent[k] = true;
     io.to("user:" + r.sender_id).emit("messages_delivered", { chat_id: r.chat_id });
   });
 }
@@ -969,6 +969,11 @@ io.on("connection", function (socket) {
     console.error(e);
   });
   markPendingGroupDelivered(me);
+    // again after 2 seconds: catches messages sent while his old connection was dying
+  setTimeout(function () {
+    if (!socket.connected) return;
+    markPendingDelivered(me).catch(function (e) { console.error(e); });
+  }, 2000);
 
   // Calls
   callRering(me, socket).catch(function (e) { console.error(e); });
@@ -1028,6 +1033,7 @@ io.on("connection", function (socket) {
   // This screen is visible or hidden (app in background)
   socket.on("app_visible", function (data) {
     socket.visible = !!(data && data.visible);
+        if (socket.visible) markPendingDelivered(me).catch(function (e) { console.error(e); });
   });
 
   // Ask: is this user online? last seen?
