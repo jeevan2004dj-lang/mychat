@@ -2520,11 +2520,22 @@ function livePopup() {
   if (m.sender_id === myId) { livePop.style.right = "10px"; livePop.style.left = "auto"; }
   else { livePop.style.left = "10px"; livePop.style.right = "auto"; }
 }
-document.addEventListener("mousedown", function (e) {
+var kbWas = false;
+document.addEventListener("pointerdown", function (e) {
   if (!liveOn()) return;
-  if (e.target.closest && (e.target.closest(".mrow") || e.target.closest("#livePop"))) e.preventDefault();
-});
-var _updSel = updateSelUI;
+  if (e.target.closest && (e.target.closest(".mrow") || e.target.closest("#livePop"))) {
+    kbWas = document.activeElement === inp;
+    if (kbWas) e.preventDefault();
+  }
+}, true);
+document.addEventListener("click", function (e) {
+  if (!liveOn() || !kbWas) return;
+  kbWas = false;
+  if (e.target.closest && (e.target.closest(".mrow") || e.target.closest("#livePop"))) {
+    setTimeout(function () { if (document.activeElement !== inp) inp.focus(); }, 0);
+  }
+}, true);
+  var _updSel = updateSelUI;
 updateSelUI = function () {
   _updSel();
   if (liveOn() && !searching) $("normalbar").style.display = "flex";
