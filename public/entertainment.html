@@ -77,6 +77,19 @@
   .en-gbar button.on { color: var(--txt); }
  .en-gbar button.on b { background: #c7dcff; border-color: #f97316; }
   .en-up { display: none; position: fixed; right: 16px; bottom: 76px; z-index: 30; width: 42px; height: 42px; border: 1px solid var(--bd); border-radius: 50%; background: var(--inb); color: var(--txt); box-shadow: 0 2px 6px rgba(0,0,0,.2); align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+  .en-searchbar { justify-content: center; padding: 10px 12px 6px; }
+  .en-chips { justify-content: safe center; }
+  .en-sbox { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 560px; height: 44px; border: 2px solid var(--accent); border-radius: 24px; padding: 0 5px 0 14px; background: var(--inb); }
+  .en-sbox svg { flex: none; color: var(--accent); }
+  .en-sbox input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; border-radius: 0; background: transparent; }
+  .en-sbox button { flex: none; width: auto; height: 32px; padding: 0 18px; border-radius: 16px; font-size: 13px; font-weight: 600; }
+  .en-sopen { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); right: 12px; z-index: 7; width: 40px; height: 40px; border: 0; border-radius: 50%; background: rgba(255,255,255,.22); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+  .en-ssearch { display: none; left: 12px; right: 12px; max-width: 360px; z-index: 8; height: 44px; align-items: center; gap: 8px; padding: 0 5px 0 6px; border-radius: 24px; background: rgba(20,20,20,.78); border: 1px solid rgba(255,255,255,.35); }
+  .en-ssearch.open { display: flex; }
+  .en-ssearch input { padding: 0 6px; background: transparent; height: 100%; }
+  .en-ssearch button { width: 34px; height: 34px; flex: none; }
+  .en-ssearch #sqBtn { background: transparent; }
+  .en-ssearch.open ~ .en-sopen { display: none; }
 </style>
 </head>
 <body>
@@ -97,8 +110,11 @@ if (!localStorage.getItem("mychat_token")) window.location.href = "login.html";
     <button class="en-shortsbtn" id="shortsBtn" type="button">Shorts</button>
   </header>
   <div class="en-searchbar">
-    <input id="q" type="search" enterkeyhint="search" placeholder="Search videos" autocomplete="off">
-    <button id="qBtn" type="button" aria-label="Search">&#128269;</button>
+       <div class="en-sbox">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input id="q" type="search" enterkeyhint="search" placeholder="Search songs, comedy, movies" autocomplete="off">
+      <button id="qBtn" type="button" aria-label="Search">Search</button>
+    </div>
   </div>
   <div class="en-chips" id="chips">
        <button class="en-chip on" data-t="home" type="button">Home</button>
@@ -125,9 +141,11 @@ if (!localStorage.getItem("mychat_token")) window.location.href = "login.html";
 <div class="en-shorts" id="shorts">
    <button class="en-sx" id="shortsX" type="button">&#10005;</button>
   <div class="en-ssearch">
+       <button id="sqBtn" type="button" aria-label="Search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
     <input id="sq" type="search" enterkeyhint="search" placeholder="Search shorts" autocomplete="off">
-    <button id="sqBtn" type="button">&#128269;</button>
+    <button id="sqClose" type="button" aria-label="Close search">&#10005;</button>
   </div>
+  <button class="en-sopen" id="sOpen" type="button" aria-label="Search shorts"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
   <div class="en-feed" id="feed"></div>
 </div>
 
@@ -482,13 +500,20 @@ document.getElementById("shortsBtn").onclick = function () {
 function shortsSearch() {
   var q = document.getElementById("sq").value.trim();
   if (q.length < 2) return;
-  document.getElementById("sq").blur();
+   closeSBar();
   stopCurrent();
   openShorts(q);
 }
 document.getElementById("sqBtn").onclick = shortsSearch;
 document.getElementById("sq").onkeydown = function (e) { if (e.key === "Enter") shortsSearch(); };
-document.getElementById("shortsX").onclick = closeShorts;
+var sBar = document.querySelector(".en-ssearch");
+function closeSBar() { sBar.classList.remove("open"); document.getElementById("sq").blur(); }
+document.getElementById("sOpen").onclick = function () {
+  sBar.classList.add("open");
+  document.getElementById("sq").focus();
+};
+document.getElementById("sqClose").onclick = closeSBar;
+document.getElementById("shortsX").onclick = function () { closeSBar(); closeShorts(); };
 
 document.addEventListener("visibilitychange", function () {
   if (document.hidden && cur && cur.player) { try { cur.player.pauseVideo(); } catch (x) {} }
