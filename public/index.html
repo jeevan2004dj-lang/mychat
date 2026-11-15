@@ -909,21 +909,19 @@ document.addEventListener("visibilitychange", function () {
 function chatBadge() {
   var el = document.getElementById("cbdg");
   if (!el) return;
+  // total unread messages (muted chats and locked groups are not counted)
   var total = 0;
   chats.forEach(function (c) {
     if (Number(c.muted) === 1) return;
-       if ((Number(c.unread) || 0) > 0) total += 1;
+    total += Number(c.unread) || 0;
   });
   groups.forEach(function (g) {
-    if (Number(g.muted) === 1) return;
-    if ((Number(g.unread) || 0) > 0) total += 1;
+    if (Number(g.muted) === 1 || Number(g.locked) === 1) return;
+    total += Number(g.unread) || 0;
   });
-   // icon number: ask the server again only when the unread messages changed
-  var um = 0;
-  chats.forEach(function (c) { if (Number(c.muted) !== 1) um += Number(c.unread) || 0; });
-  groups.forEach(function (g) { if (Number(g.muted) !== 1) um += Number(g.unread) || 0; });
-  if (um !== window.__iconMsgs) {
-    window.__iconMsgs = um;
+  // app icon number: ask the server again only when the count changed
+  if (total !== window.__iconMsgs) {
+    window.__iconMsgs = total;
     if (window.MyChatBadge) window.MyChatBadge.refresh();
   }
   if (total > 0) {
