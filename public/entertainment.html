@@ -118,7 +118,7 @@
 .en-pprev { left: 70px !important; right: auto !important; }
 .en-pnext { left: 116px !important; right: auto !important; }
 .en-player .box.showpv .en-pv { opacity: 1; pointer-events: auto; }
-@media (hover: hover) { .en-player .box:hover .en-pv { opacity: 1; pointer-events: auto; } }
+/* hover rule removed: Prev and Next are now shown and hidden by script */
 .en-pv { background: none !important; width: 44px; height: 44px; bottom: 15px !important; display: flex; align-items: center; justify-content: center; }
 .en-pprev { left: 84px !important; }
 .en-pnext { left: 144px !important; }
@@ -161,6 +161,18 @@
   .en-player .en-nthumb { grid-row: 1 / span 2; }
   .en-player .en-nt { margin-top: 0 !important; font-size: 13px !important; align-self: start; }
   .en-player .en-nm { align-self: start; }
+}
+.en-ltog { display: none; }
+@media (min-width: 701px) {
+  .en-ltog { display: flex; position: fixed; top: 12px; right: 60px; z-index: 60; width: 40px; height: 40px; align-items: center; justify-content: center; border: 1px solid var(--bd); border-radius: 50%; background: var(--inb); color: var(--txt); font-size: 18px; cursor: pointer; padding: 0; }
+  .en-player.nolist .en-next { display: none !important; }
+}
+@media (min-width: 701px) and (max-width: 899px) {
+  .en-player.nolist .box { height: min(calc(100vw * 9 / 16), 68vh) !important; }
+}
+@media (min-width: 900px) {
+  .en-player.nolist { --pvh: min(80vh, calc(100vw * 9 / 16)); }
+  .en-player.nolist[style*="flex"] { grid-template-columns: calc(var(--pvh) * 16 / 9); justify-content: center; }
 }
 </style>
 </head>
@@ -205,7 +217,8 @@ if (!localStorage.getItem("mychat_token")) window.location.href = "login.html";
 </div>
 
 <div class="en-player" id="player">
-  <button class="en-x" id="playerX" type="button">&#10005;</button>
+ <button class="en-x" id="playerX" type="button">&#10005;</button>
+  <button class="en-ltog" id="listToggle" type="button" aria-label="Hide up next">&#10005;</button>
   <div class="box" id="playerBox"><button class="en-pv en-pprev" id="prevBtn" type="button" aria-label="Previous"><svg width="28" height="28" viewBox="0 0 24 24" fill="#fff"><rect x="4" y="5" width="2.5" height="14"/><polygon points="20,5 20,19 8,12"/></svg></button><button class="en-pv en-pnext" id="nextBtn" type="button" aria-label="Next"><svg width="28" height="28" viewBox="0 0 24 24" fill="#fff"><polygon points="4,5 4,19 16,12"/><rect x="17.5" y="5" width="2.5" height="14"/></svg></button></div>
    <div class="en-pinfo" id="playerInfo"></div>
   
@@ -335,7 +348,22 @@ var playerBox = document.getElementById("playerBox");
 var playList = [], playIdx = -1, homePlayer = null, playTok = 0;
 var nextList = document.getElementById("nextList");
 var pvTimer = null;
-
+function pvPaused() { try { return !!homePlayer && homePlayer.getPlayerState() === 2; } catch (x) { return false; } }
+playerBox.addEventListener("mouseenter", function () {
+  clearTimeout(pvTimer);
+  playerBox.classList.add("showpv");
+  pvTimer = setTimeout(function () { if (!pvPaused()) playerBox.classList.remove("showpv"); }, 3000);
+});
+playerBox.addEventListener("mouseleave", function () {
+  clearTimeout(pvTimer);
+  if (!pvPaused()) playerBox.classList.remove("showpv");
+});
+var listTog = document.getElementById("listToggle");
+listTog.onclick = function () {
+  var off = player.classList.toggle("nolist");
+  listTog.innerHTML = off ? "&#9776;" : "&#10005;";
+  listTog.setAttribute("aria-label", off ? "Show up next" : "Hide up next");
+};
 function killHome() {
   playTok++;
   if (homePlayer) { try { homePlayer.destroy(); } catch (x) {} homePlayer = null; }
