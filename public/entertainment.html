@@ -180,9 +180,10 @@
 }
   .en-pv { display: none !important; }
 @media (max-width: 700px) {
-  .en-x { top: calc(64px + env(safe-area-inset-top, 0px)) !important; transition: opacity .25s; }
-  .en-x.xhide { opacity: 0; pointer-events: none; }
+  .en-x { top: calc(64px + env(safe-area-inset-top, 0px)) !important; }
 }
+.en-x, .en-ltog { transition: opacity .25s; }
+.en-x.xhide, .en-ltog.xhide { opacity: 0 !important; pointer-events: none !important; }
 </style>
 </head>
 <body>
@@ -489,13 +490,24 @@ document.getElementById("prevBtn").onclick = function () { playAt(playIdx - 1); 
 document.getElementById("nextBtn").onclick = playNext;
 player.onclick = function (e) { if (player.classList.contains("nolist")) return; if (e.target === player) closePlayer(); };
 
+var X_MS = 3190;
 var xBtn = document.getElementById("playerX");
 var xTimer = null, lastS = -2;
+function xHideAll() {
+  xBtn.classList.add("xhide");
+  listTog.classList.add("xhide");
+}
 function xShow(keep) {
   xBtn.classList.remove("xhide");
+  listTog.classList.remove("xhide");
   clearTimeout(xTimer);
-  if (!keep) xTimer = setTimeout(function () { if (!pvPaused()) xBtn.classList.add("xhide"); }, 3000);
+  if (!keep) xTimer = setTimeout(function () { if (!pvPaused()) xHideAll(); }, X_MS);
 }
+[xBtn, listTog].forEach(function (b) {
+  b.addEventListener("mouseenter", function () { xShow(true); });
+  b.addEventListener("mouseleave", function () { xShow(pvPaused()); });
+});
+playerBox.addEventListener("mouseenter", function () { xShow(pvPaused()); });
 setInterval(function () {
   if (player.style.display !== "flex") return;
   var s = -1;
@@ -511,6 +523,8 @@ window.addEventListener("blur", function () {
     }
   }, 0);
 });
+
+/* ---------- Shorts view ---------- */
 
 /* ---------- Shorts view ---------- */
 var shorts = document.getElementById("shorts");
