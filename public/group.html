@@ -380,6 +380,41 @@
   .qrbox { display: flex; justify-content: center; padding: 6px 0 10px; }
   .qrbox canvas, .qrbox img { background: #fff; padding: 8px; border-radius: 8px; }
   .linkbox { margin: 0 14px 8px; padding: 9px 10px; border: 1px solid var(--bd); border-radius: 10px; font-size: 13px; overflow-wrap: anywhere; background: rgba(128,128,128,0.08); }
+  #pmEmoji { display: none; }
+  #closeBtn { display: none; }
+  html.mini #pmEmoji { display: block; }
+  html.mini #closeBtn { display: inline-flex !important; }
+  html.mini .back, html.embed.mini .back { display: inline-flex !important; }
+  html.mini .chatbar { height: 44px; padding: 4px 6px; }
+  html.mini .chatbar .avatar { width: 30px; height: 30px; font-size: 11px; margin-right: 4px; }
+  html.mini .chatbar .who p.name { font-size: 14px; }
+  html.mini .chatbar .who p.status { font-size: 11px; }
+  html.mini #srchBtn, html.mini #calBtn, html.mini #emojiBtn { display: none !important; }
+  html.mini .gmenu { top: 44px; }
+  html.mini .inputbar { padding: 4px 6px; gap: 4px; }
+  html.mini .inputbar .iconbtn { padding: 4px; }
+  html.mini #inp { height: 34px; font-size: 15px; padding: 0 10px; }
+  html.mini .send { width: 34px; height: 34px; }
+  html.mini .plusmenu { bottom: 50px; }
+  html.mini .emojipanel { height: 150px; }
+  html.mini .mcol .msg { font-size: 14px; padding: 4px 8px; }
+  html.mini .msgs { padding: 4px 2px; }
+
+  html.live, html.live body, html.live .app { background: transparent !important; }
+  html.live #normalbar, html.live #sbar { position: absolute; top: 0; left: 0; right: 0; z-index: 30; background: rgba(0,0,0,0.45) !important; border-bottom: 0; }
+  html.live #normalbar, html.live #normalbar *, html.live #sbar, html.live #sbar * { color: #fff !important; }
+  html.live #selbar, html.live #reactbar, html.live .pinbar, html.live .reqbar { display: none !important; }
+  html.live .mwrap { background: transparent; align-items: flex-end; }
+  html.live .msgs { display: flex; flex-direction: column; flex: 0 1 auto; width: 100%; max-height: 50vh; overflow-x: hidden; overflow-y: auto !important; justify-content: flex-start; background: transparent; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 18%); mask-image: linear-gradient(to bottom, transparent, #000 18%); }
+  html.live .dayline, html.live .unreadline, html.live .olderrow, html.live .olderbtn, html.live .emptynote { display: none !important; }
+  html.live .downbtn { width: 36px; height: 36px; right: 10px; bottom: 8px; background: rgba(0,0,0,0.6) !important; border: 0 !important; color: #fff !important; }
+  html.live .mcol .msg.in { background: rgba(20,20,20,0.7) !important; color: #fff !important; }
+  html.live .mcol .msg.out { background: rgba(46,160,100,0.78) !important; color: #fff !important; }
+  html.live .msg .meta { color: rgba(255,255,255,0.7); }
+  html.live .mrow.sys .notice { background: rgba(20,20,20,0.7); color: #fff; border: 0; }
+  html.live .replybar, html.live .nosend, html.live .inputbar { background: rgba(0,0,0,0.5) !important; color: #fff; }
+  html.live #inp { background: rgba(255,255,255,0.92) !important; color: #000 !important; }
+  html.live .inputbar .iconbtn { color: #fff; }
 </style>
 </head>
 <body>
@@ -395,6 +430,7 @@
     <button class="iconbtn" id="calBtn" type="button" aria-label="Jump to date"></button>
     <input class="dateinp" id="dateInp" type="date" tabindex="-1" aria-hidden="true">
     <button class="iconbtn" id="infoBtn" type="button" aria-label="Menu"></button>
+        <button class="iconbtn" id="closeBtn" type="button" aria-label="Close panel"></button>
   </header>
 
   <header class="chatbar" id="selbar" style="display:none">
@@ -471,6 +507,7 @@
   </footer>
 
   <div class="plusmenu" id="plusMenu">
+        <button type="button" id="pmEmoji">😊 Emoji</button>
     <button type="button" id="pmPhoto">🖼️ Photo</button>
     <button type="button" id="pmCam">📷 Camera</button>
     <button type="button" id="pmAudio">🎵 Audio</button>
@@ -552,6 +589,14 @@ var gid = Number(params.get("id"));
 var gname = params.get("name") || "Group";
 var EMBED = params.get("embed") === "1" || window.self !== window.top;
 if (EMBED) document.documentElement.classList.add("embed");
+  var MINI = false;
+try { MINI = EMBED && window.parent !== window && !!window.parent.MyChatPanel && window.parent.MyChatPanel.phone(); } catch (e) {}
+if (MINI) document.documentElement.classList.add("mini");
+window.addEventListener("message", function (e) {
+  if (e.source !== window.parent || !e.data || typeof e.data.mychatLive !== "boolean") return;
+  document.documentElement.classList.toggle("live", e.data.mychatLive && MINI);
+  if (window.__liveRefresh) window.__liveRefresh();
+});
 if (!gid) { window.location.href = "index.html"; return; }
 // alert.js reads this to know this is a GROUP page (not a one-to-one chat)
 window.MyChatGroupId = gid;
@@ -786,6 +831,7 @@ function logout() {
   window.location.href = "login.html";
 }
 function goHome() {
+  try { if (EMBED && window.parent.MyChatPanel) { window.parent.MyChatPanel.back(); return; } } catch (e) {}
   if (EMBED) {
     try {
       window.parent.loadGroups();
@@ -1998,6 +2044,7 @@ function selectedIds() {
 }
 function selCount() { return selectedIds().length; }
 function setSelected(id, on) {
+    if (on && document.documentElement.classList.contains("live")) return;
   if (on) selected[id] = true;
   else delete selected[id];
   var el = msgs.querySelector('.mrow[data-id="' + id + '"]');
@@ -3907,6 +3954,15 @@ function openMenu(ev) {
 }
 document.addEventListener("click", function () { $("gmenu").style.display = "none"; });
 $("infoBtn").onclick = openMenu;
+  $("closeBtn").innerHTML = icon(P.close);
+$("closeBtn").onclick = function () { try { window.parent.MyChatPanel.close(); } catch (e) {} };
+$("backBtn").addEventListener("click", function (e) {
+  if (!MINI) return;
+  e.preventDefault();
+  try { window.parent.MyChatPanel.back(); } catch (x) {}
+});
+$("pmEmoji").onclick = function () { pickMode = "input"; reactTarget = null; openEmoji(); };
+window.__liveRefresh = function () { selected = {}; render("bottom"); updateSelUI(); };
 $("av").onclick = openInfo;
 $("who").onclick = openInfo;
 
