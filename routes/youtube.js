@@ -97,7 +97,7 @@ async function searched(q, lang, shortOnly) {
     regionCode: "IN",
     relevanceLanguage: lang,
     videoEmbeddable: "true",
-    maxResults: shortOnly ? "40" : "24"
+    maxResults: shortOnly ? "40" : "50"
   };
   if (shortOnly) p.videoDuration = "short";
   const s = await yt("search", p);
@@ -199,6 +199,32 @@ router.get("/shorts", auth, async function (req, res) {
       return searched(LANGS[lang].toLowerCase() + " shorts", lang, true);
     });
     res.json({ items: items });
+  } catch (e) {
+    res.status(502).json({ error: "Could not load videos right now" });
+  }
+});
+
+// Home feed: mix of all 4 topics (uses the same saved copies)
+router.get("/feed", auth, async function (req, res) {
+  try {
+    if (!KEY) return res.status(500).json({ error: "YouTube is not set up" });
+    const lang = getLang(req.query.lang);
+    const seen = {};
+    const all = [];
+    const names = Object.keys(TOPIC_WORDS);
+    for (const name of names) {
+      try {
+        const q = (LANGS[lang] + " " + TOPIC_WORDS[name]).toLowerCase();
+        const items = await cached("t:" + lang + ":" + name, 6 * HOUR, function () {
+          return searched(q, lang, false);
+        });
+        items.forEach(function (v) {
+          if (!seen[v.id]) { seen[v.id] = 1; all.push(v); }
+        });
+      } catch (e) {}
+    }
+    if (!all.length) return res.status(502).json({ error: "Could not load videos right now" });
+    res.json({ items: all });
   } catch (e) {
     res.status(502).json({ error: "Could not load videos right now" });
   }
