@@ -150,8 +150,11 @@
   .busybar.dark .bt2 { color: #f0a09b; }
   .busybar.dark .bt3 { color: var(--sub); }
   .busybar.dark .bbtn { background: var(--inb); color: var(--txt); border-color: rgba(210,59,59,0.4); }
-
-    .errtext { cursor: default; }
+.errtext { cursor: default; }
+.logout { width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: none; font-size: 24px; line-height: 1; }
+.menu { display: none; position: absolute; top: 50px; right: 10px; z-index: 20; background: var(--inb); border: 1px solid var(--bd); border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,.25); }
+.menu.open { display: block; }
+.menu button { display: block; padding: 12px 24px; border: 0; background: none; color: var(--txt); font-size: 15px; cursor: pointer; }
    .avatar.img { background-size: cover; background-position: center; color: transparent; }
   .avview { position: fixed; inset: 0; background: rgba(0,0,0,0.92); display: none; flex-direction: column; align-items: center; justify-content: center; gap: 18px; z-index: 200; }
   .avview .x { position: absolute; top: 14px; right: 14px; width: 40px; height: 40px; border-radius: 50%; border: none; background: rgba(255,255,255,0.25); color: #fff; font-size: 20px; cursor: pointer; }
@@ -217,7 +220,8 @@ if (!localStorage.getItem("mychat_token")) {
       <input type="file" id="avFile" accept="image/*" hidden>
       <h1 id="siteName">MyChat</h1>
       <span class="who" id="who"></span>
-      <button class="logout" id="logout" type="button">Logout</button>
+     <button class="logout" id="moreBtn" type="button" aria-label="Menu">&#8942;</button>
+      <div class="menu" id="menu"><button id="logout" type="button">Logout</button></div>
     </header>
 
     <header class="topbar" id="selbar" style="display:none">
@@ -308,6 +312,13 @@ function logout() {
   window.location.href = "login.html";
 }
 document.getElementById("logout").onclick = logout;
+document.getElementById("moreBtn").onclick = function (e) {
+  e.stopPropagation();
+  document.getElementById("menu").classList.toggle("open");
+};
+document.addEventListener("click", function () {
+  document.getElementById("menu").classList.remove("open");
+});
 
 var list = document.getElementById("list");
 var err = document.getElementById("err");
