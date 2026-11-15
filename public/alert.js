@@ -795,24 +795,11 @@
   if (isGroup) return;
   if (isOn() && !getTap() && !isChat && window.self === window.top) setTimeout(pickTap, 800);
 
-  /* ---- Home page: name + 3 dots at the right end ---- */
+    /* ---- Home page: keep name at the right end ---- */
   if (!isChat && window.self === window.top) {
-    var lg = document.getElementById("logout");
     var who = document.getElementById("who");
-    if (lg) {
-      if (who) who.style.marginLeft = "auto";
-      lg.style.display = "none";
-      var dots = mk("button", "border:none;background:none;font-size:24px;cursor:pointer;color:var(--txt);padding:4px 8px;line-height:1;flex:none", "&#8942;");
-      dots.type = "button";
-      dots.setAttribute("aria-label", "Settings");
-      lg.parentNode.insertBefore(dots, lg);
-      dots.onclick = function () {
-        if (window.matchMedia("(min-width: 900px)").matches && window.openSettingsRight) window.openSettingsRight();
-        else location.href = "settings.html";
-      };
-    }
+    if (who) who.style.marginLeft = "auto";
   }
-
   /* ---- Home page: "Allow alerts" button ---- */
   if (!isChat) {
     if (Notification.permission === "default" && window.self === window.top) {
