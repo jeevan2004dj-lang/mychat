@@ -2153,7 +2153,9 @@ msgs.addEventListener("scroll", function () {
   if (hasNewer && !loadingNewer && isNearBottom()) loadNewer();
   if (unreadFrom && unreadAt && Date.now() - unreadAt > 3000 && isNearBottom()) clearUnread();
 });
-
+["pointerdown", "mousedown"].forEach(function (n) {
+  downBtn.addEventListener(n, function (e) { if (document.activeElement === inp) e.preventDefault(); });
+});
 downBtn.onclick = function () {
   if (hasNewer) { hasNewer = false; reloadMessages(); return; }
   newCount = 0;
