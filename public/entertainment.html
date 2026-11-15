@@ -126,12 +126,21 @@ var lang = localStorage.getItem("mychat_ytlang") || "te";
 
 function hdr() { return { Authorization: "Bearer " + token }; }
 
+function shuffle(a) {
+  a = a.slice();
+  for (var i = a.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+
 async function api(path) {
   var r = await fetch(path, { headers: hdr() });
   if (r.status === 401) { window.location.href = "login.html"; throw new Error("login"); }
   var d = await r.json();
   if (!r.ok) throw new Error(d.error || "Error");
-  return d.items || [];
+   return shuffle(d.items || []);
 }
 
 function fmtViews(n) {
