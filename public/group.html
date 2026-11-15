@@ -1865,6 +1865,9 @@ msgs.addEventListener("scroll", function () {
   if (msgs.scrollTop < 60 && hasOlder && !loadingOlder) loadOlder();
   if (unreadFrom && unreadAt && Date.now() - unreadAt > 3000 && isNearBottom()) clearUnread();
 });
+  ["pointerdown", "mousedown"].forEach(function (n) {
+  downBtn.addEventListener(n, function (e) { if (document.activeElement === inp) e.preventDefault(); });
+});
 downBtn.onclick = function () {
   newCount = 0;
   msgs.scrollTo({ top: msgs.scrollHeight, behavior: "smooth" });
