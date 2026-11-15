@@ -100,7 +100,8 @@ if (!localStorage.getItem("mychat_token")) window.location.href = "login.html";
     <button id="qBtn" type="button" aria-label="Search">&#128269;</button>
   </div>
   <div class="en-chips" id="chips">
-        <button class="en-chip on" data-t="trending" type="button">Trending</button>
+       <button class="en-chip on" data-t="home" type="button">Home</button>
+    <button class="en-chip" data-t="trending" type="button">Trending</button>
     <button class="en-chip" data-t="songs" type="button">Songs</button>
     <button class="en-chip" data-t="comedy" type="button">Comedy</button>
     <button class="en-chip" data-t="movies" type="button">Movies</button>
@@ -171,34 +172,55 @@ function msg(t) {
   list.appendChild(p);
 }
 
+var shown = 0, PAGE = 12;
+function addCard(v) {
+  var c = document.createElement("div");
+  c.className = "en-card";
+  var img = document.createElement("img");
+  img.className = "en-thumb";
+  img.loading = "lazy";
+  img.src = v.thumb;
+  img.alt = "";
+  var ti = document.createElement("p");
+  ti.className = "en-title";
+  ti.textContent = v.title;
+  var me2 = document.createElement("p");
+  me2.className = "en-meta";
+  me2.textContent = v.channel + " \u00B7 " + fmtViews(v.views);
+  c.appendChild(img); c.appendChild(ti); c.appendChild(me2);
+  c.onclick = function () { openPlayer(v.id); };
+  list.appendChild(c);
+}
+function showMore() {
+  var end = Math.min(shown + PAGE, playList.length);
+  for (var i = shown; i < end; i++) addCard(playList[i]);
+  shown = end;
+}
+function fillScreen() {
+  var n = 0;
+  while (shown < playList.length && n < 10 && list.scrollHeight <= list.clientHeight + 400) {
+    showMore();
+    n++;
+  }
+}
+list.onscroll = function () {
+  if (shown < playList.length && list.scrollTop + list.clientHeight > list.scrollHeight - 400) showMore();
+};
+
 async function loadTopic(t, url) {
   topic = t;
   msg("Loading...");
   try {
-   var items = await api(url || ("/api/youtube/topic?name=" + encodeURIComponent(t) + "&lang=" + lang));
+    var path = url || (t === "home" ? "/api/youtube/feed?lang=" + lang : "/api/youtube/topic?name=" + encodeURIComponent(t) + "&lang=" + lang);
+    var items = await api(path);
     if (topic !== t) return;
-       if (!items.length) { msg("No videos found."); return; }
+    if (!items.length) { msg("No videos found."); return; }
     playList = items;
     list.innerHTML = "";
-    items.forEach(function (v) {
-      var c = document.createElement("div");
-      c.className = "en-card";
-      var img = document.createElement("img");
-      img.className = "en-thumb";
-      img.loading = "lazy";
-      img.src = v.thumb;
-      img.alt = "";
-      var ti = document.createElement("p");
-      ti.className = "en-title";
-      ti.textContent = v.title;
-      var me2 = document.createElement("p");
-      me2.className = "en-meta";
-      me2.textContent = v.channel + " \u00B7 " + fmtViews(v.views);
-      c.appendChild(img); c.appendChild(ti); c.appendChild(me2);
-      c.onclick = function () { openPlayer(v.id); };
-      list.appendChild(c);
-    });
+    shown = 0;
+    showMore();
     list.scrollTop = 0;
+    fillScreen();
   } catch (e) {
     if (topic === t) msg("Could not load videos. Try again later.");
   }
@@ -478,9 +500,9 @@ langSel.onchange = function () {
   localStorage.setItem("mychat_ytlang", lang);
   document.getElementById("q").value = "";
   Array.prototype.forEach.call(document.querySelectorAll(".en-chip"), function (x) {
-    x.classList.toggle("on", x.getAttribute("data-t") === "trending");
+    x.classList.toggle("on", x.getAttribute("data-t") === "home");
   });
-  loadTopic("trending");
+   loadTopic("home");
 };
 function doSearch() {
   var q = document.getElementById("q").value.trim();
@@ -490,7 +512,7 @@ function doSearch() {
 }
 document.getElementById("qBtn").onclick = doSearch;
 document.getElementById("q").onkeydown = function (e) { if (e.key === "Enter") doSearch(); };
-loadTopic("trending");
+loadTopic("home");
 </script>
 </body>
 </html>
