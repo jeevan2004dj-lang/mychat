@@ -90,6 +90,21 @@
   .en-ssearch button { width: 34px; height: 34px; flex: none; }
   .en-ssearch #sqBtn { background: transparent; }
   .en-ssearch.open ~ .en-sopen { display: none; }
+  /* YouTube-style player */
+.en-player { background: var(--bg) !important; overflow-y: auto; padding-top: 0 !important; justify-content: flex-start !important; -webkit-overflow-scrolling: touch; }
+.en-player .box { flex: none; width: min(100%, calc(70vh * 16 / 9)) !important; max-width: none !important; margin: 0 auto !important; background: #000; position: sticky; top: 0; z-index: 5; }
+.en-pinfo { flex: none; width: min(100%, calc(70vh * 16 / 9)); margin: 0 auto; padding: 12px; box-sizing: border-box; }
+.en-pinfo h2 { margin: 0 0 4px; font-size: 18px; font-weight: 700; line-height: 1.3; color: var(--txt); }
+.en-pinfo p { margin: 0; font-size: 13px; color: var(--sub); }
+.en-next { flex: none !important; overflow: visible !important; width: 100% !important; max-width: none !important; padding: 8px 12px 24px !important; }
+.en-next h3 { margin: 0 0 12px; font-size: 16px; }
+.en-ngrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0 16px; }
+.en-ncard { margin-bottom: 18px; cursor: pointer; }
+.en-nthumb { position: relative; }
+.en-nthumb img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px; display: block; background: var(--bd); }
+.en-dur { position: absolute; right: 6px; bottom: 6px; background: rgba(0,0,0,.8); color: #fff; font-size: 12px; font-weight: 600; padding: 1px 5px; border-radius: 4px; }
+.en-nt { margin-top: 8px; font-size: 15px; font-weight: 600; line-height: 1.3; color: var(--txt); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.en-nm { margin-top: 3px; font-size: 12px; color: var(--sub); }
 </style>
 </head>
 <body>
@@ -135,6 +150,7 @@ if (!localStorage.getItem("mychat_token")) window.location.href = "login.html";
 <div class="en-player" id="player">
   <button class="en-x" id="playerX" type="button">&#10005;</button>
   <div class="box" id="playerBox"></div>
+    <div class="en-pinfo" id="playerInfo"></div>
   <div class="en-next" id="nextList"></div>
 </div>
 
@@ -289,36 +305,61 @@ function playAt(i) {
   playIdx = i;
   playId(playList[i].id);
   drawNext();
-  nextList.scrollTop = 0;
+  player.scrollTop = 0;
 }
 function playNext() {
   if (playIdx >= 0 && playIdx + 1 < playList.length) playAt(playIdx + 1);
 }
+function fmtDur(s) {
+  s = Number(s) || 0;
+  var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+  return (h ? h + ":" + (m < 10 ? "0" : "") : "") + m + ":" + (x < 10 ? "0" : "") + x;
+}
 function drawNext() {
+  var cur = playList[playIdx];
+  var info = document.getElementById("playerInfo");
+  info.innerHTML = "";
+  if (cur) {
+    var h2 = document.createElement("h2");
+    h2.textContent = cur.title;
+    var p = document.createElement("p");
+    p.textContent = cur.channel + " \u00B7 " + fmtViews(cur.views);
+    info.appendChild(h2); info.appendChild(p);
+  }
   nextList.innerHTML = "";
   var h = document.createElement("h3");
-  h.textContent = "Next videos";
+  h.textContent = "Up next";
   nextList.appendChild(h);
+  var grid = document.createElement("div");
+  grid.className = "en-ngrid";
   playList.forEach(function (v, i) {
     if (i === playIdx) return;
-    var r = document.createElement("div");
-    r.className = "en-nitem";
+    var c = document.createElement("div");
+    c.className = "en-ncard";
+    var th = document.createElement("div");
+    th.className = "en-nthumb";
     var img = document.createElement("img");
     img.loading = "lazy";
     img.src = v.thumb;
     img.alt = "";
-    var box = document.createElement("div");
+    th.appendChild(img);
+    if (v.sec > 0) {
+      var d = document.createElement("span");
+      d.className = "en-dur";
+      d.textContent = fmtDur(v.sec);
+      th.appendChild(d);
+    }
     var t = document.createElement("div");
-    t.className = "t";
+    t.className = "en-nt";
     t.textContent = v.title;
     var m = document.createElement("div");
-    m.className = "m";
+    m.className = "en-nm";
     m.textContent = v.channel + " \u00B7 " + fmtViews(v.views);
-    box.appendChild(t); box.appendChild(m);
-    r.appendChild(img); r.appendChild(box);
-    r.onclick = function () { playAt(i); };
-    nextList.appendChild(r);
+    c.appendChild(th); c.appendChild(t); c.appendChild(m);
+    c.onclick = function () { playAt(i); };
+    grid.appendChild(c);
   });
+  nextList.appendChild(grid);
 }
 function openPlayer(id) {
   var idx = -1;
