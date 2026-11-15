@@ -307,7 +307,13 @@ function cleanPollInput(data) {
     remind_ms: remind
   };
 }
-
+// Live location: send an event to both people (skip the other one if he blocked me)
+const LIVE_MAX_MS = 7 * 86400000;
+async function liveEmit(chat, me, ev, payload) {
+  io.to("user:" + me).emit(ev, payload);
+  const bl = await blockedBetween(me, otherOf(chat, me));
+  if (bl.length === 0) io.to("user:" + otherOf(chat, me)).emit(ev, payload);
+}
 function cleanIds(list) {
   return (Array.isArray(list) ? list : [])
     .map(Number)
@@ -2071,6 +2077,161 @@ io.on("connection", function (socket) {
       if (ack) ack({ error: "Server error" });
     }
   });
+    // LIVE LOCATION: start
+  socket.on("live_start", async function (data, ack) {
+    try {
+      const chatId = Number(data && data.chatId);
+      const lat = Number(data && data.lat);
+      const lng = Number(data && data.lng);
+      const endsAt = Math.floor(Number(data && data.endsAt));
+      if (!chatId || !isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+        return ack && ack({ error: "Invalid location" });
+      }
+      const nowMs = Date.now();
+      if (!(endsAt >= nowMs + 60000)) return ack && ack({ error: "Pick a future time" });
+      if (endsAt > nowMs + LIVE_MAX_MS) return ack && ack({ error: "Live location can be shared for 7 days at most" });
+
+      const chat = await getChat(chatId);
+      if (!chat) return ack && ack({ error: "Chat not found" });
+      if (!isMember(chat, me)) return ack && ack({ error: "Not allowed" });
+      const blockers = await blockedBetween(me, otherOf(chat, me));
+      if (blockers.indexOf(Number(me)) >= 0) return ack && ack({ error: "You blocked this contact" });
+      const blockedMe = blockers.length > 0;
+
+      let replyTo = Number(data && data.replyTo) || null;
+      let reply = null;
+      if (replyTo) {
+        const [rr] = await db.query(
+          "SELECT id, sender_id, text, deleted FROM messages WHERE id = ? AND chat_id = ?",
+          [replyTo, chatId]
+        );
+        if (rr.length) reply = rr[0];
+        else replyTo = null;
+      }
+
+      const [result] = await db.query(
+        "INSERT INTO messages (chat_id, sender_id, text, reply_to, lat, lng, loc_label) VALUES (?, ?, '', ?, ?, ?, '')",
+        [chatId, me, replyTo, lat, lng]
+      );
+      const mid = result.insertId;
+      await db.query(
+        "INSERT INTO live_shares (message_id, chat_id, user_id, ends_ms, stopped, last_ms) VALUES (?, ?, ?, ?, 0, ?)",
+        [mid, chatId, me, endsAt, nowMs]
+      );
+
+      const msg = {
+        id: mid,
+        chat_id: chatId,
+        sender_id: me,
+        text: "",
+        image_url: null,
+        media_url: null,
+        media_type: null,
+        media_name: null,
+        lat: lat,
+        lng: lng,
+        loc_label: "",
+        poll: null,
+        live: { ends_ms: endsAt, stopped: 0, last_ms: nowMs },
+        seen: 0,
+        delivered: false,
+        edited: 0,
+        deleted: 0,
+        forwarded: 0,
+        reply_to: replyTo,
+        reply_text: reply ? String(reply.text || "").slice(0, 200) : null,
+        reply_sender: reply ? reply.sender_id : null,
+        reply_deleted: reply ? reply.deleted : 0,
+        reactions: [],
+        created_at: new Date().toISOString()
+      };
+      io.to("user:" + me).emit("new_message", msg);
+      if (!blockedMe) {
+        io.to("user:" + otherOf(chat, me)).emit("new_message", msg);
+        afterNew(Object.assign({}, msg, { text: "\uD83D\uDCCD Live location" }), chat);
+      }
+      if (ack) ack({ ok: true });
+    } catch (e) {
+      console.error(e);
+      if (ack) ack({ error: "Server error" });
+    }
+  });
+
+  // LIVE LOCATION: my phone sends a new position
+  socket.on("live_update", async function (data) {
+    try {
+      const chatId = Number(data && data.chatId);
+      const mid = Number(data && data.messageId);
+      const lat = Number(data && data.lat);
+      const lng = Number(data && data.lng);
+      if (!chatId || !mid || !isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return;
+      const chat = await getChat(chatId);
+      if (!chat || !isMember(chat, me)) return;
+      const nowMs = Date.now();
+      const [r] = await db.query(
+        "UPDATE live_shares s JOIN messages m ON m.id = s.message_id " +
+        "SET s.last_ms = ?, m.lat = ?, m.lng = ? " +
+        "WHERE s.message_id = ? AND s.chat_id = ? AND s.user_id = ? AND s.stopped = 0 " +
+        "AND s.ends_ms > ? AND m.deleted = 0 AND s.last_ms <= ?",
+        [nowMs, lat, lng, mid, chatId, me, nowMs, nowMs - 3000]
+      );
+      if (!r.affectedRows) return;
+      await liveEmit(chat, me, "live_pos", { chat_id: chatId, message_id: mid, lat: lat, lng: lng, last_ms: nowMs });
+    } catch (e) {
+      console.error(e);
+    }
+  });
+
+  // LIVE LOCATION: stop now
+  socket.on("live_stop", async function (data, ack) {
+    try {
+      const chatId = Number(data && data.chatId);
+      const mid = Number(data && data.messageId);
+      const chat = chatId ? await getChat(chatId) : null;
+      if (!chat || !isMember(chat, me) || !mid) return ack && ack({ error: "Not allowed" });
+      const [r] = await db.query(
+        "UPDATE live_shares SET stopped = 1 WHERE message_id = ? AND chat_id = ? AND user_id = ? AND stopped = 0 AND ends_ms > ?",
+        [mid, chatId, me, Date.now()]
+      );
+      if (!r.affectedRows) return ack && ack({ error: "Already ended" });
+      const [s] = await db.query("SELECT ends_ms, last_ms FROM live_shares WHERE message_id = ?", [mid]);
+      await liveEmit(chat, me, "live_state", {
+        chat_id: chatId, message_id: mid, ends_ms: Number(s[0].ends_ms), stopped: 1, last_ms: Number(s[0].last_ms)
+      });
+      if (ack) ack({ ok: true });
+    } catch (e) {
+      console.error(e);
+      if (ack) ack({ error: "Server error" });
+    }
+  });
+
+  // LIVE LOCATION: extend the end time
+  socket.on("live_extend", async function (data, ack) {
+    try {
+      const chatId = Number(data && data.chatId);
+      const mid = Number(data && data.messageId);
+      const endsAt = Math.floor(Number(data && data.endsAt));
+      const nowMs = Date.now();
+      const chat = chatId ? await getChat(chatId) : null;
+      if (!chat || !isMember(chat, me) || !mid) return ack && ack({ error: "Not allowed" });
+      if (!(endsAt > nowMs)) return ack && ack({ error: "Pick a future time" });
+      if (endsAt > nowMs + LIVE_MAX_MS) return ack && ack({ error: "Live location can be shared for 7 days at most" });
+      const [r] = await db.query(
+        "UPDATE live_shares SET ends_ms = ? WHERE message_id = ? AND chat_id = ? AND user_id = ? " +
+        "AND stopped = 0 AND ends_ms > ? AND ends_ms < ?",
+        [endsAt, mid, chatId, me, nowMs, endsAt]
+      );
+      if (!r.affectedRows) return ack && ack({ error: "Cannot extend. The sharing may have ended" });
+      const [s] = await db.query("SELECT ends_ms, last_ms FROM live_shares WHERE message_id = ?", [mid]);
+      await liveEmit(chat, me, "live_state", {
+        chat_id: chatId, message_id: mid, ends_ms: Number(s[0].ends_ms), stopped: 0, last_ms: Number(s[0].last_ms)
+      });
+      if (ack) ack({ ok: true });
+    } catch (e) {
+      console.error(e);
+      if (ack) ack({ error: "Server error" });
+    }
+  });
   // Edit my own message
   socket.on("edit_message", async function (data, ack) {
     try {
@@ -2402,7 +2563,25 @@ app.post("/api/busy/stop", apiAuth, async function (req, res) {
     res.status(500).json({ error: "Server error" });
   }
 });
-
+/* ---------- Live location: shares of one chat ---------- */
+app.get("/api/live/:chatId", apiAuth, async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const chatId = Number(req.params.chatId);
+    const chat = chatId ? await getChat(chatId) : null;
+    if (!chat || !isMember(chat, me)) return res.status(403).json({ error: "Not allowed" });
+    const [rows] = await db.query(
+      "SELECT s.message_id, s.ends_ms, s.stopped, s.last_ms FROM live_shares s " +
+      "JOIN messages m ON m.id = s.message_id WHERE s.chat_id = ? AND m.deleted = 0 " +
+      "ORDER BY s.message_id DESC LIMIT 300",
+      [chatId]
+    );
+    res.json({ items: rows });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
 /* ---------- Reminders ("Remind me"): API ---------- */
 const REMIND_MAX = 3;
 
@@ -2988,6 +3167,12 @@ async function ensureChatExtras() {
       "chat_id INT NOT NULL, message_id INT NOT NULL, pinned_by INT NOT NULL, " +
       "pinned_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, " +
       "PRIMARY KEY (chat_id, message_id))"
+    );
+        await db.query(
+      "CREATE TABLE IF NOT EXISTS live_shares (" +
+      "message_id INT NOT NULL PRIMARY KEY, chat_id INT NOT NULL, user_id INT NOT NULL, " +
+      "ends_ms BIGINT NOT NULL, stopped TINYINT NOT NULL DEFAULT 0, last_ms BIGINT NOT NULL DEFAULT 0, " +
+      "INDEX (chat_id))"
     );
   } catch (e) {
     console.error("Could not set up chat extras", e);
