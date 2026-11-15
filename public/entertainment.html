@@ -137,11 +137,15 @@
 .en-player .box, .en-player .en-pinfo { flex: none !important; }
 .en-player .en-next { flex: 1 1 auto !important; min-height: 0 !important; overflow-y: auto !important; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 @media (min-width: 701px) {
-  .en-player .box { height: 45vh !important; max-height: none !important; width: min(100%, calc(45vh * 16 / 9)) !important; margin: 0 auto !important; }
-  .en-player .en-pinfo { width: min(100%, calc(45vh * 16 / 9)) !important; margin: 0 auto !important; }
-  .en-player .en-ngrid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 0 16px !important; align-items: start !important; }
-  .en-player .en-ncard { min-width: 0 !important; }
-  .en-player .en-nthumb img { width: 100% !important; height: auto !important; aspect-ratio: 16 / 9 !important; object-fit: cover !important; }
+  .en-player .box { width: 100% !important; height: 62vh !important; max-height: none !important; aspect-ratio: auto !important; margin: 0 !important; background: #000 !important; }
+  .en-player .en-pinfo { width: 100% !important; max-width: none !important; margin: 0 !important; padding: 8px 16px !important; }
+  .en-player .en-pinfo h2 { font-size: 16px !important; }
+  .en-player .en-next { padding: 8px 16px 16px !important; }
+  .en-player .en-ngrid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)) !important; gap: 0 12px !important; align-items: start !important; }
+  .en-player .en-ncard { min-width: 0 !important; margin-bottom: 12px !important; }
+  .en-player .en-nthumb img { width: 100% !important; height: auto !important; aspect-ratio: 16 / 9 !important; object-fit: cover !important; border-radius: 8px !important; }
+  .en-player .en-nt { font-size: 13px !important; margin-top: 6px !important; }
+  .en-player .en-nm { font-size: 11px !important; }
 }
 </style>
 </head>
