@@ -515,7 +515,24 @@
   html.mini .plusmenu { bottom: 50px; }
   html.mini .emojipanel { height: 150px; }
   html.mini .mcol .msg { font-size: 14px; padding: 4px 8px; }
-  html.mini .msgs { padding: 4px 2px; }
+   html.mini .msgs { padding: 4px 2px; }
+
+  /* live mode: keyboard open over a playing video (phone only) */
+  html.live, html.live body, html.live .app { background: transparent !important; }
+  html.live #normalbar, html.live #sbar { position: absolute; top: 0; left: 0; right: 0; z-index: 30; background: rgba(0,0,0,0.45) !important; border-bottom: 0; }
+  html.live #normalbar, html.live #normalbar *, html.live #sbar, html.live #sbar * { color: #fff !important; }
+  html.live #selbar, html.live #reactbar, html.live .pinbar, html.live .downbtn { display: none !important; }
+  html.live .mwrap { background: transparent; align-items: flex-end; }
+  html.live .msgs { display: flex; flex-direction: column; flex: 0 1 auto; width: 100%; max-height: 50vh; overflow: hidden !important; justify-content: flex-end; background: transparent; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 40%); mask-image: linear-gradient(to bottom, transparent, #000 40%); }
+  html.live .msgs > .mrow:not(.lv), html.live .dayline, html.live .unreadline, html.live .olderrow, html.live .emptynote { display: none !important; }
+  html.live .mcol .msg.in { background: rgba(20,20,20,0.7) !important; color: #fff !important; }
+  html.live .mcol .msg.out { background: rgba(46,160,100,0.78) !important; color: #fff !important; }
+  html.live .msg .meta { color: rgba(255,255,255,0.7); }
+  html.live .mrow.sel { background: transparent; }
+  html.live .mrow.sel .msg { box-shadow: 0 0 0 2px rgba(255,255,255,0.9); }
+  html.live .inputbar { background: rgba(0,0,0,0.5) !important; }
+  html.live #inp { background: rgba(255,255,255,0.92) !important; color: #000 !important; }
+  html.live .inputbar .iconbtn { color: #fff; }
 </style>
 </head>
 <body>
@@ -541,7 +558,12 @@
   var mini = false;
   try { mini = embed && window.parent !== window && !!window.parent.MyChatPanel && window.parent.MyChatPanel.phone(); } catch (e) {}
   window.__mini = mini;
-  if (mini) document.documentElement.classList.add("mini");
+   if (mini) document.documentElement.classList.add("mini");
+  window.addEventListener("message", function (e) {
+    if (e.source !== window.parent || !e.data || typeof e.data.mychatLive !== "boolean") return;
+    document.documentElement.classList.toggle("live", e.data.mychatLive && !!window.__mini);
+    if (window.__liveRefresh) window.__liveRefresh();
+  });
 })();
 </script>
 
@@ -1788,6 +1810,11 @@ function buildLocOld(m) {
 }
 
 /* ---------- Drawing the chat ---------- */
+function liveMark() {
+  var rows = msgs.querySelectorAll(".mrow");
+  for (var i = 0; i < rows.length; i++) rows[i].classList.toggle("lv", i >= rows.length - 6);
+}
+window.__liveRefresh = function () { selected = {}; render("bottom"); updateSelUI(); };
 function render(mode) {
   var distBottom = msgs.scrollHeight - msgs.scrollTop;
   msgs.innerHTML = "";
@@ -1854,6 +1881,7 @@ function render(mode) {
     msgs.appendChild(newer);
   }
   highlightAll();
+   liveMark();
   if (window.twemoji) twemoji.parse(msgs);
   if (mode === "bottom") msgs.scrollTop = msgs.scrollHeight;
   else msgs.scrollTop = msgs.scrollHeight - distBottom;
@@ -2062,6 +2090,12 @@ function buildRow(m) {
   row.addEventListener("click", function (ev) {
     if (ev.detail > 1) return;
     if (Date.now() < ignoreClickUntil) return;
+       if (window.__liveOn && window.__liveOn()) {
+      var wasSel = !!selected[m.id];
+      clearSelection();
+      if (!wasSel) ensureSelected(m.id);
+      return;
+    }
     if (selCount() > 0) toggleSelect(m.id);
   });
 
@@ -2451,6 +2485,48 @@ function updateSelUI() {
   if (one && !one.deleted && pickMode !== "react") showReactBar(one);
   else if (!(pickMode === "react" && n > 0)) $("reactbar").style.display = "none";
 }
+/* ---------- Live mode: popup just above the tapped message ---------- */
+var livePop = document.createElement("div");
+livePop.id = "livePop";
+livePop.style.cssText = "position:absolute;z-index:60;display:none;background:var(--inb);color:var(--txt);border:1px solid var(--bd);border-radius:12px;padding:4px;box-shadow:0 2px 12px rgba(0,0,0,.35)";
+app.appendChild(livePop);
+function liveOn() { return document.documentElement.classList.contains("live"); }
+window.__liveOn = liveOn;
+function livePopup() {
+  livePop.style.display = "none";
+  if (!liveOn()) return;
+  var ids = selectedIds();
+  if (ids.length !== 1) return;
+  var m = byId[ids[0]];
+  var row = m ? msgs.querySelector('.mrow[data-id="' + m.id + '"]') : null;
+  if (!m || m.deleted || !row) return;
+  var items = [["Reply", P.reply, "selReply"], ["Star", P.star, "selStar"], ["Edit", P.edit, "selEdit"], ["Copy", P.copy, "selCopy"], ["Forward", P.fwd, "selFwd"], ["Delete", P.del, "selDel"]];
+  livePop.innerHTML = "";
+  items.forEach(function (it) {
+    var src = $(it[2]);
+    if (src.style.display === "none") return;
+    var b = document.createElement("button");
+    b.type = "button";
+    b.innerHTML = icon(it[1]) + '<div style="font-size:11px">' + it[0] + "</div>";
+    b.style.cssText = "border:0;background:none;display:flex;flex-direction:column;align-items:center;width:48px;padding:6px 0;cursor:pointer;font-family:inherit;color:" + (it[0] === "Delete" ? "#d23b3b" : "inherit");
+    b.onclick = function (ev) { ev.stopPropagation(); livePop.style.display = "none"; src.onclick(); };
+    livePop.appendChild(b);
+  });
+  livePop.style.display = "flex";
+  var ar = app.getBoundingClientRect(), rr = row.getBoundingClientRect();
+  var top = rr.top - ar.top - livePop.offsetHeight - 6;
+  if (top < 48) top = rr.bottom - ar.top + 6;
+  livePop.style.top = top + "px";
+  if (m.sender_id === myId) { livePop.style.right = "10px"; livePop.style.left = "auto"; }
+  else { livePop.style.left = "10px"; livePop.style.right = "auto"; }
+}
+var _updSel = updateSelUI;
+updateSelUI = function () { _updSel(); livePopup(); };
+document.addEventListener("click", function (e) {
+  if (!liveOn() || selCount() === 0) return;
+  if (e.target.closest && (e.target.closest(".mrow") || e.target.closest("#livePop") || e.target.closest(".overlay"))) return;
+  clearSelection();
+});
 $("selAll").onclick = function () {
   messages.forEach(function (m) { selected[m.id] = true; });
   render("keep");
