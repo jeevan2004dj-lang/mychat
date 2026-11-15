@@ -139,7 +139,9 @@
 @media (min-width: 701px) {
   .en-player .box { height: 45vh !important; max-height: none !important; width: min(100%, calc(45vh * 16 / 9)) !important; margin: 0 auto !important; }
   .en-player .en-pinfo { width: min(100%, calc(45vh * 16 / 9)) !important; margin: 0 auto !important; }
-  .en-player .en-ngrid { grid-template-columns: repeat(2, 1fr) !important; }
+  .en-player .en-ngrid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 0 16px !important; align-items: start !important; }
+  .en-player .en-ncard { min-width: 0 !important; }
+  .en-player .en-nthumb img { width: 100% !important; height: auto !important; aspect-ratio: 16 / 9 !important; object-fit: cover !important; }
 }
 </style>
 </head>
