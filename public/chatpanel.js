@@ -162,44 +162,8 @@
   back.onclick = function () { frame.src = "index.html"; };
 
   // inside the panel: hide the bottom bar (Chats / Entertainment / Tasks) and show Back when a chat is open
-  frame.onload = function () {window.addEventListener("resize", layout);
-
-  /* keyboard open + video playing + chat open = live mode (phone only) */
-  var live = false;
-  function kbLayout() {
-    var vv = window.visualViewport;
-    if (!vv) return;
-    var p = document.getElementById("player");
-    var video = !!p && getComputedStyle(p).display !== "none";
-    var kb = window.innerHeight - vv.height - vv.offsetTop > 100;
-    var on = window.innerWidth <= 700 && panel.style.display === "flex" && kb && video && panel.classList.contains("cp-chat");
-    var root = document.documentElement;
-    if (on) {
-      panel.classList.add("cp-live");
-      panel.style.top = vv.offsetTop + "px";
-      panel.style.height = vv.height + "px";
-      root.classList.add("cp-kbv");
-      root.style.setProperty("--kbh", vv.height + "px");
-      window.scrollTo(0, 0);
-    } else if (live) {
-      panel.classList.remove("cp-live");
-      panel.style.top = "";
-      root.classList.remove("cp-kbv");
-      layout();
-    }
-    if (on !== live) {
-      live = on;
-      try { frame.contentWindow.postMessage({ mychatLive: on }, "*"); } catch (e) {}
-    }
-  }
-  if (window.visualViewport) {
-    window.visualViewport.addEventListener("resize", kbLayout);
-    window.visualViewport.addEventListener("scroll", kbLayout);
-  }
-  window.addEventListener("resize", kbLayout);
-  frame.addEventListener("load", function () { setTimeout(kbLayout, 80); });
-    try {
-      var d = frame.contentDocument, w = frame.contentWindow;
+  frame.onload = function () {
+    try {      var d = frame.contentDocument, w = frame.contentWindow;
       var s = d.createElement("style");
       s.textContent = ".gbar{display:none!important}.fab,.downbtn{bottom:16px!important}.leftpane .list{padding-bottom:80px!important}";
       d.head.appendChild(s);
@@ -237,8 +201,43 @@
   }
   track(rt, false, true);
   track(rl, true, false);
-  track(rc, true, true);
+   track(rc, true, true);
   window.addEventListener("resize", layout);
+
+  /* keyboard open + video playing + chat open = live mode (phone only) */
+  var live = false;
+  function kbLayout() {
+    var vv = window.visualViewport;
+    if (!vv) return;
+    var p = document.getElementById("player");
+    var video = !!p && getComputedStyle(p).display !== "none";
+    var kb = window.innerHeight - vv.height - vv.offsetTop > 100;
+    var on = window.innerWidth <= 700 && panel.style.display === "flex" && kb && video && panel.classList.contains("cp-chat");
+    var root = document.documentElement;
+    if (on) {
+      panel.classList.add("cp-live");
+      panel.style.top = vv.offsetTop + "px";
+      panel.style.height = vv.height + "px";
+      root.classList.add("cp-kbv");
+      root.style.setProperty("--kbh", vv.height + "px");
+      window.scrollTo(0, 0);
+    } else if (live) {
+      panel.classList.remove("cp-live");
+      panel.style.top = "";
+      root.classList.remove("cp-kbv");
+      layout();
+    }
+    if (on !== live) {
+      live = on;
+      try { frame.contentWindow.postMessage({ mychatLive: on }, "*"); } catch (e) {}
+    }
+  }
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", kbLayout);
+    window.visualViewport.addEventListener("scroll", kbLayout);
+  }
+  window.addEventListener("resize", kbLayout);
+  frame.addEventListener("load", function () { setTimeout(kbLayout, 80); });
 
   /* number of chats with new messages (muted chats not counted) */
   function get(path) {
