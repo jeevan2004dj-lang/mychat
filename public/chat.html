@@ -785,7 +785,7 @@ function fit() {
   window.scrollTo(0, 0);
   msgs.scrollTop = msgs.scrollHeight;
 }
-if (!EMBED) {
+if (!EMBED && window.matchMedia("(pointer: coarse)").matches) {
   if (window.visualViewport) {
     window.visualViewport.addEventListener("resize", fit);
     window.visualViewport.addEventListener("scroll", fit);
