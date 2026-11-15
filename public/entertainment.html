@@ -136,6 +136,11 @@
 .en-player { overflow: hidden !important; }
 .en-player .box, .en-player .en-pinfo { flex: none !important; }
 .en-player .en-next { flex: 1 1 auto !important; min-height: 0 !important; overflow-y: auto !important; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+@media (min-width: 701px) {
+  .en-player .box { height: 45vh !important; max-height: none !important; width: min(100%, calc(45vh * 16 / 9)) !important; margin: 0 auto !important; }
+  .en-player .en-pinfo { width: min(100%, calc(45vh * 16 / 9)) !important; margin: 0 auto !important; }
+  .en-player .en-ngrid { grid-template-columns: repeat(2, 1fr) !important; }
+}
 </style>
 </head>
 <body>
