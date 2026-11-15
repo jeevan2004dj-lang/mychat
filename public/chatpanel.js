@@ -197,8 +197,8 @@
   function countUnread() {
     Promise.all([get("/api/chats"), get("/api/groups")]).then(function (r) {
       var n = 0;
-      (r[0].chats || []).forEach(function (c) { if (Number(c.muted) !== 1 && Number(c.unread) > 0) n++; });
-      (r[1].groups || []).forEach(function (g) { if (Number(g.muted) !== 1 && Number(g.unread) > 0 && Number(g.locked) !== 1) n++; });
+           (r[0].chats || []).forEach(function (c) { if (Number(c.muted) !== 1) n += Number(c.unread) || 0; });
+      (r[1].groups || []).forEach(function (g) { if (Number(g.muted) !== 1 && Number(g.locked) !== 1) n += Number(g.unread) || 0; });
       badge.textContent = n > 99 ? "99+" : String(n);
       badge.style.display = n > 0 ? "block" : "none";
     });
