@@ -1822,6 +1822,20 @@ function liveMark() {
   for (var i = 0; i < rows.length; i++) rows[i].classList.toggle("lv", i >= rows.length - 6);
 }
 window.__liveRefresh = function () { selected = {}; render("bottom"); updateSelUI(); };
+var rowCache = {};
+function rowSig(m) {
+  return JSON.stringify([m.text, m.seen, m.delivered, m.deleted, m.edited, m.starred, m.pending, m.reactions, m.poll, m.lat, m.lng, m.loc_label, m.image_url, m.media_url, m.forwarded, m.reply_text, m.reply_deleted, m.auto_reply, m.busy_pic, liveMap[m.id] || null, otherName, busyPic]);
+}
+function getRow(m) {
+  var sig = rowSig(m);
+  var c = rowCache[m.id];
+  if (searching || !c || c.sig !== sig || c.m !== m) {
+    c = { sig: sig, m: m, el: buildRow(m) };
+    rowCache[m.id] = c;
+  }
+  c.el.classList.toggle("sel", !!selected[m.id]);
+  return c.el;
+}
 function render(mode) {
   var distBottom = msgs.scrollHeight - msgs.scrollTop;
   var anchorId = null, anchorOff = 0;
@@ -1880,7 +1894,7 @@ function render(mode) {
       ul.textContent = unreadN + (unreadN === 1 ? " unread message" : " unread messages");
      frag.appendChild(ul);
     }
-    var rowEl = buildRow(m);
+      var rowEl = getRow(m);
     var newGroup = !prevM || prevM.sender_id !== m.sender_id || m.auto_reply || prevM.auto_reply;
     rowEl.style.paddingTop = newGroup ? "10px" : "1px";
     rowEl.style.paddingBottom = "1px";
