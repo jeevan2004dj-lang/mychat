@@ -1782,15 +1782,26 @@ function buildRow(m, showName) {
   return row;
 }
 
+var stick = true;
+var userMoving = false, dragging = false, userTimer = null;
+
 function render(mode) {
   var distBottom = msgs.scrollHeight - msgs.scrollTop;
-  msgs.innerHTML = "";
+  var anchorId = null, anchorOff = 0;
+  var mt0 = msgs.getBoundingClientRect().top;
+  var rws = msgs.querySelectorAll(".mrow");
+  for (var ai = 0; ai < rws.length; ai++) {
+    var rr = rws[ai].getBoundingClientRect();
+    if (rr.bottom > mt0 + 1) { anchorId = rws[ai].getAttribute("data-id"); anchorOff = rr.top - mt0; break; }
+  }
+  window.__rl = Date.now();
+  var frag = document.createDocumentFragment();
   if (hasOlder) {
     var older = document.createElement("div");
     older.className = "olderrow";
     older.textContent = "Load older messages";
     older.onclick = function () { loadOlder(); };
-    msgs.appendChild(older);
+    frag.appendChild(older);
   }
   // I joined later: older messages are hidden until the admin allows them
   if (!hasOlder && hiddenOlder) {
@@ -1798,13 +1809,13 @@ function render(mode) {
     go.className = "olderbtn";
     go.textContent = "Get older messages";
     go.onclick = function () { getOlder(); };
-    msgs.appendChild(go);
+    frag.appendChild(go);
   }
   if (messages.length === 0) {
     var e = document.createElement("p");
     e.className = "emptynote";
     e.textContent = "No messages yet. Say hello!";
-    msgs.appendChild(e);
+    frag.appendChild(e);
   }
   var unreadN = 0;
   if (unreadFrom) {
@@ -1826,7 +1837,7 @@ function render(mode) {
       var sp = document.createElement("span");
       sp.textContent = dayLabel(d);
       dl.appendChild(sp);
-      msgs.appendChild(dl);
+      frag.appendChild(dl);
     }
     if (unreadN > 0 && !divDone && !m.is_system && m.sender_id !== myId && m.id > unreadFrom) {
       divDone = true;
@@ -1835,19 +1846,29 @@ function render(mode) {
       ul.className = "unreadline";
       ul.id = "unreadLine";
       ul.textContent = unreadN + (unreadN === 1 ? " unread message" : " unread messages");
-      msgs.appendChild(ul);
+      frag.appendChild(ul);
     }
     var newGroup = !prevM || prevM.sender_id !== m.sender_id;
     var rowEl = buildRow(m, newGroup);
     rowEl.style.paddingTop = newGroup ? "10px" : "1px";
     rowEl.style.paddingBottom = "1px";
     prevM = m.is_system ? null : m;
-    msgs.appendChild(rowEl);
+    frag.appendChild(rowEl);
   });
+  msgs.replaceChildren(frag);
   highlightAll();
   if (window.twemoji) twemoji.parse(msgs);
-  if (mode === "bottom") msgs.scrollTop = msgs.scrollHeight;
-  else msgs.scrollTop = msgs.scrollHeight - distBottom;
+  if (mode === "bottom") stick = true;
+  if (stick) {
+    msgs.scrollTop = msgs.scrollHeight;
+    requestAnimationFrame(function () {
+      if (stick) { msgs.scrollTop = msgs.scrollHeight; updateDown(); }
+    });
+  } else {
+    var an = anchorId && msgs.querySelector('.mrow[data-id="' + anchorId + '"]');
+    if (an) msgs.scrollTop += an.getBoundingClientRect().top - msgs.getBoundingClientRect().top - anchorOff;
+    else msgs.scrollTop = msgs.scrollHeight - distBottom;
+  }
   updateDown();
 }
 function clearUnread() {
@@ -1865,15 +1886,36 @@ function updateDown() {
   dcount.textContent = newCount > 99 ? "99+" : String(newCount);
 }
 msgs.addEventListener("scroll", function () {
+  if (userMoving) stick = isNearBottom();
+  else if (stick && !isNearBottom()) msgs.scrollTop = msgs.scrollHeight;
   updateDown();
-  if (msgs.scrollTop < 60 && hasOlder && !loadingOlder) loadOlder();
+  if (msgs.scrollTop < 60 && hasOlder && !loadingOlder && Date.now() - (window.__rl || 0) > 500) loadOlder();
   if (unreadFrom && unreadAt && Date.now() - unreadAt > 3000 && isNearBottom()) clearUnread();
 });
+function userMove() {
+  userMoving = true;
+  clearTimeout(userTimer);
+  userTimer = setTimeout(function () { if (!dragging) userMoving = false; }, 700);
+}
+msgs.addEventListener("wheel", userMove, { passive: true });
+msgs.addEventListener("touchstart", userMove, { passive: true });
+msgs.addEventListener("touchmove", userMove, { passive: true });
+msgs.addEventListener("pointerdown", function (e) { if (e.target === msgs) { dragging = true; userMove(); } });
+document.addEventListener("pointerup", function () { if (dragging) { dragging = false; userMove(); } });
+document.addEventListener("keydown", function (e) {
+  if (["PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown"].indexOf(e.key) >= 0 && document.activeElement !== inp) userMove();
+});
+setInterval(function () {
+  if (stick && !userMoving && msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight > 2) {
+    msgs.scrollTop = msgs.scrollHeight;
+  }
+}, 100);
   ["pointerdown", "mousedown"].forEach(function (n) {
   downBtn.addEventListener(n, function (e) { if (document.activeElement === inp) e.preventDefault(); });
 });
 downBtn.onclick = function () {
   newCount = 0;
+  stick = true;
   msgs.scrollTo({ top: msgs.scrollHeight, behavior: "smooth" });
   updateDown();
 };
@@ -2849,7 +2891,8 @@ async function loadOld() {
     render("bottom");
     var ul = $("unreadLine");
     if (ul) {
-      unreadAt = Date.now();
+            unreadAt = Date.now();
+      stick = false;
       ul.scrollIntoView({ block: "start" });
       updateDown();
       setTimeout(function () { if (unreadFrom && isNearBottom()) clearUnread(); }, 4000);
