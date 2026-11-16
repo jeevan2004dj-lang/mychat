@@ -1683,7 +1683,13 @@ function buildRow(m, showName) {
   }
   var tm = document.createElement("span");
   tm.textContent = fmtTime(m.created_at);
-  meta.appendChild(tm);
+    meta.appendChild(tm);
+  if (m.pending) {
+    var ck = document.createElement("span");
+    ck.style.cssText = "display:inline-flex;align-items:center;margin-left:3px;color:#667781";
+    ck.innerHTML = CLOCK;
+    meta.appendChild(ck);
+  }
   b.appendChild(meta);
   col.appendChild(b);
 
@@ -1710,7 +1716,8 @@ function buildRow(m, showName) {
     });
     col.appendChild(rc);
   }
-  row.appendChild(col);
+    row.appendChild(col);
+  if (m.pending) return row;
 
   // Long press (phone), right click or double click (laptop) selects the message
   var timer = null;
@@ -1788,7 +1795,7 @@ var userMoving = false, dragging = false, userTimer = null;
 var rowCache = {};
 var buildRowRaw = buildRow;
 buildRow = function (m, showName) {
-  var sig = JSON.stringify([m.text, m.edited, m.deleted, m.starred, m.reactions, m.poll, m.lat, m.lng, m.loc_label, m.image_url, m.media_url, m.media_type, m.media_name, m.forwarded, m.reply_text, m.reply_deleted, m.reply_sender_name, m.sender_name, m.is_system, !!showName]);
+  var sig = JSON.stringify([m.text, m.edited, m.deleted, m.starred, m.reactions, m.poll, m.lat, m.lng, m.loc_label, m.image_url, m.media_url, m.media_type, m.media_name, m.forwarded, m.reply_text, m.reply_deleted, m.reply_sender_name, m.sender_name, m.is_system, m.pending, !!showName]);
   var c = rowCache[m.id];
   if (searching || !c || c.sig !== sig || c.m !== m) {
     var el = buildRowRaw(m, showName);
@@ -4787,7 +4794,12 @@ function connectSocket() {
   socket.on("new_group_message", function (m) {
     if (Number(m.group_id) !== gid) return;
     var mine = Number(m.sender_id) === myId;
-    var wasNear = isNearBottom();
+        var wasNear = isNearBottom();
+    if (mine) {
+      for (var pi = 0; pi < pendingList.length; pi++) {
+        if (pendingList[pi].text === m.text) { dropPending(pendingList[pi]); break; }
+      }
+    }
     addMessages([m]);
     render(mine || wasNear ? "bottom" : "keep");
     if (!mine && !wasNear) { newCount++; updateDown(); }
@@ -4911,6 +4923,39 @@ function connectSocket() {
 }
 
 /* ---------- Sending ---------- */
+var pendingList = [], pendSeq = 0;
+var CLOCK = '<svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" width="12" height="12" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5"/><path d="M8 4.5V8l2.5 1.5"/></svg>';
+function dropPending(p) {
+  pendingList = pendingList.filter(function (x) { return x !== p; });
+  delete byId[p.id];
+  messages = messages.filter(function (x) { return x !== p; });
+}
+function queueGroupText(text, rep) {
+  pendSeq++;
+  var p = norm({
+    id: 2000000000 + pendSeq,
+    group_id: gid,
+    sender_id: myId,
+    text: text,
+    created_at: new Date().toISOString(),
+    reply_to: rep ? rep.id : null,
+    reply_text: rep ? snippet(rep) : null,
+    reply_sender: rep ? rep.sender_id : null,
+    reply_sender_name: rep ? (rep.sender_name || "") : ""
+  });
+  p.pending = true;
+  pendingList.push(p);
+  byId[p.id] = p;
+  messages.push(p);
+  render("bottom");
+  var payload = { groupId: gid, text: text };
+  if (rep) payload.replyTo = rep.id;
+  socket.emit("group_send", payload, function (r) {
+    if (r && r.error) { dropPending(p); showErr(r.error); render("keep"); return; }
+    setTimeout(function () { if (byId[p.id]) { dropPending(p); render("keep"); } }, 3000);
+  });
+}
+
 function sendMsg() {
   var v = inp.value.trim();
 
@@ -4935,12 +4980,8 @@ function sendMsg() {
   if (!socket) { showErr("Not connected yet"); return; }
   showErr("");
 
-  sendTyping(false);
-  var payload = { groupId: gid, text: v };
-  if (replyTo) payload.replyTo = replyTo.id;
-  socket.emit("group_send", payload, function (r) {
-    if (r && r.error) showErr(r.error);
-  });
+    sendTyping(false);
+  queueGroupText(v, replyTo);
   replyTo = null;
   updateReplyBar();
   inp.value = "";
