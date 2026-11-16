@@ -1901,8 +1901,8 @@ function render(mode) {
   if (mode === "bottom") stick = true;
   if (stick && !hasNewer) {
     msgs.scrollTop = msgs.scrollHeight;
-    [60, 250, 700].forEach(function (ms) {
-      setTimeout(function () { if (stick && !hasNewer) { msgs.scrollTop = msgs.scrollHeight; updateDown(); } }, ms);
+        requestAnimationFrame(function () {
+      if (stick && !hasNewer) { msgs.scrollTop = msgs.scrollHeight; updateDown(); }
     });
   }
   else {
