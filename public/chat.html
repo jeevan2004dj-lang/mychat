@@ -881,6 +881,7 @@ var savedDraft = "";
 var pickMode = "input";
 var reactTarget = null;
 var newCount = 0;
+var stick = true;
 var ignoreClickUntil = 0;
 var toastTimer = null;
 var searching = false;
@@ -1822,7 +1823,6 @@ function liveMark() {
 }
 window.__liveRefresh = function () { selected = {}; render("bottom"); updateSelUI(); };
 function render(mode) {
-  console.log("render", mode, Math.round(msgs.scrollTop), (new Error().stack.split("\n")[2] || "").trim());
   var distBottom = msgs.scrollHeight - msgs.scrollTop;
   var anchorId = null, anchorOff = 0;
   var mt0 = msgs.getBoundingClientRect().top;
@@ -1898,7 +1898,13 @@ function render(mode) {
   highlightAll();
    liveMark();
   if (window.twemoji) twemoji.parse(msgs);
-   if (mode === "bottom" || wasBottom) msgs.scrollTop = msgs.scrollHeight;
+  if (mode === "bottom") stick = true;
+  if (stick && !hasNewer) {
+    msgs.scrollTop = msgs.scrollHeight;
+    [60, 250, 700].forEach(function (ms) {
+      setTimeout(function () { if (stick && !hasNewer) { msgs.scrollTop = msgs.scrollHeight; updateDown(); } }, ms);
+    });
+  }
   else {
     var an = anchorId && msgs.querySelector('.mrow[data-id="' + anchorId + '"]');
     if (an) msgs.scrollTop += an.getBoundingClientRect().top - msgs.getBoundingClientRect().top - anchorOff;
@@ -2166,6 +2172,7 @@ function updateDown() {
 }
 
 msgs.addEventListener("scroll", function () {
+  if (Date.now() - (window.__rl || 0) > 150) stick = isNearBottom() && !hasNewer;
   updateDown();
    if (msgs.scrollTop < 60 && hasOlder && !loadingOlder && Date.now() - (window.__rl || 0) > 500) loadOlder();
   if (hasNewer && !loadingNewer && isNearBottom()) loadNewer();
@@ -2177,6 +2184,7 @@ msgs.addEventListener("scroll", function () {
 downBtn.onclick = function () {
   if (hasNewer) { hasNewer = false; reloadMessages(); return; }
   newCount = 0;
+  stick = true;
   msgs.scrollTo({ top: msgs.scrollHeight, behavior: "smooth" });
   updateDown();
 };
@@ -4320,6 +4328,7 @@ async function loadOld() {
     var ul = $("unreadLine");
     if (ul) {
       unreadAt = Date.now();
+      stick = false;
       ul.scrollIntoView({ block: "start" });
       updateDown();
       setTimeout(function () { if (unreadFrom && isNearBottom()) clearUnread(); }, 4000);
