@@ -1833,20 +1833,20 @@ function render(mode) {
   }
    var wasBottom = isNearBottom() && !hasNewer;
   window.__rl = Date.now();
-  msgs.innerHTML = "";
+  var frag = document.createDocumentFragment();
   if (hasOlder) {
     var older = document.createElement("div");
     older.className = "olderrow";
     older.textContent = "Load older messages";
     older.onclick = function () { loadOlder(); };
-    msgs.appendChild(older);
+  frag.appendChild(older);
   }
 
   if (messages.length === 0) {
     var e = document.createElement("p");
     e.className = "emptynote";
     e.textContent = "No messages yet. Say hello!";
-    msgs.appendChild(e);
+   frag.appendChild(e);
   }
 
   var unreadN = 0;
@@ -1869,7 +1869,7 @@ function render(mode) {
       var sp = document.createElement("span");
       sp.textContent = dayLabel(d);
       dl.appendChild(sp);
-      msgs.appendChild(dl);
+      frag.appendChild(dl);
     }
     if (unreadN > 0 && !divDone && !m.deleted && m.sender_id !== myId && m.id > unreadFrom) {
       divDone = true;
@@ -1878,14 +1878,14 @@ function render(mode) {
       ul.className = "unreadline";
       ul.id = "unreadLine";
       ul.textContent = unreadN + (unreadN === 1 ? " unread message" : " unread messages");
-      msgs.appendChild(ul);
+     frag.appendChild(ul);
     }
     var rowEl = buildRow(m);
     var newGroup = !prevM || prevM.sender_id !== m.sender_id || m.auto_reply || prevM.auto_reply;
     rowEl.style.paddingTop = newGroup ? "10px" : "1px";
     rowEl.style.paddingBottom = "1px";
     prevM = m;
-    msgs.appendChild(rowEl);
+   frag.appendChild(rowEl);
   });
 
   if (hasNewer) {
@@ -1893,8 +1893,9 @@ function render(mode) {
     newer.className = "olderrow";
     newer.textContent = "Load newer messages";
     newer.onclick = function () { loadNewer(); };
-    msgs.appendChild(newer);
+   frag.appendChild(newer);
   }
+  msgs.replaceChildren(frag);
   highlightAll();
    liveMark();
   if (window.twemoji) twemoji.parse(msgs);
