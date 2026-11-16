@@ -331,10 +331,9 @@
     // live chat on the phone
     if (view === "chat" && phone) {
            if (kb) {
-        var ch = clamp(Math.round(vv.height * 0.4), 220, 320);
-        panel.style.top = (vv.offsetTop + vv.height - ch) + "px";
+                panel.style.top = vv.offsetTop + "px";
         panel.style.bottom = "auto";
-        panel.style.height = ch + "px";
+        panel.style.height = vv.height + "px";
         root.classList.add("cp-kbv");
         root.style.setProperty("--kbh", vv.height + "px");
         window.scrollTo(0, 0);
