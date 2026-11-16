@@ -1823,9 +1823,9 @@ function liveMark() {
 window.__liveRefresh = function () { selected = {}; render("bottom"); updateSelUI(); };
 function render(mode) {
   var distBottom = msgs.scrollHeight - msgs.scrollTop;
-  var wasBottom = isNearBottom() && !hasNewer;
+   var wasBottom = isNearBottom() && !hasNewer;
+  window.__rl = Date.now();
   msgs.innerHTML = "";
-
   if (hasOlder) {
     var older = document.createElement("div");
     older.className = "olderrow";
@@ -1892,9 +1892,6 @@ function render(mode) {
   if (window.twemoji) twemoji.parse(msgs);
    if (mode === "bottom" || wasBottom) msgs.scrollTop = msgs.scrollHeight;
   else msgs.scrollTop = msgs.scrollHeight - distBottom;
-  if (mode === "bottom" || wasBottom) {
-    requestAnimationFrame(function () { msgs.scrollTop = msgs.scrollHeight; updateDown(); });
-  }
   updateDown();
 }
 function clearUnread() {
@@ -2158,7 +2155,7 @@ function updateDown() {
 
 msgs.addEventListener("scroll", function () {
   updateDown();
-  if (msgs.scrollTop < 60 && hasOlder && !loadingOlder) loadOlder();
+   if (msgs.scrollTop < 60 && hasOlder && !loadingOlder && Date.now() - (window.__rl || 0) > 500) loadOlder();
   if (hasNewer && !loadingNewer && isNearBottom()) loadNewer();
   if (unreadFrom && unreadAt && Date.now() - unreadAt > 3000 && isNearBottom()) clearUnread();
 });
