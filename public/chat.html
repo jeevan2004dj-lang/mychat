@@ -2173,7 +2173,8 @@ function updateDown() {
 }
 
 msgs.addEventListener("scroll", function () {
-  if (Date.now() - (window.__rl || 0) > 150) stick = isNearBottom() && !hasNewer;
+  if (userMoving) stick = isNearBottom() && !hasNewer;
+  else if (stick && !hasNewer && !isNearBottom()) msgs.scrollTop = msgs.scrollHeight;
   updateDown();
    if (msgs.scrollTop < 60 && hasOlder && !loadingOlder && Date.now() - (window.__rl || 0) > 500) loadOlder();
   if (hasNewer && !loadingNewer && isNearBottom()) loadNewer();
@@ -2182,6 +2183,25 @@ msgs.addEventListener("scroll", function () {
 ["pointerdown", "mousedown"].forEach(function (n) {
   downBtn.addEventListener(n, function (e) { if (document.activeElement === inp) e.preventDefault(); });
 });
+var userMoving = false, dragging = false, userTimer = null;
+function userMove() {
+  userMoving = true;
+  clearTimeout(userTimer);
+  userTimer = setTimeout(function () { if (!dragging) userMoving = false; }, 700);
+}
+msgs.addEventListener("wheel", userMove, { passive: true });
+msgs.addEventListener("touchstart", userMove, { passive: true });
+msgs.addEventListener("touchmove", userMove, { passive: true });
+msgs.addEventListener("pointerdown", function (e) { if (e.target === msgs) { dragging = true; userMove(); } });
+document.addEventListener("pointerup", function () { if (dragging) { dragging = false; userMove(); } });
+document.addEventListener("keydown", function (e) {
+  if (["PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown"].indexOf(e.key) >= 0 && document.activeElement !== inp) userMove();
+});
+setInterval(function () {
+  if (stick && !hasNewer && !userMoving && msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight > 2) {
+    msgs.scrollTop = msgs.scrollHeight;
+  }
+}, 100);
 downBtn.onclick = function () {
   if (hasNewer) { hasNewer = false; reloadMessages(); return; }
   newCount = 0;
