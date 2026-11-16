@@ -1,5 +1,6 @@
 const express = require("express");
 const jwt = require("jsonwebtoken");
+const db = require("../db");
 
 const router = express.Router();
 
@@ -20,7 +21,13 @@ if (!KEY) console.error("YOUTUBE_API_KEY missing");
 const API = "https://www.googleapis.com/youtube/v3/";
 const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
-const cache = {}; // key -> { at, data }
+const DAY = 24 * HOUR;
+const cache = {};     // key -> { at, data }   (fast copy in memory)
+const pending = {};   // key -> promise        (same search is never started twice)
+const fails = {};     // key -> time of the last failed search
+
+const KEEP_DAYS = 90;      // saved videos are kept for 90 days
+const RETRY_MS = 10 * MIN; // after a failed search, wait before trying again
 
 const LANGS = {
   te: "Telugu",
@@ -35,22 +42,139 @@ const TOPIC_WORDS = {
   movies: "movie trailers"
 };
 
-// ---- Daily limits (kept in memory, reset when Render restarts) ----
-const SEARCH_LIMIT_DAY = 95;   // all users together (YouTube allows about 100)
+// ---- Daily limits ----
+// 98 searches x 101 points = 9898 points (YouTube gives 10000 per day)
+const SEARCH_LIMIT_DAY = 98;   // all users together
 const USER_LIMIT_DAY = 15;     // new searches per user per day
-let budget = { day: "", used: 0 };
-const userUsed = {};           // "userId:day" -> count
+const userUsed = {};           // "userId:day" -> count (memory only)
+let memBudget = { day: "", used: 0 }; // used only if the database is not working
 
 function today() {
   // YouTube quota resets at midnight Pacific time
   return new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
 }
-function useBudget() {
-  const d = today();
-  if (budget.day !== d) budget = { day: d, used: 0 };
-  if (budget.used >= SEARCH_LIMIT_DAY) throw new Error("Daily limit reached");
-  budget.used++;
+
+// ---- Database: saved videos + daily search counter ----
+const ready = (async function () {
+  try {
+    await db.query(
+      "CREATE TABLE IF NOT EXISTS yt_saved (" +
+      "cache_key VARCHAR(190) NOT NULL PRIMARY KEY, " +
+      "videos_json LONGTEXT NOT NULL, " +
+      "saved_ms BIGINT NOT NULL)"
+    );
+    await db.query(
+      "CREATE TABLE IF NOT EXISTS yt_budget (" +
+      "day_key VARCHAR(10) NOT NULL PRIMARY KEY, " +
+      "used_n INT NOT NULL DEFAULT 0)"
+    );
+    return true;
+  } catch (e) {
+    console.error("YouTube tables could not be created", e.message);
+    return false;
+  }
+})();
+
+async function dbGet(key) {
+  if (!(await ready)) return null;
+  try {
+    const [rows] = await db.query(
+      "SELECT videos_json, saved_ms FROM yt_saved WHERE cache_key = ?",
+      [key]
+    );
+    if (!rows.length) return null;
+    return { at: Number(rows[0].saved_ms), data: JSON.parse(rows[0].videos_json) };
+  } catch (e) {
+    console.error("YouTube saved read failed", e.message);
+    return null;
+  }
 }
+
+async function dbSave(key, data) {
+  if (!(await ready)) return;
+  try {
+    await db.query(
+      "INSERT INTO yt_saved (cache_key, videos_json, saved_ms) VALUES (?, ?, ?) " +
+      "ON DUPLICATE KEY UPDATE videos_json = VALUES(videos_json), saved_ms = VALUES(saved_ms)",
+      [key, JSON.stringify(data), Date.now()]
+    );
+  } catch (e) {
+    console.error("YouTube saved write failed", e.message);
+  }
+}
+
+// Saved copy of any age: memory first, then the database
+async function saved(key) {
+  const m = cache[key];
+  if (m) return m;
+  const s = await dbGet(key);
+  if (s) cache[key] = s;
+  return s;
+}
+
+async function isFresh(key, ttl) {
+  const s = await saved(key);
+  return !!(s && Date.now() - s.at < ttl);
+}
+
+function limitError() {
+  const e = new Error("Daily limit reached");
+  e.limit = true;
+  return e;
+}
+
+// Count one new YouTube search. The count is kept in the database,
+// so a restart of the server does not reset it.
+async function useBudget() {
+  const d = today();
+  if (await ready) {
+    try {
+      await db.query("INSERT IGNORE INTO yt_budget (day_key, used_n) VALUES (?, 0)", [d]);
+      const [r] = await db.query(
+        "UPDATE yt_budget SET used_n = used_n + 1 WHERE day_key = ? AND used_n < ?",
+        [d, SEARCH_LIMIT_DAY]
+      );
+      if (r.affectedRows) return;
+      throw limitError();
+    } catch (e) {
+      if (e.limit) throw e;
+      console.error("YouTube counter failed, using memory", e.message);
+    }
+  }
+  if (memBudget.day !== d) memBudget = { day: d, used: 0 };
+  if (memBudget.used >= SEARCH_LIMIT_DAY) throw limitError();
+  memBudget.used++;
+}
+
+// YouTube itself said "no more today": stop all searches until the reset
+async function markFull() {
+  const d = today();
+  memBudget = { day: d, used: SEARCH_LIMIT_DAY };
+  if (!(await ready)) return;
+  try {
+    await db.query(
+      "INSERT INTO yt_budget (day_key, used_n) VALUES (?, ?) " +
+      "ON DUPLICATE KEY UPDATE used_n = GREATEST(used_n, ?)",
+      [d, SEARCH_LIMIT_DAY, SEARCH_LIMIT_DAY]
+    );
+  } catch (e) {
+    console.error("YouTube counter update failed", e.message);
+  }
+}
+
+// Remove saved videos older than 90 days (and old counter rows)
+async function cleanup() {
+  if (!(await ready)) return;
+  try {
+    await db.query("DELETE FROM yt_saved WHERE saved_ms < ?", [Date.now() - KEEP_DAYS * DAY]);
+    const old = new Date(Date.now() - 10 * DAY).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+    await db.query("DELETE FROM yt_budget WHERE day_key < ?", [old]);
+  } catch (e) {
+    console.error("YouTube cleanup failed", e.message);
+  }
+}
+setTimeout(cleanup, MIN);
+setInterval(cleanup, DAY);
 
 async function yt(path, params) {
   const u = new URL(API + path);
@@ -62,6 +186,12 @@ async function yt(path, params) {
     const msg = (d && d.error && d.error.message) || "YouTube error";
     const why = d && d.error && d.error.errors && d.error.errors[0] && d.error.errors[0].reason;
     console.error("YouTube API", r.status, why || "", msg);
+    if (why === "quotaExceeded" || why === "dailyLimitExceeded") {
+      await markFull();
+      const le = new Error(msg);
+      le.limit = true;
+      throw le;
+    }
     throw new Error(msg);
   }
   return d;
@@ -89,7 +219,7 @@ function pick(v) {
 
 // Search (100 points) + one videos.list (about 1 point) for views and length
 async function searched(q, lang, shortOnly) {
-  useBudget();
+  await useBudget();
   const p = {
     part: "snippet",
     q: q,
@@ -109,23 +239,35 @@ async function searched(q, lang, shortOnly) {
   return out;
 }
 
-function fresh(key, ttl) {
-  const c = cache[key];
-  return !!(c && Date.now() - c.at < ttl);
-}
-
-// Keeps the answer in memory. If YouTube fails, send the old answer.
-async function cached(key, ttl, fn) {
-  const c = cache[key];
-  if (c && Date.now() - c.at < ttl) return c.data;
-  try {
-    const data = await fn();
-    cache[key] = { at: Date.now(), data: data };
-    return data;
-  } catch (e) {
-    if (c) return c.data;
-    throw e;
-  }
+// Gives a fresh saved answer if there is one. If not, it searches YouTube
+// and saves the result in the database. If the search fails (for example the
+// daily limit is over), it gives the old saved answer instead.
+function cached(key, ttl, fn) {
+  const m = cache[key];
+  if (m && Date.now() - m.at < ttl) return Promise.resolve(m.data);
+  if (pending[key]) return pending[key];
+  const p = (async function () {
+    try {
+      const old = await saved(key);
+      if (old && Date.now() - old.at < ttl) return old.data;
+      if (old && fails[key] && Date.now() - fails[key] < RETRY_MS) return old.data;
+      try {
+        const data = await fn();
+        delete fails[key];
+        cache[key] = { at: Date.now(), data: data };
+        await dbSave(key, data);
+        return data;
+      } catch (e) {
+        fails[key] = Date.now();
+        if (old) return old.data;
+        throw e;
+      }
+    } finally {
+      delete pending[key];
+    }
+  })();
+  pending[key] = p;
+  return p;
 }
 
 function getLang(v) {
@@ -167,7 +309,9 @@ router.get("/search", auth, async function (req, res) {
     if (q.length < 2) return res.status(400).json({ error: "Type at least 2 letters" });
     const key = "s:" + lang + ":" + q;
     const ttl = 3 * HOUR;
-    if (!fresh(key, ttl) && !userOk(req.user.id)) {
+    if (!(await isFresh(key, ttl)) && !userOk(req.user.id)) {
+      const old = await saved(key);
+      if (old) return res.json({ items: old.data });
       return res.status(429).json({ error: "Search limit reached for today" });
     }
     const items = await cached(key, ttl, function () {
@@ -187,7 +331,9 @@ router.get("/shorts", auth, async function (req, res) {
     const q = String(req.query.q || "").toLowerCase().replace(/\s+/g, " ").trim().slice(0, 60);
     if (q.length >= 2) {
       const skey = "shq:" + lang + ":" + q;
-      if (!fresh(skey, 3 * HOUR) && !userOk(req.user.id)) {
+      if (!(await isFresh(skey, 3 * HOUR)) && !userOk(req.user.id)) {
+        const sold = await saved(skey);
+        if (sold) return res.json({ items: sold.data });
         return res.status(429).json({ error: "Search limit reached for today" });
       }
       const sitems = await cached(skey, 3 * HOUR, function () {
@@ -195,7 +341,7 @@ router.get("/shorts", auth, async function (req, res) {
       });
       return res.json({ items: sitems });
     }
-        const seen = {};
+    const seen = {};
     const all = [];
     const names = Object.keys(TOPIC_WORDS);
     for (const name of names) {
