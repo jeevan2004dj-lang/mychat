@@ -72,7 +72,8 @@
 
   var view = "none";     // none | pick | chat
   var mode = "";         // "" | long | short  (what is playing)
-  var liveSent = false;
+   var liveSent = false;
+  var kbSent = false;
 
   /* ---------- chat button ---------- */
   var fab = el("button", "cp-fab", "\uD83D\uDCAC");
@@ -311,7 +312,7 @@
   function wantLive() { return view === "chat" && isPhone(); }
 
   function postLive() {
-    try { frame.contentWindow.postMessage({ mychatLive: wantLive() }, "*"); } catch (e) {}
+    try { frame.contentWindow.postMessage({ mychatLive: wantLive(), mychatKb: !!kbSent }, "*"); } catch (e) {}
   }
 
   function layout() {
@@ -350,8 +351,9 @@
       root.classList.remove("cp-kbv");
     }
 
-    var lv = wantLive();
-    if (lv !== liveSent) { liveSent = lv; postLive(); }
+      var lv = wantLive();
+    var lk = lv && kb;
+    if (lv !== liveSent || lk !== kbSent) { liveSent = lv; kbSent = lk; postLive(); }
     placeFab();
   }
 
