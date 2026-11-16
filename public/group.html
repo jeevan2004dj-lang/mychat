@@ -414,7 +414,10 @@
   html.live .mrow.sys .notice { background: rgba(20,20,20,0.7); color: #fff; border: 0; }
   html.live .replybar, html.live .nosend, html.live .inputbar { background: rgba(0,0,0,0.5) !important; color: #fff; }
   html.live #inp { background: rgba(255,255,255,0.92) !important; color: #000 !important; }
-  html.live .inputbar .iconbtn { color: #fff; }
+   html.live .inputbar .iconbtn { color: #fff; }
+  html.live.kbv .mwrap { margin-top: calc(44px + 56.25vw + 8px); align-items: stretch; }
+  html.live.kbv .msgs { flex: 1 1 auto; max-height: none; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 40px); mask-image: linear-gradient(to bottom, transparent 0, #000 40px); }
+  html.live.kbv .msgs::before { content: ""; margin-top: auto; }
 </style>
 </head>
 <body>
@@ -594,7 +597,8 @@ try { MINI = EMBED && window.parent !== window && !!window.parent.MyChatPanel &&
 if (MINI) document.documentElement.classList.add("mini");
 window.addEventListener("message", function (e) {
   if (e.source !== window.parent || !e.data || typeof e.data.mychatLive !== "boolean") return;
-  document.documentElement.classList.toggle("live", e.data.mychatLive && MINI);
+   document.documentElement.classList.toggle("live", e.data.mychatLive && MINI);
+  document.documentElement.classList.toggle("kbv", !!e.data.mychatKb && e.data.mychatLive && MINI);
   if (window.__liveRefresh) window.__liveRefresh();
 });
 if (!gid) { window.location.href = "index.html"; return; }
