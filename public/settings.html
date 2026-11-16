@@ -420,12 +420,12 @@ var NAV = [
   ["privacy", "eye", "Privacy", "Choose what others can see"],
   ["lock", "lock", "App lock", "Keep your chats private"],
   ["secret", "eyeoff", "Secret code", "Change or reset your hidden chats code"],
-  ["import", "upload", "Import chat", "Bring an old WhatsApp chat here"],
+ ["impexp", "upload", "Import and export", "Bring in or save a chat"],
   ["look", "type", "Appearance", "Themes, font and size"],
   ["busy", "moon", "Busy mode", "Auto-reply when you are busy"],
   ["panic", "alert", "Panic button", "Quick exit with a drag"]
 ];
-var TITLES = { alerts: "Alerts", privacy: "Privacy", lock: "App lock", secret: "Secret code", import: "Import chat", look: "Appearance", busy: "Busy mode", panic: "Panic button" };
+var TITLES = { alerts: "Alerts", privacy: "Privacy", lock: "App lock", secret: "Secret code", import: "Import chat", impexp: "Import and export", export: "Export chat",look: "Appearance", busy: "Busy mode", panic: "Panic button" };
 
 /* ---------- Alerts (saved on this device) ---------- */
 function b64(s) {
@@ -2398,6 +2398,112 @@ function panGuide(b) {
   b.appendChild(cap);
 }
 
+/* ---------- Import and export: choose page ---------- */
+ICONS.download = '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>';
+
+function pageImpExp(b) {
+  b.appendChild(mk("div", "note", "Choose what you want to do."));
+  b.appendChild(card([
+    row({ icon: "upload", title: "Import chat", sub: "Bring your chat Memories here", chev: true, onclick: function () { openPage("import", true); } }),
+    row({ icon: "download", title: "Export chat", sub: "Save a chat as a text file", chev: true, onclick: function () { openPage("export", true); } })
+  ]));
+}
+
+/* ---------- Export chat (same file as the Export in the chat page) ---------- */
+var EXP = { list: null, err: "", q: "", busy: false };
+
+async function loadExportList() {
+  try {
+    var d = await api("GET", "/api/chats");
+    EXP.list = d.chats || [];
+    EXP.err = "";
+  } catch (e) {
+    EXP.err = "Cannot load your contacts. Check your connection and try again.";
+  }
+  if (S.page === "export") render();
+}
+
+async function exportOne(c) {
+  if (EXP.busy) return;
+  EXP.busy = true;
+  toast("Preparing the chat...");
+  try {
+    var res = await fetch("/api/chats/" + c.id + "/export", { headers: { Authorization: "Bearer " + token } });
+    if (res.status === 401) { logout(); return; }
+    if (!res.ok) { toast("Could not export the chat"); return; }
+    var txt = await res.text();
+    var blob = new Blob([txt], { type: "text/plain;charset=utf-8" });
+    var a = document.createElement("a");
+    var url = URL.createObjectURL(blob);
+    a.href = url;
+    a.download = ("MyChat chat with " + c.other_name + ".txt").replace(/[\\\/:*?"<>|]/g, "");
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    toast("Chat exported");
+  } catch (e) {
+    toast("Cannot reach the server");
+  } finally {
+    EXP.busy = false;
+  }
+}
+
+function pageExport(b) {
+  if (EXP.list === null) {
+    b.appendChild(mk("div", "hint", EXP.err || "Loading your contacts..."));
+    if (EXP.err) {
+      var rt = mk("button", "btn soft", "Try again");
+      rt.type = "button";
+      rt.onclick = function () { EXP.err = ""; render(); loadExportList(); };
+      b.appendChild(rt);
+    }
+    return;
+  }
+  var si = mk("input", "field");
+  si.type = "text";
+  si.placeholder = "Search contacts";
+  si.autocomplete = "off";
+  si.value = EXP.q;
+  b.appendChild(si);
+  b.appendChild(mk("div", "note", "Tap a contact to save the chat."));
+
+  var holder = mk("div");
+  b.appendChild(holder);
+
+  function fill() {
+    holder.innerHTML = "";
+    var q = EXP.q.trim().toLowerCase();
+    var items = EXP.list.filter(function (c) {
+      return !q || String(c.other_name || "").toLowerCase().indexOf(q) >= 0;
+    });
+    if (!items.length) {
+      holder.appendChild(mk("div", "hint", EXP.list.length ? "No contact found." : "You have no chats yet."));
+      return;
+    }
+    var box = mk("div", "card");
+    items.forEach(function (c) {
+      var r = mk("div", "it");
+      var av = mk("div", "av", String(c.other_name || "").slice(0, 2).toUpperCase());
+      if (c.other_avatar) {
+        av.style.backgroundImage = 'url("' + c.other_avatar.replace("/upload/", "/upload/w_100,h_100,c_fill,g_face/") + '")';
+        av.style.color = "transparent";
+      }
+      r.appendChild(av);
+      var g = mk("div", "grow");
+      g.appendChild(mk("div", "tt", c.other_name));
+      r.appendChild(g);
+      var ic = mk("div", "ch");
+      ic.innerHTML = svg("download", 16);
+      r.appendChild(ic);
+      r.onclick = function () { exportOne(c); };
+      box.appendChild(r);
+    });
+    holder.appendChild(box);
+  }
+  si.oninput = function () { EXP.q = si.value; fill(); };
+  fill();
+}
 /* ---------- Import WhatsApp chat ---------- */
 function impKind(name) {
   var e = String(name).split(".").pop().toLowerCase();
@@ -2482,11 +2588,11 @@ function parseWhatsApp(text) {
 function pageImport(b) {
   var data = null, files = {}, busy = false;
 
-  b.appendChild(mk("div", "note", "Bring an old WhatsApp chat into MyChat in 3 steps."));
+   b.appendChild(mk("div", "note", "Bring your chat Memories into MyChat in 3 steps."));
   b.appendChild(card([
-    row({ icon: "upload", title: "1. Export in WhatsApp", sub: "Open the chat, tap More, then Export chat, then Include media" }),
-    row({ icon: "file", title: "2. Choose the file here", sub: "A .zip file, or a .txt file for text only" }),
-    row({ icon: "lock", title: "3. Check and import", sub: "We check the number, then add the messages" })
+    row({ icon: "upload", title: "1. Export the chat" }),
+    row({ icon: "file", title: "2. Choose the file" }),
+    row({ icon: "lock", title: "3. Check and import" })
   ]));
 
   var fi = document.createElement("input");
@@ -2805,6 +2911,8 @@ function renderDetail() {
   else if (S.page === "lock") pageLock(body);
   else if (S.page === "secret") pageSecret(body);
   else if (S.page === "import") pageImport(body);
+  else if (S.page === "impexp") pageImpExp(body);
+  else if (S.page === "export") pageExport(body);
   else if (S.page === "look") pageLook(body);
   else if (S.page === "busy") pageBusy(body);
   else if (S.page === "panic") pagePanic(body);
@@ -2823,6 +2931,7 @@ function openPage(p, push) {
   if (push && !wide()) history.pushState({ p: p }, "");
   if (p === "privacy" && !S.privLoaded) loadPrivacy();
   if (p === "busy") loadBusy();
+  if (p === "export") { EXP.q = ""; loadExportList(); }
   render();
 }
 
