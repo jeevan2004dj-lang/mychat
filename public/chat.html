@@ -1823,6 +1823,7 @@ function liveMark() {
 window.__liveRefresh = function () { selected = {}; render("bottom"); updateSelUI(); };
 function render(mode) {
   var distBottom = msgs.scrollHeight - msgs.scrollTop;
+  var wasBottom = isNearBottom() && !hasNewer;
   msgs.innerHTML = "";
 
   if (hasOlder) {
@@ -1889,7 +1890,7 @@ function render(mode) {
   highlightAll();
    liveMark();
   if (window.twemoji) twemoji.parse(msgs);
-  if (mode === "bottom") msgs.scrollTop = msgs.scrollHeight;
+   if (mode === "bottom" || wasBottom) msgs.scrollTop = msgs.scrollHeight;
   else msgs.scrollTop = msgs.scrollHeight - distBottom;
   updateDown();
 }
