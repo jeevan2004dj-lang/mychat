@@ -301,7 +301,9 @@
   .avview { position: absolute; inset: 0; background: rgba(0,0,0,0.92); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 95; }
   .avview .x { position: absolute; top: 14px; right: 14px; width: 40px; height: 40px; border-radius: 50%; border: none; background: rgba(255,255,255,0.25); color: #fff; font-size: 20px; cursor: pointer; }
   .avview .avname { position: absolute; top: 24px; left: 20px; right: 70px; color: #fff; font-size: 18px; font-weight: 600; }
-  .avview .avbig { width: min(94vw, 700px); height: min(78vh, 700px); border-radius: 12px; background: var(--accent) center/contain no-repeat; color: #fff; font-size: 80px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+   .avview .avbig { width: min(94vw, 700px); height: min(78vh, 700px); border-radius: 12px; background: var(--accent) center/contain no-repeat; color: #fff; font-size: 80px; font-weight: 600; display: flex; align-items: center; justify-content: center; touch-action: none; }
+  .avview, .imgview { touch-action: none; }
+  .imgview img { touch-action: none; }
   .plusmenu { position: absolute; left: 8px; bottom: 64px; background: var(--inb); border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,0.25); display: none; flex-direction: column; z-index: 30; overflow: hidden; }
   .plusmenu button { background: none; border: none; padding: 12px 18px; font-size: 15px; text-align: left; cursor: pointer; color: var(--txt); }
   .plusmenu button:hover { background: rgba(128,128,128,0.15); }
@@ -3100,6 +3102,59 @@ function paintAvatar(el, url, name) {
     el.textContent = String(name || "").slice(0, 2).toUpperCase();
   }
 }
+function makeZoomable(el) {
+  var scale = 1, tx = 0, ty = 0;
+  var pts = {}, startDist = 0, startScale = 1, lastTap = 0;
+  function apply() {
+    el.style.transform = "translate(" + tx + "px," + ty + "px) scale(" + scale + ")";
+  }
+  function reset() { scale = 1; tx = 0; ty = 0; apply(); }
+  function dist() {
+    var k = Object.keys(pts);
+    var a = pts[k[0]], b = pts[k[1]];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  }
+  el.style.touchAction = "none";
+  el.style.transformOrigin = "center center";
+  el.addEventListener("pointerdown", function (e) {
+    el.setPointerCapture(e.pointerId);
+    pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+    if (Object.keys(pts).length === 2) { startDist = dist(); startScale = scale; }
+    var now = Date.now();
+    if (Object.keys(pts).length === 1 && now - lastTap < 300) {
+      if (scale > 1) reset(); else { scale = 2.5; apply(); }
+    }
+    lastTap = now;
+  });
+  el.addEventListener("pointermove", function (e) {
+    if (!pts[e.pointerId]) return;
+    var prev = pts[e.pointerId];
+    pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+    var n = Object.keys(pts).length;
+    if (n === 2) {
+      scale = Math.max(1, Math.min(5, startScale * dist() / startDist));
+      if (scale === 1) { tx = 0; ty = 0; }
+      apply();
+    } else if (n === 1 && scale > 1) {
+      tx += e.clientX - prev.x;
+      ty += e.clientY - prev.y;
+      apply();
+    }
+  });
+  function up(e) {
+    delete pts[e.pointerId];
+    if (scale <= 1) reset();
+  }
+  el.addEventListener("pointerup", up);
+  el.addEventListener("pointercancel", up);
+  el.addEventListener("wheel", function (e) {
+    e.preventDefault();
+    scale = Math.max(1, Math.min(5, scale * (e.deltaY < 0 ? 1.15 : 0.87)));
+    if (scale === 1) { tx = 0; ty = 0; }
+    apply();
+  }, { passive: false });
+  el.resetZoom = reset;
+}
 // Full screen photo of a member (the server sends no photo when the member hid it)
 function openAvViewer(url, name) {
   var v = document.createElement("div");
@@ -3122,6 +3177,7 @@ function openAvViewer(url, name) {
   v.appendChild(x);
   v.appendChild(nm);
   v.appendChild(big);
+  makeZoomable(big);
   function close() { v.remove(); }
   x.onclick = close;
   v.onclick = function (e) { if (e.target === v) close(); };
@@ -5041,7 +5097,12 @@ $("pmAudio").onclick = function () { $("fileAudio").click(); };
 $("pmFile").onclick = function () { $("fileAny").click(); };
 $("pmPoll").onclick = openPollMaker;
 $("pmLoc").onclick = openLocationSender;
-$("imgClose").onclick = function () { $("imgView").style.display = "none"; $("imgBig").src = ""; };
+makeZoomable($("imgBig"));
+$("imgClose").onclick = function () {
+  if ($("imgBig").resetZoom) $("imgBig").resetZoom();
+  $("imgView").style.display = "none";
+  $("imgBig").src = "";
+};
 
 ["fileCam", "filePhoto", "fileAudio", "fileAny"].forEach(function (id) {
   $(id).onchange = function () {
