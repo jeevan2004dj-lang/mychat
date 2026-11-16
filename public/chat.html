@@ -1823,6 +1823,13 @@ function liveMark() {
 window.__liveRefresh = function () { selected = {}; render("bottom"); updateSelUI(); };
 function render(mode) {
   var distBottom = msgs.scrollHeight - msgs.scrollTop;
+  var anchorId = null, anchorOff = 0;
+  var mt0 = msgs.getBoundingClientRect().top;
+  var rws = msgs.querySelectorAll(".mrow");
+  for (var ai = 0; ai < rws.length; ai++) {
+    var rr = rws[ai].getBoundingClientRect();
+    if (rr.bottom > mt0 + 1) { anchorId = rws[ai].getAttribute("data-id"); anchorOff = rr.top - mt0; break; }
+  }
    var wasBottom = isNearBottom() && !hasNewer;
   window.__rl = Date.now();
   msgs.innerHTML = "";
@@ -1891,7 +1898,11 @@ function render(mode) {
    liveMark();
   if (window.twemoji) twemoji.parse(msgs);
    if (mode === "bottom" || wasBottom) msgs.scrollTop = msgs.scrollHeight;
-  else msgs.scrollTop = msgs.scrollHeight - distBottom;
+  else {
+    var an = anchorId && msgs.querySelector('.mrow[data-id="' + anchorId + '"]');
+    if (an) msgs.scrollTop += an.getBoundingClientRect().top - msgs.getBoundingClientRect().top - anchorOff;
+    else msgs.scrollTop = msgs.scrollHeight - distBottom;
+  }
   updateDown();
 }
 function clearUnread() {
