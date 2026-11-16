@@ -1822,6 +1822,7 @@ function liveMark() {
 }
 window.__liveRefresh = function () { selected = {}; render("bottom"); updateSelUI(); };
 function render(mode) {
+  console.log("render", mode, Math.round(msgs.scrollTop), (new Error().stack.split("\n")[2] || "").trim());
   var distBottom = msgs.scrollHeight - msgs.scrollTop;
   var anchorId = null, anchorOff = 0;
   var mt0 = msgs.getBoundingClientRect().top;
