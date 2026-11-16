@@ -159,7 +159,8 @@
   .avview { position: fixed; inset: 0; background: rgba(0,0,0,0.92); display: none; flex-direction: column; align-items: center; justify-content: center; gap: 18px; z-index: 200; }
   .avview .x { position: absolute; top: 14px; right: 14px; width: 40px; height: 40px; border-radius: 50%; border: none; background: rgba(255,255,255,0.25); color: #fff; font-size: 20px; cursor: pointer; }
   .avview .avname { position: absolute; top: 24px; left: 20px; right: 70px; color: #fff; font-size: 18px; font-weight: 600; }
-  .avbig { width: min(94vw, 700px); height: min(78vh, 700px); border-radius: 12px; background: var(--accent) center/contain no-repeat; color: #fff; font-size: 80px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+    .avbig { width: min(94vw, 700px); height: min(78vh, 700px); border-radius: 12px; background: var(--accent) center/contain no-repeat; color: #fff; font-size: 80px; font-weight: 600; display: flex; align-items: center; justify-content: center; touch-action: none; }
+  .avview { touch-action: none; }
   .avchange { padding: 10px 22px; border: none; border-radius: 22px; background: var(--accent); color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; }
   .downbtn { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
   /* bottom bar: Chats | Tasks */
@@ -1632,7 +1633,65 @@ function openAv(url, name, mine) {
   document.getElementById("avRemove").style.display = (mine && url) ? "block" : "none";
   document.getElementById("avView").style.display = "flex";
 }
-function closeAv() { document.getElementById("avView").style.display = "none"; }
+function makeZoomable(el) {
+  var scale = 1, tx = 0, ty = 0;
+  var pts = {}, startDist = 0, startScale = 1, lastTap = 0;
+  function apply() {
+    el.style.transform = "translate(" + tx + "px," + ty + "px) scale(" + scale + ")";
+  }
+  function reset() { scale = 1; tx = 0; ty = 0; apply(); }
+  function dist() {
+    var k = Object.keys(pts);
+    var a = pts[k[0]], b = pts[k[1]];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  }
+  el.style.touchAction = "none";
+  el.style.transformOrigin = "center center";
+  el.addEventListener("pointerdown", function (e) {
+    el.setPointerCapture(e.pointerId);
+    pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+    if (Object.keys(pts).length === 2) { startDist = dist(); startScale = scale; }
+    var now = Date.now();
+    if (Object.keys(pts).length === 1 && now - lastTap < 300) {
+      if (scale > 1) reset(); else { scale = 2.5; apply(); }
+    }
+    lastTap = now;
+  });
+  el.addEventListener("pointermove", function (e) {
+    if (!pts[e.pointerId]) return;
+    var prev = pts[e.pointerId];
+    pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+    var n = Object.keys(pts).length;
+    if (n === 2) {
+      scale = Math.max(1, Math.min(5, startScale * dist() / startDist));
+      if (scale === 1) { tx = 0; ty = 0; }
+      apply();
+    } else if (n === 1 && scale > 1) {
+      tx += e.clientX - prev.x;
+      ty += e.clientY - prev.y;
+      apply();
+    }
+  });
+  function up(e) {
+    delete pts[e.pointerId];
+    if (scale <= 1) reset();
+  }
+  el.addEventListener("pointerup", up);
+  el.addEventListener("pointercancel", up);
+  el.addEventListener("wheel", function (e) {
+    e.preventDefault();
+    scale = Math.max(1, Math.min(5, scale * (e.deltaY < 0 ? 1.15 : 0.87)));
+    if (scale === 1) { tx = 0; ty = 0; }
+    apply();
+  }, { passive: false });
+  el.resetZoom = reset;
+}
+makeZoomable(document.getElementById("avBig"));
+function closeAv() {
+  var b = document.getElementById("avBig");
+  if (b.resetZoom) b.resetZoom();
+  document.getElementById("avView").style.display = "none";
+}
 document.getElementById("avClose").onclick = closeAv;
 document.getElementById("avView").onclick = function (e) { if (e.target === this) closeAv(); };
 document.getElementById("avChange").onclick = function () { closeAv(); document.getElementById("avFile").click(); };
