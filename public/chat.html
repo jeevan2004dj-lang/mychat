@@ -1892,6 +1892,9 @@ function render(mode) {
   if (window.twemoji) twemoji.parse(msgs);
    if (mode === "bottom" || wasBottom) msgs.scrollTop = msgs.scrollHeight;
   else msgs.scrollTop = msgs.scrollHeight - distBottom;
+  if (mode === "bottom" || wasBottom) {
+    requestAnimationFrame(function () { msgs.scrollTop = msgs.scrollHeight; updateDown(); });
+  }
   updateDown();
 }
 function clearUnread() {
