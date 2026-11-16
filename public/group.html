@@ -1785,6 +1785,21 @@ function buildRow(m, showName) {
 var stick = true;
 var userMoving = false, dragging = false, userTimer = null;
 
+var rowCache = {};
+var buildRowRaw = buildRow;
+buildRow = function (m, showName) {
+  var sig = JSON.stringify([m.text, m.edited, m.deleted, m.starred, m.reactions, m.poll, m.lat, m.lng, m.loc_label, m.image_url, m.media_url, m.media_type, m.media_name, m.forwarded, m.reply_text, m.reply_deleted, m.reply_sender_name, m.sender_name, m.is_system, !!showName]);
+  var c = rowCache[m.id];
+  if (searching || !c || c.sig !== sig || c.m !== m) {
+    var el = buildRowRaw(m, showName);
+    if (searching) delete rowCache[m.id];
+    else rowCache[m.id] = { sig: sig, m: m, el: el };
+    return el;
+  }
+  c.el.classList.toggle("sel", !!selected[m.id]);
+  return c.el;
+};
+
 function render(mode) {
   var distBottom = msgs.scrollHeight - msgs.scrollTop;
   var anchorId = null, anchorOff = 0;
