@@ -320,3 +320,43 @@ self.addEventListener("notificationclick", function (event) {
       .catch(function () {})
   );
 });
+// If the browser changes the push subscription, subscribe again by itself
+function urlB64ToUint8Array(s) {
+  var pad = "=".repeat((4 - (s.length % 4)) % 4);
+  var b = (s + pad).replace(/-/g, "+").replace(/_/g, "/");
+  var raw = atob(b);
+  var out = new Uint8Array(raw.length);
+  for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+
+function resubscribe() {
+  return caches.open("mychat-cfg")
+    .then(function (c) { return c.match("/tok"); })
+    .then(function (r) { return r ? r.text() : ""; })
+    .then(function (tok) {
+      if (!tok) return;
+      return fetch("/api/push/key", { headers: { Authorization: "Bearer " + tok } })
+        .then(function (res) { return res.json(); })
+        .then(function (j) {
+          if (!j.key) return;
+          return self.registration.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: urlB64ToUint8Array(j.key)
+          });
+        })
+        .then(function (sub) {
+          if (!sub) return;
+          return fetch("/api/push/subscribe", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
+            body: JSON.stringify(sub.toJSON())
+          });
+        });
+    })
+    .catch(function () {});
+}
+
+self.addEventListener("pushsubscriptionchange", function (event) {
+  event.waitUntil(resubscribe());
+});
