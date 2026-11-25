@@ -364,7 +364,21 @@ async function notifyNewGroup(msg, memberIds) {
 async function notifyNew(msg, chat) {
   try {
     const to = otherOf(chat, Number(msg.sender_id));
-    if (isViewing(to, msg.chat_id)) return;
+       if (isViewing(to, msg.chat_id)) {
+      // He may have just lost his net. After 8 seconds, if the message
+      // is still not delivered or seen, send the notification anyway.
+      setTimeout(async function () {
+        try {
+          const [r] = await db.query("SELECT delivered, seen FROM messages WHERE id = ?", [Number(msg.id)]);
+          if (r.length && Number(r[0].delivered) === 0 && Number(r[0].seen) === 0) {
+            await pushRoutes.notifyMessage(to, msg);
+          }
+        } catch (e) {
+          console.error("Late notify failed", e);
+        }
+      }, 8000);
+      return;
+    }
     await pushRoutes.notifyMessage(to, msg);
   } catch (e) {
     console.error("Notify failed", e);
