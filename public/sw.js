@@ -1,3 +1,12 @@
+// App shell cache (works offline). Not related to push.
+var SHELL = "mychat-shell-v1";
+var SHELL_FILES = [
+  "/", "/index.html", "/chat.html", "/group.html", "/login.html",
+  "/style.css", "/offline.js", "/media.js", "/lock.js", "/panic.js",
+  "/appearance.js", "/badge.js", "/backup.js", "/call.js", "/alert.js",
+  "/miniplayer.js", "/socket.io/socket.io.js", "/manifest.json", "/icon-192.png"
+];
+
 // Show a notification with the icon that matches the chosen app icon
 function notify(title, opts) {
   return caches.open("mychat-cfg")
@@ -10,12 +19,25 @@ function notify(title, opts) {
     });
 }
 
-self.addEventListener("install", function () {
+self.addEventListener("install", function (event) {
   self.skipWaiting();
+  event.waitUntil(
+    caches.open(SHELL).then(function (c) {
+      return Promise.all(SHELL_FILES.map(function (u) {
+        return c.add(u).catch(function () {});
+      }));
+    }).catch(function () {})
+  );
 });
 
 self.addEventListener("activate", function (event) {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    caches.keys().then(function (keys) {
+      return Promise.all(keys.map(function (k) {
+        if (k.indexOf("mychat-shell-") === 0 && k !== SHELL) return caches.delete(k);
+      }));
+    }).catch(function () {}).then(function () { return self.clients.claim(); })
+  );
 });
 
 // Normal message: one notification per chat or group, new lines are added to it
@@ -359,4 +381,39 @@ function resubscribe() {
 
 self.addEventListener("pushsubscriptionchange", function (event) {
   event.waitUntil(resubscribe());
+});
+
+// Pages and scripts: try the internet first, use the saved copy when offline
+self.addEventListener("fetch", function (event) {
+  var req = event.request;
+  if (req.method !== "GET") return;
+  var url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.indexOf("/api/") === 0) return;
+  if (url.pathname.indexOf("/socket.io/") === 0 && url.pathname !== "/socket.io/socket.io.js") return;
+  event.respondWith(
+    fetch(req).then(function (res) {
+      if (res && res.ok) {
+        var copy = res.clone();
+        caches.open(SHELL).then(function (c) { c.put(url.pathname, copy); }).catch(function () {});
+      }
+      return res;
+    }).catch(function () {
+      return caches.match(url.pathname).then(function (r) {
+        if (r) return r;
+        if (req.mode === "navigate") return caches.match("/index.html");
+        return Response.error();
+      });
+    })
+  );
+});
+
+// Background Sync wakes an open page to send waiting messages
+self.addEventListener("sync", function (event) {
+  if (event.tag !== "mychat-outbox") return;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (all) {
+      all.forEach(function (c) { c.postMessage({ type: "mychat-sync" }); });
+    })
+  );
 });
