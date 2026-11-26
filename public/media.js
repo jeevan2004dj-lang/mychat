@@ -21,7 +21,7 @@ var CROPPER_CSS = "https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/croppe
 var VIEWABLE = { pdf: 1, doc: 1, docx: 1, xls: 1, xlsx: 1, ppt: 1, pptx: 1 };
 var COLORS = ["#ffffff", "#ff3b30", "#ffcc00", "#34c759", "#0a84ff", "#000000"];
 
-var cfg = { app: null, emit: null };
+var cfg = { app: null, emit: null, queue: null };
 var S = null;
 var cssDone = false;
 
@@ -702,7 +702,15 @@ async function sendOne(it) {
     if (!blob || blob.size > MAX_IMG) { say(name + " is too large"); return false; }
     name = name.replace(/\.[^.]+$/, "") + ".jpg";
   }
+    function qIt() {
+    return cfg.queue({
+      blob: blob, kind: it.kind, name: name, caption: it.caption || "",
+      trim: (it.kind === "video" && it.dur > 0) ? { start: it.start, end: it.end, dur: it.dur } : null
+    });
+  }
+  if (cfg.queue && !navigator.onLine) return qIt();
   var url = await upload(blob, it.kind, name);
+  if (!url && cfg.queue) return qIt();
   if (!url) { say("Upload failed: " + name); return false; }
   if (it.kind === "video" && it.dur > 0) {
     var tr = [];
@@ -904,8 +912,9 @@ function bubble(b, m, sel) {
 /* ---------- Public API ---------- */
 window.MyChatMedia = {
   setup: function (o) {
-    cfg.app = o.app;
+        cfg.app = o.app;
     cfg.emit = o.emit;
+    cfg.queue = o.queue || null;
     addCss();
   },
   preview: preview,
