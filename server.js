@@ -2527,4 +2527,104 @@ app.post("/api/busy", apiAuth, async function (req, res) {
     }
     if (enabled) {
       if (!gender) return res.status(400).json({ error: "Select the gender first" });
-      if (!message) 
+     if (!message) return res.status(400).json({ error: "Type your auto-reply message" });
+      if (start === end || parseHM(start) === parseHM(end)) {
+        return res.status(400).json({ error: "Start and end time cannot be the same" });
+      }
+      if (repeat === "days" && days.length === 0) {
+        return res.status(400).json({ error: "Pick at least one day" });
+      }
+      if (repeat === "once" && dateVal && dayOffsetIST(dateVal, Date.now()) === null) {
+        return res.status(400).json({ error: "Pick a day from today up to 30 days ahead" });
+      }
+    }
+
+    const prev = busyFull(await loadBusyCfg(me));
+    const same = prev.enabled && enabled && prev.start === start && prev.end === end &&
+      prev.repeat === repeat && JSON.stringify(prev.days) === JSON.stringify(days) &&
+      String(prev.date || "") === dateVal;
+
+    const c = {
+      enabled: enabled,
+      message: message,
+      start: start,
+      end: end,
+      repeat: repeat,
+      days: days,
+      once_start: same ? prev.once_start : 0,
+      date: dateVal,
+      stopped: same ? prev.stopped : "",
+      gender: gender
+    };
+    if (enabled && repeat === "once" && !c.once_start) {
+      if (dateVal) {
+        c.once_start = onceStartFromDate(dateVal, start);
+        const sm = parseHM(start);
+        const em = parseHM(end);
+        const dur = (em > sm ? em - sm : em + 1440 - sm) * 60000;
+        if (c.once_start + dur <= Date.now()) {
+          return res.status(400).json({ error: "That time has already passed. Pick a later time or day" });
+        }
+      } else {
+        c.once_start = nextOnceStart(c, Date.now());
+      }
+    }
+
+    await db.query("UPDATE users SET busy_cfg = ?, busy_on = ? WHERE id = ?", [
+      JSON.stringify(c), enabled ? 1 : 0, me
+    ]);
+    const w = busyActive(c, Date.now());
+    busyState[me] = w ? w.key : null;
+    tellBusy(me);
+    res.json(busyView(c, Date.now()));
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// "Turn off" on the home banner: stops Busy mode now
+app.post("/api/busy/stop", apiAuth, async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const c = busyFull(await loadBusyCfg(me));
+    if (c.enabled) {
+      if (c.repeat === "once") {
+        c.enabled = false;
+      } else {
+        const w = busyWindow(c, Date.now());
+        if (w) c.stopped = w.key;
+      }
+      await db.query("UPDATE users SET busy_cfg = ?, busy_on = ? WHERE id = ?", [
+        JSON.stringify(c), c.enabled ? 1 : 0, me
+      ]);
+    }
+    const w2 = busyActive(c, Date.now());
+    busyState[me] = w2 ? w2.key : null;
+    tellBusy(me);
+    res.json(busyView(c, Date.now()));
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+/* ---------- Live location: shares of one chat ---------- */
+app.get("/api/live/:chatId", apiAuth, async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const chatId = Number(req.params.chatId);
+    const chat = chatId ? await getChat(chatId) : null;
+    if (!chat || !isMember(chat, me)) return res.status(403).json({ error: "Not allowed" });
+    const [rows] = await db.query(
+      "SELECT s.message_id, s.ends_ms, s.stopped, s.last_ms FROM live_shares s " +
+      "JOIN messages m ON m.id = s.message_id WHERE s.chat_id = ? AND m.deleted = 0 " +
+      "ORDER BY s.message_id DESC LIMIT 300",
+      [chatId]
+    );
+    res.json({ items: rows });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+// PART2_HERE
