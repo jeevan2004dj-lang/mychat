@@ -708,6 +708,7 @@
 </div>
 
 <script src="/socket.io/socket.io.js"></script>
+<script src="offline.js"></script>
 <script src="media.js"></script>
   <script src="call.js"></script>
 <script>
@@ -860,8 +861,9 @@ var stopTypingTimer = null;
 var iAmTyping = false;
 var lastTypingSent = 0;
 var socket = null;
-var pendingList = [];
-var pendSeq = 0;
+var qIds = {};
+var seenCids = {};
+var fromCache = false;
 var hadConnect = false;
 
 var messages = [];
@@ -1118,13 +1120,15 @@ var TWO_TICKS = SVG_START + 'width="18" height="11" viewBox="0 0 19 11"><path d=
 
 var CLOCK = SVG_START + 'width="12" height="12" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5"/><path d="M8 4.5V8l2.5 1.5"/></svg>';
 
+var FAILED = SVG_START + 'width="13" height="13" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5"/><path d="M8 4.5v4M8 11v.5"/></svg>';
+
 function makeTick(m) {
   var el = document.createElement("span");
   el.className = "tick" + (m.seen ? " seen" : "");
-  el.innerHTML = m.pending ? CLOCK : ((m.seen || m.delivered) ? TWO_TICKS : ONE_TICK);
+  el.innerHTML = m.failed ? FAILED : (m.pending ? CLOCK : ((m.seen || m.delivered) ? TWO_TICKS : ONE_TICK));
+  if (m.failed) el.style.color = "#d23b3b";
   return el;
 }
-
 function markMineDelivered() {
   var changed = false;
   messages.forEach(function (m) {
@@ -1224,7 +1228,6 @@ function repaintPoll(m) {
   old.parentNode.replaceChild(buildPoll(m), old);
 }
 function votePoll(m, optId) {
-  if (!socket) { toast("Not connected yet"); return; }
   var my = pollMy(m);
   var idx = my.indexOf(optId);
   var next;
@@ -1242,19 +1245,8 @@ function votePoll(m, optId) {
     o.voters = vs;
   });
    repaintPoll(m);
-  var pk = m.poll.id;
-  if (!pendVote[pk]) pendVote[pk] = { n: 0, next: [] };
-  pendVote[pk].n++;
-  pendVote[pk].next = next;
-  socket.emit("poll_vote", { chatId: chatId, pollId: pk, optionIds: next }, function (r) {
-    pendVote[pk].n--;
-    if (pendVote[pk].n <= 0) delete pendVote[pk];
-    if (r && r.error) {
-      m.poll.options.forEach(function (o, i) { o.voters = backup[i]; });
-      repaintPoll(m);
-      toast(r.error);
-    }
-  });
+    var pk = m.poll.id;
+  qSend("poll_vote", { chatId: chatId, pollId: pk, optionIds: next }, { coalesce: "pv:" + pk });
 }
 var VCOL = ["#ef4444", "#8b5cf6", "#10b981", "#f59e0b", "#06b6d4", "#ec4899", "#6366f1", "#14b8a6"];
 function vColor(v) { return VCOL[Number(v.id) % VCOL.length]; }
@@ -1826,7 +1818,7 @@ function liveMark() {
 window.__liveRefresh = function () { selected = {}; render("bottom"); updateSelUI(); };
 var rowCache = {};
 function rowSig(m) {
-  return JSON.stringify([m.text, m.seen, m.delivered, m.deleted, m.edited, m.starred, m.pending, m.reactions, m.poll, m.lat, m.lng, m.loc_label, m.image_url, m.media_url, m.forwarded, m.reply_text, m.reply_deleted, m.auto_reply, m.busy_pic, liveMap[m.id] || null, otherName, busyPic]);
+  return JSON.stringify([m.text, m.seen, m.delivered, m.deleted, m.edited, m.starred, m.pending, m.failed, m.fail_error, m.reactions, m.poll, m.lat, m.lng, m.loc_label, m.image_url, m.media_url, m.forwarded, m.reply_text, m.reply_deleted, m.auto_reply, m.busy_pic, liveMap[m.id] || null, otherName, busyPic]);
 }
 function getRow(m) {
   var sig = rowSig(m);
@@ -1927,7 +1919,8 @@ function render(mode) {
     if (an) msgs.scrollTop += an.getBoundingClientRect().top - msgs.getBoundingClientRect().top - anchorOff;
     else msgs.scrollTop = msgs.scrollHeight - distBottom;
   }
-  updateDown();
+    updateDown();
+  snap();
 }
 function clearUnread() {
   if (!unreadFrom) return;
@@ -2098,8 +2091,26 @@ function buildRow(m) {
     col.appendChild(rc);
   }
 
-   row.appendChild(col);
-  if (m.pending) return row;
+     if (m.failed) {
+    var fb = document.createElement("div");
+    fb.className = "failbar";
+    var ft = document.createElement("span");
+    ft.textContent = "Not sent" + (m.fail_error ? ": " + m.fail_error : "");
+    var fr = document.createElement("button");
+    fr.type = "button";
+    fr.textContent = "Retry";
+    fr.onclick = function (ev) { ev.stopPropagation(); MyChatOffline.retry(m.client_id); };
+    var fd = document.createElement("button");
+    fd.type = "button";
+    fd.textContent = "Delete";
+    fd.onclick = function (ev) { ev.stopPropagation(); MyChatOffline.discard(m.client_id); };
+    fb.appendChild(ft);
+    fb.appendChild(fr);
+    fb.appendChild(fd);
+    col.appendChild(fb);
+  }
+  row.appendChild(col);
+  if (m.pending || m.failed) return row;
 
   // Long press (phone), right click or double click (laptop) selects the message
   var timer = null;
@@ -2260,7 +2271,8 @@ async function reloadMessages() {
     selected = {};
     mergeStarred(r.data.starred);
         addMessages(r.data.messages || []);
-    pendingList.forEach(function (p) { byId[p.id] = p; messages.push(p); });
+        qIds = {};
+    setTimeout(loadQueue, 0);
     hasOlder = !!r.data.has_older;
     pins = r.data.pins || [];
         hasNewer = false;
@@ -2982,22 +2994,12 @@ $("selFwd").onclick = async function () {
 $("fwdCancel").onclick = function () { $("fwdModal").style.display = "none"; };
 
 function emitSend(cid, text, image, media, loc) {
-  return new Promise(function (resolve) {
-    if (!socket) { resolve(false); return; }
-    var done = false;
-    var t = setTimeout(function () { if (!done) { done = true; resolve(false); } }, 8000);
-    var payload = { chatId: cid, text: text, image: image || "", forwarded: true };
-    if (media) payload.media = media;
-    if (loc) payload.location = loc;
-    socket.emit("send_message", payload, function (r) {
-      if (done) return;
-      done = true;
-      clearTimeout(t);
-      resolve(!(r && r.error));
-    });
-  });
+  var payload = { chatId: cid, text: text, image: image || "", forwarded: true };
+  if (media) payload.media = media;
+  if (loc) payload.location = loc;
+  return MyChatOffline.enqueue({ kind: "chat", targetId: cid, event: "send_message", payload: payload })
+    .then(function () { return true; }, function () { return false; });
 }
-
 $("fwdSend").onclick = async function () {
   var targets = Object.keys(fwdSel).filter(function (k) { return fwdSel[k]; }).map(Number);
   if (targets.length === 0) return;
@@ -3095,10 +3097,14 @@ function pickEmoji(em) {
 }
 
 function sendReaction(messageId, emoji) {
-  if (!socket) return;
-  socket.emit("react", { chatId: chatId, messageId: messageId, emoji: emoji }, function (r) {
-    if (r && r.error) toast(r.error);
-  });
+  var m = byId[messageId];
+  if (m) {
+    var had = myReaction(m);
+    m.reactions = m.reactions.filter(function (r) { return Number(r.user_id) !== myId; });
+    if (had !== emoji) m.reactions.push({ user_id: myId, emoji: emoji });
+    render("keep");
+  }
+  qSend("react", { chatId: chatId, messageId: messageId, emoji: emoji });
 }
 
 $("emojiBtn").onclick = function () {
@@ -3864,8 +3870,9 @@ var pdTimer = null;
       payload.pollId = ep.id;
       r = await emitRes("poll_edit", payload);
     } else {
-      if (replyTo) payload.replyTo = replyTo.id;
-      r = await emitRes("poll_create", payload);
+            if (replyTo) payload.replyTo = replyTo.id;
+      await qSend("poll_create", payload);
+      r = {};
     }
     if (r && r.error) { er.textContent = r.error; send.disabled = false; return; }
     pdDone = true;
@@ -4061,7 +4068,8 @@ function openLocationSender() {
       } else {
         var ps = { chatId: chatId, text: "", location: { lat: lat, lng: lng, label: "" } };
         if (replyTo) ps.replyTo = replyTo.id;
-        r = await emitRes("send_message", ps);
+                await qSend("send_message", ps);
+        r = {};
       }
       if (r && r.error) { err.textContent = r.error; go.disabled = false; return; }
       if (replyTo) { replyTo = null; updateReplyBar(); }
@@ -4119,7 +4127,9 @@ function tellSeen() {
 }
 
 function connectSocket() {
+  if (typeof io === "undefined") return;
   socket = io({ auth: { token: token } });
+  MyChatOffline.setSocket(socket);
     if (window.MyChatCall) window.MyChatCall.init({ socket: socket, myId: myId });
   if (window.MyChatPanic && window.MyChatPanic.registerSocket) window.MyChatPanic.registerSocket(socket);
 
@@ -4131,15 +4141,11 @@ function connectSocket() {
     }
   });
 
-    socket.on("disconnect", function () {
-    pendingList.forEach(function (p) { p.inflight = false; });
-  });
-
   socket.on("connect", function () {
     showErr("");
-    if (hadConnect) refreshNewest();
+       if (hadConnect || fromCache) refreshNewest();
+    fromCache = false;
     hadConnect = true;
-    sendPending();
     socket.emit("chat_open", { chatId: chatId });
         loadLive();
     socket.emit("app_visible", { visible: document.visibilityState === "visible" });
@@ -4160,10 +4166,12 @@ function connectSocket() {
       return;
     }
       var wasNear = isNearBottom();
-    if (mine) {
-      for (var pi = 0; pi < pendingList.length; pi++) {
-        if (pendingList[pi].text === m.text) { dropPending(pendingList[pi]); break; }
-      }
+        if (m.client_id) {
+      seenCids[m.client_id] = true;
+      messages = messages.filter(function (x) {
+        if (x.queued && x.client_id === m.client_id) { delete byId[x.id]; delete qIds[x.id]; return false; }
+        return true;
+      });
     }
     addMessages([m]);
     render(mine || wasNear ? "bottom" : "keep");
@@ -4234,13 +4242,13 @@ function connectSocket() {
     }
     if (replyTo && ids.indexOf(replyTo.id) >= 0) replyTo = null;
     if (editingId && ids.indexOf(editingId) >= 0) { endEdit(); }
-    render("keep");
+        render("keep");
     updateReplyBar();
     updateSelUI();
     loadPins();
   });
 
-  socket.on("reaction_update", function (d) {
+   socket.on("reaction_update", function (d) {
     if (Number(d.chat_id) !== chatId) return;
     var m = byId[Number(d.message_id)];
     if (!m) return;
@@ -4335,12 +4343,14 @@ function connectSocket() {
 
 async function loadOld() {
   try {
-    var r = await api("GET", "/" + chatId + "/messages");
+        var r = await MyChatOffline.getJSON("/api/chats/" + chatId + "/messages", { key: MyChatOffline.msgKey("chat", chatId) });
+    if (r.status === 401) { logout(); return; }
     if (!r.ok) {
-      showErr(r.data.error || "Something went wrong");
+      showErr(r.data.error || (r.offline ? "No saved messages for this chat yet" : "Something went wrong"));
       return;
     }
     var data = r.data;
+    fromCache = !!r.cached;
     myId = Number(data.me);
     otherId = data.other_id;
     otherName = data.name;
@@ -4359,6 +4369,7 @@ async function loadOld() {
       if (x.sender_id !== myId && !x.seen && !x.deleted) { unreadFrom = x.id - 1; break; }
     }
 
+        await loadQueue(false);
     paintPins();
     applyBlock();
     render("bottom");
@@ -4378,54 +4389,81 @@ async function loadOld() {
   }
 }
 
-/* ---------- Unsent messages and reload after reconnect ---------- */
-function queueText(text, rep) {
-  pendSeq++;
-  var p = norm({
-    id: -pendSeq,
-    sender_id: myId,
-    text: text,
-    created_at: new Date().toISOString(),
-    reply_to: rep ? rep.id : null,
-    reply_text: rep ? snippet(rep) : null,
-    reply_sender: rep ? rep.sender_id : null
+/* ---------- Offline queue ---------- */
+function qSend(event, payload, x) {
+  x = x || {};
+  return MyChatOffline.enqueue({
+    kind: "chat", targetId: chatId, event: event, payload: payload,
+    file: x.file, uploadKind: x.uploadKind, name: x.name, trim: x.trim,
+    coalesce: x.coalesce, meta: x.meta
   });
-  p.pending = true;
-  p.inflight = false;
-  pendingList.push(p);
-  byId[p.id] = p;
-  messages.push(p);
-  render("bottom");
-  sendPending();
 }
 
-function dropPending(p) {
-  pendingList = pendingList.filter(function (x) { return x !== p; });
-  delete byId[p.id];
-  messages = messages.filter(function (x) { return x !== p; });
+function queueText(text, rep) {
+  var payload = { chatId: chatId, text: text };
+  if (rep) payload.replyTo = rep.id;
+  qSend("send_message", payload, { meta: rep ? { reply_text: snippet(rep), reply_sender: rep.sender_id } : {} });
 }
 
-function sendPending() {
-  if (!socket || !socket.connected) return;
-  pendingList.slice().forEach(function (p) {
-    if (p.inflight) return;
-    p.inflight = true;
-    var payload = { chatId: chatId, text: p.text };
-    if (p.reply_to) payload.replyTo = p.reply_to;
-        socket.emit("send_message", payload, function (r) {
-      if (r && r.error) {
-        dropPending(p);
-        showErr(r.error);
-        render("keep");
+// draw the waiting / failed items as bubbles
+function loadQueue(redraw) {
+  if (!myId) return Promise.resolve();
+  var before = Object.keys(qIds).length;
+  return MyChatOffline.list("chat", chatId).then(function (items) {
+    messages = messages.filter(function (x) {
+      if (!qIds[x.id]) return true;
+      delete byId[x.id];
+      return false;
+    });
+    qIds = {};
+    items.forEach(function (it) {
+      if (seenCids[it.cid]) return;
+      var p = it.payload || {};
+      if (it.event === "poll_vote") {
+        messages.forEach(function (x) {
+          if (!x.poll || x.poll.id !== p.pollId) return;
+          x.poll.options.forEach(function (o) {
+            var vs = (o.voters || []).filter(function (v) { return Number(v.id) !== myId; });
+            if ((p.optionIds || []).indexOf(o.id) >= 0) vs.push({ id: myId, name: "You" });
+            o.voters = vs;
+          });
+        });
         return;
       }
-      setTimeout(function () {
-        if (byId[p.id]) { dropPending(p); render("keep"); }
-      }, 3000);
+      if (it.event === "edit_message") {
+        var em = byId[p.messageId];
+        if (em && em.text !== p.text) { em.text = p.text; em.edited = true; }
+        return;
+      }
+      var raw = MyChatOffline.toMessage(it, myId);
+      if (!raw) return;
+      var m = norm(raw);
+      m.queued = true;
+      qIds[m.id] = true;
+      byId[m.id] = m;
+      messages.push(m);
     });
+    messages.sort(function (a, b) {
+      return (new Date(a.created_at).getTime() - new Date(b.created_at).getTime()) || (a.id - b.id);
+    });
+    if (redraw !== false) render(Object.keys(qIds).length > before ? "bottom" : "keep");
   });
 }
 
+// save the newest messages on the phone (for offline)
+var snapTimer = null;
+function snap() {
+  if (!window.MyChatOffline || hasNewer || !myId) return;
+  clearTimeout(snapTimer);
+  snapTimer = setTimeout(function () {
+    var list = messages.filter(function (m) { return !m.pending && !m.failed && m.id > 0; }).slice(-200);
+    MyChatOffline.cacheSet(MyChatOffline.msgKey("chat", chatId), {
+      me: myId, other_id: otherId, name: otherName, other_avatar: otherAvatar,
+      blocked: iBlocked, pins: pins, starred: Object.keys(starred).map(Number),
+      has_older: hasOlder, has_newer: false, messages: list
+    });
+  }, 1000);
+}
 async function refreshNewest() {
   if (hasNewer) return;
   try {
@@ -4471,18 +4509,15 @@ function sendMsg() {
     showErr("Type a message first");
     return;
   }
-  if (!socket) {
-    showErr("Not connected yet");
-    return;
-  }
-  showErr("");
+   showErr("");
 
   if (editingId) {
     var em = byId[editingId];
     if (em && v !== em.text) {
-      socket.emit("edit_message", { chatId: chatId, messageId: editingId, text: v }, function (r) {
-        if (r && r.error) showErr(r.error);
-      });
+      em.text = v;
+      em.edited = true;
+      render("keep");
+      qSend("edit_message", { chatId: chatId, messageId: editingId, text: v }, { coalesce: "ed:" + editingId });
     }
     endEdit();
     return;
@@ -4521,27 +4556,31 @@ inp.oninput = afterInputChange;
 
 /* ---------- Attach menu, preview and media (media.js) ---------- */
 // media.js calls this for each item after it is uploaded. It sends the message to the server.
-function mediaEmit(extra) {
-  return new Promise(function (resolve) {
-    if (!socket) { toast("Not connected yet"); resolve(false); return; }
-    var payload = { chatId: chatId, text: String((extra && extra.text) || "") };
-    if (extra && extra.image) payload.image = extra.image;
-    if (extra && extra.media) payload.media = extra.media;
-    if (replyTo) payload.replyTo = replyTo.id;
-    var done = false;
-    var t = setTimeout(function () { if (!done) { done = true; resolve(false); } }, 15000);
-    socket.emit("send_message", payload, function (r) {
-      if (done) return;
-      done = true;
-      clearTimeout(t);
-      resolve(!(r && r.error));
-    });
-    // the reply belongs to the first item only
-    if (replyTo) { replyTo = null; updateReplyBar(); }
-  });
+function takeReply(payload) {
+  var meta = {};
+  if (replyTo) {
+    payload.replyTo = replyTo.id;
+    meta = { reply_text: snippet(replyTo), reply_sender: replyTo.sender_id };
+    replyTo = null;
+    updateReplyBar();
+  }
+  return meta;
 }
-if (window.MyChatMedia) window.MyChatMedia.setup({ app: app, emit: mediaEmit });
-
+// file already uploaded (online)
+function mediaEmit(extra) {
+  var payload = { chatId: chatId, text: String((extra && extra.text) || "") };
+  if (extra && extra.image) payload.image = extra.image;
+  if (extra && extra.media) payload.media = extra.media;
+  return qSend("send_message", payload, { meta: takeReply(payload) }).then(function () { return true; });
+}
+// no internet: keep the file on the phone, upload later
+function mediaQueue(o) {
+  var payload = { chatId: chatId, text: o.caption || "" };
+  return qSend("send_message", payload, {
+    file: o.blob, uploadKind: o.kind, name: o.name, trim: o.trim, meta: takeReply(payload)
+  }).then(function () { return true; });
+}
+if (window.MyChatMedia) window.MyChatMedia.setup({ app: app, emit: mediaEmit, queue: mediaQueue });
 function openPreview(files) {
   if (!files || !files.length) return;
   if (!window.MyChatMedia) { toast("Media tools did not load. Refresh the page"); return; }
@@ -4920,6 +4959,7 @@ document.addEventListener("visibilitychange", function () {
   tellSeen();
 });
 updateSelUI();
+MyChatOffline.onChange(function () { loadQueue(); });
 loadOld();
 })();
 </script>
