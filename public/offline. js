@@ -386,7 +386,8 @@ async function failItem(item, msg) {
 async function retryItem(item, msg) {
   if (!item.idem && msg === "No answer from server") return failItem(item, "Not sure it was sent");
   item.tries++;
-  if (item.tries >= MAX_TRIES) return failItem(item, msg || "Could not send");
+var textOnly = !item.upload && !item.payload.image && !item.payload.media && item.idem;
+if (!textOnly && item.tries >= MAX_TRIES) return failItem(item, msg || "Could not send");
   item.status = "waiting";
   item.err = msg || "";
   item.nextAt = Date.now() + Math.min(60000, 2000 * Math.pow(2, item.tries - 1));
