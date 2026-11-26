@@ -37,7 +37,14 @@ function ensureSchema() {
       await addCol("group_messages", "image_url", "VARCHAR(500) NULL");
       await addCol("group_messages", "media_url", "VARCHAR(500) NULL");
       await addCol("group_messages", "media_type", "VARCHAR(10) NULL");
-      await addCol("group_messages", "media_name", "VARCHAR(200) NULL");
+            await addCol("group_messages", "media_name", "VARCHAR(200) NULL");
+      await addCol("group_messages", "client_id", "VARCHAR(40) NULL");
+      const [cix] = await db.query(
+        "SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'group_messages' AND INDEX_NAME = 'uq_gm_client' LIMIT 1"
+      );
+      if (cix.length === 0) {
+        await db.query("ALTER TABLE group_messages ADD UNIQUE INDEX uq_gm_client (sender_id, client_id)");
+      }
       await db.query(
         "CREATE TABLE IF NOT EXISTS group_message_reactions (" +
         "message_id INT NOT NULL, user_id INT NOT NULL, emoji VARCHAR(16) NOT NULL, " +
@@ -596,7 +603,8 @@ function mapMessage(r, pollMap, rxMap) {
     image_url: r.image_url || null,
     media_url: r.media_url || null,
     media_type: r.media_type || null,
-    media_name: r.media_name || null,
+        media_name: r.media_name || null,
+    client_id: r.client_id || null,
     lat: r.lat === null || r.lat === undefined ? null : Number(r.lat),
     lng: r.lng === null || r.lng === undefined ? null : Number(r.lng),
     loc_label: r.loc_label || "",
@@ -1000,7 +1008,7 @@ router.get("/:id/messages", async function (req, res) {
       "SELECT * FROM (" +
       "SELECT gm.id, gm.group_id, gm.sender_id, u.username AS sender_name, gm.text, gm.created_at, " +
       "gm.edited, gm.deleted, gm.is_system, gm.forwarded, gm.reply_to, gm.image_url, gm.media_url, gm.media_type, gm.media_name, " +
-      "gm.lat, gm.lng, gm.loc_label, gm.poll_id, " +
+          "gm.lat, gm.lng, gm.loc_label, gm.poll_id, gm.client_id, " +
       "IF(r.lat IS NOT NULL, '📍 Location', IF(r.poll_id IS NOT NULL, CONCAT('📊 ', LEFT(r.text, 150)), " +
       "IF(r.text = '' AND r.image_url IS NOT NULL, '📷 Photo', IF(r.text = '' AND r.media_url IS NOT NULL, '📎 File', LEFT(r.text, 200))))) AS reply_text, " +
       "r.sender_id AS reply_sender, ru.username AS reply_sender_name, r.deleted AS reply_deleted " +
