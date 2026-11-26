@@ -1179,10 +1179,15 @@ io.on("connection", function (socket) {
       }
       const forwarded = data && data.forwarded ? 1 : 0;
 
+            const cid = String((data && data.client_id) || "").slice(0, 40) || null;
+      if (cid) {
+        const [dup] = await db.query("SELECT id FROM messages WHERE sender_id = ? AND client_id = ?", [me, cid]);
+        if (dup.length) return ack && ack({ ok: true, duplicate: true });
+      }
       const [result] = await db.query(
-        "INSERT INTO messages (chat_id, sender_id, text, reply_to, forwarded, image_url, media_url, media_type, media_name, lat, lng, loc_label) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO messages (chat_id, sender_id, text, reply_to, forwarded, image_url, media_url, media_type, media_name, lat, lng, loc_label, client_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [chatId, me, text, replyTo, forwarded, image || null, mediaUrl, mediaType, mediaName,
-          loc ? loc.lat : null, loc ? loc.lng : null, loc ? loc.label : null]
+          loc ? loc.lat : null, loc ? loc.lng : null, loc ? loc.label : null, cid]
       );
 
       const otherId = otherOf(chat, me);
@@ -1201,6 +1206,7 @@ io.on("connection", function (socket) {
         lng: loc ? loc.lng : null,
         loc_label: loc ? loc.label : "",
         poll: null,
+        client_id: cid,
         seen: 0,
         delivered: false,
         edited: 0,
@@ -1344,10 +1350,15 @@ io.on("connection", function (socket) {
       if (!reply) replyTo = null;
       const forwarded = data && data.forwarded ? 1 : 0;
 
+            const cid = String((data && data.client_id) || "").slice(0, 40) || null;
+      if (cid) {
+        const [dup] = await db.query("SELECT id FROM group_messages WHERE sender_id = ? AND client_id = ?", [me, cid]);
+        if (dup.length) return ack && ack({ ok: true, duplicate: true });
+      }
       const [result] = await db.query(
-        "INSERT INTO group_messages (group_id, sender_id, text, reply_to, forwarded, image_url, media_url, media_type, media_name, lat, lng, loc_label) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO group_messages (group_id, sender_id, text, reply_to, forwarded, image_url, media_url, media_type, media_name, lat, lng, loc_label, client_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [groupId, me, text, replyTo, forwarded, image || null, mediaUrl, mediaType, mediaName,
-          loc ? loc.lat : null, loc ? loc.lng : null, loc ? loc.label : null]
+          loc ? loc.lat : null, loc ? loc.lng : null, loc ? loc.label : null, cid]
       );
       const [u] = await db.query("SELECT username FROM users WHERE id = ?", [me]);
 
@@ -1372,8 +1383,9 @@ io.on("connection", function (socket) {
         media_name: mediaName,
         lat: loc ? loc.lat : null,
         lng: loc ? loc.lng : null,
-        loc_label: loc ? loc.label : "",
+                loc_label: loc ? loc.label : "",
         poll: null,
+        client_id: cid,
         reactions: []
       };
       ids.forEach(function (id) { io.to("user:" + id).emit("new_group_message", msg); });
@@ -1407,9 +1419,14 @@ io.on("connection", function (socket) {
       const reply = await gFindReply(groupId, replyTo);
       if (!reply) replyTo = null;
 
+            const cid = String((data && data.client_id) || "").slice(0, 40) || null;
+      if (cid) {
+        const [dup] = await db.query("SELECT id FROM group_messages WHERE sender_id = ? AND client_id = ?", [me, cid]);
+        if (dup.length) return ack && ack({ ok: true, duplicate: true });
+      }
       const [result] = await db.query(
-        "INSERT INTO group_messages (group_id, sender_id, text, reply_to) VALUES (?, ?, ?, ?)",
-        [groupId, me, pi.question, replyTo]
+        "INSERT INTO group_messages (group_id, sender_id, text, reply_to, client_id) VALUES (?, ?, ?, ?, ?)",
+        [groupId, me, pi.question, replyTo, cid]
       );
       const mid = result.insertId;
           const [pr] = await db.query(
@@ -1446,7 +1463,8 @@ io.on("connection", function (socket) {
         lat: null,
         lng: null,
         loc_label: "",
-        poll: poll,
+                poll: poll,
+        client_id: cid,
         reactions: []
       };
       ids.forEach(function (id) { io.to("user:" + id).emit("new_group_message", msg); });
@@ -1836,9 +1854,14 @@ io.on("connection", function (socket) {
         else replyTo = null;
       }
 
+           const cid = String((data && data.client_id) || "").slice(0, 40) || null;
+      if (cid) {
+        const [dup] = await db.query("SELECT id FROM messages WHERE sender_id = ? AND client_id = ?", [me, cid]);
+        if (dup.length) return ack && ack({ ok: true, duplicate: true });
+      }
       const [result] = await db.query(
-        "INSERT INTO messages (chat_id, sender_id, text, reply_to) VALUES (?, ?, ?, ?)",
-        [chatId, me, pi.question, replyTo]
+        "INSERT INTO messages (chat_id, sender_id, text, reply_to, client_id) VALUES (?, ?, ?, ?, ?)",
+        [chatId, me, pi.question, replyTo, cid]
       );
       const mid = result.insertId;
       const [pr] = await db.query(
@@ -1865,6 +1888,7 @@ io.on("connection", function (socket) {
         lng: null,
         loc_label: "",
         poll: poll,
+        client_id: cid,
         seen: 0,
         delivered: false,
         edited: 0,
@@ -2503,742 +2527,4 @@ app.post("/api/busy", apiAuth, async function (req, res) {
     }
     if (enabled) {
       if (!gender) return res.status(400).json({ error: "Select the gender first" });
-      if (!message) return res.status(400).json({ error: "Type your auto-reply message" });
-      if (start === end || parseHM(start) === parseHM(end)) {
-        return res.status(400).json({ error: "Start and end time cannot be the same" });
-      }
-      if (repeat === "days" && days.length === 0) {
-        return res.status(400).json({ error: "Pick at least one day" });
-      }
-      if (repeat === "once" && dateVal && dayOffsetIST(dateVal, Date.now()) === null) {
-        return res.status(400).json({ error: "Pick a day from today up to 30 days ahead" });
-      }
-    }
-
-    const prev = busyFull(await loadBusyCfg(me));
-    const same = prev.enabled && enabled && prev.start === start && prev.end === end &&
-      prev.repeat === repeat && JSON.stringify(prev.days) === JSON.stringify(days) &&
-      String(prev.date || "") === dateVal;
-
-    const c = {
-      enabled: enabled,
-      message: message,
-      start: start,
-      end: end,
-      repeat: repeat,
-      days: days,
-      once_start: same ? prev.once_start : 0,
-      date: dateVal,
-      stopped: same ? prev.stopped : "",
-      gender: gender
-    };
-    if (enabled && repeat === "once" && !c.once_start) {
-      if (dateVal) {
-        c.once_start = onceStartFromDate(dateVal, start);
-        const sm = parseHM(start);
-        const em = parseHM(end);
-        const dur = (em > sm ? em - sm : em + 1440 - sm) * 60000;
-        if (c.once_start + dur <= Date.now()) {
-          return res.status(400).json({ error: "That time has already passed. Pick a later time or day" });
-        }
-      } else {
-        c.once_start = nextOnceStart(c, Date.now());
-      }
-    }
-
-    await db.query("UPDATE users SET busy_cfg = ?, busy_on = ? WHERE id = ?", [
-      JSON.stringify(c), enabled ? 1 : 0, me
-    ]);
-    const w = busyActive(c, Date.now());
-    busyState[me] = w ? w.key : null;
-    tellBusy(me);
-    res.json(busyView(c, Date.now()));
-  } catch (e) {
-    console.error(e);
-    res.status(500).json({ error: "Server error" });
-  }
-});
-
-// "Turn off" on the home banner: stops Busy mode now
-app.post("/api/busy/stop", apiAuth, async function (req, res) {
-  try {
-    const me = Number(req.user.id);
-    const c = busyFull(await loadBusyCfg(me));
-    if (c.enabled) {
-      if (c.repeat === "once") {
-        c.enabled = false;
-      } else {
-        const w = busyWindow(c, Date.now());
-        if (w) c.stopped = w.key;
-      }
-      await db.query("UPDATE users SET busy_cfg = ?, busy_on = ? WHERE id = ?", [
-        JSON.stringify(c), c.enabled ? 1 : 0, me
-      ]);
-    }
-    const w2 = busyActive(c, Date.now());
-    busyState[me] = w2 ? w2.key : null;
-    tellBusy(me);
-    res.json(busyView(c, Date.now()));
-  } catch (e) {
-    console.error(e);
-    res.status(500).json({ error: "Server error" });
-  }
-});
-/* ---------- Live location: shares of one chat ---------- */
-app.get("/api/live/:chatId", apiAuth, async function (req, res) {
-  try {
-    const me = Number(req.user.id);
-    const chatId = Number(req.params.chatId);
-    const chat = chatId ? await getChat(chatId) : null;
-    if (!chat || !isMember(chat, me)) return res.status(403).json({ error: "Not allowed" });
-    const [rows] = await db.query(
-      "SELECT s.message_id, s.ends_ms, s.stopped, s.last_ms FROM live_shares s " +
-      "JOIN messages m ON m.id = s.message_id WHERE s.chat_id = ? AND m.deleted = 0 " +
-      "ORDER BY s.message_id DESC LIMIT 300",
-      [chatId]
-    );
-    res.json({ items: rows });
-  } catch (e) {
-    console.error(e);
-    res.status(500).json({ error: "Server error" });
-  }
-});
-/* ---------- Reminders ("Remind me"): API ---------- */
-const REMIND_MAX = 3;
-
-function previewText(m) {
-  const t = String(m.text || "").trim();
-  if (t) return t.length > 120 ? t.slice(0, 120) + "..." : t;
-  if (m.image_url) return "Photo";
-  if (m.media_type === "video") return "Video";
-  if (m.media_type === "audio") return "Voice message";
-  if (m.media_url) return "File";
-  return "Message";
-}
-
-function reminderItems(rows) {
-  return rows.map(function (r) {
-    return {
-      id: Number(r.id),
-      message_id: Number(r.message_id),
-      remind_ms: Number(r.remind_ms),
-      preview: (!r.text && !r.image_url && !r.media_url && Number(r.deleted) !== 0) || Number(r.deleted) === 1
-        ? "This message was deleted"
-        : previewText(r)
-    };
-  });
-}
-
-// My pending reminders in one chat or group (?isGroup=1 for groups)
-app.get("/api/reminders", apiAuth, async function (req, res) {
-  try {
-    const me = Number(req.user.id);
-    const chatId = Number(req.query.chatId);
-    const isGroup = req.query.isGroup === "1" || req.query.isGroup === "true";
-    if (!chatId) return res.status(400).json({ error: "Invalid chat" });
-
-    if (isGroup) {
-      const [gm] = await db.query("SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?", [chatId, me]);
-      if (!gm.length) return res.status(403).json({ error: "Not allowed" });
-      const [grows] = await db.query(
-        "SELECT r.id, r.message_id, r.remind_ms, m.text, m.image_url, m.media_url, m.media_type, m.deleted " +
-        "FROM reminders r LEFT JOIN group_messages m ON m.id = r.message_id " +
-        "WHERE r.user_id = ? AND r.chat_id = ? AND r.is_group = 1 AND r.status = 'pending' " +
-        "ORDER BY r.remind_ms ASC, r.id ASC",
-        [me, chatId]
-      );
-      return res.json({ items: reminderItems(grows), max: REMIND_MAX });
-    }
-
-    const chat = await getChat(chatId);
-    if (!chat || !isMember(chat, me)) return res.status(403).json({ error: "Not allowed" });
-
-    const [rows] = await db.query(
-      "SELECT r.id, r.message_id, r.remind_ms, m.text, m.image_url, m.media_url, m.media_type, m.deleted " +
-      "FROM reminders r LEFT JOIN messages m ON m.id = r.message_id " +
-      "WHERE r.user_id = ? AND r.chat_id = ? AND r.is_group = 0 AND r.status = 'pending' " +
-      "ORDER BY r.remind_ms ASC, r.id ASC",
-      [me, chatId]
-    );
-    res.json({ items: reminderItems(rows), max: REMIND_MAX });
-  } catch (e) {
-    console.error(e);
-    res.status(500).json({ error: "Server error" });
-  }
-});
-
-// Set a reminder on one message (chat or group)
-app.post("/api/reminders", apiAuth, async function (req, res) {
-  try {
-    const me = Number(req.user.id);
-    const chatId = Number(req.body && req.body.chatId);
-    const messageId = Number(req.body && req.body.messageId);
-    const isGroup = !!(req.body && (req.body.isGroup === true || req.body.isGroup === 1 || req.body.isGroup === "1"));
-    const at = new Date(req.body && req.body.remindAt).getTime();
-    if (!chatId || !messageId || isNaN(at)) return res.status(400).json({ error: "Invalid request" });
-
-    if (isGroup) {
-      const [gm] = await db.query("SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?", [chatId, me]);
-      if (!gm.length) return res.status(403).json({ error: "Not allowed" });
-    } else {
-      const chat = await getChat(chatId);
-      if (!chat || !isMember(chat, me)) return res.status(403).json({ error: "Not allowed" });
-    }
-
-    // My alerts must be on
-    const [subs] = await db.query("SELECT COUNT(*) AS n FROM push_subs WHERE user_id = ?", [me]);
-    if (!Number(subs[0].n)) {
-      return res.status(400).json({ error: "Turn on alerts first", code: "alerts_off" });
-    }
-
-    const now = Date.now();
-    if (at < now + 30000) return res.status(400).json({ error: "Pick a time in the future" });
-    if (at > now + 366 * 86400000) return res.status(400).json({ error: "Pick a time within one year" });
-
-    const [m] = isGroup
-      ? await db.query("SELECT id, deleted FROM group_messages WHERE id = ? AND group_id = ?", [messageId, chatId])
-      : await db.query("SELECT id, deleted FROM messages WHERE id = ? AND chat_id = ?", [messageId, chatId]);
-    if (!m.length) return res.status(404).json({ error: "Message not found" });
-    if (Number(m[0].deleted) === 1) return res.status(400).json({ error: "This message was deleted" });
-
-    const [cnt] = await db.query(
-      "SELECT COUNT(*) AS n FROM reminders WHERE user_id = ? AND chat_id = ? AND is_group = ? AND status = 'pending'",
-      [me, chatId, isGroup ? 1 : 0]
-    );
-    if (Number(cnt[0].n) >= REMIND_MAX) {
-      return res.status(400).json({ error: "You can set only " + REMIND_MAX + " reminders in this chat", code: "limit" });
-    }
-
-    const [ins] = await db.query(
-      "INSERT INTO reminders (user_id, chat_id, message_id, remind_ms, status, is_group) VALUES (?, ?, ?, ?, 'pending', ?)",
-      [me, chatId, messageId, at, isGroup ? 1 : 0]
-    );
-    res.json({ ok: true, id: ins.insertId });
-  } catch (e) {
-    console.error(e);
-    res.status(500).json({ error: "Server error" });
-  }
-});
-
-// Cancel one of my reminders
-app.delete("/api/reminders/:id", apiAuth, async function (req, res) {
-  try {
-    const id = Number(req.params.id);
-    if (!id) return res.status(400).json({ error: "Invalid request" });
-    await db.query(
-      "DELETE FROM reminders WHERE id = ? AND user_id = ? AND status = 'pending'",
-      [id, Number(req.user.id)]
-    );
-    res.json({ ok: true });
-  } catch (e) {
-    console.error(e);
-    res.status(500).json({ error: "Server error" });
-  }
-});
-
-/* ---------- Scheduled messages: send the ones that are due ---------- */
-// Next time a repeating message is sent (days: 0 = Sun ... 6 = Sat, India time)
-function nextRepeatAt(prevIso, type, daysStr) {
-  const IST = 330 * 60000;
-  const days = String(daysStr || "").split(",").filter(Boolean).map(Number);
-  let t = new Date(prevIso).getTime();
-  if (isNaN(t)) return null;
-  for (let i = 0; i < 400; i++) {
-    t += 86400000;
-    if (t <= Date.now()) continue;
-    if (type === "daily") return t;
-    if (days.indexOf(new Date(t + IST).getUTCDay()) >= 0) return t;
-  }
-  return null;
-}
-
-let schedBusy = false;
-
-async function deliverDueScheduled() {
-  if (schedBusy) return;
-  schedBusy = true;
-  try {
-    const [due] = await db.query(
-            "SELECT id, chat_id, sender_id, text, media_url, media_type, media_name, repeat_type, repeat_days, " +
-      "DATE_FORMAT(send_at, '%Y-%m-%dT%H:%i:%sZ') AS send_at_iso " +
-      "FROM scheduled_messages " +
-      "WHERE status = 'pending' AND send_at <= UTC_TIMESTAMP() " +
-      "ORDER BY send_at ASC, id ASC LIMIT 50"
-    );
-
-    for (let i = 0; i < due.length; i++) {
-      const s = due[i];
-      try {
-        // Claim it first, so it can never be sent twice or after a cancel
-               const nextAt = (s.repeat_type === "daily" || s.repeat_type === "days")
-          ? nextRepeatAt(s.send_at_iso, s.repeat_type, s.repeat_days) : null;
-        let claim;
-        if (nextAt) {
-          // repeating: keep it pending and move it to the next day
-          [claim] = await db.query(
-            "UPDATE scheduled_messages SET send_at = ? WHERE id = ? AND status = 'pending' AND send_at <= UTC_TIMESTAMP()",
-            [new Date(nextAt).toISOString().slice(0, 19).replace("T", " "), s.id]
-          );
-        } else {
-          [claim] = await db.query(
-            "UPDATE scheduled_messages SET status = 'sent' WHERE id = ? AND status = 'pending'",
-            [s.id]
-          );
-        }
-        if (!claim.affectedRows) continue;
-
-        const chat = await getChat(Number(s.chat_id));
-        if (!chat || !isMember(chat, Number(s.sender_id))) continue;
-
-        // A blocked contact gets nothing
-        const sblock = await blockedBetween(Number(s.sender_id), otherOf(chat, Number(s.sender_id)));
-        if (sblock.length) continue;
-
-        // Photos use image_url. Video and audio use media_url + media_type.
-        const isImage = s.media_type === "image";
-        const imageUrl = isImage ? s.media_url : null;
-        const mediaUrl = !isImage && s.media_url ? s.media_url : null;
-        const mediaType = !isImage && s.media_url ? s.media_type : null;
-        const mediaName = s.media_url ? (s.media_name || null) : null;
-        const text = String(s.text || "");
-
-        const [result] = await db.query(
-          "INSERT INTO messages (chat_id, sender_id, text, image_url, media_url, media_type, media_name) VALUES (?, ?, ?, ?, ?, ?, ?)",
-          [s.chat_id, s.sender_id, text, imageUrl, mediaUrl, mediaType, mediaName]
-        );
-
-        const msg = {
-          id: result.insertId,
-          chat_id: Number(s.chat_id),
-          sender_id: Number(s.sender_id),
-          text: text,
-          image_url: imageUrl,
-          media_url: mediaUrl,
-          media_type: mediaType,
-          media_name: mediaName,
-          seen: 0,
-          delivered: false,
-          edited: 0,
-          deleted: 0,
-          forwarded: 0,
-          reply_to: null,
-          reply_text: null,
-          reply_sender: null,
-          reply_deleted: 0,
-          reactions: [],
-          created_at: new Date().toISOString()
-        };
-
-        const otherId = otherOf(chat, Number(s.sender_id));
-        io.to("user:" + otherId).emit("new_message", msg);
-        io.to("user:" + s.sender_id).emit("new_message", msg);
-        io.to("user:" + s.sender_id).emit("scheduled_sent", {
-          chat_id: Number(s.chat_id),
-          id: Number(s.id)
-        });
-
-        afterNew(msg, chat);
-      } catch (e) {
-        console.error("Scheduled send failed", s.id, e);
-      }
-    }
-  } catch (e) {
-    console.error("Scheduled check failed", e);
-  }
-  schedBusy = false;
-}
-
-/* ---------- Reminders: send the ones that are due ---------- */
-let remBusy = false;
-
-async function deliverDueReminders() {
-  if (remBusy) return;
-  remBusy = true;
-  try {
-    const [due] = await db.query(
-      "SELECT id, user_id, chat_id, message_id, is_group FROM reminders " +
-      "WHERE status = 'pending' AND remind_ms <= ? " +
-      "ORDER BY remind_ms ASC, id ASC LIMIT 50",
-      [Date.now()]
-    );
-
-    for (let i = 0; i < due.length; i++) {
-      const r = due[i];
-      try {
-        // Claim it first, so it can never fire twice or after a cancel
-        const [claim] = await db.query(
-          "UPDATE reminders SET status = 'sent' WHERE id = ? AND status = 'pending'",
-          [r.id]
-        );
-        if (!claim.affectedRows) continue;
-
-        const uid = Number(r.user_id);
-        const cid = Number(r.chat_id);
-
-        // Group reminder
-        if (Number(r.is_group) === 1) {
-          const [gm] = await db.query("SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?", [cid, uid]);
-          if (!gm.length) continue;
-
-          // GROUPS EDIT 5: is this group hidden and locked for him?
-          let gLocked = false;
-          try {
-            const [gp] = await db.query(
-              "SELECT locked FROM group_prefs WHERE group_id = ? AND user_id = ?",
-              [cid, uid]
-            );
-            gLocked = gp.length > 0 && Number(gp[0].locked) === 1;
-          } catch (e3) {
-            gLocked = false;
-          }
-
-          let gpayload;
-          if (gLocked) {
-            // Hidden or locked group: private notification, no text, tap does not open the group
-            gpayload = {
-              kind: "reminder",
-              title: "Reminder",
-              body: "",
-              tag: "rem-" + r.id,
-              chatId: 0,
-              groupId: 0
-            };
-          } else {
-            const [gg] = await db.query("SELECT name FROM chat_groups WHERE id = ?", [cid]);
-            const [gmsg] = await db.query(
-              "SELECT text, image_url, media_url, media_type, deleted FROM group_messages WHERE id = ?",
-              [r.message_id]
-            );
-            const [ghid] = await db.query(
-              "SELECT 1 AS x FROM group_message_hidden WHERE message_id = ? AND user_id = ?",
-              [r.message_id, uid]
-            );
-            let gbody;
-            if (!gmsg.length || Number(gmsg[0].deleted) === 1 || ghid.length) gbody = "This message was deleted";
-            else gbody = previewText(gmsg[0]);
-            const gname = gg.length ? String(gg[0].name) : "";
-            gpayload = {
-              kind: "reminder",
-              title: gname ? "Reminder: " + gname : "Reminder",
-              body: gbody,
-              tag: "rem-" + r.id,
-              chatId: 0,
-              groupId: cid
-            };
-          }
-          if (pushRoutes.notifyReminder) await pushRoutes.notifyReminder(uid, gpayload);
-          io.to("user:" + uid).emit("reminder_sent", { chat_id: cid, id: Number(r.id), is_group: true });
-          continue;
-        }
-
-        const chat = await getChat(cid);
-        if (!chat || !isMember(chat, uid)) continue;
-
-        const [pr] = await db.query(
-          "SELECT locked, nickname FROM chat_prefs WHERE chat_id = ? AND user_id = ?",
-          [cid, uid]
-        );
-        const p = pr.length ? pr[0] : {};
-        const locked = Number(p.locked) === 1;
-
-        let payload;
-        if (locked) {
-          // Hidden or locked chat: private notification, no text, tap does not open the chat
-          payload = {
-            kind: "reminder",
-            title: "Reminder",
-            body: "",
-            tag: "rem-" + r.id,
-            chatId: 0
-          };
-        } else {
-          const [mm] = await db.query(
-            "SELECT text, image_url, media_url, media_type, deleted FROM messages WHERE id = ?",
-            [r.message_id]
-          );
-          const [hid] = await db.query(
-            "SELECT 1 AS x FROM message_hidden WHERE message_id = ? AND user_id = ?",
-            [r.message_id, uid]
-          );
-          let body;
-          if (!mm.length || Number(mm[0].deleted) === 1 || hid.length) body = "This message was deleted";
-          else body = previewText(mm[0]);
-
-          let name = String(p.nickname || "").trim();
-          if (!name) {
-            const [su] = await db.query("SELECT username FROM users WHERE id = ?", [otherOf(chat, uid)]);
-            name = su.length ? String(su[0].username) : "";
-          }
-          payload = {
-            kind: "reminder",
-            title: name ? "Reminder: " + name : "Reminder",
-            body: body,
-            tag: "rem-" + r.id,
-            chatId: cid
-          };
-        }
-
-        if (pushRoutes.notifyReminder) await pushRoutes.notifyReminder(uid, payload);
-        io.to("user:" + uid).emit("reminder_sent", { chat_id: cid, id: Number(r.id) });
-      } catch (e) {
-        console.error("Reminder failed", r.id, e);
-      }
-    }
-  } catch (e) {
-    console.error("Reminder check failed", e);
-  }
-  remBusy = false;
-}
-
-/* ---------- Group polls: remind people who have not voted ---------- */
-let pollRemBusy = false;
-
-async function deliverDuePollReminders() {
-  if (pollRemBusy) return;
-  pollRemBusy = true;
-  try {
-    const now = Date.now();
-    const [due] = await db.query(
-      "SELECT p.id, p.message_id, p.target_id, p.question, gm.sender_id FROM polls p " +
-      "JOIN group_messages gm ON gm.id = p.message_id " +
-      "WHERE p.scope = 'group' AND p.reminded = 0 AND p.remind_ms IS NOT NULL AND p.remind_ms <= ? " +
-      "AND (p.closes_ms IS NULL OR p.closes_ms > ?) AND gm.deleted = 0 LIMIT 20",
-      [now, now]
-    );
-    for (let i = 0; i < due.length; i++) {
-      const p = due[i];
-      try {
-        const [claim] = await db.query("UPDATE polls SET reminded = 1 WHERE id = ? AND reminded = 0", [p.id]);
-        if (!claim.affectedRows) continue;
-        const gid = Number(p.target_id);
-        const [gg] = await db.query("SELECT name FROM chat_groups WHERE id = ?", [gid]);
-        const gname = gg.length ? String(gg[0].name) : "";
-        const [who] = await db.query(
-          "SELECT m.user_id FROM group_members m WHERE m.group_id = ? AND m.visible_from <= ? AND m.user_id <> ? " +
-          "AND NOT EXISTS (SELECT 1 FROM poll_votes v WHERE v.poll_id = ? AND v.user_id = m.user_id)",
-          [gid, Number(p.message_id), Number(p.sender_id), p.id]
-        );
-        for (let k = 0; k < who.length; k++) {
-          const uid = Number(who[k].user_id);
-          let locked = false;
-          try {
-            const [lp] = await db.query("SELECT locked FROM group_prefs WHERE group_id = ? AND user_id = ?", [gid, uid]);
-            locked = lp.length > 0 && Number(lp[0].locked) === 1;
-          } catch (e3) {
-            locked = false;
-          }
-          const payload = locked
-            ? { kind: "reminder", title: "Reminder", body: "", tag: "pollrem-" + p.id, chatId: 0, groupId: 0 }
-            : {
-                kind: "reminder",
-                title: gname ? "Vote reminder: " + gname : "Vote reminder",
-                body: "\uD83D\uDCCA " + String(p.question || "").slice(0, 120),
-                tag: "pollrem-" + p.id,
-                chatId: 0,
-                groupId: gid
-              };
-          if (pushRoutes.notifyReminder) await pushRoutes.notifyReminder(uid, payload);
-        }
-      } catch (e2) {
-        console.error("Poll reminder failed", p.id, e2);
-      }
-    }
-  } catch (e) {
-    console.error("Poll reminder check failed", e);
-  }
-  pollRemBusy = false;
-}
-
-/* ---------- Busy mode: tell phones when a busy period starts or ends ---------- */
-let busyTimerBusy = false;
-
-async function checkBusy() {
-  if (busyTimerBusy) return;
-  busyTimerBusy = true;
-  try {
-    const now = Date.now();
-    const [rows] = await db.query("SELECT id, busy_cfg FROM users WHERE busy_on = 1");
-    const seen = {};
-    for (let i = 0; i < rows.length; i++) {
-      const uid = Number(rows[i].id);
-      seen[uid] = true;
-      const c = busyFull(parseCfg(rows[i].busy_cfg));
-
-      // "Only once": after the busy period is over, switch it off for good
-      if (c.repeat === "once" && c.enabled && Number(c.once_start)) {
-        const sm = parseHM(c.start);
-        const em = parseHM(c.end);
-        if (sm >= 0 && em >= 0 && sm !== em) {
-          const dur = (em > sm ? em - sm : em + 1440 - sm) * 60000;
-          if (now >= Number(c.once_start) + dur) {
-            c.enabled = false;
-            await db.query("UPDATE users SET busy_cfg = ?, busy_on = 0 WHERE id = ?", [JSON.stringify(c), uid]);
-            busyState[uid] = null;
-            tellBusy(uid);
-            continue;
-          }
-        }
-      }
-
-      const w = busyActive(c, now);
-      const key = w ? w.key : null;
-      if ((busyState[uid] || null) !== key) {
-        busyState[uid] = key;
-        tellBusy(uid);
-      }
-    }
-    Object.keys(busyState).forEach(function (k) {
-      if (!seen[k]) delete busyState[k];
-    });
-  } catch (e) {
-    console.error("Busy check failed", e);
-  }
-  busyTimerBusy = false;
-}
-
-// GROUPS
-async function ensureGroupTables() {
-  try {
-    await db.query(
-      "CREATE TABLE IF NOT EXISTS chat_groups (" +
-      "id INT AUTO_INCREMENT PRIMARY KEY, " +
-      "name VARCHAR(100) NOT NULL, " +
-      "created_by INT NOT NULL, " +
-      "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
-    );
-    await db.query(
-      "CREATE TABLE IF NOT EXISTS group_members (" +
-      "group_id INT NOT NULL, " +
-      "user_id INT NOT NULL, " +
-      "joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, " +
-      "PRIMARY KEY (group_id, user_id))"
-    );
-    await db.query(
-      "CREATE TABLE IF NOT EXISTS group_messages (" +
-      "id INT AUTO_INCREMENT PRIMARY KEY, " +
-      "group_id INT NOT NULL, " +
-      "sender_id INT NOT NULL, " +
-      "text TEXT NOT NULL, " +
-      "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, " +
-      "INDEX (group_id))"
-    );
-    await db.query(
-      "CREATE TABLE IF NOT EXISTS group_receipts (" +
-      "group_id INT NOT NULL, " +
-      "message_id INT NOT NULL, " +
-      "user_id INT NOT NULL, " +
-      "delivered_at DATETIME NULL, " +
-      "read_at DATETIME NULL, " +
-      "PRIMARY KEY (message_id, user_id), " +
-      "INDEX (group_id, user_id))"
-    );
-    const [gcols] = await db.query(
-      "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'chat_groups' AND COLUMN_NAME = 'avatar_url'"
-    );
-    if (gcols.length === 0) {
-      await db.query("ALTER TABLE chat_groups ADD COLUMN avatar_url VARCHAR(500) NULL");
-      console.log("Added column chat_groups.avatar_url");
-    }
-        // new group message columns and tables (from routes/groups.js)
-    await groupsRoutes.ensureSchema();
-    // poll: hide votes, reminder time, reminder already sent
-    await addColTo("polls", "hide_votes", "TINYINT NOT NULL DEFAULT 0");
-    await addColTo("polls", "remind_ms", "BIGINT NULL");
-    await addColTo("polls", "reminded", "TINYINT NOT NULL DEFAULT 0");
-    // reminders can now belong to a group
-    const [rcols] = await db.query(
-      "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'reminders' AND COLUMN_NAME = 'is_group'"
-    );
-    if (rcols.length === 0) {
-      await db.query("ALTER TABLE reminders ADD COLUMN is_group TINYINT NOT NULL DEFAULT 0");
-      console.log("Added column reminders.is_group");
-    }
-  } catch (e) {
-    console.error("Could not set up group tables", e);
-  }
-}
-
-// One-to-one chats: location, poll, star, pin (polls and blocks tables come from routes/groups.js)
-async function addColTo(table, col, def) {
-  const [r] = await db.query(
-    "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?",
-    [table, col]
-  );
-  if (r.length === 0) {
-    await db.query("ALTER TABLE " + table + " ADD COLUMN " + col + " " + def);
-    console.log("Added column " + table + "." + col);
-  }
-}
-async function ensureChatExtras() {
-  try {
-    await groupsRoutes.ensureSchema();
-    await addColTo("messages", "lat", "DOUBLE NULL");
-    await addColTo("messages", "lng", "DOUBLE NULL");
-        await addColTo("messages", "loc_label", "VARCHAR(200) NULL");
-    await addColTo("scheduled_messages", "repeat_type", "VARCHAR(10) NOT NULL DEFAULT 'once'");
-    await addColTo("scheduled_messages", "repeat_days", "VARCHAR(20) NULL");
-    await addColTo("messages", "poll_id", "INT NULL");
-    await db.query(
-      "CREATE TABLE IF NOT EXISTS chat_stars (" +
-      "user_id INT NOT NULL, message_id INT NOT NULL, " +
-      "PRIMARY KEY (user_id, message_id))"
-    );
-    await db.query(
-      "CREATE TABLE IF NOT EXISTS chat_pins (" +
-      "chat_id INT NOT NULL, message_id INT NOT NULL, pinned_by INT NOT NULL, " +
-      "pinned_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, " +
-      "PRIMARY KEY (chat_id, message_id))"
-    );
-        await db.query(
-      "CREATE TABLE IF NOT EXISTS live_shares (" +
-      "message_id INT NOT NULL PRIMARY KEY, chat_id INT NOT NULL, user_id INT NOT NULL, " +
-      "ends_ms BIGINT NOT NULL, stopped TINYINT NOT NULL DEFAULT 0, last_ms BIGINT NOT NULL DEFAULT 0, " +
-      "INDEX (chat_id))"
-    );
-  } catch (e) {
-    console.error("Could not set up chat extras", e);
-  }
-}
-
-// GROUPS: messages that waited for this person become "delivered" (last 3 days only)
-async function markPendingGroupDelivered(uid) {
-  try {
-    const nowD = new Date();
-    const since = new Date(Date.now() - 3 * 86400000);
-    // GROUPS EDIT 6: messages from before he joined (visible_from) are not his, so they are skipped
-    const [rows] = await db.query(
-      "SELECT gm.id, gm.group_id, gm.sender_id FROM group_messages gm " +
-      "JOIN group_members m ON m.group_id = gm.group_id AND m.user_id = ? " +
-      "LEFT JOIN group_receipts r ON r.message_id = gm.id AND r.user_id = ? " +
-      "WHERE gm.sender_id <> ? AND gm.created_at > ? AND r.message_id IS NULL " +
-      "AND gm.id >= m.visible_from",
-      [uid, uid, uid, since]
-    );
-    if (!rows.length) return;
-    await db.query(
-      "INSERT IGNORE INTO group_receipts (group_id, message_id, user_id, delivered_at) VALUES ?",
-      [rows.map(function (r) { return [r.group_id, r.id, uid, nowD]; })]
-    );
-    const sent = {};
-    rows.forEach(function (r) {
-      const k = r.sender_id + ":" + r.group_id;
-      if (sent[k]) return;
-      sent[k] = true;
-      io.to("user:" + r.sender_id).emit("group_receipt", { group_id: Number(r.group_id) });
-    });
-  } catch (e) {
-    console.error(e);
-  }
-}
-
-const PORT = process.env.PORT || 3000;
-ensurePrivacyColumns().then(ensureHideTables).then(ensureNotifColumn).then(ensureFeatureTables).then(tasksRoutes.ensureTables).then(ensureGroupTables).then(ensureChatExtras).then(function () {
-  server.listen(PORT, () => {
-    console.log("MyChat running on http://localhost:" + PORT);
-    setInterval(deliverDueScheduled, 15 * 1000);
-        setInterval(deliverDueReminders, 15 * 1000);
-    setInterval(deliverDuePollReminders, 15 * 1000);
-    setInterval(checkBusy, 15 * 1000);
-    setInterval(tasksRoutes.runReminders, 15 * 1000);
-  });
-});
+      if (!message) 
