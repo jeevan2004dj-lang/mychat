@@ -4576,8 +4576,16 @@ function mediaEmit(extra) {
 // no internet: keep the file on the phone, upload later
 function mediaQueue(o) {
   var payload = { chatId: chatId, text: o.caption || "" };
+  var tr = "";
+  if (o.trim && o.trim.dur > 0) {
+    var parts = [];
+    var r1 = function (x) { return Math.round(x * 10) / 10; };
+    if (o.trim.start > 0.05) parts.push("so_" + r1(o.trim.start));
+    if (o.trim.end < o.trim.dur - 0.05) parts.push("eo_" + r1(o.trim.end));
+    tr = parts.join(",");
+  }
   return qSend("send_message", payload, {
-    file: o.blob, uploadKind: o.kind, name: o.name, trim: o.trim, meta: takeReply(payload)
+    file: o.blob, uploadKind: o.kind, name: o.name, trim: tr, meta: takeReply(payload)
   }).then(function () { return true; });
 }
 if (window.MyChatMedia) window.MyChatMedia.setup({ app: app, emit: mediaEmit, queue: mediaQueue });
