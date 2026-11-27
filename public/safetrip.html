@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>Safe Trip - MyChat</title>
+<link rel="manifest" href="/manifest.json">
+<script src="lock.js"></script>
+<script src="panic.js"></script>
+<link rel="stylesheet" href="style.css">
+<script src="appearance.js"></script>
+<script src="badge.js"></script>
+<style>
+  .st-main { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 16px 28px; }
+  .st-card { border: 1px solid var(--bd); border-radius: 14px; padding: 14px; margin-bottom: 12px; background: var(--inb); color: var(--txt); }
+  .st-card.red { background: #fdeaea; border-color: #f3cccc; color: #7a2a1f; }
+  .st-card.amber { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+  .st-card.ok { background: #e6f6ec; border-color: #b7e2c7; color: #14532d; }
+  .st-big { font-size: 20px; font-weight: 700; overflow-wrap: anywhere; }
+  .st-count { font-size: 34px; font-weight: 700; margin: 2px 0; }
+  .st-note { font-size: 13px; line-height: 1.45; margin-top: 6px; opacity: 0.85; overflow-wrap: anywhere; }
+  .st-row { font-size: 14px; font-weight: 600; margin-top: 8px; }
+  .st-lbl { font-size: 13px; font-weight: 600; color: var(--sub); margin: 16px 0 6px; }
+  .st-in { width: 100%; padding: 11px 12px; border: 1px solid var(--bd); border-radius: 12px; font-size: 16px; font-family: inherit; background: var(--inb); color: var(--txt); outline: none; }
+  .st-in:focus { border-color: var(--accent); }
+  .st-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .st-chip { padding: 8px 14px; border: 1px solid var(--bd); border-radius: 16px; background: var(--inb); color: var(--txt); font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; }
+  .st-chip.on { border-color: var(--accent); background: var(--bar); }
+  .st-btn { display: block; width: 100%; padding: 13px; border: 0; border-radius: 24px; font-size: 16px; font-weight: 600; cursor: pointer; text-align: center; text-decoration: none; font-family: inherit; margin-top: 10px; }
+  .st-btn.green { background: var(--accent); color: #ffffff; }
+  .st-btn.line { background: var(--inb); color: var(--txt); border: 1.5px solid var(--bd); }
+  .st-btn:disabled { opacity: 0.55; cursor: default; }
+  .st-banner { flex: none; padding: 10px 14px; font-size: 14px; font-weight: 600; line-height: 1.4; }
+  .st-banner.red { background: #fdeaea; color: #b3402f; }
+  .st-banner.amber { background: #fffbeb; color: #92400e; }
+  .st-locbox { display: none; margin-top: 12px; padding: 12px; border-radius: 12px; background: #fdeaea; border: 1px solid #f3cccc; color: #b3402f; font-size: 14px; font-weight: 600; line-height: 1.4; }
+  .st-err { min-height: 18px; margin-top: 10px; font-size: 13px; color: #b3402f; }
+  .st-map { display: none; width: 100%; height: 300px; border: 0; border-radius: 12px; background: var(--bar); margin-top: 10px; }
+  .st-wait { display: none; margin-top: 10px; font-size: 14px; }
+  #toast { position: fixed; left: 50%; bottom: 80px; transform: translateX(-50%); background: rgba(30,40,35,0.92); color: #ffffff; font-size: 13px; padding: 8px 14px; border-radius: 16px; z-index: 90; display: none; max-width: 90%; text-align: center; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <button class="iconbtn" id="back" type="button" aria-label="Back">
+      <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+    </button>
+    <h1>Safe Trip</h1>
+  </header>
+  <div class="st-banner red" id="banner" style="display:none"></div>
+  <main class="st-main" id="main"></main>
+</div>
+<div id="toast"></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+(function () {
+var token = localStorage.getItem("mychat_token");
+if (!token) { window.location.href = "login.html"; return; }
+
+var params = new URLSearchParams(window.location.search);
+var tripParam = Number(params.get("trip")) || 0;
+var chatParam = Number(params.get("chat")) || 0;
+if (!tripParam && !chatParam) { window.location.href = "index.html"; return; }
+
+var IST_OFF = 330 * 60000;
+var OPEN = ["active", "alerting", "sharing"];
+var GRACES = [[60, "1 min"], [120, "2 min"], [180, "3 min"], [300, "5 min"], [600, "10 min"]];
+var MORE = [[5, "5 min"], [15, "15 min"], [30, "30 min"], [60, "1 hour"]];
+
+var trip = null;                 // the trip shown now
+var ctx = { chatId: chatParam, otherName: "", grace: 60 };
+var errMsg = "";
+var skew = 0;                    // server time minus phone time
+var moreOpen = false;
+var shown = "";
+var mapKey = "";
+var setupVals = { note: "", time: "" };
+
+var lastPos = null, watchId = null, sendTimer = null, wakeLock = null;
+var sending = false, sentFirst = false;
+var locIssue = "";               // "" or "off" or "wait"
+var offline = !navigator.onLine;
+var refreshing = false;
+var sock = null;
+var toastTimer = null;
+
+/* ---------- Small helpers ---------- */
+function $(id) { return document.getElementById(id); }
+function pad(n) { return n < 10 ? "0" + n : "" + n; }
+function el(tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function btn(text, cls, fn) {
+  var b = el("button", "st-btn " + cls, text);
+  b.type = "button";
+  b.onclick = function () { fn(b); };
+  return b;
+}
+function toast(t) {
+  var e = $("toast");
+  e.textContent = t;
+  e.style.display = "block";
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { e.style.display = "none"; }, 2800);
+}
+function nowS() { return Date.now() + skew; }
+function fmtT(ms) {
+  return new Date(ms).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true });
+}
+function fmtTS(ms) {
+  return new Date(ms).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", second: "2-digit", hour12: true });
+}
+function istDay(ms) { return new Date(ms + IST_OFF).toISOString().slice(0, 10); }
+function dayWord(ms) {
+  var d = istDay(ms);
+  if (d === istDay(Date.now())) return "Today";
+  if (d === istDay(Date.now() + 86400000)) return "Tomorrow";
+  return new Date(ms).toLocaleDateString("en-GB", { timeZone: "Asia/Kolkata", day: "numeric", month: "short" });
+}
+function fmtWhen(ms) { return dayWord(ms) + ", " + fmtT(ms); }
+function istHM(ms) {
+  var d = new Date(ms + IST_OFF);
+  return pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes());
+}
+function cd(ms) {
+  var s = Math.max(0, Math.ceil(ms / 1000));
+  var h = Math.floor(s / 3600);
+  var m = Math.floor((s % 3600) / 60);
+  var sec = s % 60;
+  if (h > 0) return h + " h " + pad(m) + " min";
+  return m + ":" + pad(sec);
+}
+function ago(ms) {
+  var s = Math.max(0, Math.round(ms / 1000));
+  if (s < 60) return s + " s ago";
+  if (s < 3600) return Math.floor(s / 60) + " min ago";
+  return Math.floor(s / 3600) + " h ago";
+}
+// "18:30" typed by the user (India time) -> time in ms. If it already passed today, it is tomorrow.
+function computeDue(v) {
+  var m = /^(\d{2}):(\d{2})$/.exec(v || "");
+  if (!m) return 0;
+  var now = Date.now();
+  var ist = new Date(now + IST_OFF);
+  var due = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate(), Number(m[1]), Number(m[2])) - IST_OFF;
+  if (due <= now) due += 86400000;
+  return due;
+}
+function buzz() {
+  try { if (navigator.vibrate) navigator.vibrate([500, 200, 500, 200, 500]); } catch (e) {}
+}
+
+function api(method, path, body) {
+  return fetch("/api/safetrip" + path, {
+    method: method,
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+    body: body ? JSON.stringify(body) : undefined
+  }).then(function (r) {
+    offline = false;
+    if (r.status === 401) { window.location.href = "login.html"; return { ok: false, status: 401, data: {} }; }
+    return r.json().catch(function () { return {}; }).then(function (d) {
+      return { ok: r.ok, status: r.status, data: d || {} };
+    });
+  }).catch(function () {
+    offline = true;
+    return { ok: false, status: 0, data: { error: "No internet" }, net: true };
+  });
+}
+
+/* ---------- Trip data ---------- */
+function setTrip(v) {
+  trip = v;
+  if (v && v.now_ms) skew = v.now_ms - Date.now();
+}
+function shapeKey() {
+  if (errMsg) return "error";
+  if (!trip) return "setup";
+  return [trip.id, trip.state, trip.role, trip.watching_ms > 0 ? 1 : 0, trip.extend_count, moreOpen ? 1 : 0].join("|");
+}
+function applyTrip(v) {
+  var prevId = trip ? trip.id : 0;
+  var prevState = trip ? trip.state : "";
+  setTrip(v);
+  if (v.role === "sender" && v.state === "alerting" && prevId === v.id && prevState !== "alerting") {
+    buzz();
+    toast("Time is up. Are you safe?");
+  }
+  if (shapeKey() !== shown) render(); else tick();
+}
+
+async function loadContext() {
+  var r;
+  errMsg = "";
+  if (tripParam) {
+    r = await api("GET", "/" + tripParam);
+    if (!r.ok) { errMsg = r.data.error || "Could not load this trip."; trip = null; render(); return; }
+    setTrip(r.data.trip);
+    ctx.chatId = trip.chat_id;
+    ctx.otherName = trip.role === "sender" ? trip.receiver_name : trip.sender_name;
+    var pr = await api("GET", "/prefs");
+    if (pr.ok) ctx.grace = pr.data.grace_sec;
+  } else {
+    r = await api("GET", "/current?chatId=" + chatParam);
+    if (!r.ok) { errMsg = r.data.error || "Could not load. Check your internet."; trip = null; render(); return; }
+    ctx.otherName = r.data.other_name || "";
+    ctx.grace = r.data.grace_sec || 60;
+    if (r.data.mine) setTrip(r.data.mine);
+    else if (r.data.theirs) setTrip(r.data.theirs);
+    else trip = null;
+  }
+  render();
+}
+
+async function refresh() {
+  if (!trip || refreshing || document.visibilityState === "hidden") return;
+  if (trip.state === "done") return;
+  refreshing = true;
+  var r = await api("GET", "/" + trip.id);
+  refreshing = false;
+  if (r.ok && r.data.trip) applyTrip(r.data.trip);
+}
+
+/* ---------- Drawing the page ---------- */
+function render() {
+  shown = shapeKey();
+  mapKey = "";
+  var main = $("main");
+  main.innerHTML = "";
+  if (errMsg) renderError(main);
+  else if (!trip) renderSetup(main);
+  else if (trip.role === "sender") renderSender(main);
+  else renderReceiver(main);
+  syncTracking();
+  tick();
+}
+
+function renderError(main) {
+  var c = el("div", "st-card red");
+  c.appendChild(el("div", "st-big", "Cannot open Safe Trip"));
+  c.appendChild(el("div", "st-note", errMsg));
+  main.appendChild(c);
+  main.appendChild(btn("Try again", "green", function () { loadContext(); }));
+}
+
+function currentGrace() {
+  return (trip && trip.role === "sender" && trip.state === "active") ? trip.grace_sec : ctx.grace;
+}
+function setGrace(sec) {
+  api("POST", "/prefs", { graceSec: sec }).then(function (r) {
+    if (!r.ok) { toast(r.net ? "No internet. Try again." : (r.data.error || "Could not save")); return; }
+    ctx.grace = sec;
+    if (trip && trip.role === "sender" && trip.state === "active") trip.grace_sec = sec;
+    toast("Saved");
+    render();
+  });
+}
+function graceChips() {
+  var wrap = el("div", "st-chips");
+  GRACES.forEach(function (g) {
+    var b = el("button", "st-chip" + (currentGrace() === g[0] ? " on" : ""), g[1]);
+    b.type = "button";
+    b.onclick = function () { setGrace(g[0]); };
+    wrap.appendChild(b);
+  });
+  return wrap;
+}
+
+/* ----- Sender: set up a trip ----- */
+function renderSetup(main) {
+  var who = ctx.otherName || "the other person";
+
+  var intro = el("div", "st-card");
+  intro.appendChild(el("div", "st-big", "Start a Safe Trip"));
+  intro.appendChild(el("div", "st-note", "Receiver: " + who + ". When your time is up, we ask if you are safe. If you do not answer, " + who + " gets an alert and can see your live location."));
+  main.appendChild(intro);
+
+  main.appendChild(el("div", "st-lbl", "Note"));
+  var note = el("input", "st-in");
+  note.type = "text";
+  note.maxLength = 100;
+  note.placeholder = "Going to college";
+  note.value = setupVals.note;
+  note.oninput = function () { setupVals.note = note.value; };
+  main.appendChild(note);
+
+  main.appendChild(el("div", "st-lbl", "Time you expect to arrive (India time)"));
+  var tm = el("input", "st-in");
+  tm.type = "time";
+  tm.value = setupVals.time;
+  var prev = el("div", "st-note");
+  function updDue() {
+    var d = computeDue(setupVals.time);
+    prev.textContent = d ? "Alert at: " + fmtWhen(d) : "";
+  }
+  tm.oninput = tm.onchange = function () { setupVals.time = tm.value; updDue(); };
+  main.appendChild(tm);
+  var quick = el("div", "st-chips");
+  [[15, "In 15 min"], [30, "In 30 min"], [60, "In 1 hour"]].forEach(function (q) {
+    var b = el("button", "st-chip", q[1]);
+    b.type = "button";
+    b.onclick = function () {
+      tm.value = istHM(Date.now() + q[0] * 60000);
+      setupVals.time = tm.value;
+      updDue();
+    };
+    quick.appendChild(b);
+  });
+  main.appendChild(quick);
+  main.appendChild(prev);
+  updDue();
+
+  main.appendChild(el("div", "st-lbl", "Time to answer after the alert"));
+  main.appendChild(graceChips());
+
+  var lb = el("div", "st-locbox");
+  lb.id = "locBox";
+  main.appendChild(lb);
+  var er = el("div", "st-err");
+  er.id = "sErr";
+  main.appendChild(er);
+
+  main.appendChild(btn("Start Safe Trip", "green", function (b) { startTrip(b); }));
+  main.appendChild(el("div", "st-note", "Your location is saved during the trip. " + who + " can see it only if you do not answer in time. Keep this page open and the screen on, so your location keeps updating."));
+}
+
+function setErr(t) { var e = $("sErr"); if (e) e.textContent = t; }
+function showLocBox(t) {
+  var e = $("locBox");
+  if (!e) return;
+  e.textContent = t;
+  e.style.display = t ? "block" : "none";
+}
+function locText(code) {
+  if (code === 3) return "Could not get your location. Make sure location is on, go to an open area, and try again.";
+  return "Please turn on your location. If anything goes wrong, your live location will be shown to " + (ctx.otherName || "the receiver") + ". Allow location for MyChat in your phone settings, then tap Start Safe Trip again.";
+}
+function getPos() {
+  return new Promise(function (resolve, reject) {
+    if (!navigator.geolocation) { reject({ code: 2 }); return; }
+    navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+  });
+}
+async function startTrip(b) {
+  setErr("");
+  showLocBox("");
+  var due = computeDue(setupVals.time);
+  if (!due) { setErr("Pick the time you expect to arrive."); return; }
+  if (due < Date.now() + 60000) { setErr("Pick a time at least 1 minute from now."); return; }
+  b.disabled = true;
+  var pos;
+  try {
+    pos = await getPos();
+  } catch (e) {
+    showLocBox(locText(e && e.code));
+    b.disabled = false;
+    return;
+  }
+  lastPos = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+  var r = await api("POST", "/create", {
+    chatId: ctx.chatId,
+    note: setupVals.note.trim(),
+    dueMs: due,
+    graceSec: ctx.grace,
+    lat: lastPos.lat,
+    lng: lastPos.lng
+  });
+  if (!r.ok) {
+    if (r.data && r.data.trip) { applyTrip(r.data.trip); return; }
+    if (r.data && r.data.code === "no_location") showLocBox(locText(1));
+    else setErr(r.net ? "No internet. Turn on your mobile data and try again." : (r.data.error || "Could not start the trip."));
+    b.disabled = false;
+    return;
+  }
+  moreOpen = false;
+  setupVals.note = "";
+  setupVals.time = "";
+  applyTrip(r.data.trip);
+}
+
+/* ----- Sender: a trip is running ----- */
+function respond(action, minutes, b) {
+  if (b) b.disabled = true;
+  api("POST", "/" + trip.id + "/respond", { action: action, minutes: minutes || 0 }).then(function (r) {
+    if (r.data && r.data.trip) { moreOpen = false; applyTrip(r.data.trip); render(); }
+    if (r.ok) {
+      toast(action === "reached" ? "Marked as reached safely" : "More time added");
+    } else {
+      toast(r.net ? "No internet. Try again." : (r.data.error || "Could not send"));
+      if (b) b.disabled = false;
+    }
+  });
+}
+
+function renderSender(main) {
+  var t = trip;
+  if (t.state === "done") {
+    var done = el("div", "st-card ok");
+    done.appendChild(el("div", "st-big", "You reached safely"));
+    done.appendChild(el("div", "st-note", "This trip has ended. Your live location is not shared."));
+    main.appendChild(done);
+    main.appendChild(btn("Start another trip", "green", function () { trip = null; moreOpen = false; render(); }));
+    return;
+  }
+  var alerting = t.state === "alerting";
+  var sharing = t.state === "sharing";
+  var card = el("div", "st-card" + (sharing ? " red" : (alerting ? " amber" : "")));
+  var c;
+  if (alerting) {
+    card.appendChild(el("div", "st-big", "Time is up. Are you safe?"));
+    card.appendChild(el("div", "st-note", "Trip: " + t.note));
+    card.appendChild(el("div", "st-note", "Answer within"));
+    c = el("div", "st-count");
+    c.id = "cd";
+    card.appendChild(c);
+    card.appendChild(el("div", "st-note", "or your live location will be shared with " + t.receiver_name + "."));
+  } else if (sharing) {
+    card.appendChild(el("div", "st-big", "Your live location is being shared"));
+    card.appendChild(el("div", "st-note", "Trip: " + t.note));
+    card.appendChild(el("div", "st-note", t.receiver_name + " can see where you are. Sharing since " + fmtWhen(t.share_ms) + "."));
+    card.appendChild(el("div", "st-note", "It continues until you tap Reached safely or choose more time."));
+  } else {
+    card.appendChild(el("div", "st-big", t.note));
+    card.appendChild(el("div", "st-note", "Receiver: " + t.receiver_name));
+    card.appendChild(el("div", "st-note", "Expected by " + fmtWhen(t.due_ms)));
+    card.appendChild(el("div", "st-note", "Alert in"));
+    c = el("div", "st-count");
+    c.id = "cd";
+    card.appendChild(c);
+  }
+  if (t.watching_ms > 0 && t.state !== "active") {
+    card.appendChild(el("div", "st-row", "\u2713 " + t.receiver_name + " is watching"));
+  }
+  var lu = el("div", "st-note", "Location last updated: ");
+  var luv = el("b");
+  luv.id = "lu";
+  lu.appendChild(luv);
+  card.appendChild(lu);
+  main.appendChild(card);
+
+  main.appendChild(btn("Reached safely", "green", function (b) { respond("reached", 0, b); }));
+  main.appendChild(btn(moreOpen ? "Close" : "Need more time", "line", function () { moreOpen = !moreOpen; render(); }));
+  if (moreOpen) {
+    main.appendChild(el("div", "st-lbl", "How much more time?"));
+    var wrap = el("div", "st-chips");
+    MORE.forEach(function (m) {
+      var b = el("button", "st-chip", m[1]);
+      b.type = "button";
+      b.onclick = function () { respond("more", m[0], b); };
+      wrap.appendChild(b);
+    });
+    main.appendChild(wrap);
+  }
+  if (t.state === "active") {
+    main.appendChild(el("div", "st-lbl", "Time to answer after the alert"));
+    main.appendChild(graceChips());
+  }
+}
+
+/* ----- Receiver ----- */
+function renderReceiver(main) {
+  var t = trip;
+  var name = t.sender_name;
+  if (t.state === "done") {
+    var done = el("div", "st-card ok");
+    done.appendChild(el("div", "st-big", name + " reached safely"));
+    done.appendChild(el("div", "st-note", "This trip has ended. Live location is not shared."));
+    main.appendChild(done);
+    return;
+  }
+  if (t.state === "active") {
+    var run = el("div", "st-card");
+    run.appendChild(el("div", "st-big", name + "\u2019s trip is running"));
+    run.appendChild(el("div", "st-note", "You will get an alert when the time is up."));
+    main.appendChild(run);
+    return;
+  }
+
+  var sharing = t.state === "sharing";
+  var card = el("div", "st-card " + (sharing ? "red" : "amber"));
+  if (sharing) {
+    card.appendChild(el("div", "st-big", name + " did not respond"));
+    card.appendChild(el("div", "st-note", "Trip: " + t.note));
+    card.appendChild(el("div", "st-note", "Live location sharing started at " + fmtWhen(t.share_ms) + "."));
+  } else {
+    card.appendChild(el("div", "st-big", name + "\u2019s time is up"));
+    card.appendChild(el("div", "st-note", "Trip: " + t.note));
+    card.appendChild(el("div", "st-note", "Waiting for a reply. If there is no answer in"));
+    var c = el("div", "st-count");
+    c.id = "cd";
+    card.appendChild(c);
+    card.appendChild(el("div", "st-note", "the live location will be shown here."));
+  }
+  main.appendChild(card);
+
+  if (sharing) {
+    var f = el("iframe", "st-map");
+    f.id = "map";
+    f.setAttribute("referrerpolicy", "no-referrer");
+    f.setAttribute("title", "Live location map");
+    main.appendChild(f);
+    var wt = el("div", "st-wait", "Waiting for the first location...");
+    wt.id = "mapNone";
+    main.appendChild(wt);
+    var lu = el("div", "st-note", "Location last updated: ");
+    var luv = el("b");
+    luv.id = "lu";
+    lu.appendChild(luv);
+    main.appendChild(lu);
+  }
+
+  var w = btn(t.watching_ms > 0 ? "\u2713 You are watching" : "I\u2019m watching", t.watching_ms > 0 ? "line" : "green", function (b) {
+    b.disabled = true;
+    api("POST", "/" + t.id + "/watching").then(function (r) {
+      if (r.data && r.data.trip) applyTrip(r.data.trip);
+      if (!r.ok) { toast(r.net ? "No internet. Try again." : (r.data.error || "Could not send")); b.disabled = false; }
+    });
+  });
+  w.disabled = t.watching_ms > 0;
+  main.appendChild(w);
+
+  if (sharing) {
+    var gm = el("a", "st-btn line", "Open in Google Maps");
+    gm.id = "gm";
+    gm.target = "_blank";
+    gm.rel = "noopener noreferrer";
+    gm.style.display = "none";
+    main.appendChild(gm);
+    var dr = el("a", "st-btn line", "Directions");
+    dr.id = "dr";
+    dr.target = "_blank";
+    dr.rel = "noopener noreferrer";
+    dr.style.display = "none";
+    main.appendChild(dr);
+  }
+}
+
+function updateMap() {
+  var f = $("map");
+  var none = $("mapNone");
+  var gm = $("gm");
+  var dr = $("dr");
+  var has = trip.lat !== null && trip.lng !== null;
+  if (none) none.style.display = has ? "none" : "block";
+  if (f) f.style.display = has ? "block" : "none";
+  if (gm) gm.style.display = has ? "block" : "none";
+  if (dr) dr.style.display = has ? "block" : "none";
+  if (!has) return;
+  var key = trip.lat.toFixed(5) + "," + trip.lng.toFixed(5);
+  if (gm) gm.href = "https://www.google.com/maps?q=" + key;
+  if (dr) dr.href = "https://www.google.com/maps/dir/?api=1&destination=" + key;
+  if (f && key !== mapKey) {
+    mapKey = key;
+    f.src = "https://maps.google.com/maps?q=" + key + "&z=16&output=embed";
+  }
+}
+
+/* ---------- Warning bar and clocks (every second) ---------- */
+function updateBanner() {
+  var b = $("banner");
+  var msg = "";
+  var cls = "red";
+  if (trip && OPEN.indexOf(trip.state) >= 0) {
+    if (trip.role === "sender") {
+      if (locIssue === "off") {
+        msg = "Your location is off. Please turn it on. If anything goes wrong, your live location will be shown to " + trip.receiver_name + ".";
+      } else if (offline) {
+        msg = "No internet. Your location is not being sent. Turn on your mobile data.";
+      } else if (trip.stale) {
+        msg = "Your location has not updated since " + (trip.last_ms ? fmtTS(trip.last_ms) : "the start") + ". Keep this page open and the screen on.";
+        cls = "amber";
+      }
+    } else if (trip.state === "sharing") {
+      if (trip.stale) {
+        msg = trip.sender_name + "\u2019s location stopped updating. Location or internet may be off. Showing the last known location.";
+      } else if (offline) {
+        msg = "You have no internet. The map may be old.";
+        cls = "amber";
+      }
+    }
+  }
+  b.className = "st-banner " + cls;
+  b.textContent = msg;
+  b.style.display = msg ? "block" : "none";
+}
+
+function tick() {
+  updateBanner();
+  if (!trip || errMsg) return;
+  var c = $("cd");
+  if (c) {
+    if (trip.state === "active") {
+      var ms = trip.due_ms - nowS();
+      c.textContent = ms > 0 ? cd(ms) : "Time is up";
+    } else if (trip.state === "alerting") {
+      var ms2 = trip.alert_ms + trip.grace_sec * 1000 - nowS();
+      c.textContent = cd(ms2);
+    }
+  }
+  var lu = $("lu");
+  if (lu) {
+    lu.textContent = trip.last_ms ? fmtTS(trip.last_ms) + " (" + ago(nowS() - trip.last_ms) + ")" : "waiting for the first location";
+  }
+  if (trip.role === "receiver" && trip.state === "sharing") updateMap();
+}
+
+/* ---------- Sender: keep sending my location while this page is open ---------- */
+function needTracking() {
+  return !!(trip && trip.role === "sender" && OPEN.indexOf(trip.state) >= 0);
+}
+function syncTracking() {
+  if (needTracking()) startTracking(); else stopTracking();
+}
+function startTracking() {
+  if (!navigator.geolocation) { locIssue = "off"; return; }
+  if (watchId === null) {
+    watchId = navigator.geolocation.watchPosition(function (p) {
+      lastPos = { lat: p.coords.latitude, lng: p.coords.longitude };
+      locIssue = "";
+      if (!sentFirst) { sentFirst = true; sendLoc(); }
+    }, function (e) {
+      locIssue = (e && e.code === 3) ? "wait" : "off";
+    }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+  }
+  if (!sendTimer) sendTimer = setInterval(sendLoc, 10000);
+  getWake();
+}
+function stopTracking() {
+  if (watchId !== null) { try { navigator.geolocation.clearWatch(watchId); } catch (e) {} watchId = null; }
+  clearInterval(sendTimer);
+  sendTimer = null;
+  sentFirst = false;
+  locIssue = "";
+  dropWake();
+}
+function restartTracking() {
+  if (watchId !== null) { try { navigator.geolocation.clearWatch(watchId); } catch (e) {} watchId = null; }
+  sentFirst = false;
+  startTracking();
+}
+async function sendLoc() {
+  if (!needTracking() || !lastPos || sending) return;
+  sending = true;
+  var r = await api("POST", "/" + trip.id + "/location", lastPos);
+  sending = false;
+  if (r.ok && r.data.trip) applyTrip(r.data.trip);
+}
+function getWake() {
+  try {
+    if (navigator.wakeLock && !wakeLock) {
+      navigator.wakeLock.request("screen").then(function (s) {
+        wakeLock = s;
+        s.addEventListener("release", function () { wakeLock = null; });
+      }).catch(function () {});
+    }
+  } catch (e) {}
+}
+function dropWake() {
+  try { if (wakeLock) wakeLock.release(); } catch (e) {}
+  wakeLock = null;
+}
+
+/* ---------- Live connection ---------- */
+function connectSocket() {
+  if (typeof io === "undefined") return;
+  try { sock = io({ auth: { token: token } }); } catch (e) { return; }
+  sock.on("connect", function () { if (trip) refresh(); });
+  sock.on("safetrip_update", function (d) {
+    if (trip && d.trip_id === trip.id) refresh();
+    else if (!trip && d.chat_id === ctx.chatId) loadContext();
+  });
+  sock.on("safetrip_due", function (d) {
+    if (trip && d.trip_id === trip.id) refresh();
+    else if (!trip && d.chat_id === ctx.chatId) loadContext();
+  });
+  sock.on("safetrip_pos", function (d) {
+    if (trip && trip.role === "receiver" && d.trip_id === trip.id) {
+      trip.lat = d.lat;
+      trip.lng = d.lng;
+      trip.last_ms = d.last_ms;
+      trip.stale = false;
+      tick();
+    }
+  });
+}
+
+/* ---------- Start ---------- */
+$("back").onclick = function () {
+  if (window.history.length > 1) window.history.back();
+  else window.location.href = "chat.html?id=" + (ctx.chatId || chatParam);
+};
+document.addEventListener("visibilitychange", function () {
+  if (document.visibilityState !== "visible") return;
+  if (needTracking()) restartTracking();
+  refresh();
+});
+window.addEventListener("online", function () {
+  offline = false;
+  refresh();
+  sendLoc();
+  tick();
+});
+window.addEventListener("offline", function () {
+  offline = true;
+  tick();
+});
+
+loadContext().then(function () {
+  setInterval(tick, 1000);
+  setInterval(refresh, 5000);
+  connectSocket();
+});
+})();
+</script>
+</body>
+</html>
