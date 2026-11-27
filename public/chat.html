@@ -503,7 +503,9 @@
   .ll-note { font-size: 12px; color: var(--sub); margin-top: 10px; line-height: 1.4; }
    .mrow.anim-lift .msg { animation: lift .28s cubic-bezier(.2,.9,.3,1.3); }
   .mrow.anim-pop .msg { animation: softpop .28s cubic-bezier(.2,.9,.3,1.4); transform-origin: left bottom; }
-  @keyframes lift { 0% { transform: translateY(40px) scale(.92); opacity: 0; } 60% { transform: translateY(-4px) scale(1.02); opacity: 1; } 100% { transform: none; opacity: 1; } }
+  @keyframes lift { 0% { transform: translate(30px, 60px) scale(.3); opacity: 0; } 100% { transform: none; opacity: 1; } }
+  .mrow.anim-lift .msg { animation: lift .32s cubic-bezier(.2,.8,.3,1) var(--ad, 0ms) backwards; }
+  .mrow.anim-pop .msg { animation: softpop .28s cubic-bezier(.2,.9,.3,1.4) var(--ad, 0ms) backwards; transform-origin: left bottom; }
   @keyframes softpop { 0% { transform: scale(.6); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { .mrow.anim-lift .msg, .mrow.anim-pop .msg { animation: none; } }
   #pmEmoji { display: none; }
@@ -891,6 +893,7 @@ var fromCache = false;
 var hadConnect = false;
 var animIds = {};
 var qAnimDone = {};
+var animAt = {};
 
 var messages = [];
 var byId = {};
@@ -1995,7 +1998,15 @@ function buildRow(m) {
   row.setAttribute("data-id", String(m.id));
     var ckind = callKind(m);
  if (ckind) row.classList.add("callrow", "call-" + ckind);
-  if (animIds[m.id]) {
+var ak = m.client_id || m.id;
+  var at = animAt[ak];
+  if (!at && animIds[ak]) { at = animAt[ak] = { t: animIds[ak], s: Date.now() }; delete animIds[ak]; }
+  if (at && Date.now() - at.s < 350) {
+    row.classList.add(at.t === "lift" ? "anim-lift" : "anim-pop");
+    row.style.setProperty("--ad", "-" + (Date.now() - at.s) + "ms");
+    setTimeout(function () { row.classList.remove("anim-lift", "anim-pop"); }, 350);
+  }
+  if (false) {
     row.classList.add(animIds[m.id] === "lift" ? "anim-lift" : "anim-pop");
     delete animIds[m.id];
     row.addEventListener("animationend", function (e) {
@@ -4464,7 +4475,7 @@ function connectSocket() {
       });
     }
     addMessages([m]);
-       if (!mine && !m.deleted) animIds[Number(m.id)] = "pop";
+       if (!mine && !m.deleted) animIds[m.client_id || Number(m.id)] = "pop";
     render(mine || wasNear ? "bottom" : "keep");
     if (!mine) {
       if (!wasNear) { newCount++; updateDown(); }
@@ -4730,7 +4741,8 @@ function loadQueue(redraw) {
       if (!raw) return;
       var m = norm(raw);
            m.queued = true;
-      if (!qAnimDone[m.id]) { qAnimDone[m.id] = true; animIds[m.id] = "lift"; }
+     var qk = m.client_id || m.id;
+      if (!qAnimDone[qk]) { qAnimDone[qk] = true; animIds[qk] = "lift"; }
       qIds[m.id] = true;
       byId[m.id] = m;
       messages.push(m);
