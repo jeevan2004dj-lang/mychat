@@ -501,6 +501,11 @@
   .ll-sum { margin-top: 14px; padding: 11px 12px; border-radius: 10px; background: rgba(76,175,122,0.12); font-size: 14px; }
   .ll-sum.err { background: rgba(210,59,59,0.12); color: #d23b3b; }
   .ll-note { font-size: 12px; color: var(--sub); margin-top: 10px; line-height: 1.4; }
+   .mrow.anim-lift .msg { animation: lift .28s cubic-bezier(.2,.9,.3,1.3); }
+  .mrow.anim-pop .msg { animation: softpop .28s cubic-bezier(.2,.9,.3,1.4); transform-origin: left bottom; }
+  @keyframes lift { 0% { transform: translateY(40px) scale(.92); opacity: 0; } 60% { transform: translateY(-4px) scale(1.02); opacity: 1; } 100% { transform: none; opacity: 1; } }
+  @keyframes softpop { 0% { transform: scale(.6); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .mrow.anim-lift .msg, .mrow.anim-pop .msg { animation: none; } }
   #pmEmoji { display: none; }
   #closeBtn { display: none; }
   html.mini #pmEmoji { display: block; }
@@ -884,6 +889,8 @@ var qIds = {};
 var seenCids = {};
 var fromCache = false;
 var hadConnect = false;
+var animIds = {};
+var qAnimDone = {};
 
 var messages = [];
 var byId = {};
@@ -1987,7 +1994,14 @@ function buildRow(m) {
   row.className = "mrow " + (mine ? "out" : "in") + (selected[m.id] ? " sel" : "");
   row.setAttribute("data-id", String(m.id));
     var ckind = callKind(m);
-  if (ckind) row.classList.add("callrow", "call-" + ckind);
+ if (ckind) row.classList.add("callrow", "call-" + ckind);
+  if (animIds[m.id]) {
+    row.classList.add(animIds[m.id] === "lift" ? "anim-lift" : "anim-pop");
+    delete animIds[m.id];
+    row.addEventListener("animationend", function (e) {
+      if (e.target.classList.contains("msg")) row.classList.remove("anim-lift", "anim-pop");
+    });
+  }
 
   var col = document.createElement("div");
   col.className = "mcol";
@@ -4450,6 +4464,7 @@ function connectSocket() {
       });
     }
     addMessages([m]);
+       if (!mine && !m.deleted) animIds[Number(m.id)] = "pop";
     render(mine || wasNear ? "bottom" : "keep");
     if (!mine) {
       if (!wasNear) { newCount++; updateDown(); }
@@ -4714,7 +4729,8 @@ function loadQueue(redraw) {
       var raw = MyChatOffline.toMessage(it, myId);
       if (!raw) return;
       var m = norm(raw);
-      m.queued = true;
+           m.queued = true;
+      if (!qAnimDone[m.id]) { qAnimDone[m.id] = true; animIds[m.id] = "lift"; }
       qIds[m.id] = true;
       byId[m.id] = m;
       messages.push(m);
