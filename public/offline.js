@@ -491,9 +491,9 @@ function ensureBanner() {
   if (bn || window.self !== window.top || !document.body) return;
   bn = document.createElement("div");
   bn.id = "mc-offline-banner";
-  bn.style.cssText = "position:fixed;left:0;right:0;top:0;z-index:99999;background:#3b3b3b;color:#fff;" +
+  bn.style.cssText = "position:fixed;left:0;right:0;bottom:calc(60px + env(safe-area-inset-bottom,0px));z-index:99999;background:#3b3b3b;color:#fff;" +
     "font:600 13px system-ui,-apple-system,sans-serif;text-align:center;" +
-    "padding:calc(5px + env(safe-area-inset-top,0px)) 10px 5px;display:none;pointer-events:none";
+    "padding:5px 10px;display:none;pointer-events:none";
   document.body.appendChild(bn);
 }
 async function updateBanner() {
