@@ -516,8 +516,9 @@ async function loadGroups() {
     var r = await MyChatOffline.getJSON("/api/groups", { key: "groups" });
     if (r.status === 401) { logout(); return; }
     if (!r.ok) return;
+       var beforeG = JSON.stringify(groups);
     groups = (r.data.groups || []).filter(function (g) { return Number(g.locked) !== 1; });
-    render();
+    if (JSON.stringify(groups) !== beforeG) render();
   } catch (e) {}
 }
 window.loadGroups = loadGroups;
@@ -1147,9 +1148,10 @@ async function loadChats() {
     var r = await MyChatOffline.getJSON("/api/chats", { key: "chats" });
     if (r.status === 401) { logout(); return; }
     if (!r.ok) { if (!r.offline) showErr("Cannot reach the server"); return; }
+       var before = JSON.stringify(chats);
     chats = r.data.chats || [];
     sortChats();
-    render();
+    if (!window.__drawn || JSON.stringify(chats) !== before) { window.__drawn = true; render(); }
     fetchPresence();
   } catch (e) {
     showErr("Cannot reach the server");
@@ -1161,8 +1163,9 @@ function fetchPresence() {
   chats.forEach(function (c) {
     socket.emit("get_presence", { userId: c.other_id }, function (p) {
       if (!p || p.error) return;
+          var was = !!onlineMap[c.other_id];
       onlineMap[c.other_id] = !!p.online;
-      render();
+      if (was !== !!p.online) render();
     });
   });
 }
@@ -1995,6 +1998,17 @@ window.addEventListener("pageshow", function (ev) {
   });
 })();
 window.addEventListener("storage", function () { render(); });
+(async function () {
+  try {
+    var cc = await MyChatOffline.cacheGet("chats");
+    if (cc && cc.chats && !chats.length) { chats = cc.chats; sortChats(); }
+    var cg = await MyChatOffline.cacheGet("groups");
+    if (cg && cg.groups && !groups.length) {
+      groups = cg.groups.filter(function (g) { return Number(g.locked) !== 1; });
+    }
+    if (chats.length || groups.length) { window.__drawn = true; render(); }
+  } catch (e) {}
+})();
 connectSocket();
 loadChats();
 loadGroups();
