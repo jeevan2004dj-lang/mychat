@@ -95,6 +95,8 @@
     padding: 1px 6px; font-size: 16px; box-shadow: 0 1px 2px rgba(0,0,0,0.12);
   }
   .rp.mine { border-color: var(--accent); background: var(--bar); }
+  .rp .rpn { font-size: 11px; font-weight: 600; margin-left: 3px; color: var(--sub); }
+  .meta .tick { width: 18px; height: 11px; overflow: visible; justify-content: flex-end; }
   .mrow.flash .msg { animation: flashbox 1.4s ease-out; }
   @keyframes flashbox {
     0%, 55% { box-shadow: 0 0 0 4px rgba(76,175,122,0.6); }
@@ -1923,7 +1925,6 @@ function render(mode) {
   msgs.replaceChildren(frag);
   highlightAll();
    liveMark();
-  if (window.twemoji) twemoji.parse(msgs);
   if (mode === "bottom") stick = true;
   if (stick && !hasNewer) {
     msgs.scrollTop = msgs.scrollHeight;
@@ -1946,7 +1947,6 @@ function redrawRow(m) {
   el.style.paddingTop = old.style.paddingTop;
   el.style.paddingBottom = old.style.paddingBottom;
   if (el !== old) old.replaceWith(el);
-  if (window.twemoji) twemoji.parse(el);
   if (stick) msgs.scrollTop = msgs.scrollHeight;
   updateDown();
 }
@@ -2105,7 +2105,13 @@ function buildRow(m) {
     order.forEach(function (em) {
       var pill = document.createElement("span");
       pill.className = "rp" + (em === mineEmoji ? " mine" : "");
-      pill.textContent = em + (counts[em] > 1 ? " " + counts[em] : "");
+            pill.appendChild(document.createTextNode(em));
+      if (counts[em] > 1) {
+        var rpn = document.createElement("span");
+        rpn.className = "rpn";
+        rpn.textContent = String(counts[em]);
+        pill.appendChild(rpn);
+      }
       if (em === mineEmoji) {
         pill.style.cursor = "pointer";
         pill.onclick = function (ev) {
@@ -2257,6 +2263,9 @@ setInterval(function () {
     msgs.scrollTop = msgs.scrollHeight;
   }
 }, 100);
+new MutationObserver(function () {
+  if (stick && !hasNewer && !userMoving) msgs.scrollTop = msgs.scrollHeight;
+}).observe(msgs, { childList: true, subtree: true, characterData: true });
 downBtn.onclick = function () {
   if (hasNewer) { hasNewer = false; reloadMessages(); return; }
   newCount = 0;
