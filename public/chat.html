@@ -1935,6 +1935,17 @@ function render(mode) {
     updateDown();
   snap();
 }
+function redrawRow(m) {
+  var old = msgs.querySelector('.mrow[data-id="' + m.id + '"]');
+  if (!old || searching) { render("keep"); return; }
+  var el = getRow(m);
+  el.style.paddingTop = old.style.paddingTop;
+  el.style.paddingBottom = old.style.paddingBottom;
+  if (el !== old) old.replaceWith(el);
+  if (window.twemoji) twemoji.parse(el);
+  if (stick) msgs.scrollTop = msgs.scrollHeight;
+  updateDown();
+}
 function clearUnread() {
   if (!unreadFrom) return;
   unreadFrom = 0;
@@ -3157,8 +3168,8 @@ function sendReaction(messageId, emoji) {
   if (m) {
     var had = myReaction(m);
     m.reactions = m.reactions.filter(function (r) { return Number(r.user_id) !== myId; });
-    if (had !== emoji) m.reactions.push({ user_id: myId, emoji: emoji });
-    render("keep");
+       if (had !== emoji) m.reactions.push({ user_id: myId, emoji: emoji });
+    redrawRow(m);
   }
   qSend("react", { chatId: chatId, messageId: messageId, emoji: emoji });
 }
@@ -4313,8 +4324,8 @@ function connectSocket() {
     if (Number(d.chat_id) !== chatId) return;
     var m = byId[Number(d.message_id)];
     if (!m) return;
-    m.reactions = d.reactions || [];
-    render("keep");
+       m.reactions = d.reactions || [];
+    redrawRow(m);
   });
 
   socket.on("poll_update", function (d) {
@@ -4507,7 +4518,8 @@ function loadQueue(redraw) {
     messages.sort(function (a, b) {
       return (new Date(a.created_at).getTime() - new Date(b.created_at).getTime()) || (a.id - b.id);
     });
-    if (redraw !== false) render(Object.keys(qIds).length > before ? "bottom" : "keep");
+       var after = Object.keys(qIds).length;
+    if (redraw !== false && (after !== before || after > 0)) render(after > before ? "bottom" : "keep");
   });
 }
 
