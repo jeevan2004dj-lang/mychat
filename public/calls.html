@@ -47,12 +47,28 @@
   .cico svg { width: 20px; height: 20px; stroke: var(--accent); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .cempty { padding: 40px 16px; text-align: center; color: var(--sub); font-size: 14px; }
   .cico { cursor: pointer; transition: transform .15s; }
-  .cico:active { transform: scale(0.9); }
+   .cico:active { transform: scale(0.9); }
+  .cpage { position: relative; }
+  .crow { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .ccheck { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--sub); box-sizing: border-box; display: none; align-items: center; justify-content: center; }
+  .ccheck svg { width: 14px; height: 14px; stroke: #fff; fill: none; stroke-width: 3; opacity: 0; }
+  .cpage.sel .ccheck { display: flex; }
+  .cpage.sel .cico { display: none; }
+  .crow.picked { background: color-mix(in srgb, var(--accent) 14%, var(--inb)); }
+  .crow.picked .ccheck { background: var(--accent); border-color: var(--accent); }
+  .crow.picked .ccheck svg { opacity: 1; }
+  #selHead { display: none; }
+  .cpage.sel #mainHead { display: none; }
+  .cpage.sel #selHead { display: flex; }
+  .cmenu { display: none; position: absolute; top: 64px; right: var(--side); min-width: 190px; background: var(--inb); border: 1px solid var(--bd); border-radius: 10px; box-shadow: 0 4px 16px rgba(0,0,0,0.25); z-index: 50; overflow: hidden; }
+  .cmenu.open { display: block; }
+  .cmenu button { display: block; width: 100%; text-align: left; padding: 13px 16px; border: 0; background: none; color: var(--txt); font-size: 15px; cursor: pointer; }
+  .cmenu button:active { background: rgba(128,128,128,0.2); }
 </style>
 </head>
 <body>
 <div class="cpage">
-  <div class="chead">
+   <div class="chead" id="mainHead">
     <button id="backBtn" type="button" aria-label="Back">
       <svg viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
     </button>
@@ -60,6 +76,25 @@
     <button id="searchBtn" type="button" aria-label="Search">
       <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.5" y2="16.5"></line></svg>
     </button>
+    <button id="menuBtn" type="button" aria-label="More">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg>
+    </button>
+  </div>
+  <div class="chead" id="selHead">
+    <button id="selClose" type="button" aria-label="Cancel">
+      <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+    </button>
+    <h1 id="selCount">0 selected</h1>
+    <button id="selAll" type="button" aria-label="Select all">
+      <svg viewBox="0 0 24 24"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+    </button>
+    <button id="selDel" type="button" aria-label="Delete">
+      <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
+    </button>
+  </div>
+  <div class="cmenu" id="cmenu">
+    <button id="mSelect" type="button">Select calls</button>
+    <button id="mClear" type="button">Clear all history</button>
   </div>
   <div class="csearch" id="csearch">
     <input id="searchInput" type="text" placeholder="Search by name" autocomplete="off">
@@ -89,8 +124,8 @@ var query = "";
 
 var PHONE_SVG = '<svg viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>';
 var VIDEO_SVG = '<svg viewBox="0 0 24 24"><rect x="2" y="6" width="14" height="12" rx="2"></rect><polygon points="22 8 16 12 22 16 22 8"></polygon></svg>';
-
 document.getElementById("backBtn").onclick = function () {
+  if (selMode) { exitSelect(); return; }
   window.location.href = "index.html";
 };
 
@@ -152,7 +187,26 @@ function row(c, info) {
 
   var r = document.createElement("div");
   r.className = "crow";
-  r.onclick = function () { openChat(c); };
+  r.setAttribute("data-id", c.id);
+  if (picked[c.id]) r.classList.add("picked");
+  var pressT = null, longDone = false;
+  r.onclick = function () {
+    if (longDone) { longDone = false; return; }
+    if (selMode) { togglePick(c.id); return; }
+    openChat(c);
+  };
+  r.addEventListener("touchstart", function () {
+    longDone = false;
+    clearTimeout(pressT);
+    pressT = setTimeout(function () { longDone = true; enterSelect(c.id); }, 500);
+  }, { passive: true });
+  ["touchend", "touchmove", "touchcancel"].forEach(function (n) {
+    r.addEventListener(n, function () { clearTimeout(pressT); }, { passive: true });
+  });
+  r.addEventListener("contextmenu", function (ev) {
+    ev.preventDefault();
+    if (!selMode) enterSelect(c.id);
+  });
 
   var av = document.createElement("div");
   av.className = "cav";
@@ -198,6 +252,10 @@ function row(c, info) {
     if (window.MyChatCall) window.MyChatCall.start(c.chat_id, c.other_name, info.video, c.other_avatar);
   };
 
+  var ck = document.createElement("div");
+  ck.className = "ccheck";
+  ck.innerHTML = CHECK_SVG;
+  r.appendChild(ck);
   r.appendChild(av);
   r.appendChild(mid);
   r.appendChild(ic);
@@ -219,12 +277,102 @@ function render() {
     if (!info || !matches(info)) return;
     if (query && String(c.other_name || "").toLowerCase().indexOf(query) === -1) return;
     clist.appendChild(row(c, info));
-    shown++;
+      shown++;
   });
+  var vis = {};
+  clist.querySelectorAll(".crow").forEach(function (x) { vis[x.getAttribute("data-id")] = true; });
+  Object.keys(picked).forEach(function (k) { if (!vis[k]) delete picked[k]; });
+  updateSelUI();
   if (!shown) {
     clist.innerHTML = '<p class="cempty">' + (query || filter !== "all" ? "No matching calls" : "No calls yet") + '</p>';
   }
 }
+
+var selMode = false;
+var picked = {};
+var cpage = document.querySelector(".cpage");
+var cmenu = document.getElementById("cmenu");
+var CHECK_SVG = '<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+
+function pickedIds() { return Object.keys(picked).map(Number); }
+function updateSelUI() {
+  document.getElementById("selCount").textContent = pickedIds().length + " selected";
+}
+function setPick(id, on) {
+  if (on) picked[id] = true; else delete picked[id];
+  var r = clist.querySelector('[data-id="' + id + '"]');
+  if (r) r.classList.toggle("picked", on);
+}
+function enterSelect(id) {
+  selMode = true;
+  cpage.classList.add("sel");
+  if (id) setPick(id, true);
+  updateSelUI();
+}
+function exitSelect() {
+  selMode = false;
+  picked = {};
+  cpage.classList.remove("sel");
+  clist.querySelectorAll(".crow.picked").forEach(function (x) { x.classList.remove("picked"); });
+}
+function togglePick(id) {
+  setPick(id, !picked[id]);
+  if (!pickedIds().length) { exitSelect(); return; }
+  updateSelUI();
+}
+
+async function deleteCalls(url, body, text) {
+  if (!confirm(text)) return;
+  try {
+    var res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+      body: JSON.stringify(body)
+    });
+    if (res.status === 401) {
+      localStorage.removeItem("mychat_token");
+      window.location.href = "login.html";
+      return;
+    }
+    if (!res.ok) { alert("Could not delete. Try again"); return; }
+    exitSelect();
+    await loadCalls();
+  } catch (e) {
+    alert("Cannot reach the server");
+  }
+}
+
+document.getElementById("selClose").onclick = exitSelect;
+document.getElementById("selAll").onclick = function () {
+  var rows = clist.querySelectorAll(".crow");
+  var all = rows.length > 0 && pickedIds().length === rows.length;
+  rows.forEach(function (r) { setPick(Number(r.getAttribute("data-id")), !all); });
+  if (!pickedIds().length) { exitSelect(); return; }
+  updateSelUI();
+};
+document.getElementById("selDel").onclick = function () {
+  var ids = pickedIds();
+  if (!ids.length) return;
+  deleteCalls("/api/chats/calls/delete", { ids: ids },
+    "Delete " + ids.length + " call(s) from history and from the chat? The other person keeps theirs.");
+};
+
+document.getElementById("menuBtn").onclick = function (ev) {
+  ev.stopPropagation();
+  cmenu.classList.toggle("open");
+};
+document.addEventListener("click", function () { cmenu.classList.remove("open"); });
+document.getElementById("mSelect").onclick = function () {
+  cmenu.classList.remove("open");
+  if (!allCalls.length) return;
+  enterSelect(0);
+};
+document.getElementById("mClear").onclick = function () {
+  cmenu.classList.remove("open");
+  if (!allCalls.length) { alert("No calls to clear"); return; }
+  deleteCalls("/api/chats/calls/delete-all", {},
+    "Clear all call history? The calls will also disappear from your chats. The other person keeps theirs.");
+};
 
 async function loadCalls() {
   try {
