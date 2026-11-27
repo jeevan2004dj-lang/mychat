@@ -189,12 +189,6 @@
   .en-auto { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); right: 62px; z-index: 7; height: 40px; padding: 0 14px; border: 0; border-radius: 20px; background: rgba(255,255,255,.22); color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
 .en-auto.on { background: #1D9E75; }
 .en-ssearch.open ~ .en-auto { display: none; }
-.en-cbar { display: none; }
-@media (max-width: 700px) {
-  html.cp-kbv .en-cbar { display: flex; flex: none; height: 48px; background: #000; }
-  html.cp-kbv .en-cbar button { flex: 1; height: 48px; border: 0; background: none; color: #fff; font-size: 15px; font-weight: 600; }
-  html.cp-kbv .en-player iframe { pointer-events: none !important; }
-}
 </style>
 </head>
 <body>
@@ -241,7 +235,6 @@ if (!localStorage.getItem("mychat_token")) window.location.href = "login.html";
  <button class="en-x" id="playerX" type="button">&#10005;</button>
   <button class="en-ltog" id="listToggle" type="button" aria-label="Hide up next">&#10005;</button>
   <div class="box" id="playerBox"><button class="en-pv en-pprev" id="prevBtn" type="button" aria-label="Previous"><svg width="28" height="28" viewBox="0 0 24 24" fill="#fff"><rect x="4" y="5" width="2.5" height="14"/><polygon points="20,5 20,19 8,12"/></svg></button><button class="en-pv en-pnext" id="nextBtn" type="button" aria-label="Next"><svg width="28" height="28" viewBox="0 0 24 24" fill="#fff"><polygon points="4,5 4,19 16,12"/><rect x="17.5" y="5" width="2.5" height="14"/></svg></button></div>
-  <div class="en-cbar" id="cbar"></div>
 <div class="en-pinfo" id="playerInfo"></div>
   
   <div class="en-next" id="nextList"></div>
@@ -779,44 +772,6 @@ if (lastPlay && lastPlay.list && lastPlay.list.length && lastPlay.idx >= 0) {
 } else {
   loadTopic("home");
 }
-</script>
-  <script>
-(function () {
-  var bar = document.getElementById("cbar");
-  function kbOn() { return document.documentElement.classList.contains("cp-kbv"); }
-  function hold(n) {
-    ["pointerdown", "mousedown", "touchstart"].forEach(function (ev) {
-      n.addEventListener(ev, function (e) { if (kbOn()) e.preventDefault(); }, { passive: false });
-    });
-  }
-  function btn(txt, label, fn) {
-    var b = document.createElement("button");
-    b.type = "button";
-    b.textContent = txt;
-    b.setAttribute("aria-label", label);
-    hold(b);
-    b.onclick = fn;
-    bar.appendChild(b);
-    return b;
-  }
-  function seek(d) { try { homePlayer.seekTo(homePlayer.getCurrentTime() + d, true); } catch (x) {} }
-  function toggle() {
-    try {
-      if (homePlayer.getPlayerState() === 1) homePlayer.pauseVideo();
-      else homePlayer.playVideo();
-    } catch (x) {}
-  }
-  btn("\u23EE", "Previous", function () { playAt(playIdx - 1); });
-  btn("-10s", "Back 10 seconds", function () { seek(-10); });
-  var pp = btn("\u25B6", "Play or pause", toggle);
-  btn("+10s", "Forward 10 seconds", function () { seek(10); });
-  btn("\u23ED", "Next", playNext);
-  hold(playerBox);
-  playerBox.addEventListener("click", function () { if (kbOn()) toggle(); });
-  setInterval(function () {
-    try { pp.textContent = homePlayer.getPlayerState() === 1 ? "\u23F8" : "\u25B6"; } catch (x) {}
-  }, 400);
-})();
 </script>
 <script src="chatpanel.js"></script>
 </body>
