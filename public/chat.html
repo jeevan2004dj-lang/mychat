@@ -501,10 +501,10 @@
   .ll-sum { margin-top: 14px; padding: 11px 12px; border-radius: 10px; background: rgba(76,175,122,0.12); font-size: 14px; }
   .ll-sum.err { background: rgba(210,59,59,0.12); color: #d23b3b; }
   .ll-note { font-size: 12px; color: var(--sub); margin-top: 10px; line-height: 1.4; }
-  @keyframes lift { 0% { transform: translate(30px, 60px) scale(.3); opacity: 0; } 100% { transform: none; opacity: 1; } }
+  @keyframes lift { 0% { transform: scale(.6); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
   @keyframes softpop { 0% { transform: scale(.6); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
-  .mrow.anim-lift .msg { animation: lift .6s cubic-bezier(.2,.8,.3,1) var(--ad, 0ms) backwards; }
-  .mrow.anim-pop .msg { animation: softpop .5s cubic-bezier(.2,.9,.3,1.4) var(--ad, 0ms) backwards; transform-origin: left bottom; }
+  .mrow.anim-lift .msg { animation: lift .35s cubic-bezier(.2,.9,.3,1) var(--ad, 0ms) backwards; transform-origin: right bottom; }
+  .mrow.anim-pop .msg { animation: softpop .35s cubic-bezier(.2,.9,.3,1) var(--ad, 0ms) backwards; transform-origin: left bottom; }
   @media (prefers-reduced-motion: reduce) { .mrow.anim-lift .msg, .mrow.anim-pop .msg { animation: none; } }
   html.mini .mrow.anim-lift .msg, html.mini .mrow.anim-pop .msg { animation: none !important; }
   #pmEmoji { display: none; }
