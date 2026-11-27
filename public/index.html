@@ -186,7 +186,9 @@
 }
   .tdot { display: none; position: absolute; top: 6px; left: 55%; width: 10px; height: 10px; border-radius: 50%; background: #d23b3b; border: 2px solid var(--bar); }
   .cbdg { display: none; position: absolute; top: 3px; left: 55%; background: #d23b3b; color: #fff; font-size: 10px; font-weight: 600; line-height: 16px; min-width: 6px; text-align: center; border-radius: 9px; padding: 0 5px; }
-  .fab { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+   .fab { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+  #callsBtn { position: relative; }
+  .mbdg { display: none; position: absolute; top: 0; right: -2px; background: #d23b3b; color: #fff; font-size: 10px; font-weight: 600; line-height: 16px; min-width: 16px; text-align: center; border-radius: 9px; padding: 0 4px; }
   .leftpane .list { padding-bottom: 150px; }
   .searchfab {
     position: absolute; right: 16px; bottom: 18px; width: 52px; height: 52px;
@@ -1542,9 +1544,46 @@ document.getElementById("chips").addEventListener("click", function (e) {
   render();
 });
 document.getElementById("callsBtn").onclick = function () {
+  try { localStorage.setItem("mychat_calls_seen", String(Date.now())); } catch (e) {}
+  paintMissed(0);
   if (isWide()) openCallsRight();
   else window.location.href = "calls.html";
 };
+
+function paintMissed(n) {
+  var btn = document.getElementById("callsBtn");
+  var b = document.getElementById("mbdg");
+  if (!b) {
+    b = document.createElement("span");
+    b.id = "mbdg";
+    b.className = "mbdg";
+    btn.appendChild(b);
+  }
+  b.textContent = n > 99 ? "99+" : String(n);
+  b.style.display = n > 0 ? "block" : "none";
+}
+
+async function loadMissed() {
+  try {
+    if (frame.style.display === "block" && frame.src.indexOf("calls.html") >= 0) { paintMissed(0); return; }
+    var seen = Number(localStorage.getItem("mychat_calls_seen")) || 0;
+    if (!seen) {
+      localStorage.setItem("mychat_calls_seen", String(Date.now()));
+      paintMissed(0);
+      return;
+    }
+    var r = await fetch("/api/chats/calls", { headers: { Authorization: "Bearer " + token } });
+    if (r.status === 401) { logout(); return; }
+    if (!r.ok) return;
+    var d = await r.json();
+    var n = (d.calls || []).filter(function (c) {
+      return /^Missed (video|voice) call$/.test(String(c.text || "")) &&
+        Number(c.sender_id) !== Number(myId) &&
+        new Date(c.created_at).getTime() > seen;
+    }).length;
+    paintMissed(n);
+  } catch (e) {}
+}
 /* ---------- One search bar: filter chats, or start a new chat ---------- */
 async function startChat(username) {
   showErr("");
@@ -2119,6 +2158,22 @@ document.addEventListener("visibilitychange", function () {
 });
 window.addEventListener("pageshow", function (ev) { if (ev.persisted) loadTaskDot(); });
 loadTaskDot();
+
+/* ---------- Missed call number on the Calls icon ---------- */
+if (socket) {
+  socket.on("connect", loadMissed);
+  socket.on("call_ended", function () { setTimeout(loadMissed, 800); });
+  socket.on("new_message", function (m) {
+    if (m && /^Missed (video|voice) call$/.test(String(m.text || ""))) loadMissed();
+  });
+  socket.on("messages_deleted", loadMissed);
+}
+window.addEventListener("storage", loadMissed);
+document.addEventListener("visibilitychange", function () {
+  if (document.visibilityState === "visible") loadMissed();
+});
+window.addEventListener("pageshow", function (ev) { if (ev.persisted) loadMissed(); });
+loadMissed();
 
 // Wide screen: a chat link (from chat.html) opens on the right side
 (function () {
