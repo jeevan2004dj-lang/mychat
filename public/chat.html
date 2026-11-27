@@ -712,7 +712,10 @@
 if (window.twemoji) {
   var _tp = twemoji.parse;
   twemoji.parse = function (n, o) {
-    return _tp.call(twemoji, n, Object.assign({ base: "https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/", folder: "svg", ext: ".svg" }, typeof o === "object" ? o : {}));
+    return _tp.call(twemoji, n, Object.assign({
+      callback: function (icon) { return "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@main/svg/emoji_u" + icon.replace(/-/g, "_") + ".svg"; },
+      attributes: function () { return { onerror: "this.replaceWith(document.createTextNode(this.alt))" }; }
+    }, typeof o === "object" ? o : {}));
   };
 }
 </script>
