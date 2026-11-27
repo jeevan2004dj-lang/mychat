@@ -706,7 +706,15 @@
 
   <div class="toast" id="toast"></div>
 </div>
-
+<script src="https://cdn.jsdelivr.net/npm/twemoji@14.0.2/dist/twemoji.min.js"></script>
+<script>
+if (window.twemoji) {
+  var _tp = twemoji.parse;
+  twemoji.parse = function (n, o) {
+    return _tp.call(twemoji, n, Object.assign({ base: "https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/", folder: "svg", ext: ".svg" }, typeof o === "object" ? o : {}));
+  };
+}
+</script>
 <script src="/socket.io/socket.io.js"></script>
 <script src="offline.js"></script>
 <script src="media.js"></script>
