@@ -209,7 +209,14 @@
   .chips { display: flex; gap: 8px; padding: 8px 12px; flex: none; border-bottom: 1px solid var(--bd); background: var(--inb); }
   .chips button { padding: 5px 14px; border: 1px solid var(--bd); border-radius: 16px; background: var(--inb); color: var(--sub); font-size: 13px; font-weight: 600; font-family: inherit; cursor: pointer; }
   .chips button.on { background: var(--bar); border-color: var(--accent); color: var(--txt); }
-</style>
+/* header: title fills the space, calls icon + 3 dots sit together at the right end */
+#topbar #siteName { flex: 1; min-width: 0; margin: 0; }
+#topbar #callsBtn,
+#topbar #moreBtn { flex: none; width: 36px; height: 36px; margin: 0; }
+#topbar #callsBtn { margin-left: auto; }
+#topbar { gap: 4px; }
+#topbar #moreBtn { margin-right: 4px; }
+  </style>
 </head>
 <body>
 <script>
