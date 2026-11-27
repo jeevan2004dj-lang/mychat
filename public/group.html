@@ -420,6 +420,8 @@
   html.live.kbv .mwrap { margin-top: calc(44px + 56.25vw + 8px); align-items: stretch; }
   html.live.kbv .msgs { flex: 1 1 auto; max-height: none; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 40px); mask-image: linear-gradient(to bottom, transparent 0, #000 40px); }
   html.live.kbv .msgs::before { content: ""; margin-top: auto; }
+  .failbar { display:flex; align-items:center; gap:8px; margin:2px 6px 0; font-size:12px; color:#d23b3b; }
+.failbar button { border:1px solid #d23b3b; background:none; color:#d23b3b; border-radius:12px; padding:2px 10px; font-size:12px; font-weight:600; cursor:pointer; }
 </style>
 </head>
 <body>
@@ -556,6 +558,7 @@
 </div>
 
 <script src="/socket.io/socket.io.js"></script>
+<script src="offline.js"></script>
 <script src="media.js"></script>
 <script>
 (function () {
@@ -644,7 +647,7 @@ var ignoreClickUntil = 0;
 var toastTimer = null;
 var searching = false, searchTerm = "", matchList = [], matchPos = 0, curId = 0, searchSeq = 0, searchTimer = null;
 var gal = { tab: "media", media: null, links: null, docs: null, busy: false };
-
+var qIds = {}, seenCids = {}, fromCache = false, hadConnect = false;
 /* ---------- Group look (my look > admin's group look > my normal look) ---------- */
 function applyLook() {
   try {
@@ -1090,7 +1093,7 @@ function repaintPoll(m) {
   old.parentNode.replaceChild(buildPoll(m), old);
 }
 function votePoll(m, optId) {
-  if (!socket) { toast("Not connected yet"); return; }
+  
   var my = pollMy(m);
   var idx = my.indexOf(optId);
   var next;
@@ -1686,10 +1689,10 @@ function buildRow(m, showName) {
   var tm = document.createElement("span");
   tm.textContent = fmtTime(m.created_at);
     meta.appendChild(tm);
-  if (m.pending) {
+    if (m.pending || m.failed) {
     var ck = document.createElement("span");
-    ck.style.cssText = "display:inline-flex;align-items:center;margin-left:3px;color:#667781";
-    ck.innerHTML = CLOCK;
+    ck.style.cssText = "display:inline-flex;align-items:center;margin-left:3px;color:" + (m.failed ? "#d23b3b" : "#667781");
+    ck.innerHTML = m.failed ? FAILED : CLOCK;
     meta.appendChild(ck);
   }
   b.appendChild(meta);
@@ -1719,7 +1722,21 @@ function buildRow(m, showName) {
     col.appendChild(rc);
   }
     row.appendChild(col);
-  if (m.pending) return row;
+   if (m.failed) {
+    var fb = document.createElement("div");
+    fb.className = "failbar";
+    var ft = document.createElement("span");
+    ft.textContent = "Not sent" + (m.fail_error ? ": " + m.fail_error : "");
+    var fr = document.createElement("button");
+    fr.type = "button"; fr.textContent = "Retry";
+    fr.onclick = function (ev) { ev.stopPropagation(); MyChatOffline.retry(m.client_id); };
+    var fd = document.createElement("button");
+    fd.type = "button"; fd.textContent = "Delete";
+    fd.onclick = function (ev) { ev.stopPropagation(); MyChatOffline.discard(m.client_id); };
+    fb.appendChild(ft); fb.appendChild(fr); fb.appendChild(fd);
+    col.appendChild(fb);
+  }
+  if (m.pending || m.failed) return row;
 
   // Long press (phone), right click or double click (laptop) selects the message
   var timer = null;
@@ -1797,7 +1814,7 @@ var userMoving = false, dragging = false, userTimer = null;
 var rowCache = {};
 var buildRowRaw = buildRow;
 buildRow = function (m, showName) {
-  var sig = JSON.stringify([m.text, m.edited, m.deleted, m.starred, m.reactions, m.poll, m.lat, m.lng, m.loc_label, m.image_url, m.media_url, m.media_type, m.media_name, m.forwarded, m.reply_text, m.reply_deleted, m.reply_sender_name, m.sender_name, m.is_system, m.pending, !!showName]);
+  var sig = JSON.stringify([m.text, m.edited, m.deleted, m.starred, m.reactions, m.poll, m.lat, m.lng, m.loc_label, m.image_url, m.media_url, m.media_type, m.media_name, m.forwarded, m.reply_text, m.reply_deleted, m.reply_sender_name, m.sender_name, m.is_system, m.pending, m.failed, m.fail_error, !!showName]);
   var c = rowCache[m.id];
   if (searching || !c || c.sig !== sig || c.m !== m) {
     var el = buildRowRaw(m, showName);
@@ -1894,6 +1911,7 @@ function render(mode) {
     else msgs.scrollTop = msgs.scrollHeight - distBottom;
   }
   updateDown();
+  snap();
 }
 function clearUnread() {
   if (!unreadFrom) return;
@@ -2458,13 +2476,13 @@ $("fwdSend").onclick = async function () {
         if (m.image_url) gp.image = m.image_url;
         if (m.media_url) gp.media = { url: m.media_url, type: m.media_type, name: m.media_name };
         if (hasLoc(m)) gp.location = { lat: m.lat, lng: m.lng, label: m.loc_label };
-        ok = await emitAck("group_send", gp);
+        ok = await MyChatOffline.enqueue({ kind: "group", targetId: tid, event: "group_send", payload: gp }).then(function () { return true; }, function () { return false; });
       } else {
         // a location goes to a chat as a map link
         var ctext = hasLoc(m) ? (m.text ? m.text + "\n" : "") + mapsUrl(m) : m.text;
         var cp = { chatId: tid, text: ctext, image: m.image_url || "", forwarded: true };
         if (m.media_url) cp.media = { url: m.media_url, type: m.media_type, name: m.media_name };
-        ok = await emitAck("send_message", cp);
+        ok = await MyChatOffline.enqueue({ kind: "chat", targetId: tid, event: "send_message", payload: cp }).then(function () { return true; }, function () { return false; });
       }
       if (!ok) okAll = false;
     }
@@ -2897,9 +2915,10 @@ $("sInp").onkeydown = function (e) {
 /* ---------- Loading ---------- */
 async function loadOld() {
   try {
-    var r = await api("GET", "/" + gid + "/messages");
-    if (!r.ok) { showErr(r.data.error || "Something went wrong"); return; }
-    myId = Number(r.data.me);
+    var r = await MyChatOffline.getJSON("/api/groups/" + gid + "/messages", { key: MyChatOffline.msgKey("group", gid) });
+    if (r.status === 401) { logout(); return; }
+    if (!r.ok) { showErr(r.data.error || (r.offline ? "No saved messages for this group yet" : "Something went wrong")); return; }
+    fromCache = !!r.cached;    myId = Number(r.data.me);
     adminId = Number(r.data.admin_id);
     amAdmin = !!r.data.is_admin;
     gname = r.data.name || gname;
@@ -2910,6 +2929,7 @@ async function loadOld() {
     mergeStarred(r.data.starred);
     paintHeader();
     addMessages(r.data.messages || []);
+        await loadQueue(false);
     hasOlder = !!r.data.has_older;
     hiddenOlder = !!r.data.has_hidden_older;
     render("bottom");
@@ -2933,7 +2953,7 @@ async function loadOld() {
 // Group details. Members come 10 at a time (See more loads 10 more).
 async function loadInfo() {
   var keep = Math.max(10, members.length);
-  var r = await api("GET", "/" + gid + "?limit=" + keep + "&offset=0");
+  var r = await MyChatOffline.getJSON("/api/groups/" + gid + "?limit=" + keep + "&offset=0", { key: "ginfo:" + gid });
   if (!r.ok) return;
   members = r.data.members || [];
   memberTotal = Number(r.data.member_total) || members.length;
@@ -2958,7 +2978,7 @@ async function loadInfo() {
   paintStatus();
   applyPerms();
   updateSelUI();
-  if (amAdmin && perms.approval) {
+  if (amAdmin && perms.approval && navigator.onLine) {
     var rq = await api("GET", "/" + gid + "/requests");
     if (rq.ok) { reqList = rq.data.requests || []; reqCount = reqList.length; }
   } else {
@@ -4734,7 +4754,7 @@ function openPollMaker(editMsg) {
       r = await emitRes("group_poll_edit", payload);
     } else {
       if (replyTo) payload.replyTo = replyTo.id;
-      r = await emitRes("group_poll_create", payload);
+      await qSend("group_poll_create", payload); r = {};
     }
     if (r && r.error) { er.textContent = r.error; send.disabled = false; return; }
     pdDone = true;
@@ -4820,7 +4840,7 @@ function openLocationSender() {
       send.disabled = true;
       var payload = { groupId: gid, text: "", location: { lat: lat, lng: lng, label: lb.value.trim().slice(0, 100) } };
       if (replyTo) payload.replyTo = replyTo.id;
-      var r = await emitRes("group_send", payload);
+      await qSend("group_send", payload); var r = {};
       if (r && r.error) { er.textContent = r.error; send.disabled = false; return; }
       if (replyTo) { replyTo = null; updateReplyBar(); }
       bx.close();
@@ -4834,6 +4854,7 @@ function openLocationSender() {
 /* ---------- Live connection ---------- */
 function connectSocket() {
   socket = io({ auth: { token: token } });
+  MyChatOffline.setSocket(socket);
   if (window.MyChatPanic && window.MyChatPanic.registerSocket) window.MyChatPanic.registerSocket(socket);
 
   socket.on("connect_error", function (e) {
@@ -4844,17 +4865,21 @@ function connectSocket() {
     showErr("");
     socket.emit("app_visible", { visible: document.visibilityState === "visible" });
     // tell the server which group is open (no notification while I am looking at it)
-    socket.emit("group_open", { groupId: gid });
+      socket.emit("group_open", { groupId: gid });
+    if (hadConnect || fromCache) refreshNewest();
+    fromCache = false;
+    hadConnect = true;
   });
-
   socket.on("new_group_message", function (m) {
     if (Number(m.group_id) !== gid) return;
     var mine = Number(m.sender_id) === myId;
         var wasNear = isNearBottom();
-    if (mine) {
-      for (var pi = 0; pi < pendingList.length; pi++) {
-        if (pendingList[pi].text === m.text) { dropPending(pendingList[pi]); break; }
-      }
+     if (m.client_id) {
+      seenCids[m.client_id] = true;
+      messages = messages.filter(function (x) {
+        if (x.queued && x.client_id === m.client_id) { delete byId[x.id]; delete qIds[x.id]; return false; }
+        return true;
+      });
     }
     addMessages([m]);
     render(mine || wasNear ? "bottom" : "keep");
@@ -4979,53 +5004,115 @@ function connectSocket() {
 }
 
 /* ---------- Sending ---------- */
-var pendingList = [], pendSeq = 0;
 var CLOCK = '<svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" width="12" height="12" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5"/><path d="M8 4.5V8l2.5 1.5"/></svg>';
-function dropPending(p) {
-  pendingList = pendingList.filter(function (x) { return x !== p; });
-  delete byId[p.id];
-  messages = messages.filter(function (x) { return x !== p; });
-}
-function queueGroupText(text, rep) {
-  pendSeq++;
-  var p = norm({
-    id: 2000000000 + pendSeq,
-    group_id: gid,
-    sender_id: myId,
-    text: text,
-    created_at: new Date().toISOString(),
-    reply_to: rep ? rep.id : null,
-    reply_text: rep ? snippet(rep) : null,
-    reply_sender: rep ? rep.sender_id : null,
-    reply_sender_name: rep ? (rep.sender_name || "") : ""
+var FAILED = '<svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" width="13" height="13" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5"/><path d="M8 4.5v4M8 11v.5"/></svg>';
+
+function qSend(event, payload, x) {
+  x = x || {};
+  return MyChatOffline.enqueue({
+    kind: "group", targetId: gid, event: event, payload: payload,
+    file: x.file, uploadKind: x.uploadKind, name: x.name, trim: x.trim,
+    coalesce: x.coalesce, meta: x.meta
   });
-  p.pending = true;
-  pendingList.push(p);
-  byId[p.id] = p;
-  messages.push(p);
-  render("bottom");
+}
+function queueText(text, rep) {
   var payload = { groupId: gid, text: text };
   if (rep) payload.replyTo = rep.id;
-  socket.emit("group_send", payload, function (r) {
-    if (r && r.error) { dropPending(p); showErr(r.error); render("keep"); return; }
-    setTimeout(function () { if (byId[p.id]) { dropPending(p); render("keep"); } }, 3000);
+  qSend("group_send", payload, { meta: rep ? { reply_text: snippet(rep), reply_sender: rep.sender_id, reply_sender_name: rep.sender_name || "" } : {} });
+}
+function loadQueue(redraw) {
+  if (!myId) return Promise.resolve();
+  var before = Object.keys(qIds).length;
+  return MyChatOffline.list("group", gid).then(function (items) {
+    messages = messages.filter(function (x) {
+      if (!qIds[x.id]) return true;
+      delete byId[x.id];
+      return false;
+    });
+    qIds = {};
+    items.forEach(function (it) {
+      if (seenCids[it.cid]) return;
+      var p = it.payload || {};
+      if (it.event === "group_poll_vote") {
+        messages.forEach(function (x) {
+          if (!x.poll || x.poll.id !== p.pollId) return;
+          x.poll.options.forEach(function (o) {
+            var vs = (o.voters || []).filter(function (v) { return Number(v.id) !== myId; });
+            if ((p.optionIds || []).indexOf(o.id) >= 0) vs.push({ id: myId, name: "You" });
+            o.voters = vs;
+          });
+        });
+        return;
+      }
+      if (it.event === "group_edit") {
+        var em = byId[p.messageId];
+        if (em && em.text !== p.text) { em.text = p.text; em.edited = true; }
+        return;
+      }
+      var raw = MyChatOffline.toMessage(it, myId, "You");
+      if (!raw) return;
+      var m = norm(raw);
+      m.queued = true;
+      qIds[m.id] = true;
+      byId[m.id] = m;
+      messages.push(m);
+    });
+    messages.sort(function (a, b) { return a.id - b.id; });
+    if (redraw !== false) render(Object.keys(qIds).length > before ? "bottom" : "keep");
   });
 }
-
+var snapTimer = null;
+function snap() {
+  if (!window.MyChatOffline || !myId) return;
+  clearTimeout(snapTimer);
+  snapTimer = setTimeout(function () {
+    var list = messages.filter(function (m) { return !m.queued && m.id > 0; }).slice(-200);
+    MyChatOffline.cacheSet(MyChatOffline.msgKey("group", gid), {
+      me: myId, admin_id: adminId, is_admin: amAdmin, name: gname, avatar_url: gavatar,
+      perms: { only_admins_send: perms.send ? 1 : 0, only_admins_edit: perms.edit ? 1 : 0, only_admins_add: perms.add ? 1 : 0, only_admins_pin: perms.pin ? 1 : 0, join_approval: perms.approval ? 1 : 0 },
+      pins: pins, last_read_id: 0, starred: Object.keys(starred).map(Number),
+      has_older: hasOlder, has_hidden_older: hiddenOlder, messages: list
+    });
+  }, 1000);
+}
+async function refreshNewest() {
+  try {
+    var r = await api("GET", "/" + gid + "/messages");
+    if (!r.ok) return;
+    mergeStarred(r.data.starred);
+    var list = r.data.messages || [];
+    var changed = false;
+    list.forEach(function (raw) {
+      var n = norm(raw), old = byId[n.id];
+      if (!old) return;
+      if (old.deleted !== n.deleted || old.edited !== n.edited || old.text !== n.text ||
+          JSON.stringify(old.reactions) !== JSON.stringify(n.reactions) ||
+          JSON.stringify(old.poll) !== JSON.stringify(n.poll)) {
+        old.deleted = n.deleted; old.edited = n.edited; old.text = n.text;
+        old.reactions = n.reactions; old.poll = n.poll;
+        changed = true;
+      }
+    });
+    var had = messages.length;
+    var near = isNearBottom();
+    addMessages(list);
+    if (messages.length !== had) changed = true;
+    if (changed) render(near ? "bottom" : "keep");
+  } catch (e) {}
+}
 function sendMsg() {
   var v = inp.value.trim();
 
-  // Editing: a photo/video/file message may get a caption (or lose it)
   if (editingId) {
     var em = byId[editingId];
     var withFile = !!(em && (em.image_url || em.media_url));
     if (!v && !withFile) { showErr("Type a message first"); return; }
-    if (!socket) { showErr("Not connected yet"); return; }
     showErr("");
     if (em && v !== em.text) {
-      socket.emit("group_edit", { groupId: gid, messageId: editingId, text: v }, function (r) {
-        if (r && r.error) showErr(r.error);
-      });
+      em.text = v;
+      em.edited = true;
+      render("keep");
+      qSend("group_edit", { groupId: gid, messageId: editingId, text: v }, { coalesce: "ed:" + editingId });
     }
     endEdit();
     return;
@@ -5033,11 +5120,10 @@ function sendMsg() {
 
   if (sendRestricted()) { showErr("Only admins can send messages"); return; }
   if (!v) { showErr("Type a message first"); return; }
-  if (!socket) { showErr("Not connected yet"); return; }
   showErr("");
 
-    sendTyping(false);
-  queueGroupText(v, replyTo);
+  sendTyping(false);
+  queueText(v, replyTo);
   replyTo = null;
   updateReplyBar();
   inp.value = "";
@@ -5045,7 +5131,7 @@ function sendMsg() {
   clearUnread();
   if ($("emojipanel").style.display !== "flex") inp.focus();
 }
-function afterInputChange() {
+  function afterInputChange() {
   showErr("");
   if (editingId) return;
   saveDraft(inp.value);
@@ -5058,25 +5144,34 @@ inp.oninput = afterInputChange;
 
 /* ---------- Attach menu, preview and media (media.js) ---------- */
 // media.js calls this for each item after it is uploaded. It sends the message to the group.
-function mediaEmit(extra) {
-  return new Promise(function (resolve) {
-    if (!socket) { toast("Not connected yet"); resolve(false); return; }
-    var payload = { groupId: gid, text: String((extra && extra.text) || "") };
-    if (extra && extra.image) payload.image = extra.image;
-    if (extra && extra.media) payload.media = extra.media;
-    if (replyTo) payload.replyTo = replyTo.id;
-    var done = false;
-    var t = setTimeout(function () { if (!done) { done = true; resolve(false); } }, 15000);
-    socket.emit("group_send", payload, function (r) {
-      if (done) return;
-      done = true;
-      clearTimeout(t);
-      resolve(!(r && r.error));
-    });
-    // the reply belongs to the first item only
-    if (replyTo) { replyTo = null; updateReplyBar(); }
-  });
+function takeReply(payload) {
+  var meta = {};
+  if (replyTo) {
+    payload.replyTo = replyTo.id;
+    meta = { reply_text: snippet(replyTo), reply_sender: replyTo.sender_id, reply_sender_name: replyTo.sender_name || "" };
+    replyTo = null;
+    updateReplyBar();
+  }
+  return meta;
 }
+function mediaEmit(extra) {
+  var payload = { groupId: gid, text: String((extra && extra.text) || "") };
+  if (extra && extra.image) payload.image = extra.image;
+  if (extra && extra.media) payload.media = extra.media;
+  return qSend("group_send", payload, { meta: takeReply(payload) }).then(function () { return true; });
+}
+function mediaQueue(o) {
+  var payload = { groupId: gid, text: o.caption || "" };
+  var tr = "";
+  if (o.trim && o.trim.dur > 0) {
+    var parts = [], r1 = function (x) { return Math.round(x * 10) / 10; };
+    if (o.trim.start > 0.05) parts.push("so_" + r1(o.trim.start));
+    if (o.trim.end < o.trim.dur - 0.05) parts.push("eo_" + r1(o.trim.end));
+    tr = parts.join(",");
+  }
+  return qSend("group_send", payload, { file: o.blob, uploadKind: o.kind, name: o.name, trim: tr, meta: takeReply(payload) }).then(function () { return true; });
+}
+if (window.MyChatMedia) window.MyChatMedia.setup({ app: app, emit: mediaEmit, queue: mediaQueue });
 if (window.MyChatMedia) window.MyChatMedia.setup({ app: app, emit: mediaEmit });
 
 function openPreview(files) {
@@ -5136,6 +5231,7 @@ document.addEventListener("visibilitychange", function () {
 });
 
 updateSelUI();
+MyChatOffline.onChange(function () { loadQueue(); });
 loadOld();
 })();
 </script>
