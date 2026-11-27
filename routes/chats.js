@@ -199,6 +199,36 @@ router.get("/", function (req, res) {
   return sendChatList(req, res, 0);
 });
 
+// All my call lines from all chats (for the Calls page). Locked chats are skipped.
+router.get("/calls", async function (req, res) {
+  try {
+    const me = req.user.id;
+    const [rows] = await db.query(
+      `SELECT m.id, m.chat_id, m.sender_id, m.text, m.created_at,
+              u.id AS other_id,
+              COALESCE(NULLIF(p.nickname, ''), u.username) AS other_name,
+              IF(u.priv_photo = 1, u.avatar_url, NULL) AS other_avatar
+       FROM messages m
+       JOIN chats c ON c.id = m.chat_id
+       JOIN users u ON u.id = IF(c.user1_id = ?, c.user2_id, c.user1_id)
+       LEFT JOIN chat_prefs p ON p.chat_id = c.id AND p.user_id = ?
+       WHERE (c.user1_id = ? OR c.user2_id = ?)
+         AND m.deleted = 0 AND m.auto_reply = 0
+         AND m.id > COALESCE(p.cleared_upto, 0)
+         AND COALESCE(p.locked, 0) = 0
+         AND (m.text IN ('Missed voice call', 'Missed video call', 'Declined call')
+              OR m.text LIKE ? OR m.text LIKE ?)
+         AND NOT EXISTS (SELECT 1 FROM message_hidden h WHERE h.message_id = m.id AND h.user_id = ?)
+       ORDER BY m.created_at DESC, m.id DESC
+       LIMIT 200`,
+      [me, me, me, me, "\uD83C\uDFA5 Video call %", "\uD83D\uDCDE Voice call %", me]
+    );
+    res.json({ calls: rows });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
 /* ---------- Hide and lock ---------- */
 
 // Does the code match one of my chat names? (not allowed, it would clash with search)
