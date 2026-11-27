@@ -557,6 +557,18 @@
   <div class="toast" id="toast"></div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/twemoji@14.0.2/dist/twemoji.min.js"></script>
+<script>
+if (window.twemoji) {
+  var _tp = twemoji.parse;
+  twemoji.parse = function (n, o) {
+    return _tp.call(twemoji, n, Object.assign({
+      callback: function (icon) { return "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@main/svg/emoji_u" + icon.replace(/-/g, "_") + ".svg"; },
+      attributes: function () { return { onerror: "this.replaceWith(document.createTextNode(this.alt))" }; }
+    }, typeof o === "object" ? o : {}));
+  };
+}
+</script>
 <script src="/socket.io/socket.io.js"></script>
 <script src="offline.js"></script>
 <script src="media.js"></script>
@@ -1637,8 +1649,8 @@ function buildRow(m, showName) {
     var im = document.createElement("img");
     im.className = "mimg";
     im.src = m.image_url.replace("/upload/", "/upload/w_600,q_auto/");
-    im.onload = function () {
-      if (messages.length && m.id === messages[messages.length - 1].id) msgs.scrollTop = msgs.scrollHeight;
+       im.onload = function () {
+      if (stick && !userMoving) msgs.scrollTop = msgs.scrollHeight;
     };
     im.onclick = function (ev) {
       if (selCount() > 0) return;
