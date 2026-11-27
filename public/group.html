@@ -1117,19 +1117,7 @@ function votePoll(m, optId) {
   });
   if (hidden) m.poll.total_voters = newTotal;
   repaintPoll(m);
-  var pk = m.poll.id;
-  if (!pendVote[pk]) pendVote[pk] = { n: 0, next: [] };
-  pendVote[pk].n++;
-  pendVote[pk].next = next;
-  socket.emit("group_poll_vote", { groupId: gid, pollId: pk, optionIds: next }, function (r) {
-    pendVote[pk].n--;
-    if (pendVote[pk].n <= 0) delete pendVote[pk];
-    if (r && r.error) {
-      m.poll = JSON.parse(backup);
-      repaintPoll(m);
-      toast(r.error);
-    }
-  });
+  qSend("group_poll_vote", { groupId: gid, pollId: m.poll.id, optionIds: next }, { coalesce: "pv:" + m.poll.id });
 }
 var VCOL = ["#ef4444", "#8b5cf6", "#10b981", "#f59e0b", "#06b6d4", "#ec4899", "#6366f1", "#14b8a6"];
 function vColor(v) { return VCOL[Number(v.id) % VCOL.length]; }
@@ -1995,7 +1983,9 @@ async function reloadMessages() {
     starred = {};
     selected = {};
     mergeStarred(r.data.starred);
-    addMessages(r.data.messages || []);
+       addMessages(r.data.messages || []);
+    qIds = {};
+    setTimeout(loadQueue, 0);
     hasOlder = !!r.data.has_older;
     hiddenOlder = !!r.data.has_hidden_older;
     pins = r.data.pins || pins;
@@ -2372,10 +2362,8 @@ $("delCancel").onclick = function () { $("delModal").style.display = "none"; };
 function doDelete(forAll) {
   var ids = selectedIds();
   $("delModal").style.display = "none";
-  if (!socket || ids.length === 0) return;
-  socket.emit("group_delete", { groupId: gid, ids: ids, forAll: forAll }, function (r) {
-    if (r && r.error) toast(r.error);
-  });
+  if (ids.length === 0) return;
+  qSend("group_delete", { groupId: gid, ids: ids, forAll: forAll });
   clearSelection();
 }
 $("delEveryone").onclick = function () { doDelete(true); };
@@ -2563,10 +2551,14 @@ function pickEmoji(em) {
   }
 }
 function sendReaction(messageId, emoji) {
-  if (!socket) return;
-  socket.emit("group_react", { groupId: gid, messageId: messageId, emoji: emoji }, function (r) {
-    if (r && r.error) toast(r.error);
-  });
+  var m = byId[messageId];
+  if (m) {
+    var had = myReaction(m);
+    m.reactions = m.reactions.filter(function (r) { return Number(r.user_id) !== myId; });
+    if (had !== emoji) m.reactions.push({ user_id: myId, emoji: emoji });
+    render("keep");
+  }
+  qSend("group_react", { groupId: gid, messageId: messageId, emoji: emoji });
 }
 $("emojiBtn").onclick = function () {
   var open = $("emojipanel").style.display === "flex";
@@ -2918,7 +2910,8 @@ async function loadOld() {
     var r = await MyChatOffline.getJSON("/api/groups/" + gid + "/messages", { key: MyChatOffline.msgKey("group", gid) });
     if (r.status === 401) { logout(); return; }
     if (!r.ok) { showErr(r.data.error || (r.offline ? "No saved messages for this group yet" : "Something went wrong")); return; }
-    fromCache = !!r.cached;    myId = Number(r.data.me);
+     fromCache = !!r.cached;
+    myId = Number(r.data.me);
     adminId = Number(r.data.admin_id);
     amAdmin = !!r.data.is_admin;
     gname = r.data.name || gname;
@@ -4853,6 +4846,7 @@ function openLocationSender() {
 
 /* ---------- Live connection ---------- */
 function connectSocket() {
+  if (typeof io === "undefined") return;
   socket = io({ auth: { token: token } });
   MyChatOffline.setSocket(socket);
   if (window.MyChatPanic && window.MyChatPanic.registerSocket) window.MyChatPanic.registerSocket(socket);
@@ -5172,7 +5166,6 @@ function mediaQueue(o) {
   return qSend("group_send", payload, { file: o.blob, uploadKind: o.kind, name: o.name, trim: tr, meta: takeReply(payload) }).then(function () { return true; });
 }
 if (window.MyChatMedia) window.MyChatMedia.setup({ app: app, emit: mediaEmit, queue: mediaQueue });
-if (window.MyChatMedia) window.MyChatMedia.setup({ app: app, emit: mediaEmit });
 
 function openPreview(files) {
   if (!files || !files.length) return;
