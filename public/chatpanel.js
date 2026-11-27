@@ -331,16 +331,10 @@
     // live chat on the phone
     if (view === "chat" && phone) {
            if (kb) {
-                        root.classList.add("cp-kbv");
-        var cb = document.getElementById("cbar");
-        var t0 = vv.offsetTop;
-        if (cb) {
-          var bb = cb.getBoundingClientRect().bottom;
-          if (bb > t0 && bb < t0 + vv.height - 120) t0 = bb;
-        }
-        panel.style.top = t0 + "px";
-        panel.style.bottom = "auto";
-        panel.style.height = (vv.offsetTop + vv.height - t0) + "px";
+                        panel.style.top = vv.offsetTop + "px";
+panel.style.bottom = "auto";
+panel.style.height = vv.height + "px";
+root.classList.add("cp-kbv");
         root.style.setProperty("--kbh", vv.height + "px");
         window.scrollTo(0, 0);
       } else {
