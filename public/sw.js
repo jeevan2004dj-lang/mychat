@@ -1,12 +1,13 @@
 // App shell cache (works offline). Not related to push.
-var SHELL = "mychat-shell-v1";
+var SHELL = "mychat-shell-v2";
 var SHELL_FILES = [
   "/", "/index.html", "/chat.html", "/group.html", "/login.html",
+  "/settings.html", "/newgroup.html", "/tasks.html", "/entertainment.html", "/locked.html",
   "/style.css", "/offline.js", "/media.js", "/lock.js", "/panic.js",
   "/appearance.js", "/badge.js", "/backup.js", "/call.js", "/alert.js",
-  "/miniplayer.js", "/socket.io/socket.io.js", "/manifest.json", "/icon-192.png"
+  "/miniplayer.js", "/socket.io/socket.io.js", "/manifest.json",
+  "/icon-192.png", "/icon-512.png", "/badge-96.png"
 ];
-
 // Show a notification with the icon that matches the chosen app icon
 function notify(title, opts) {
   return caches.open("mychat-cfg")
@@ -391,8 +392,11 @@ self.addEventListener("fetch", function (event) {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.indexOf("/api/") === 0) return;
   if (url.pathname.indexOf("/socket.io/") === 0 && url.pathname !== "/socket.io/socket.io.js") return;
-  event.respondWith(
-    fetch(req).then(function (res) {
+   event.respondWith(
+    new Promise(function (resolve, reject) {
+      var t = setTimeout(function () { reject(new Error("slow")); }, 4000);
+      fetch(req).then(function (r) { clearTimeout(t); resolve(r); }, function (e) { clearTimeout(t); reject(e); });
+    }).then(function (res) {
       if (res && res.ok) {
         var copy = res.clone();
         caches.open(SHELL).then(function (c) { c.put(url.pathname, copy); }).catch(function () {});
