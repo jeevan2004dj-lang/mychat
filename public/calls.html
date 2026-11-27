@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calls - MyChat</title>
+<link rel="manifest" href="/manifest.json">
+<script src="lock.js"></script>
+<script src="panic.js"></script>
+<link rel="stylesheet" href="style.css">
+<script src="appearance.js"></script>
+<style>
+  html, body { height: 100%; margin: 0; }
+  .cpage { display: flex; flex-direction: column; height: 100%; max-width: 860px; margin: 0 auto; background: var(--inb); color: var(--txt); }
+  .chead { flex: none; display: flex; align-items: center; gap: 10px; height: 56px; padding: 0 12px; box-sizing: border-box; border-bottom: 1px solid var(--bd); }
+  .chead button { width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; color: var(--txt); font-size: 22px; cursor: pointer; }
+  .chead h1 { margin: 0; font-size: 20px; font-weight: 600; }
+  .clist { flex: 1; overflow-y: auto; }
+  .crow { display: flex; align-items: center; gap: 12px; padding: 10px 14px; cursor: pointer; border-bottom: 1px solid var(--bd); -webkit-tap-highlight-color: transparent; }
+  .crow:active { background: rgba(128,128,128,0.15); }
+  .cav { width: 46px; height: 46px; border-radius: 50%; flex: none; background: var(--accent) center/cover no-repeat; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 600; }
+  .cmid { flex: 1; min-width: 0; }
+  .cname { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cname.red { color: #d23b3b; }
+  .csub { font-size: 13px; color: var(--sub); margin-top: 2px; }
+  .csub .out { color: #1f8a4c; font-weight: 700; }
+  .csub .inn { color: #1d4ed8; font-weight: 700; }
+  .csub .mis { color: #d23b3b; font-weight: 700; }
+  .cico { flex: none; font-size: 20px; color: var(--accent); }
+  .cempty { padding: 40px 16px; text-align: center; color: var(--sub); font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="cpage">
+  <div class="chead">
+    <button id="backBtn" type="button" aria-label="Back">&#8592;</button>
+    <h1>Calls</h1>
+  </div>
+  <div class="clist" id="clist"><p class="cempty">Loading...</p></div>
+</div>
+
+<script>
+var token = localStorage.getItem("mychat_token");
+if (!token) window.location.href = "login.html";
+
+var myId = null;
+try {
+  myId = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).id;
+} catch (e) {}
+
+var clist = document.getElementById("clist");
+
+document.getElementById("backBtn").onclick = function () {
+  window.location.href = "index.html";
+};
+
+function fmtDay(s) {
+  var d = new Date(s);
+  var now = new Date();
+  var t = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
+  if (d.toDateString() === now.toDateString()) return "Today, " + t;
+  var y = new Date(now.getTime() - 86400000);
+  if (d.toDateString() === y.toDateString()) return "Yesterday, " + t;
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }) + ", " + t;
+}
+
+// Reads the call line text saved by the server
+function readCall(text) {
+  var t = String(text || "");
+  if (/^Missed video call$/.test(t)) return { kind: "missed", video: true, dur: "" };
+  if (/^Missed voice call$/.test(t)) return { kind: "missed", video: false, dur: "" };
+  if (t === "Declined call") return { kind: "declined", video: false, dur: "" };
+  if (t.indexOf("\uD83C\uDFA5 Video call ") === 0) return { kind: "done", video: true, dur: t.slice(14).trim() };
+  if (t.indexOf("\uD83D\uDCDE Voice call ") === 0) return { kind: "done", video: false, dur: t.slice(14).trim() };
+  return null;
+}
+
+function openChat(c) {
+  window.location.href = "chat.html?id=" + encodeURIComponent(c.chat_id) +
+    "&name=" + encodeURIComponent(c.other_name);
+}
+
+function row(c) {
+  var info = readCall(c.text);
+  if (!info) return null;
+  var mine = Number(c.sender_id) === Number(myId);
+
+  var r = document.createElement("div");
+  r.className = "crow";
+  r.onclick = function () { openChat(c); };
+
+  var av = document.createElement("div");
+  av.className = "cav";
+  if (c.other_avatar) {
+    av.style.backgroundImage = 'url("' + c.other_avatar.replace("/upload/", "/upload/w_150,h_150,c_fill,g_face/") + '")';
+  } else {
+    av.textContent = String(c.other_name || "").slice(0, 2).toUpperCase();
+  }
+
+  var mid = document.createElement("div");
+  mid.className = "cmid";
+  var nm = document.createElement("div");
+  nm.className = "cname" + ((info.kind === "missed" && !mine) ? " red" : "");
+  nm.textContent = c.other_name;
+
+  var sub = document.createElement("div");
+  sub.className = "csub";
+  var arrow = document.createElement("span");
+  var label;
+  if (info.kind === "missed") {
+    if (mine) { arrow.className = "out"; arrow.textContent = "\u2197 "; label = "Not answered"; }
+    else { arrow.className = "mis"; arrow.textContent = "\u2199 "; label = "Missed"; }
+  } else if (info.kind === "declined") {
+    if (mine) { arrow.className = "out"; arrow.textContent = "\u2197 "; label = "Declined"; }
+    else { arrow.className = "mis"; arrow.textContent = "\u2199 "; label = "You declined"; }
+  } else {
+    arrow.className = mine ? "out" : "inn";
+    arrow.textContent = mine ? "\u2197 " : "\u2199 ";
+    label = (mine ? "Outgoing" : "Incoming") + (info.dur ? ", " + info.dur : "");
+  }
+  sub.appendChild(arrow);
+  sub.appendChild(document.createTextNode(label + " \u00B7 " + fmtDay(c.created_at)));
+
+  mid.appendChild(nm);
+  mid.appendChild(sub);
+
+  var ic = document.createElement("div");
+  ic.className = "cico";
+  ic.textContent = info.video ? "\uD83D\uDCF9" : "\uD83D\uDCDE";
+
+  r.appendChild(av);
+  r.appendChild(mid);
+  r.appendChild(ic);
+  return r;
+}
+
+async function loadCalls() {
+  try {
+    var res = await fetch("/api/chats/calls", { headers: { Authorization: "Bearer " + token } });
+    if (res.status === 401) {
+      localStorage.removeItem("mychat_token");
+      window.location.href = "login.html";
+      return;
+    }
+    if (!res.ok) { clist.innerHTML = '<p class="cempty">Could not load calls</p>'; return; }
+    var data = await res.json();
+    var items = data.calls || [];
+    clist.innerHTML = "";
+    var shown = 0;
+    items.forEach(function (c) {
+      var el = row(c);
+      if (el) { clist.appendChild(el); shown++; }
+    });
+    if (!shown) clist.innerHTML = '<p class="cempty">No calls yet</p>';
+  } catch (e) {
+    clist.innerHTML = '<p class="cempty">Cannot reach the server</p>';
+  }
+}
+
+window.addEventListener("pageshow", function (ev) { if (ev.persisted) loadCalls(); });
+loadCalls();
+</script>
+</body>
+</html>
