@@ -5,7 +5,7 @@ var SHELL_FILES = [
   "/settings.html", "/newgroup.html", "/tasks.html", "/entertainment.html", "/locked.html",
   "/style.css", "/offline.js", "/media.js", "/lock.js", "/panic.js",
   "/appearance.js", "/badge.js", "/backup.js", "/call.js", "/alert.js",
-  "/miniplayer.js", "/socket.io/socket.io.js", "/manifest.json",
+  "/miniplayer.js", "/safetrip.html", "/socket.io/socket.io.js", "/manifest.json",
   "/icon-192.png", "/icon-512.png", "/badge-96.png"
 ];
 // Show a notification with the icon that matches the chosen app icon
@@ -144,6 +144,23 @@ self.addEventListener("push", function (event) {
    event.waitUntil(setBadge(data));
 
   // Reminder
+    // Safe Trip alert (with lock-screen buttons)
+  if (data.kind === "safetrip") {
+    event.waitUntil(notify(data.title || "Safe Trip", {
+      body: data.body || "",
+      badge: "/badge-96.png",
+      tag: data.tag || "safetrip",
+      renotify: true,
+      requireInteraction: true,
+      vibrate: [500, 300, 500, 300, 500],
+      actions: data.actions ? [
+        { action: "trip-reached", title: "Reached safely" },
+        { action: "trip-more", title: "Need more time" }
+      ] : [],
+      data: { kind: "safetrip", tripId: Number(data.tripId) || 0, url: String(data.url || "") }
+    }));
+    return;
+  }
   if (data.kind === "reminder") {
     event.waitUntil(showReminder(data));
     return;
@@ -258,6 +275,36 @@ function taskAction(key, action) {
     });
   });
 }
+// Safe Trip: answer from the notification buttons
+function tripRespond(tripId, action, minutes) {
+  return caches.open("mychat-cfg")
+    .then(function (c) { return c.match("/tok"); })
+    .then(function (r) { return r ? r.text() : ""; })
+    .then(function (tok) {
+      if (!tok || !tripId) throw new Error("no token");
+      return fetch("/api/safetrip/" + tripId + "/respond", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
+        body: JSON.stringify({ action: action, minutes: minutes })
+      }).then(function (res) {
+        if (!res.ok) throw new Error("failed");
+      });
+    })
+    .then(function () {
+      return notify("Safe Trip", {
+        body: action === "reached" ? "Marked as reached safely." : "Extra " + minutes + " minutes added.",
+        badge: "/badge-96.png",
+        tag: "trip-ok"
+      });
+    })
+    .catch(function () {
+      return notify("Safe Trip: not sent", {
+        body: "Open MyChat and answer inside Safe Trip.",
+        badge: "/badge-96.png",
+        tag: "trip-failed"
+      });
+    });
+}
 // Decline button on a call notification
 function declineCall(callId) {
   return caches.open("mychat-cfg")
@@ -301,6 +348,14 @@ self.addEventListener("notificationclick", function (event) {
       ? "/index.html?acceptcall=" + nd.callId
       : "/index.html";
     event.waitUntil(openUrl(curl).catch(function () {}));
+    return;
+  }
+    if (nd.kind === "safetrip") {
+    if (event.action === "trip-reached" || event.action === "trip-more") {
+      event.waitUntil(tripRespond(nd.tripId, event.action === "trip-reached" ? "reached" : "more", 15));
+      return;
+    }
+    event.waitUntil(openUrl(nd.url || "/index.html").catch(function () {}));
     return;
   }
   if (event.action === "reply") {
