@@ -2439,8 +2439,7 @@ document.addEventListener("click", function (e) {
       b.onclick = function (ev) { ev.stopPropagation(); pick(em); };
       grid.appendChild(b);
     });
-    if (window.twemoji) twemoji.parse(grid);
-    grid.scrollTop = 0;
+        grid.scrollTop = 0;
   }
   function searchList() {
     var q = sBox.value.trim().toLowerCase();
@@ -2476,7 +2475,6 @@ document.addEventListener("click", function (e) {
     tbtn[t[1]] = b;
     tabsEl.appendChild(b);
   });
-  if (window.twemoji) twemoji.parse(tabsEl);
   sBox.oninput = function () { fill(searchList()); };
 
   ["pointerdown", "mousedown"].forEach(function (n) {
