@@ -19,6 +19,8 @@ app.use("/api/chats", require("./routes/chats"));
 app.use("/api/push", pushRoutes);
 app.use("/api/tasks", tasksRoutes);
 app.use("/api/groups", groupsRoutes); // GROUPS
+const safetripRoutes = require("./routes/safetrip"); // SAFETRIP
+app.use("/api/safetrip", safetripRoutes); // SAFETRIP
 app.use("/api/youtube", require("./routes/youtube"));
 app.use("/api/backup", require("./routes/backup"));
 
@@ -41,6 +43,7 @@ const io = new Server(server, {
 app.set("io", io);
 tasksRoutes.setIo(io);
 groupsRoutes.setIo(io); // GROUPS
+safetripRoutes.setIo(io); // SAFETRIP
 
 // userId -> number of open connections (phone + laptop = 2)
 const online = {};
@@ -3261,7 +3264,7 @@ async function markPendingGroupDelivered(uid) {
 }
 
 const PORT = process.env.PORT || 3000;
-ensurePrivacyColumns().then(ensureHideTables).then(ensureNotifColumn).then(ensureFeatureTables).then(tasksRoutes.ensureTables).then(ensureGroupTables).then(ensureChatExtras).then(function () {
+ensurePrivacyColumns().then(ensureHideTables).then(ensureNotifColumn).then(ensureFeatureTables).then(tasksRoutes.ensureTables).then(ensureGroupTables).then(ensureChatExtras).then(safetripRoutes.ensureTables).then(function () {
   server.listen(PORT, () => {
     console.log("MyChat running on http://localhost:" + PORT);
     setInterval(deliverDueScheduled, 15 * 1000);
@@ -3269,5 +3272,6 @@ ensurePrivacyColumns().then(ensureHideTables).then(ensureNotifColumn).then(ensur
     setInterval(deliverDuePollReminders, 15 * 1000);
     setInterval(checkBusy, 15 * 1000);
     setInterval(tasksRoutes.runReminders, 15 * 1000);
+    setInterval(safetripRoutes.runTimer, 15 * 1000);
   });
 });
