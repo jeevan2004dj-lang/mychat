@@ -9,6 +9,8 @@
 <script src="panic.js"></script>
 <link rel="stylesheet" href="style.css">
 <script src="appearance.js"></script>
+<script src="/socket.io/socket.io.js"></script>
+<script src="call.js"></script>
 <style>
   html, body { height: 100%; margin: 0; }
   .cpage { --side: max(12px, calc((100% - 900px) / 2)); display: flex; flex-direction: column; height: 100%; width: 100%; margin: 0; background: var(--inb); color: var(--txt); }
@@ -44,6 +46,8 @@
   .cico { flex: none; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--accent) 16%, var(--inb)); }
   .cico svg { width: 20px; height: 20px; stroke: var(--accent); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .cempty { padding: 40px 16px; text-align: center; color: var(--sub); font-size: 14px; }
+  .cico { cursor: pointer; transition: transform .15s; }
+  .cico:active { transform: scale(0.9); }
 </style>
 </head>
 <body>
@@ -188,6 +192,11 @@ function row(c, info) {
   var ic = document.createElement("div");
   ic.className = "cico";
   ic.innerHTML = info.video ? VIDEO_SVG : PHONE_SVG;
+  ic.setAttribute("aria-label", info.video ? "Video call" : "Voice call");
+  ic.onclick = function (ev) {
+    ev.stopPropagation();
+    if (window.MyChatCall) window.MyChatCall.start(c.chat_id, c.other_name, info.video, c.other_avatar);
+  };
 
   r.appendChild(av);
   r.appendChild(mid);
@@ -235,6 +244,14 @@ async function loadCalls() {
 }
 
 window.addEventListener("pageshow", function (ev) { if (ev.persisted) loadCalls(); });
+
+var socket = null;
+if (typeof io !== "undefined") {
+  socket = io({ auth: { token: token } });
+  if (window.MyChatCall) window.MyChatCall.init({ socket: socket, myId: myId });
+  window.addEventListener("pagehide", function () { try { socket.disconnect(); } catch (x) {} });
+  window.addEventListener("pageshow", function (ev) { if (ev.persisted) { try { socket.connect(); } catch (x) {} } });
+}
 loadCalls();
 </script>
 </body>
