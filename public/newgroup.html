@@ -57,7 +57,19 @@
   .ft { flex: none; padding: 8px 14px calc(14px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--bd); background: var(--inb); }
   .msg { text-align: center; font-size: 13px; min-height: 18px; margin-bottom: 6px; color: #b3402f; }
   .btn { width: 100%; height: 50px; border: 0; border-radius: 25px; background: var(--accent); color: #fff; font-size: 16px; font-weight: 600; cursor: pointer; font-family: inherit; }
-  .btn:disabled { opacity: 0.6; cursor: default; }
+   .btn:disabled { opacity: 0.6; cursor: default; }
+  .nrow { display: flex; gap: 8px; align-items: center; }
+  .nrow .in { flex: 1; min-width: 0; width: auto; }
+  .ebtn { flex: none; width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--bd); background: var(--inb); color: var(--txt); display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+  .ebtn svg { display: block; }
+  .ep { flex: none; height: 270px; background: var(--inb); border-top: 1px solid var(--bd); display: none; flex-direction: column; }
+  .es { margin: 6px 8px 2px; padding: 7px 12px; border: 1px solid var(--bd); border-radius: 18px; font-size: 14px; background: var(--inb); color: var(--txt); outline: none; font-family: inherit; }
+  .et { display: flex; border-bottom: 1px solid var(--bd); }
+  .et button { flex: 1; background: none; border: none; font-size: 20px; padding: 8px 0; cursor: pointer; border-bottom: 2px solid transparent; }
+  .et button.on { border-bottom-color: var(--accent); }
+  .eg { flex: 1; overflow-y: auto; padding: 6px; display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); align-content: start; }
+  .eg button { background: none; border: none; font-size: 30px; padding: 4px; cursor: pointer; border-radius: 8px; }
+  img.emoji { height: 1em; width: 1em; vertical-align: middle; margin: 0; }
 </style>
 </head>
 <body>
@@ -79,7 +91,10 @@
       <input type="file" id="file" accept="image/*" hidden>
       <div class="nm">
         <div class="lbl">Group name</div>
-        <input class="in" id="gn" type="text" maxlength="60" placeholder="Type a group name" autocomplete="off">
+               <div class="nrow">
+          <input class="in" id="gn" type="text" maxlength="60" placeholder="Type a group name" autocomplete="off">
+          <button class="ebtn" id="eBtn" type="button" aria-label="Emoji"></button>
+        </div>
         <div class="cnt" id="gc">0/60</div>
       </div>
     </div>
@@ -108,12 +123,27 @@
     <div class="list" id="list"></div>
   </main>
 
+   <div class="ep" id="ep">
+    <input class="es" id="eS" type="text" placeholder="Search emoji (smile, love, food...)" autocomplete="off">
+    <div class="et" id="eT"></div>
+    <div class="eg" id="eG"></div>
+  </div>
+
   <footer class="ft">
     <div class="msg" id="msg"></div>
     <button class="btn" id="go" type="button">Create group</button>
   </footer>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/twemoji@14.0.2/dist/twemoji.min.js"></script>
+<script>
+if (window.twemoji) {
+  var _tp = twemoji.parse;
+  twemoji.parse = function (n, o) {
+    return _tp.call(twemoji, n, Object.assign({ base: "https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/", folder: "svg", ext: ".svg" }, typeof o === "object" ? o : {}));
+  };
+}
+</script>
 <script>
 (function () {
 var token = localStorage.getItem("mychat_token");
@@ -148,6 +178,100 @@ $("back").innerHTML = svg(I_BACK, 20);
 $("phIcon").innerHTML = svg(I_USERS, 30);
 $("camIcon").innerHTML = svg(I_CAM, 14);
 $("srchIcon").innerHTML = svg(I_SEARCH, 18);
+
+/* ---------- emoji for the group name ---------- */
+var I_SMILE = '<circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/>';
+var I_KB = '<rect x="2" y="5" width="20" height="14" rx="2"/><line x1="6" y1="9" x2="6.01" y2="9"/><line x1="10" y1="9" x2="10.01" y2="9"/><line x1="14" y1="9" x2="14.01" y2="9"/><line x1="18" y1="9" x2="18.01" y2="9"/><line x1="7" y1="15" x2="17" y2="15"/>';
+var EMOJI_CATS = [
+  ["😀", "😀😃😄😁😆😅😂🤣🙂🙃😉😊😇🥰😍🤩😘😗😚😙😋😛😜🤪😝🤑🤗🤭🤫🤔🤐😐😑😶😏😒🙄😬😌😔😪😴😷🤒🤕🤢🤮🥵🥶😵🤯🤠😎🤓🧐😕😟🙁😮😯😲😳🥺😦😧😨😰😥😢😭😱😖😣😞😓😩😫🥱😤😡😠🤬"],
+  ["👍", "👍👎👊✊🤛🤜👏🙌👐🤲🤝🙏💪👌🤞🤟🤘🤙👈👉👆👇👋🤚✋🖖👀👅👄🧠👶🧒👦👧👨👩🧓👴👵🙋🙆🙅🤷🤦💁🙇💃🕺"],
+  ["❤️", "❤️🧡💛💚💙💜🖤🤍🤎💔💕💞💓💗💖💘💝💟🔥✨⭐🌟💫💥💯✅❌⚡🎉🎊🎁🎂🏆🥇🎈"],
+  ["🐶", "🐶🐱🐭🐹🐰🦊🐻🐼🐨🐯🦁🐮🐷🐸🐵🐔🐧🐦🦆🦉🐴🦄🐝🦋🐌🐢🐍🐙🐬🐳🌸🌹🌻🌴🍀🍁🍎🍌🍉🍇🍓🍑🍍🥭🍅🥕🌽🍕🍔🍟🌭🍿🍩🍪🍫🍦☕🍵🍺🥤"],
+  ["⚽", "⚽🏀🏏🎾🎮🎧🎵🎶🎬📱💻📷🚗🚌🚀🏠🌍⏰💰💡📌📍🔔🔒🔑📚🎓💼🛒🌈🌙🌞🎤"]
+];
+var EKEY = {
+  smile: "😀😃😄😁😊🙂😇", happy: "😀😃😄😁😊🥳🤩", laugh: "😂🤣😆😄", cry: "😢😭🥲", sad: "😢😭😞😔🙁",
+  angry: "😡😠🤬😤", love: "❤️😍🥰😘💕💖💘", heart: "❤️🧡💛💚💙💜🖤🤍💔💕💞💓💗💖", kiss: "😘😗😚😙",
+  cool: "😎🤓😏", think: "🤔🧐", sleep: "😴💤😪", yes: "👍✅👌🙆", no: "👎❌🙅🚫", ok: "👌👍",
+  clap: "👏🙌", pray: "🙏", fire: "🔥", star: "⭐🌟✨💫", party: "🎉🎊🥳🎈🎂🎁", gift: "🎁", cake: "🎂",
+  win: "🏆🥇🎉", dog: "🐶", cat: "🐱", animal: "🐶🐱🐭🐹🐰🦊🐻🐼🐨🐯🦁🐮🐷🐸🐵", flower: "🌸🌹🌻",
+  food: "🍕🍔🍟🌭🍿🍩🍪🍫🍦", pizza: "🍕", fruit: "🍎🍌🍉🍇🍓🍑🍍🥭", drink: "☕🍵🍺🥤", coffee: "☕",
+  ball: "⚽🏀🏏🎾", cricket: "🏏", game: "🎮", music: "🎵🎶🎧🎤", phone: "📱", car: "🚗🚌🚀",
+  home: "🏠", money: "💰", sun: "🌞", moon: "🌙", rainbow: "🌈", baby: "👶🧒", boy: "👦👨", girl: "👧👩"
+};
+function splitEmoji(s) {
+  var out = [];
+  Array.from(s).forEach(function (ch) {
+    if (ch === "\uFE0F" && out.length) out[out.length - 1] += ch;
+    else out.push(ch);
+  });
+  return out;
+}
+function addEmoji(em) {
+  var g = $("gn"), s = g.selectionStart, e = g.selectionEnd;
+  if (typeof s !== "number") { s = e = g.value.length; }
+  var v = g.value.slice(0, s) + em + g.value.slice(e);
+  if (v.length > 60) return;
+  g.value = v;
+  var p = s + em.length;
+  try { g.setSelectionRange(p, p); } catch (x) {}
+  $("gc").textContent = v.length + "/60";
+  setMsg("");
+}
+function fillGrid(list) {
+  var grid = $("eG");
+  grid.innerHTML = "";
+  if (!list.length) {
+    grid.innerHTML = '<p style="grid-column:1/-1;text-align:center;color:var(--sub);padding:16px;font-size:14px">No emoji found</p>';
+    return;
+  }
+  list.forEach(function (em) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.textContent = em;
+    b.onclick = function () { addEmoji(em); };
+    grid.appendChild(b);
+  });
+  if (window.twemoji) twemoji.parse(grid);
+  grid.scrollTop = 0;
+}
+function showCat(i) {
+  var tabs = $("eT").children;
+  for (var t = 0; t < tabs.length; t++) tabs[t].className = t === i ? "on" : "";
+  fillGrid(splitEmoji(EMOJI_CATS[i][1]));
+}
+EMOJI_CATS.forEach(function (c, i) {
+  var b = document.createElement("button");
+  b.type = "button";
+  b.textContent = c[0];
+  b.onclick = function () { $("eS").value = ""; showCat(i); };
+  $("eT").appendChild(b);
+});
+if (window.twemoji) twemoji.parse($("eT"));
+showCat(0);
+$("eS").oninput = function () {
+  var q = this.value.trim().toLowerCase();
+  if (!q) { showCat(0); return; }
+  var out = [], seen = {};
+  Object.keys(EKEY).forEach(function (k) {
+    if (k.indexOf(q) < 0) return;
+    splitEmoji(EKEY[k]).forEach(function (em) { if (!seen[em]) { seen[em] = 1; out.push(em); } });
+  });
+  var tabs = $("eT").children;
+  for (var t = 0; t < tabs.length; t++) tabs[t].className = "";
+  fillGrid(out);
+};
+function emojiOpen() { return $("ep").style.display === "flex"; }
+function openE() { $("ep").style.display = "flex"; $("eBtn").innerHTML = svg(I_KB, 22); $("gn").blur(); }
+function closeE() { $("ep").style.display = "none"; $("eBtn").innerHTML = svg(I_SMILE, 22); }
+$("eBtn").innerHTML = svg(I_SMILE, 22);
+["pointerdown", "mousedown"].forEach(function (n) {
+  $("eBtn").addEventListener(n, function (e) { e.preventDefault(); });
+});
+$("eBtn").onclick = function () {
+  if (emojiOpen()) { closeE(); $("gn").focus(); } else openE();
+};
+$("gn").addEventListener("focus", function () { if (emojiOpen()) closeE(); });
 
 /* ---------- helpers ---------- */
 var COLORS = ["#e0457b", "#2f7de1", "#1f9d6b", "#d9822b", "#8f5fe0", "#c2410c", "#0e8f9c", "#b3402f"];
