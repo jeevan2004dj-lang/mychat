@@ -13,7 +13,7 @@
 <script src="call.js"></script>
 <style>
   html, body { height: 100%; margin: 0; }
-  .cpage { --side: max(12px, calc((100% - 900px) / 2)); display: flex; flex-direction: column; height: 100%; width: 100%; margin: 0; background: var(--inb); color: var(--txt); }
+  .cpage { --side: 16px; display: flex; flex-direction: column; height: 100%; width: 100%; margin: 0; overflow: hidden; background: var(--inb); color: var(--txt); }
   .chead { flex: none; display: flex; align-items: center; gap: 6px; min-height: 76px; padding: 20px var(--side) 10px; box-sizing: border-box; background: color-mix(in srgb, var(--accent) 18%, var(--inb)); }
   .chead button { width: 42px; height: 42px; border: 0; border-radius: 50%; background: none; color: var(--txt); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
   .chead button:active { background: rgba(128,128,128,0.2); }
@@ -48,7 +48,14 @@
   .cempty { padding: 40px 16px; text-align: center; color: var(--sub); font-size: 14px; }
   .cico { cursor: pointer; transition: transform .15s; }
    .cico:active { transform: scale(0.9); }
-  .cpage { position: relative; }
+   .cpage { position: relative; }
+  @media (min-width: 700px) {
+    body { align-items: center; }
+    .cpage { max-width: 820px; height: 96%; border-radius: 12px; box-shadow: 0 4px 24px rgba(0, 0, 0, 0.15); }
+  }
+  @media (min-width: 1200px) {
+    .cpage { max-width: 960px; }
+  }
   .crow { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   .ccheck { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--sub); box-sizing: border-box; display: none; align-items: center; justify-content: center; }
   .ccheck svg { width: 14px; height: 14px; stroke: #fff; fill: none; stroke-width: 3; opacity: 0; }
