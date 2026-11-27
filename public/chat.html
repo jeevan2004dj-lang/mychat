@@ -2926,10 +2926,8 @@ $("delCancel").onclick = function () { $("delModal").style.display = "none"; };
 function doDelete(forAll) {
   var ids = selectedIds();
   $("delModal").style.display = "none";
-  if (!socket || ids.length === 0) return;
-  socket.emit("delete_messages", { chatId: chatId, ids: ids, forAll: forAll }, function (r) {
-    if (r && r.error) toast(r.error);
-  });
+  if (ids.length === 0) return;
+  qSend("delete_messages", { chatId: chatId, ids: ids, forAll: forAll });
   clearSelection();
 }
 $("delEveryone").onclick = function () { doDelete(true); };
