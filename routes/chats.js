@@ -223,7 +223,83 @@ router.get("/calls", async function (req, res) {
        LIMIT 200`,
       [me, me, me, me, "\uD83C\uDFA5 Video call %", "\uD83D\uDCDE Voice call %", me]
     );
-    res.json({ calls: rows });
+      res.json({ calls: rows });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// My call lines (optionally only some ids). Locked chats are skipped.
+async function myCallLines(me, ids) {
+  const params = [me, me, me, "\uD83C\uDFA5 Video call %", "\uD83D\uDCDE Voice call %"];
+  let sql =
+    `SELECT m.id, m.chat_id FROM messages m
+     JOIN chats c ON c.id = m.chat_id
+     LEFT JOIN chat_prefs p ON p.chat_id = c.id AND p.user_id = ?
+     WHERE (c.user1_id = ? OR c.user2_id = ?)
+       AND m.deleted = 0 AND m.auto_reply = 0
+       AND COALESCE(p.locked, 0) = 0
+       AND (m.text IN ('Missed voice call', 'Missed video call', 'Declined call')
+            OR m.text LIKE ? OR m.text LIKE ?)`;
+  if (ids) {
+    sql += " AND m.id IN (?)";
+    params.push(ids);
+  }
+  sql += " LIMIT 5000";
+  const [rows] = await db.query(sql, params);
+  return rows;
+}
+
+// Hide these call lines for me only (they vanish from Calls and from the chat)
+async function hideCallLines(req, me, rows) {
+  if (!rows.length) return 0;
+  await db.query(
+    "INSERT IGNORE INTO message_hidden (message_id, user_id) VALUES ?",
+    [rows.map(function (r) { return [Number(r.id), me]; })]
+  );
+  const io = req.app.get("io");
+  if (io) {
+    const byChat = {};
+    rows.forEach(function (r) {
+      const k = Number(r.chat_id);
+      if (!byChat[k]) byChat[k] = [];
+      byChat[k].push(Number(r.id));
+    });
+    Object.keys(byChat).forEach(function (k) {
+      io.to("user:" + me).emit("messages_deleted", {
+        chat_id: Number(k),
+        ids: byChat[k],
+        for_all: false
+      });
+    });
+  }
+  return rows.length;
+}
+
+// Delete the selected calls (only for me)
+router.post("/calls/delete", async function (req, res) {
+  try {
+    const me = req.user.id;
+    const ids = (Array.isArray(req.body && req.body.ids) ? req.body.ids : [])
+      .map(Number).filter(function (x) { return x > 0; }).slice(0, 200);
+    if (ids.length === 0) return res.status(400).json({ error: "Nothing selected" });
+    const rows = await myCallLines(me, ids);
+    const n = await hideCallLines(req, me, rows);
+    res.json({ ok: true, deleted: n });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// Clear all my call history (only for me)
+router.post("/calls/delete-all", async function (req, res) {
+  try {
+    const me = req.user.id;
+    const rows = await myCallLines(me, null);
+    const n = await hideCallLines(req, me, rows);
+    res.json({ ok: true, deleted: n });
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: "Server error" });
