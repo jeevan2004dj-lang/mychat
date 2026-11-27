@@ -1994,7 +1994,10 @@ window.addEventListener("pageshow", function (ev) {
     split.addEventListener("pointerup", up);
   });
 })();
-window.addEventListener("storage", function () { render(); }); connectSocket();
+window.addEventListener("storage", function () { render(); });
+connectSocket();
+loadChats();
+loadGroups();
 
 /* ---------- Busy banner, round search button, online fix ---------- */
 if (socket && window.MyChatPanic && window.MyChatPanic.registerSocket) window.MyChatPanic.registerSocket(socket);
