@@ -72,6 +72,8 @@
   .cmenu.open { display: block; }
   .cmenu button { display: block; width: 100%; text-align: left; padding: 13px 16px; border: 0; background: none; color: var(--txt); font-size: 15px; cursor: pointer; }
   .cmenu button:active { background: rgba(128,128,128,0.2); }
+  .crow { position: relative; }
+  .cpull { flex: none; height: 0; overflow: hidden; text-align: center; color: var(--sub); font-size: 13px; line-height: 40px; transition: height .15s; }
 </style>
 </head>
 <body>
@@ -194,7 +196,8 @@ function openChat(c) {
     "&name=" + encodeURIComponent(c.other_name);
 }
 
-function row(c, info) {
+function row(c, info, n) {
+  var ids = groupMap[c.id] || [Number(c.id)];
   var mine = Number(c.sender_id) === Number(myId);
 
   var r = document.createElement("div");
@@ -215,6 +218,26 @@ function row(c, info) {
   ["touchend", "touchmove", "touchcancel"].forEach(function (n) {
     r.addEventListener(n, function () { clearTimeout(pressT); }, { passive: true });
   });
+  var sx = 0, sy = 0, sdx = 0;
+  r.addEventListener("touchstart", function (e) {
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY; sdx = 0;
+  }, { passive: true });
+  r.addEventListener("touchmove", function (e) {
+    if (selMode) return;
+    var dx = e.touches[0].clientX - sx, dy = e.touches[0].clientY - sy;
+    if (Math.abs(dy) > Math.abs(dx)) return;
+    sdx = dx < 0 ? dx : 0;
+    r.style.left = sdx + "px";
+  }, { passive: true });
+  r.addEventListener("touchend", function () {
+    var done = sdx < -110;
+    r.style.left = "0";
+    sdx = 0;
+    if (done && !selMode) {
+      deleteCalls("/api/chats/calls/delete", { ids: ids },
+        "Delete " + (ids.length > 1 ? ids.length + " calls" : "this call") + " from history and from the chat? The other person keeps theirs.");
+    }
+  });
   r.addEventListener("contextmenu", function (ev) {
     ev.preventDefault();
     if (!selMode) enterSelect(c.id);
@@ -232,7 +255,7 @@ function row(c, info) {
   mid.className = "cmid";
   var nm = document.createElement("div");
   nm.className = "cname" + ((info.kind === "missed" && !mine) ? " red" : "");
-  nm.textContent = c.other_name;
+  nm.textContent = c.other_name + (n > 1 ? " (" + n + ")" : "");
 
   var sub = document.createElement("div");
   sub.className = "csub";
@@ -283,25 +306,43 @@ function matches(info) {
 
 function render() {
   clist.innerHTML = "";
-  var shown = 0;
+  groupMap = {};
+  var items = [];
   allCalls.forEach(function (c) {
     var info = readCall(c.text);
     if (!info || !matches(info)) return;
     if (query && String(c.other_name || "").toLowerCase().indexOf(query) === -1) return;
-    clist.appendChild(row(c, info));
-      shown++;
+    var mine = Number(c.sender_id) === Number(myId);
+    var last = items[items.length - 1];
+    if (last && last.c.chat_id === c.chat_id && last.info.kind === info.kind &&
+        last.info.video === info.video && last.mine === mine &&
+        new Date(last.c.created_at).toDateString() === new Date(c.created_at).toDateString()) {
+      last.ids.push(Number(c.id));
+    } else {
+      items.push({ c: c, info: info, mine: mine, ids: [Number(c.id)] });
+    }
+  });
+  items.forEach(function (it) {
+    if (it.ids.length > 1) groupMap[it.c.id] = it.ids;
+    clist.appendChild(row(it.c, it.info, it.ids.length));
   });
   var vis = {};
   clist.querySelectorAll(".crow").forEach(function (x) { vis[x.getAttribute("data-id")] = true; });
   Object.keys(picked).forEach(function (k) { if (!vis[k]) delete picked[k]; });
   updateSelUI();
-  if (!shown) {
+  if (!items.length) {
     clist.innerHTML = '<p class="cempty">' + (query || filter !== "all" ? "No matching calls" : "No calls yet") + '</p>';
   }
 }
 
 var selMode = false;
 var picked = {};
+var groupMap = {};
+function expandIds(keys) {
+  var out = [];
+  keys.forEach(function (k) { (groupMap[k] || [k]).forEach(function (x) { out.push(x); }); });
+  return out;
+}
 var cpage = document.querySelector(".cpage");
 var cmenu = document.getElementById("cmenu");
 var CHECK_SVG = '<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>';
@@ -365,8 +406,8 @@ document.getElementById("selAll").onclick = function () {
 document.getElementById("selDel").onclick = function () {
   var ids = pickedIds();
   if (!ids.length) return;
-  deleteCalls("/api/chats/calls/delete", { ids: ids },
-    "Delete " + ids.length + " call(s) from history and from the chat? The other person keeps theirs.");
+  deleteCalls("/api/chats/calls/delete", { ids: expandIds(ids) },
+    "Delete " + expandIds(ids).length + " call(s) from history and from the chat? The other person keeps theirs.");;
 };
 
 document.getElementById("menuBtn").onclick = function (ev) {
@@ -386,6 +427,44 @@ document.getElementById("mClear").onclick = function () {
     "Clear all call history? The calls will also disappear from your chats. The other person keeps theirs.");
 };
 
+document.addEventListener("keydown", function (e) {
+  if (e.key === "Escape" && selMode) exitSelect();
+});
+
+var rT = null;
+function softReload() {
+  clearTimeout(rT);
+  rT = setTimeout(function () { if (!selMode) loadCalls(); }, 600);
+}
+document.addEventListener("visibilitychange", function () {
+  if (document.visibilityState === "visible") softReload();
+});
+
+(function () {
+  var ind = document.createElement("div");
+  ind.className = "cpull";
+  ind.textContent = "Release to refresh";
+  clist.parentNode.insertBefore(ind, clist);
+  var y0 = null, x0 = 0, pull = 0;
+  clist.addEventListener("touchstart", function (e) {
+    if (clist.scrollTop > 0 || selMode) { y0 = null; return; }
+    y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; pull = 0;
+  }, { passive: true });
+  clist.addEventListener("touchmove", function (e) {
+    if (y0 === null) return;
+    var dy = e.touches[0].clientY - y0;
+    if (Math.abs(e.touches[0].clientX - x0) > Math.abs(dy)) return;
+    pull = dy > 0 ? dy : 0;
+    ind.style.height = Math.min(pull / 2, 40) + "px";
+  }, { passive: true });
+  clist.addEventListener("touchend", function () {
+    if (y0 === null) return;
+    var go = pull > 90;
+    y0 = null; pull = 0; ind.style.height = "0";
+    if (go) loadCalls();
+  });
+})();
+
 async function loadCalls() {
   try {
     var res = await fetch("/api/chats/calls", { headers: { Authorization: "Bearer " + token } });
@@ -396,7 +475,8 @@ async function loadCalls() {
     }
     if (!res.ok) { clist.innerHTML = '<p class="cempty">Could not load calls</p>'; return; }
     var data = await res.json();
-    allCalls = data.calls || [];
+     allCalls = data.calls || [];
+    try { localStorage.setItem("mychat_calls_seen", String(Date.now())); } catch (e) {}
     render();
   } catch (e) {
     clist.innerHTML = '<p class="cempty">Cannot reach the server</p>';
@@ -408,7 +488,10 @@ window.addEventListener("pageshow", function (ev) { if (ev.persisted) loadCalls(
 var socket = null;
 if (typeof io !== "undefined") {
   socket = io({ auth: { token: token } });
-  if (window.MyChatCall) window.MyChatCall.init({ socket: socket, myId: myId });
+   if (window.MyChatCall) window.MyChatCall.init({ socket: socket, myId: myId });
+  socket.on("call_ended", softReload);
+  socket.on("new_message", function (m) { if (m && readCall(m.text)) softReload(); });
+  socket.on("messages_deleted", softReload);
   window.addEventListener("pagehide", function () { try { socket.disconnect(); } catch (x) {} });
   window.addEventListener("pageshow", function (ev) { if (ev.persisted) { try { socket.connect(); } catch (x) {} } });
 }
