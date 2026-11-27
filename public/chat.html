@@ -3195,9 +3195,13 @@ function endEdit() {
   updateReplyBar();
 }
 
+["pointerdown", "mousedown"].forEach(function (n) {
+  $("rbClose").addEventListener(n, function (e) { e.preventDefault(); });
+});
 $("rbClose").onclick = function () {
   if (editingId) endEdit();
   else { replyTo = null; updateReplyBar(); }
+  inp.focus();
 };
 
 /* ---------- Header 3 dots menu ---------- */
