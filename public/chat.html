@@ -3662,7 +3662,10 @@ async function clearChat() {
   toast("Chat cleared");
   reloadMessages();
 }
-
+function openSafeTrip() {
+  if (iBlocked) { toast("Unblock to use Safe Trip"); return; }
+  window.location.href = "safetrip.html?chat=" + chatId;
+}
 function openMenu(ev) {
   ev.stopPropagation();
   var gm = $("gmenu");
@@ -3681,6 +3684,7 @@ function openMenu(ev) {
     ["Starred messages", openStarred],
     ["Media, links and docs", openGallery],
     ["Export chat", exportChat],
+        ["Safe Trip", openSafeTrip],
     [iBlocked ? "Unblock contact" : "Block contact", toggleBlock],
     ["Clear chat", clearChat]
     ].concat(window.MyChatChatMenu ? window.MyChatChatMenu.items() : []).forEach(function (it) {
