@@ -407,7 +407,7 @@ document.getElementById("selDel").onclick = function () {
   var ids = pickedIds();
   if (!ids.length) return;
   deleteCalls("/api/chats/calls/delete", { ids: expandIds(ids) },
-    "Delete " + expandIds(ids).length + " call(s) from history and from the chat? The other person keeps theirs.");;
+    "Delete " + expandIds(ids).length + " call(s) from history and from the chat? The other person keeps theirs.");
 };
 
 document.getElementById("menuBtn").onclick = function (ev) {
