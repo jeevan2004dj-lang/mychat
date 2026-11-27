@@ -209,13 +209,20 @@
   .chips { display: flex; gap: 8px; padding: 8px 12px; flex: none; border-bottom: 1px solid var(--bd); background: var(--inb); }
   .chips button { padding: 5px 14px; border: 1px solid var(--bd); border-radius: 16px; background: var(--inb); color: var(--sub); font-size: 13px; font-weight: 600; font-family: inherit; cursor: pointer; }
   .chips button.on { background: var(--bar); border-color: var(--accent); color: var(--txt); }
-/* header: title fills the space, calls icon + 3 dots sit together at the right end */
+/* header: icons pushed to the far right, dots dark and bold */
+#topbar { gap: 2px; padding-right: 4px; }
 #topbar #siteName { flex: 1; min-width: 0; margin: 0; }
 #topbar #callsBtn,
-#topbar #moreBtn { flex: none; width: 36px; height: 36px; margin: 0; }
+#topbar #moreBtn {
+  flex: none; width: 36px; height: 36px; margin: 0; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  color: #111;                 /* dark color */
+}
 #topbar #callsBtn { margin-left: auto; }
-#topbar { gap: 4px; }
-#topbar #moreBtn { margin-right: 4px; }
+#topbar #moreBtn { margin-right: 0; }
+.menu { right: 4px; }          /* dropdown lines up with the dots */
+body.dark #topbar #moreBtn,
+body.dark #topbar #callsBtn { color: #fff; }  /* keep visible in dark theme */
   </style>
 </head>
 <body>
@@ -234,7 +241,7 @@ if (!localStorage.getItem("mychat_token")) {
       <h1 id="siteName">MyChat</h1>
       <span class="who" id="who"></span>
           <button class="logout" id="callsBtn" type="button" aria-label="Calls" style="display:flex;align-items:center;justify-content:center;color:var(--txt)"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg></button>
-     <button class="logout" id="moreBtn" type="button" aria-label="Menu">&#8942;</button>
+     <button class="logout" id="moreBtn" type="button" aria-label="Menu"><svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="4.5" r="2.4"/><circle cx="12" cy="12" r="2.4"/><circle cx="12" cy="19.5" r="2.4"/></svg></button>
       <div class="menu" id="menu"><button id="settingsItem" type="button">Settings</button><button id="logout" type="button">Logout</button></div>
     </header>
 
