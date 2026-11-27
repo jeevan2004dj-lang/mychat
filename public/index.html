@@ -288,7 +288,8 @@ if (!localStorage.getItem("mychat_token")) {
 </div>
 
 <script src="/socket.io/socket.io.js"></script>
-   <script src="call.js"></script>
+<script src="offline.js"></script>
+<script src="call.js"></script>
 <script>
 var token = localStorage.getItem("mychat_token");
 var myName = localStorage.getItem("mychat_user") || "";
@@ -512,11 +513,10 @@ window.closeRight = closeRight;
 
 async function loadGroups() {
   try {
-    var r = await fetch("/api/groups", { headers: { Authorization: "Bearer " + token } });
+    var r = await MyChatOffline.getJSON("/api/groups", { key: "groups" });
     if (r.status === 401) { logout(); return; }
     if (!r.ok) return;
-    var d = await r.json();
-    groups = (d.groups || []).filter(function (g) { return Number(g.locked) !== 1; });
+    groups = (r.data.groups || []).filter(function (g) { return Number(g.locked) !== 1; });
     render();
   } catch (e) {}
 }
@@ -1144,12 +1144,10 @@ function render() {
 
 async function loadChats() {
   try {
-    var res = await fetch("/api/chats", {
-      headers: { Authorization: "Bearer " + token }
-    });
-    if (res.status === 401) { logout(); return; }
-    var data = await res.json();
-    chats = data.chats || [];
+    var r = await MyChatOffline.getJSON("/api/chats", { key: "chats" });
+    if (r.status === 401) { logout(); return; }
+    if (!r.ok) { if (!r.offline) showErr("Cannot reach the server"); return; }
+    chats = r.data.chats || [];
     sortChats();
     render();
     fetchPresence();
@@ -1170,8 +1168,10 @@ function fetchPresence() {
 }
 
 function connectSocket() {
+  if (typeof io === "undefined") return;
   socket = io({ auth: { token: token } });
-     if (window.MyChatCall) window.MyChatCall.init({ socket: socket, myId: myId });
+  MyChatOffline.setSocket(socket);
+  if (window.MyChatCall) window.MyChatCall.init({ socket: socket, myId: myId });
   if (window.MyChatPanic && window.MyChatPanic.registerSocket) window.MyChatPanic.registerSocket(socket);
 
   // Closing the page or tab: disconnect, so the other phone does not see me online
@@ -1612,11 +1612,12 @@ function setAv(el, url, name) {
 
 var myAv = document.getElementById("myAv");
 setAv(myAv, null, myName);
-fetch("/api/chats/me", { headers: { Authorization: "Bearer " + token } })
-  .then(function (r) { return r.json(); })
-  .then(function (d) { if (d && d.avatar_url) setAv(myAv, d.avatar_url, myName); })
+MyChatOffline.getJSON("/api/chats/me", { key: "me" })
+  .then(function (r) {
+    var d = r.data;
+    if (r.ok && d && d.avatar_url) setAv(myAv, d.avatar_url, myName);
+  })
   .catch(function () {});
-
 function openAv(url, name, mine) {
   var big = document.getElementById("avBig");
   document.getElementById("avName").textContent = name;
@@ -1996,7 +1997,7 @@ window.addEventListener("pageshow", function (ev) {
 window.addEventListener("storage", function () { render(); }); connectSocket();
 
 /* ---------- Busy banner, round search button, online fix ---------- */
-if (window.MyChatPanic && window.MyChatPanic.registerSocket) window.MyChatPanic.registerSocket(socket);
+if (socket && window.MyChatPanic && window.MyChatPanic.registerSocket) window.MyChatPanic.registerSocket(socket);
 
 var busyData = null;
 function fmtBusyTime(ms) {
@@ -2029,8 +2030,10 @@ document.getElementById("bbOff").onclick = async function () {
   btn.disabled = false;
   paintBusy();
 };
-socket.on("busy_update", loadBusy);
-socket.on("connect", loadBusy);
+if (socket) {
+  socket.on("busy_update", loadBusy);
+  socket.on("connect", loadBusy);
+}
 document.addEventListener("visibilitychange", function () {
   if (document.visibilityState === "visible") loadBusy();
 });
