@@ -752,6 +752,7 @@ $("selDel").innerHTML = icon(P.del);
 $("sClose").innerHTML = icon(P.back);
 $("sUp").innerHTML = icon(P.up);
 $("sDn").innerHTML = icon(P.down);
+var KB_ICON = icon('<rect x="2" y="5" width="20" height="14" rx="2"/><line x1="6" y1="9" x2="6.01" y2="9"/><line x1="10" y1="9" x2="10.01" y2="9"/><line x1="14" y1="9" x2="14.01" y2="9"/><line x1="18" y1="9" x2="18.01" y2="9"/><line x1="7" y1="15" x2="17" y2="15"/>');
 $("emojiBtn").innerHTML = icon(P.smile);
 $("plusBtn").innerHTML = icon(P.plus);
 $("downIcon").innerHTML = icon(P.down);
@@ -2569,11 +2570,13 @@ function showCat(i) {
 })();
 function openEmoji() {
   $("emojipanel").style.display = "flex";
+  $("emojiBtn").innerHTML = KB_ICON;
   inp.blur();
   if (isNearBottom()) msgs.scrollTop = msgs.scrollHeight;
 }
 function closeEmoji() {
   $("emojipanel").style.display = "none";
+  $("emojiBtn").innerHTML = icon(P.smile);
   pickMode = "input";
   reactTarget = null;
 }
@@ -2606,7 +2609,7 @@ function sendReaction(messageId, emoji) {
 }
 $("emojiBtn").onclick = function () {
   var open = $("emojipanel").style.display === "flex";
-  if (open) closeEmoji();
+  if (open) { closeEmoji(); inp.focus(); }
   else { pickMode = "input"; reactTarget = null; openEmoji(); }
 };
 inp.addEventListener("focus", function () {
