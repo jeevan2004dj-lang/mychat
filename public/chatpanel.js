@@ -42,12 +42,7 @@
     ".cp-vl.on .cp-vs{opacity:1;pointer-events:auto}" +
     ".cp-vs button{border:0;background:none;color:#fff;width:44px;height:44px;border-radius:50%;padding:0;display:flex;align-items:center;justify-content:center}" +
     ".cp-vs button.pp{background:rgba(255,255,255,.22);width:48px;height:48px}" +
-    ".cp-vl{position:fixed;z-index:9002;display:none}" +
-    ".cp-vs{position:absolute;left:0;right:0;bottom:0;height:56px;display:flex;align-items:center;justify-content:space-around;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .2s}" +
-    ".cp-vl.on .cp-vs{opacity:1;pointer-events:auto}" +
-    ".cp-vs button{border:0;background:none;color:#fff;width:44px;height:44px;border-radius:50%;padding:0;display:flex;align-items:center;justify-content:center}" +
-    ".cp-vs button.pp{background:rgba(255,255,255,.22);width:48px;height:48px}" +
-    "@media (max-width:700px){" +
+        "@media (max-width:700px){" +
     ".cp-panel{left:0;right:0;width:100%;max-height:none;border:0;border-radius:0;box-shadow:none;background:transparent}" +
     ".cp-h{display:none}" +
     ".cp-f{background:transparent}" +
@@ -121,7 +116,75 @@
 
   document.body.appendChild(panel);
   document.body.appendChild(sheet);
-  document.body.appendChild(fab);
+    document.body.appendChild(fab);
+
+  /* ---------- video buttons (long video, keyboard open) ---------- */
+  var vl = el("div", "cp-vl");
+  var vs = el("div", "cp-vs");
+  var vtm = null, ppBtn = null;
+  var V_PREV = '<rect x="5" y="5" width="2.5" height="14"/><polygon points="19,5 19,19 8,12"/>';
+  var V_NEXT = '<polygon points="5,5 5,19 16,12"/><rect x="16.5" y="5" width="2.5" height="14"/>';
+  var V_PLAY = '<polygon points="7,4 20,12 7,20"/>';
+  var V_PAUSE = '<rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/>';
+  var V_BACK = '<path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><text x="12" y="17" font-size="7" text-anchor="middle" fill="currentColor">10</text>';
+  var V_FWD = '<path d="M12 5V1l5 5-5 5V7a6 6 0 1 0 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><text x="12" y="17" font-size="7" text-anchor="middle" fill="currentColor">10</text>';
+  function vsvg(inner) {
+    return '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor">' + inner + "</svg>";
+  }
+  function hp() { try { return window.homePlayer || null; } catch (e) { return null; } }
+  function vhide() { vl.classList.remove("on"); }
+  function drawPP() {
+    var p = hp(), playing = false;
+    try { playing = !!p && p.getPlayerState() === 1; } catch (e) {}
+    if (ppBtn) ppBtn.innerHTML = vsvg(playing ? V_PAUSE : V_PLAY);
+  }
+  function vshow() {
+    vl.classList.add("on");
+    drawPP();
+    clearTimeout(vtm);
+    vtm = setTimeout(vhide, 3000);
+  }
+  function vbtn(inner, label, fn, cls) {
+    var b = el("button", cls || "");
+    b.type = "button";
+    b.setAttribute("aria-label", label);
+    b.innerHTML = vsvg(inner);
+    b.onclick = fn;
+    vs.appendChild(b);
+    return b;
+  }
+  vbtn(V_PREV, "Previous video", function () { if (window.playAt) window.playAt(window.playIdx - 1); });
+  vbtn(V_BACK, "Back 10 seconds", function () {
+    var p = hp(); if (!p) return;
+    try { p.seekTo(Math.max(0, p.getCurrentTime() - 10), true); } catch (e) {}
+  });
+  ppBtn = vbtn(V_PLAY, "Play or pause", function () {
+    var p = hp(); if (!p) return;
+    try { if (p.getPlayerState() === 1) p.pauseVideo(); else p.playVideo(); } catch (e) {}
+    setTimeout(drawPP, 250);
+  }, "pp");
+  vbtn(V_FWD, "Forward 10 seconds", function () {
+    var p = hp(); if (!p) return;
+    try { p.seekTo(p.getCurrentTime() + 10, true); } catch (e) {}
+  });
+  vbtn(V_NEXT, "Next video", function () { if (window.playNext) window.playNext(); });
+  vl.appendChild(vs);
+  document.body.appendChild(vl);
+  ["pointerdown", "mousedown"].forEach(function (n) {
+    vl.addEventListener(n, function (e) { e.preventDefault(); });
+  });
+  vl.addEventListener("click", vshow);
+
+  function vcSync(on) {
+    var b = document.getElementById("playerBox");
+    if (!on || !b) { vl.style.display = "none"; vhide(); clearTimeout(vtm); return; }
+    var r = b.getBoundingClientRect();
+    vl.style.left = r.left + "px";
+    vl.style.top = r.top + "px";
+    vl.style.width = r.width + "px";
+    vl.style.height = r.height + "px";
+    vl.style.display = "block";
+  }
 
   function get(path) {
     return fetch(path, { headers: { Authorization: "Bearer " + token } })
@@ -362,7 +425,8 @@ root.classList.add("cp-kbv");
 
       var lv = wantLive();
     var lk = lv && kb;
-    if (lv !== liveSent || lk !== kbSent) { liveSent = lv; kbSent = lk; postLive(); }
+     if (lv !== liveSent || lk !== kbSent) { liveSent = lv; kbSent = lk; postLive(); }
+    vcSync(lk && mode === "long");
     placeFab();
   }
 
