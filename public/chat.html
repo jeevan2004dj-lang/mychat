@@ -272,7 +272,7 @@
 
   /* emoji panel */
   .emojipanel {
-    flex: none; height: 230px; background: var(--inb); border-top: 1px solid var(--bd);
+    flex: none; height: 270px; background: var(--inb); border-top: 1px solid var(--bd);
     display: none; flex-direction: column;
   }
   .etabs { display: flex; border-bottom: 1px solid var(--bd); }
@@ -641,6 +641,7 @@
   </div>
 
   <div class="emojipanel" id="emojipanel">
+    <input id="eSearch" type="text" placeholder="Search emoji (smile, love, food...)" autocomplete="off" style="margin:6px 8px 2px;padding:7px 12px;border:1px solid var(--bd);border-radius:18px;font-size:14px;background:var(--inb);color:var(--txt);outline:none;font-family:inherit">
     <div class="etabs" id="etabs"></div>
     <div class="egrid" id="egrid"></div>
   </div>
@@ -3071,7 +3072,50 @@ function showCat(i) {
   showCat(0);
   if (window.twemoji) twemoji.parse(tabs);
 })();
-
+var EKEY = {
+  smile: "😀😃😄😁😊🙂😇☺️", happy: "😀😃😄😁😊🥳🤩", laugh: "😂🤣😆😄😹", cry: "😢😭🥲😿", sad: "😢😭😞😔🙁☹️",
+  angry: "😡😠🤬😤", love: "❤️😍🥰😘💕💖💘😻", heart: "❤️🧡💛💚💙💜🖤🤍💔💕💞💓💗💖", kiss: "😘😗😚😙💋",
+  cool: "😎🤓😏", think: "🤔🧐", sleep: "😴💤😪", sick: "🤒🤕🤢🤮😷", surprise: "😮😯😲😳🤯", shy: "😳🥺🙈",
+  yes: "👍✅👌🙆", no: "👎❌🙅🚫", ok: "👌👍🆗", clap: "👏🙌", pray: "🙏", thanks: "🙏🤝", hand: "👋🤚✋🖐️🖖👏🙌",
+  strong: "💪", fire: "🔥", star: "⭐🌟✨💫", party: "🎉🎊🥳🎈🎂🎁", gift: "🎁🎀", cake: "🎂🍰", win: "🏆🥇🎉",
+  dog: "🐶🐕", cat: "🐱🐈😺", animal: "🐶🐱🐭🐹🐰🦊🐻🐼🐨🐯🦁🐮🐷🐸🐵", bird: "🐦🐧🦆🦉🐔", flower: "🌸🌹🌻🌷🌺", tree: "🌴🌳🍀🍁",
+  food: "🍕🍔🍟🌭🍿🍩🍪🍫🍦", pizza: "🍕", burger: "🍔", fruit: "🍎🍌🍉🍇🍓🍑🍍🥭", drink: "☕🍵🍺🥤", coffee: "☕", tea: "🍵",
+  ball: "⚽🏀🏏🎾", cricket: "🏏", game: "🎮🎲", music: "🎵🎶🎧🎤", movie: "🎬📽️", phone: "📱☎️", laptop: "💻",
+  car: "🚗🚌🚀", home: "🏠", money: "💰💵🤑", time: "⏰⌚", sun: "🌞☀️", moon: "🌙🌛", rain: "🌧️☔", rainbow: "🌈",
+  baby: "👶🧒", boy: "👦👨", girl: "👧👩", old: "👴👵🧓", face: "😀😃😄😁😆😅😂🤣🙂😉😊😇"
+};
+(function () {
+  var box = $("eSearch");
+  if (!box) return;
+  box.oninput = function () {
+    var q = box.value.trim().toLowerCase();
+    if (!q) { showCat(0); return; }
+    var out = [], seen = {};
+    Object.keys(EKEY).forEach(function (k) {
+      if (k.indexOf(q) < 0) return;
+      splitEmoji(EKEY[k]).forEach(function (em) {
+        if (!seen[em]) { seen[em] = 1; out.push(em); }
+      });
+    });
+    var tabs = $("etabs").children;
+    for (var t = 0; t < tabs.length; t++) tabs[t].className = "";
+    var grid = $("egrid");
+    grid.innerHTML = "";
+    if (!out.length) {
+      grid.innerHTML = '<p style="grid-column:1/-1;text-align:center;color:var(--sub);padding:16px;font-size:14px">No emoji found</p>';
+      return;
+    }
+    out.forEach(function (em) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.textContent = em;
+      b.onclick = function () { pickEmoji(em); };
+      grid.appendChild(b);
+    });
+    if (window.twemoji) twemoji.parse(grid);
+    grid.scrollTop = 0;
+  };
+})();
 function openEmoji() {
   $("emojipanel").style.display = "flex";
   inp.blur();
