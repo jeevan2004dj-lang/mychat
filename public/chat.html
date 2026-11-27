@@ -2022,8 +2022,8 @@ function buildRow(m) {
     var im = document.createElement("img");
     im.className = "mimg";
     im.src = m.image_url.replace("/upload/", "/upload/w_600,q_auto/");
-    im.onload = function () {
-      if (messages.length && m.id === messages[messages.length - 1].id) msgs.scrollTop = msgs.scrollHeight;
+       im.onload = function () {
+      if (stick && !userMoving) msgs.scrollTop = msgs.scrollHeight;
     };
     im.onclick = function (ev) {
       if (selCount() > 0) return;
