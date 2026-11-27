@@ -413,6 +413,8 @@
   html.live .mcol .msg.in { background: rgba(20,20,20,0.7) !important; color: #fff !important; }
   html.live .mcol .msg.out { background: rgba(46,160,100,0.78) !important; color: #fff !important; }
   html.live .msg .meta { color: rgba(255,255,255,0.7); }
+    html.live .gtick { color: #fff !important; }
+  #livePop img.emoji, #liveEmo img.emoji { height: 1em; width: 1em; vertical-align: middle; margin: 0; }
   html.live .mrow.sys .notice { background: rgba(20,20,20,0.7); color: #fff; border: 0; }
   html.live .replybar, html.live .nosend, html.live .inputbar { background: rgba(0,0,0,0.5) !important; color: #fff; }
   html.live #inp { background: rgba(255,255,255,0.92) !important; color: #000 !important; }
@@ -1693,6 +1695,7 @@ function buildRow(m, showName) {
     if (m.pending || m.failed) {
     var ck = document.createElement("span");
     ck.style.cssText = "display:inline-flex;align-items:center;margin-left:3px;color:" + (m.failed ? "#d23b3b" : "#667781");
+    if (!m.failed) ck.className = "gtick";
     ck.innerHTML = m.failed ? FAILED : CLOCK;
     meta.appendChild(ck);
   }
@@ -1770,6 +1773,12 @@ function buildRow(m, showName) {
   row.addEventListener("click", function (ev) {
     if (ev.detail > 1) return;
     if (Date.now() < ignoreClickUntil) return;
+     if (document.documentElement.classList.contains("live")) {
+      var wasSel = !!selected[m.id];
+      clearSelection();
+      if (!wasSel) ensureSelected(m.id);
+      return;
+    }
     if (selCount() > 0) toggleSelect(m.id);
   });
 
@@ -2149,7 +2158,6 @@ function selectedIds() {
 }
 function selCount() { return selectedIds().length; }
 function setSelected(id, on) {
-    if (on && document.documentElement.classList.contains("live")) return;
   if (on) selected[id] = true;
   else delete selected[id];
   var el = msgs.querySelector('.mrow[data-id="' + id + '"]');
@@ -2249,6 +2257,240 @@ function updateSelUI() {
   if (one && !one.deleted && pickMode !== "react") showReactBar(one);
   else if (!(pickMode === "react" && n > 0)) $("reactbar").style.display = "none";
 }
+/* ---------- Live mode: one pill above the tapped message ---------- */
+var livePop = document.createElement("div");
+livePop.id = "livePop";
+livePop.style.cssText = "position:absolute;z-index:60;display:none";
+app.appendChild(livePop);
+function liveOn() { return document.documentElement.classList.contains("live"); }
+function livePopup() {
+  livePop.style.display = "none";
+  if (!liveOn()) return;
+  var ids = selectedIds();
+  if (ids.length !== 1) return;
+  var m = byId[ids[0]];
+  var row = m ? msgs.querySelector('.mrow[data-id="' + m.id + '"]') : null;
+  if (!m || m.deleted || m.is_system || !row) return;
+  var items = [["Edit", P.edit, "selEdit"], ["Copy", P.copy, "selCopy"], ["Delete", P.del, "selDel"]];
+  livePop.innerHTML = "";
+  livePop.style.cssText = "position:absolute;z-index:60;display:none;align-items:center;gap:2px;background:var(--inb);color:var(--txt);border:1px solid var(--bd);border-radius:999px;padding:5px 7px;box-shadow:0 2px 12px rgba(0,0,0,.35)";
+  var BTN = "border:0;background:none;width:32px;height:32px;border-radius:50%;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;color:inherit;font-family:inherit";
+  var myR = myReaction(m);
+  ["\uD83D\uDC4D", "\u2764\uFE0F", "\uD83D\uDE02"].forEach(function (em) {
+    var e = document.createElement("button");
+    e.type = "button";
+    e.textContent = em;
+    e.style.cssText = BTN + ";font-size:20px" + (em === myR ? ";background:var(--bar)" : "");
+    e.onclick = function (ev) { ev.stopPropagation(); sendReaction(m.id, em); clearSelection(); };
+    livePop.appendChild(e);
+  });
+  var plus = document.createElement("button");
+  plus.type = "button";
+  plus.textContent = "+";
+  plus.style.cssText = BTN + ";font-size:20px;background:rgba(128,128,128,.2)";
+  plus.onclick = function (ev) { ev.stopPropagation(); if (window.__liveEmoji) window.__liveEmoji(m); };
+  livePop.appendChild(plus);
+  var dv = document.createElement("span");
+  dv.style.cssText = "width:1px;height:22px;background:rgba(128,128,128,.45);margin:0 4px";
+  livePop.appendChild(dv);
+  items.forEach(function (it) {
+    var src = $(it[2]);
+    if (src.style.display === "none") return;
+    if (it[0] === "Edit" && m.poll) return;
+    var b = document.createElement("button");
+    b.type = "button";
+    b.setAttribute("aria-label", it[0]);
+    b.innerHTML = smallIcon(it[1], 19);
+    b.style.cssText = BTN + (it[0] === "Delete" ? ";color:#d23b3b" : "");
+    b.onclick = function (ev) { ev.stopPropagation(); livePop.style.display = "none"; src.onclick(); };
+    livePop.appendChild(b);
+  });
+  var more = document.createElement("button");
+  more.type = "button";
+  more.setAttribute("aria-label", "More");
+  more.innerHTML = smallIcon(P.dots, 19);
+  more.style.cssText = BTN + ";background:rgba(128,128,128,.2)";
+  more.onclick = function (ev) { ev.stopPropagation(); if (window.__liveMore) window.__liveMore(m); };
+  livePop.appendChild(more);
+  if (window.twemoji) twemoji.parse(livePop);
+  livePop.style.display = "flex";
+  var ar = app.getBoundingClientRect(), rr = row.getBoundingClientRect();
+  var top = rr.top - ar.top - livePop.offsetHeight - 6;
+  if (top < 48) top = rr.bottom - ar.top + 6;
+  livePop.style.top = top + "px";
+  if (m.sender_id === myId) { livePop.style.right = "10px"; livePop.style.left = "auto"; }
+  else { livePop.style.left = "10px"; livePop.style.right = "auto"; }
+}
+window.__liveMore = function (m) {
+  var old = livePop.querySelector(".livemore");
+  if (old) { old.remove(); return; }
+  var box = document.createElement("div");
+  box.className = "livemore";
+  box.style.cssText = "position:absolute;top:100%;margin-top:6px;min-width:150px;background:var(--inb);color:var(--txt);border:1px solid var(--bd);border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,.35);overflow:hidden;display:flex;flex-direction:column;" + (m.sender_id === myId ? "right:0;" : "left:0;");
+  [["Reply", P.reply, "selReply"], [m.starred ? "Unstar" : "Star", P.star, "selStar"], ["Forward", P.fwd, "selFwd"]].forEach(function (it) {
+    var src = $(it[2]);
+    if (src.style.display === "none") return;
+    var b = document.createElement("button");
+    b.type = "button";
+    b.innerHTML = smallIcon(it[1], 18) + "<span>" + it[0] + "</span>";
+    b.style.cssText = "border:0;background:none;display:flex;align-items:center;gap:10px;padding:11px 14px;font-size:15px;color:inherit;font-family:inherit;text-align:left;cursor:pointer";
+    b.onclick = function (ev) { ev.stopPropagation(); livePop.style.display = "none"; src.onclick(); };
+    box.appendChild(b);
+  });
+  livePop.appendChild(box);
+};
+var kbWas = false;
+document.addEventListener("pointerdown", function (e) {
+  if (!liveOn()) return;
+  if (e.target.closest && (e.target.closest(".mrow") || e.target.closest("#livePop"))) {
+    kbWas = document.activeElement === inp;
+    if (kbWas) e.preventDefault();
+  }
+}, true);
+document.addEventListener("click", function (e) {
+  if (!liveOn() || !kbWas) return;
+  kbWas = false;
+  if (e.target.closest && (e.target.closest(".mrow") || e.target.closest("#livePop"))) {
+    setTimeout(function () { if (document.activeElement !== inp) inp.focus(); }, 0);
+  }
+}, true);
+(function () {
+  var emo = document.createElement("div");
+  emo.id = "liveEmo";
+  emo.style.cssText = "position:absolute;z-index:61;display:none;flex-direction:column;width:290px;max-width:calc(100% - 20px);height:220px;background:var(--inb);color:var(--txt);border:1px solid var(--bd);border-radius:14px;box-shadow:0 2px 12px rgba(0,0,0,.35);overflow:hidden";
+  app.appendChild(emo);
+  var tabsEl = document.createElement("div");
+  tabsEl.style.cssText = "display:flex;flex:none;border-bottom:1px solid var(--bd)";
+  var sBox = document.createElement("input");
+  sBox.type = "text";
+  sBox.placeholder = "Search emoji (heart, fire...)";
+  sBox.autocomplete = "off";
+  sBox.style.cssText = "display:none;flex:none;margin:6px 8px 2px;padding:6px 12px;border:1px solid var(--bd);border-radius:16px;font-size:16px;background:var(--inb);color:var(--txt);outline:none;font-family:inherit";
+  var grid = document.createElement("div");
+  grid.style.cssText = "flex:1;min-height:0;overflow-y:auto;padding:4px;display:grid;grid-template-columns:repeat(auto-fill,minmax(38px,1fr));align-content:start";
+  emo.appendChild(tabsEl);
+  emo.appendChild(sBox);
+  emo.appendChild(grid);
+
+  var RKEY = "mychat_recent_emoji";
+  var TABS = [["\uD83D\uDD0D", "search"], ["\uD83D\uDD52", "recent"], ["\uD83D\uDE00", "faces"], ["\u2764\uFE0F", "hearts"], ["\uD83D\uDC4D", "hands"], ["\uD83C\uDF89", "celebrate"]];
+  var SETS = {
+    get faces() { return EMOJI_CATS[0][1]; },
+    hearts: "\u2764\uFE0F🧡💛💚💙💜🖤🤍🤎💔💕💞💓💗💖💘💝💟",
+    hands: "👍👎👊✊🤛🤜👏🙌👐🤲🤝🙏💪👌🤞🤟🤘🤙👈👉👆👇👋🤚✋🖖",
+    celebrate: "🎉🎊🥳🎁🎂🏆🥇🎈✨🍾🎆🎇🔥💯⭐🌟"
+  };
+  var tm = null, cur = "recent", tbtn = {};
+
+  function recent() {
+    try {
+      var a = JSON.parse(localStorage.getItem(RKEY) || "[]");
+      if (a && a.length) return a;
+    } catch (e) {}
+    return QUICK.slice();
+  }
+  function addRecent(em) {
+    var a = recent().filter(function (x) { return x !== em; });
+    a.unshift(em);
+    try { localStorage.setItem(RKEY, JSON.stringify(a.slice(0, 24))); } catch (e) {}
+  }
+  function keepKb() { if (document.activeElement === sBox) inp.focus(); }
+  function hide() { keepKb(); emo.style.display = "none"; }
+  window.__liveEmoHide = hide;
+
+  function pick(em) {
+    if (!tm) return;
+    addRecent(em);
+    sendReaction(tm.id, em);
+    keepKb();
+    clearSelection();
+    emo.style.display = "none";
+  }
+  function fill(list) {
+    grid.innerHTML = "";
+    if (!list.length) {
+      grid.innerHTML = '<p style="grid-column:1/-1;text-align:center;color:var(--sub);padding:14px;font-size:14px">No emoji found</p>';
+      return;
+    }
+    list.forEach(function (em) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.textContent = em;
+      b.style.cssText = "border:0;background:none;font-size:24px;padding:3px;border-radius:8px;cursor:pointer;font-family:inherit";
+      b.onclick = function (ev) { ev.stopPropagation(); pick(em); };
+      grid.appendChild(b);
+    });
+    if (window.twemoji) twemoji.parse(grid);
+    grid.scrollTop = 0;
+  }
+  function searchList() {
+    var q = sBox.value.trim().toLowerCase();
+    if (!q) return recent();
+    var out = [], seen = {};
+    Object.keys(EKEY).forEach(function (k) {
+      if (k.indexOf(q) < 0) return;
+      splitEmoji(EKEY[k]).forEach(function (em) {
+        if (!seen[em]) { seen[em] = 1; out.push(em); }
+      });
+    });
+    return out;
+  }
+  function show(tab) {
+    if (tab !== "search") keepKb();
+    cur = tab;
+    TABS.forEach(function (t) { tbtn[t[1]].style.borderBottomColor = t[1] === tab ? "var(--accent)" : "transparent"; });
+    sBox.style.display = tab === "search" ? "block" : "none";
+    if (tab === "search") {
+      sBox.value = "";
+      fill(searchList());
+      sBox.focus();
+    } else if (tab === "recent") fill(recent());
+    else fill(splitEmoji(SETS[tab]));
+  }
+  TABS.forEach(function (t) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.textContent = t[0];
+    b.setAttribute("aria-label", t[1]);
+    b.style.cssText = "flex:1;border:0;border-bottom:2px solid transparent;background:none;font-size:18px;padding:7px 0;cursor:pointer;font-family:inherit";
+    b.onclick = function (ev) { ev.stopPropagation(); show(t[1]); };
+    tbtn[t[1]] = b;
+    tabsEl.appendChild(b);
+  });
+  if (window.twemoji) twemoji.parse(tabsEl);
+  sBox.oninput = function () { fill(searchList()); };
+
+  ["pointerdown", "mousedown"].forEach(function (n) {
+    emo.addEventListener(n, function (e) { if (e.target !== sBox) e.preventDefault(); });
+  });
+
+  window.__liveEmoji = function (m) {
+    if (emo.style.display === "flex" && tm && tm.id === m.id) { hide(); return; }
+    var lm = livePop.querySelector(".livemore");
+    if (lm) lm.remove();
+    tm = m;
+    emo.style.display = "flex";
+    show("recent");
+    var pt = parseFloat(livePop.style.top) || 0;
+    var top = pt - emo.offsetHeight - 6;
+    if (top < 48) top = pt + livePop.offsetHeight + 6;
+    emo.style.top = top + "px";
+    if (m.sender_id === myId) { emo.style.right = "10px"; emo.style.left = "auto"; }
+    else { emo.style.left = "10px"; emo.style.right = "auto"; }
+  };
+})();
+var _updSel = updateSelUI;
+updateSelUI = function () {
+  _updSel();
+  if (liveOn() && !searching) $("normalbar").style.display = "flex";
+  if (window.__liveEmoHide) window.__liveEmoHide();
+  livePopup();
+};
+document.addEventListener("click", function (e) {
+  if (!liveOn() || selCount() === 0) return;
+  if (e.target.closest && (e.target.closest(".mrow") || e.target.closest("#livePop") || e.target.closest("#liveEmo") || e.target.closest(".overlay"))) return;
+  clearSelection();
+});
 $("selAll").onclick = function () {
   messages.forEach(function (m) { if (!m.is_system) selected[m.id] = true; });
   render("keep");
