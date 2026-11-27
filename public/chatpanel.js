@@ -37,7 +37,7 @@
     ".cp-tag{flex:none;font-size:10px;padding:1px 6px;border-radius:8px;background:rgba(255,255,255,.18);color:#dff3e4}" +
     ".cp-rs{font-size:11px;color:#b4b2a9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
             ".cp-note{padding:18px;font-size:13px;color:#b4b2a9;text-align:center}" +
-    ".cp-vl{position:fixed;z-index:9002;display:none}" +
+       ".cp-vl{position:fixed;z-index:9002;display:none;pointer-events:none}" +
     ".cp-vs{position:absolute;left:0;right:0;bottom:0;height:56px;display:flex;align-items:center;justify-content:space-around;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .2s}" +
     ".cp-vl.on .cp-vs{opacity:1;pointer-events:auto}" +
     ".cp-vs button{border:0;background:none;color:#fff;width:44px;height:44px;border-radius:50%;padding:0;display:flex;align-items:center;justify-content:center}" +
@@ -430,8 +430,28 @@ root.classList.add("cp-kbv");
     placeFab();
   }
 
+   function hookTap() {
+    var d;
+    try { d = frame.contentDocument; } catch (e) { return; }
+    if (!d || !d.body || d.__vtap) return;
+    d.__vtap = 1;
+    function empty(e) {
+      var t = e.target;
+      return t === d.documentElement || t === d.body || t.id === "app" || (t.classList && t.classList.contains("app"));
+    }
+    function onVideo(e) {
+      var b = document.getElementById("playerBox");
+      if (!b || !kbSent || mode !== "long") return false;
+      var fr = frame.getBoundingClientRect();
+      return e.clientY + fr.top <= b.getBoundingClientRect().bottom;
+    }
+    d.addEventListener("mousedown", function (e) { if (empty(e) && onVideo(e)) e.preventDefault(); }, true);
+    d.addEventListener("click", function (e) { if (empty(e) && onVideo(e)) vshow(); }, true);
+  }
+
   frame.addEventListener("load", function () {
     if (view !== "chat") return;
+    hookTap();
     liveSent = wantLive();
     postLive();
     setTimeout(postLive, 150);
