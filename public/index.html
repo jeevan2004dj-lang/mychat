@@ -478,6 +478,16 @@ function openSettingsRight() {
   render();
 }
 window.openSettingsRight = openSettingsRight;
+function openCallsRight() {
+  openChatId = null;
+  openGroupId = null;
+  frame.removeAttribute("data-id");
+  frame.src = "calls.html?embed=1";
+  frame.style.display = "block";
+  placeholder.style.display = "none";
+  render();
+}
+window.openCallsRight = openCallsRight;
 function openChat(id, name) {
   if (isWide()) {
     openRight(id, name);
@@ -1532,7 +1542,8 @@ document.getElementById("chips").addEventListener("click", function (e) {
   render();
 });
 document.getElementById("callsBtn").onclick = function () {
-  window.location.href = "calls.html";
+  if (isWide()) openCallsRight();
+  else window.location.href = "calls.html";
 };
 /* ---------- One search bar: filter chats, or start a new chat ---------- */
 async function startChat(username) {
