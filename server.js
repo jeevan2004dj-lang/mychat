@@ -23,7 +23,101 @@ const safetripRoutes = require("./routes/safetrip"); // SAFETRIP
 app.use("/api/safetrip", safetripRoutes); // SAFETRIP
 app.use("/api/youtube", require("./routes/youtube"));
 app.use("/api/backup", require("./routes/backup"));
-app.use("/api/lock/pin", require("./routes/lockpin"));
+/* ---------- PIN lock (saved hashed on the server) ---------- */
+const nodeCrypto = require("crypto");
+let pinTableReady = false;
+async function pinTable() {
+  if (pinTableReady) return;
+  await db.query("CREATE TABLE IF NOT EXISTS lock_pins (user_id INT NOT NULL PRIMARY KEY, kind VARCHAR(8) NOT NULL, pin_hash VARCHAR(200) NOT NULL, tries INT NOT NULL DEFAULT 0, blocked_until BIGINT NOT NULL DEFAULT 0)");
+  pinTableReady = true;
+}
+function pinHash(pin) {
+  const salt = nodeCrypto.randomBytes(16).toString("hex");
+  return salt + ":" + nodeCrypto.scryptSync(pin, salt, 32).toString("hex");
+}
+function pinCheck(pin, stored) {
+  const p = String(stored).split(":");
+  const h = nodeCrypto.scryptSync(String(pin), p[0], 32).toString("hex");
+  return h === p[1];
+}
+function pinValid(kind, v) {
+  if (kind === "num") return /^[0-9]{4,12}$/.test(v);
+  if (kind === "txt") return /^[A-Za-z]{4,30}$/.test(v);
+  if (kind === "both") return v.length >= 4 && v.length <= 30 && /[A-Za-z]/.test(v) && /[0-9]/.test(v);
+  return false;
+}
+// returns "" if the PIN is right, otherwise the error text (5 wrong tries = wait 30 seconds)
+async function pinVerify(uid, row, pin) {
+  const now = Date.now();
+  if (Number(row.blocked_until) > now) {
+    return "Too many wrong tries. Wait " + Math.ceil((Number(row.blocked_until) - now) / 1000) + " seconds";
+  }
+  if (pinCheck(pin, row.pin_hash)) {
+    await db.query("UPDATE lock_pins SET tries = 0 WHERE user_id = ?", [uid]);
+    return "";
+  }
+  const t = Number(row.tries) + 1;
+  if (t >= 5) {
+    await db.query("UPDATE lock_pins SET tries = 0, blocked_until = ? WHERE user_id = ?", [now + 30000, uid]);
+    return "Too many wrong tries. Wait 30 seconds";
+  }
+  await db.query("UPDATE lock_pins SET tries = ? WHERE user_id = ?", [t, uid]);
+  return "Wrong PIN or password";
+}
+async function pinRow(uid) {
+  await pinTable();
+  const [r] = await db.query("SELECT * FROM lock_pins WHERE user_id = ?", [uid]);
+  return r.length ? r[0] : null;
+}
+
+app.get("/api/lock/pin/status", apiAuth, async function (req, res) {
+  try {
+    const row = await pinRow(Number(req.user.id));
+    res.json({ on: !!row, kind: row ? row.kind : "num" });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+app.post("/api/lock/pin/set", apiAuth, async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const kind = String((req.body && req.body.kind) || "");
+    const pin = String((req.body && req.body.pin) || "");
+    const oldPin = String((req.body && req.body.oldPin) || "");
+    if (!pinValid(kind, pin)) return res.status(400).json({ error: "This PIN or password is not valid" });
+    const row = await pinRow(me);
+    if (row) {
+      const er = await pinVerify(me, row, oldPin);
+      if (er) return res.status(400).json({ error: er });
+    }
+    await db.query(
+      "INSERT INTO lock_pins (user_id, kind, pin_hash, tries, blocked_until) VALUES (?, ?, ?, 0, 0) " +
+      "ON DUPLICATE KEY UPDATE kind = VALUES(kind), pin_hash = VALUES(pin_hash), tries = 0, blocked_until = 0",
+      [me, kind, pinHash(pin)]
+    );
+    res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+app.post("/api/lock/pin/off", apiAuth, async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const row = await pinRow(me);
+    if (!row) return res.json({ ok: true });
+    const er = await pinVerify(me, row, String((req.body && req.body.pin) || ""));
+    if (er) return res.status(400).json({ error: er });
+    await db.query("DELETE FROM lock_pins WHERE user_id = ?", [me]);
+    res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
 
 app.get("/api/health", async (req, res) => {
   try {
