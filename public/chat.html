@@ -585,7 +585,7 @@
    html.live .inputbar .iconbtn { color: #fff; }
   /* keyboard open: chat starts below the video, messages hide at its edge */
 html.live.kbv .mwrap {
-  margin-top: calc(44px + 56.25vw + 8px); align-items: stretch;
+  margin-top: var(--vbot, calc(44px + 56.25vw + 8px)); align-items: stretch;
   background-color: var(--inb);
   background-image: linear-gradient(rgba(0,0,0,var(--wp-dim,0)), rgba(0,0,0,var(--wp-dim,0))), var(--wp-img, none), linear-gradient(var(--bg), var(--bg));
   background-size: auto, var(--wp-size, auto), auto;
