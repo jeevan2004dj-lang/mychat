@@ -2463,6 +2463,7 @@ msgs.addEventListener("scroll", function () {
 ["pointerdown", "mousedown"].forEach(function (n) {
   downBtn.addEventListener(n, function (e) { if (document.activeElement === inp) e.preventDefault(); });
 });
+  var lastTop = 0;
 var userMoving = false, dragging = false, userTimer = null;
 function userMove() {
   userMoving = true;
