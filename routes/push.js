@@ -244,6 +244,14 @@ async function sendFcm(toId, p) {
 }
 router.sendFcm = sendFcm;
 
+async function hasFcm(uid) {
+  if (!fcm) return false;
+  try {
+    const [r] = await db.query("SELECT id FROM fcm_tokens WHERE user_id = ? LIMIT 1", [uid]);
+    return r.length > 0;
+  } catch (e) { return false; }
+}
+
 /* ---------- Normal message notifications ---------- */
 
 // Read my "Message notifications" setting (1, 2 or 3)
@@ -420,7 +428,7 @@ async function notifyMessage(toId, msg) {
       "SELECT id, endpoint, p256dh, auth FROM push_subs WHERE user_id = ?",
       [toId]
     );
-    if (subs.length === 0) return;
+      if (subs.length === 0 && !(await hasFcm(toId))) return;
 
     // Muted or locked chat
     const [prefs] = await db.query(
@@ -458,8 +466,9 @@ async function notifyMessage(toId, msg) {
       chatId: locked ? 0 : chatId,
             canReply: !locked && !muted,
       muted: muted,
-      msgId: Number(msg.id)
+        msgId: Number(msg.id)
     });
+    if (!muted) sendFcm(toId, JSON.parse(payload));
 
     for (const s of subs) {
       try {
@@ -496,7 +505,7 @@ async function notifyGroupMessage(toId, msg) {
       "SELECT id, endpoint, p256dh, auth FROM push_subs WHERE user_id = ?",
       [toId]
     );
-    if (subs.length === 0) return;
+      if (subs.length === 0 && !(await hasFcm(toId))) return;
 
         // Muted or locked group
     let pr = {};
@@ -536,9 +545,10 @@ async function notifyGroupMessage(toId, msg) {
       tag: "group-" + groupId,
       chatId: 0,
       groupId: locked ? 0 : groupId,
-      canReply: false,
+        canReply: false,
       msgId: 0
     });
+    sendFcm(toId, JSON.parse(payload));
 
     for (const s of subs) {
       try {
@@ -570,10 +580,11 @@ async function notifyReminder(toId, payload) {
       "SELECT id, endpoint, p256dh, auth FROM push_subs WHERE user_id = ?",
       [toId]
     );
-    if (subs.length === 0) return;
+       if (subs.length === 0 && !(await hasFcm(toId))) return;
 
     const out = Object.assign({}, payload || {}, { count: await unreadTotal(toId) });
     const data = JSON.stringify(out);
+    sendFcm(toId, out);
     for (const s of subs) {
       try {
         await webpush.sendNotification(
@@ -603,9 +614,10 @@ async function notifyCall(toId, payload) {
       "SELECT id, endpoint, p256dh, auth FROM push_subs WHERE user_id = ?",
       [toId]
     );
-    if (subs.length === 0) return;
+       if (subs.length === 0 && !(await hasFcm(toId))) return;
 
     const data = JSON.stringify(payload || {});
+    sendFcm(toId, payload);
     for (const s of subs) {
       try {
         await webpush.sendNotification(
