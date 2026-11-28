@@ -104,6 +104,20 @@ app.post("/api/lock/pin/set", apiAuth, async function (req, res) {
   }
 });
 
+app.post("/api/lock/pin/verify", apiAuth, async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const row = await pinRow(me);
+    if (!row) return res.json({ ok: true });
+    const er = await pinVerify(me, row, String((req.body && req.body.pin) || ""));
+    if (er) return res.status(400).json({ error: er });
+    res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
 app.post("/api/lock/pin/off", apiAuth, async function (req, res) {
   try {
     const me = Number(req.user.id);
