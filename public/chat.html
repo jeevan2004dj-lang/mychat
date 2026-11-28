@@ -3789,13 +3789,18 @@ function openMenu(ev) {
   function page(name) {
     gm.innerHTML = "";
     if (name === "more") {
-      var bk = document.createElement("button"); bk.type = "button"; bk.textContent = "\u2039  Back";
+      var bk = document.createElement("button"); bk.type = "button"; bk.textContent = "\u2039  Back"; bk.style.cssText = "color:#1a9c5a;font-weight:700;";
       bk.onclick = function (e) { e.stopPropagation(); page("main"); };
       gm.appendChild(bk);
-      more.forEach(function (b) { gm.appendChild(b); });
+    more.forEach(function (b) {
+        var t = b.textContent;
+        if (t === "Clear chat") { b.style.color = "#d93025"; b.style.fontWeight = "600"; }
+        if (t === "Block contact" || t === "Unblock contact") { b.style.color = "#e8710a"; b.style.fontWeight = "600"; }
+        gm.appendChild(b);
+      });
     } else {
       main.forEach(function (b) { gm.appendChild(b); });
-      var mb = document.createElement("button"); mb.type = "button"; mb.textContent = "More  \u203A";
+      var mb = document.createElement("button"); mb.type = "button"; mb.textContent = "More  \u203A"; mb.style.cssText = "color:#1a9c5a;font-weight:700;";
       mb.onclick = function (e) { e.stopPropagation(); page("more"); };
       gm.appendChild(mb);
     }
