@@ -772,7 +772,25 @@ async function markDelivered(me, messageId) {
   });
 }
 app.set("markDelivered", markDelivered);
-
+// Mark as read button on the notification: same effect as the socket "mark_seen"
+async function markSeen(me, chatId) {
+  me = Number(me);
+  chatId = Number(chatId);
+  const chat = await getChat(chatId);
+  if (!chat || !isMember(chat, me)) return;
+  await db.query(
+    "UPDATE messages SET seen = 1, delivered = 1 WHERE chat_id = ? AND sender_id <> ? AND seen = 0",
+    [chatId, me]
+  );
+  const otherId = otherOf(chat, me);
+  const mine = await getPriv(me);
+  const theirs = await getPriv(otherId);
+  if (mine.receipts && theirs.receipts) {
+    io.to("user:" + otherId).emit("messages_seen", { chat_id: chatId });
+  }
+  io.to("user:" + me).emit("unread_cleared", { chat_id: chatId });
+}
+app.set("markSeen", markSeen);
 // When a user comes online, all messages waiting for him become "delivered"
 async function markPendingDelivered(me) {
   const [rows] = await db.query(
