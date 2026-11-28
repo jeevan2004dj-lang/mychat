@@ -548,18 +548,14 @@
         }, async (location, error) => {
           if (error || !location || currentTripId !== tripId) return;
           try {
-            await NativeHttp.request({
-              url: `https://mychat-3awz.onrender.com/api/safetrip/${tripId}/location`,
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${token}`
-              },
-              data: {
-                lat: location.latitude,
-                lng: location.longitude
-              }
-            });
+           await fetch(`https://mychat-3awz.onrender.com/api/safetrip/${tripId}/location`, {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${token}`
+  },
+  body: JSON.stringify({ lat: location.latitude, lng: location.longitude })
+});
           } catch (e) {
             console.error("Safe Trip location update failed:", e);
           }
