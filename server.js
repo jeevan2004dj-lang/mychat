@@ -23,6 +23,7 @@ const safetripRoutes = require("./routes/safetrip"); // SAFETRIP
 app.use("/api/safetrip", safetripRoutes); // SAFETRIP
 app.use("/api/youtube", require("./routes/youtube"));
 app.use("/api/backup", require("./routes/backup"));
+app.use("/api/lock/pin", require("./routes/lockpin"));
 
 app.get("/api/health", async (req, res) => {
   try {
