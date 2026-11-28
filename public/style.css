@@ -107,7 +107,7 @@ a { color: inherit; text-decoration: none; }
 .avatar:not(.img):not(:empty) {
   background: #e4f1fb;
   color: #1c2a21;
-  border: 1.5px solid #4caf7a;
+  border: 1.5px solid #a9d9bd;
 }
 .startrow .avatar:not(.img) {
   background: var(--accent);
