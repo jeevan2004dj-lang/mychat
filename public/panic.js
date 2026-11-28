@@ -97,7 +97,23 @@
       }
     } catch (e) {}
   }
-
+  /* phone app: remove this phone's alert token from the server, clear saved login */
+  async function nativeCleanup() {
+    try {
+      var ft = localStorage.getItem("mychat_fcm");
+      if (ft && tok()) {
+        await fetch("/api/push/fcm-remove", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok() },
+          body: JSON.stringify({ token: ft })
+        });
+      }
+    } catch (e) {}
+    try {
+      var NP = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NotifPlugin;
+      if (NP) await NP.clearAuth();
+    } catch (e) {}
+  }
   function logout() {
     return new Promise(function (resolve) {
       var done = false;
@@ -112,7 +128,7 @@
         resolve();
       }
       setTimeout(finish, 4000);
-      steps().then(finish, finish);
+           nativeCleanup().then(steps).then(finish, finish);
     });
   }
 
