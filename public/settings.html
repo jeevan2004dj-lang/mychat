@@ -852,7 +852,8 @@ function pagePin(b) {
       await api("POST", "/api/lock/pin/set", { kind: LP.kindNew, pin: LP.p1, oldPin: LP.old });
       LP.on = true;
       LP.kind = LP.kindNew;
-      LP.old = LP.p1 = LP.p2 = "";
+    LP.old = LP.p1 = LP.p2 = "";
+      if (window.MyChatLock && window.MyChatLock.pinChanged) window.MyChatLock.pinChanged(true, LP.kind);
       toast("PIN lock saved");
       render();
     } catch (e) {
@@ -871,7 +872,8 @@ function pagePin(b) {
         try {
           await api("POST", "/api/lock/pin/off", { pin: LP.old });
           LP.on = false;
-          LP.old = "";
+         LP.old = "";
+          if (window.MyChatLock && window.MyChatLock.pinChanged) window.MyChatLock.pinChanged(false);
           toast("PIN lock is off");
           render();
         } catch (e) {
