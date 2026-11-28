@@ -410,4 +410,194 @@ router.post("/lock-reset", async (req, res) => {
     res.status(500).json({ error: "Server error" });
   }
 });
+/* ---------- Forgot PIN or password: email OTP, login password, 5-day wait ---------- */
+let pinRecReady = false;
+async function pinRecTable() {
+  if (pinRecReady) return;
+  await db.query("CREATE TABLE IF NOT EXISTS lock_pins (user_id INT NOT NULL PRIMARY KEY, kind VARCHAR(8) NOT NULL, pin_hash VARCHAR(200) NOT NULL, tries INT NOT NULL DEFAULT 0, blocked_until BIGINT NOT NULL DEFAULT 0)");
+  await db.query("CREATE TABLE IF NOT EXISTS lock_pin_recovery (user_id INT NOT NULL PRIMARY KEY, code_hash VARCHAR(100) NULL, expires_ms BIGINT NOT NULL DEFAULT 0, tries INT NOT NULL DEFAULT 0, pw_tries INT NOT NULL DEFAULT 0, pw_blocked BIGINT NOT NULL DEFAULT 0, wait_until BIGINT NOT NULL DEFAULT 0, notice TINYINT NOT NULL DEFAULT 0)");
+  pinRecReady = true;
+}
+async function pinRec(uid) {
+  await pinRecTable();
+  await db.query("INSERT IGNORE INTO lock_pin_recovery (user_id) VALUES (?)", [uid]);
+  const [r] = await db.query("SELECT * FROM lock_pin_recovery WHERE user_id = ?", [uid]);
+  return r[0];
+}
+function pinOk(kind, v) {
+  if (kind === "num") return /^[0-9]{4,12}$/.test(v);
+  if (kind === "txt") return /^[A-Za-z]{4,30}$/.test(v);
+  if (kind === "both") return v.length >= 4 && v.length <= 30 && /[A-Za-z]/.test(v) && /[0-9]/.test(v);
+  return false;
+}
+function pinMakeHash(pin) {
+  const salt = crypto.randomBytes(16).toString("hex");
+  return salt + ":" + crypto.scryptSync(pin, salt, 32).toString("hex");
+}
+
+// Step 1: send the OTP to my email
+router.post("/pin-forgot", async (req, res) => {
+  try {
+    const me = tokenUserId(req);
+    if (!me) return res.status(401).json({ error: "Please login again" });
+    const mobile = String(req.body.mobile || "").trim();
+    const email = String(req.body.email || "").trim().toLowerCase();
+    const u = await findUser(mobile, email);
+    if (u.error) return res.status(u.status).json({ error: u.error });
+    if (Number(u.userId) !== Number(me)) {
+      return res.status(400).json({ error: "This is not your account's mobile number" });
+    }
+    const rec = await pinRec(me);
+    if (Number(rec.expires_ms) > Date.now() + 60000) {
+      return res.status(429).json({ error: "Please wait a minute before asking for a new code" });
+    }
+    const code = String(crypto.randomInt(100000, 1000000));
+    const hash = await bcrypt.hash(code, 8);
+    await db.query(
+      "UPDATE lock_pin_recovery SET code_hash = ?, expires_ms = ?, tries = 0 WHERE user_id = ?",
+      [hash, Date.now() + 120000, me]
+    );
+    const sent = await sendOtpMail(email, code, "PIN or password");
+    if (!sent) {
+      await db.query("UPDATE lock_pin_recovery SET code_hash = NULL, expires_ms = 0 WHERE user_id = ?", [me]);
+      return res.status(500).json({ error: "Could not send the email. Try again later." });
+    }
+    res.json({ ok: true, expiresIn: 120 });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// Step 2: set a new PIN. method = "otp" (email code) or "password" (login mobile + password)
+router.post("/pin-reset", async (req, res) => {
+  try {
+    const me = tokenUserId(req);
+    if (!me) return res.status(401).json({ error: "Please login again" });
+    const b = req.body || {};
+    const method = b.method === "password" ? "password" : "otp";
+    const kind = String(b.kind || "");
+    const pin = String(b.pin || "");
+    if (!pinOk(kind, pin)) return res.status(400).json({ error: "This PIN or password is not valid" });
+
+    const rec = await pinRec(me);
+    const now = Date.now();
+
+    if (method === "otp") {
+      const code = String(b.code || "").trim();
+      if (!/^[0-9]{6}$/.test(code)) return res.status(400).json({ error: "Enter the 6-digit code" });
+      if (!rec.code_hash || Number(rec.expires_ms) <= now) {
+        return res.status(400).json({ error: "Code expired. Please resend." });
+      }
+      if (Number(rec.tries) >= 3) {
+        return res.status(400).json({ error: "Too many wrong tries. Please resend the code." });
+      }
+      const ok = await bcrypt.compare(code, rec.code_hash);
+      if (!ok) {
+        await db.query("UPDATE lock_pin_recovery SET tries = tries + 1 WHERE user_id = ?", [me]);
+        const left = 2 - Number(rec.tries);
+        if (left <= 0) return res.status(400).json({ error: "Too many wrong tries. Please resend the code." });
+        return res.status(400).json({ error: "Wrong code. " + left + (left === 1 ? " try" : " tries") + " left." });
+      }
+    } else {
+      if (Number(rec.pw_blocked) > now) {
+        return res.status(429).json({ error: "Too many wrong tries. Wait " + Math.ceil((Number(rec.pw_blocked) - now) / 1000) + " seconds" });
+      }
+      const mobile = String(b.mobile || "").trim();
+      const password = String(b.password || "");
+      const [us] = await db.query("SELECT mobile, password_hash FROM users WHERE id = ?", [me]);
+      const good = us.length && String(us[0].mobile) === mobile && await bcrypt.compare(password, us[0].password_hash);
+      if (!good) {
+        const t = Number(rec.pw_tries) + 1;
+        if (t >= 5) {
+          await db.query("UPDATE lock_pin_recovery SET pw_tries = 0, pw_blocked = ? WHERE user_id = ?", [now + 30000, me]);
+          return res.status(429).json({ error: "Too many wrong tries. Wait 30 seconds" });
+        }
+        await db.query("UPDATE lock_pin_recovery SET pw_tries = ? WHERE user_id = ?", [t, me]);
+        return res.status(400).json({ error: "Wrong mobile number or password" });
+      }
+    }
+
+    await db.query(
+      "INSERT INTO lock_pins (user_id, kind, pin_hash, tries, blocked_until) VALUES (?, ?, ?, 0, 0) " +
+      "ON DUPLICATE KEY UPDATE kind = VALUES(kind), pin_hash = VALUES(pin_hash), tries = 0, blocked_until = 0",
+      [me, kind, pinMakeHash(pin)]
+    );
+    await db.query(
+      "UPDATE lock_pin_recovery SET code_hash = NULL, expires_ms = 0, tries = 0, pw_tries = 0, pw_blocked = 0, wait_until = 0, notice = 1 WHERE user_id = ?",
+      [me]
+    );
+    res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// Last way: start the 5-day wait
+router.post("/pin-wait-start", async (req, res) => {
+  try {
+    const me = tokenUserId(req);
+    if (!me) return res.status(401).json({ error: "Please login again" });
+    const rec = await pinRec(me);
+    let w = Number(rec.wait_until);
+    if (!(w > Date.now())) {
+      w = Date.now() + 5 * 86400000;
+      await db.query("UPDATE lock_pin_recovery SET wait_until = ? WHERE user_id = ?", [w, me]);
+    }
+    res.json({ ok: true, wait_until: w });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// Is a wait running? If the 5 days are over, the lock is removed now.
+router.get("/pin-wait", async (req, res) => {
+  try {
+    const me = tokenUserId(req);
+    if (!me) return res.status(401).json({ error: "Please login again" });
+    const rec = await pinRec(me);
+    const w = Number(rec.wait_until);
+    if (w > 0 && w <= Date.now()) {
+      await db.query("DELETE FROM lock_pins WHERE user_id = ?", [me]);
+      await db.query("UPDATE lock_pin_recovery SET wait_until = 0, notice = 1 WHERE user_id = ?", [me]);
+      return res.json({ wait_until: 0, removed: true });
+    }
+    res.json({ wait_until: w > 0 ? w : 0 });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// He remembered the PIN: cancel the wait
+router.post("/pin-wait-cancel", async (req, res) => {
+  try {
+    const me = tokenUserId(req);
+    if (!me) return res.status(401).json({ error: "Please login again" });
+    await pinRec(me);
+    await db.query("UPDATE lock_pin_recovery SET wait_until = 0 WHERE user_id = ?", [me]);
+    res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// "Your lock was reset" message: true only once
+router.get("/pin-notice", async (req, res) => {
+  try {
+    const me = tokenUserId(req);
+    if (!me) return res.status(401).json({ error: "Please login again" });
+    const rec = await pinRec(me);
+    const show = Number(rec.notice) === 1;
+    if (show) await db.query("UPDATE lock_pin_recovery SET notice = 0 WHERE user_id = ?", [me]);
+    res.json({ reset: show });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
 module.exports = router;
