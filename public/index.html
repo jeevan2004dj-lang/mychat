@@ -1107,7 +1107,7 @@ function render() {
       ck.className = "chk";
       ck.textContent = "\u2713";
       av.appendChild(ck);
-    } else if (onlineMap[c.other_id]) {
+      } else if (onlineMap[c.other_id] && Number(c.other_id) !== Number(myId)) {
       var dot = document.createElement("span");
       dot.className = "dot";
       av.appendChild(dot);
@@ -1138,7 +1138,7 @@ function render() {
       ls.appendChild(document.createTextNode("\uD83D\uDCCA " + getPollDraft(c.id)));
     } else {
       ls.className = "last" + (unread > 0 ? " bold" : "");
-      if (c.last_text && Number(c.last_sender) === myId) {
+           if (c.last_text && Number(c.last_sender) === myId && Number(c.other_id) !== Number(myId)) {
         ls.appendChild(makeTick(Number(c.last_read) === 1, Number(c.last_delivered) === 1));
       }
       ls.appendChild(document.createTextNode(c.last_text || "Say hello"));
