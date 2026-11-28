@@ -547,9 +547,10 @@
           distanceFilter: 0
         }, async (location, error) => {
          window.__gps = (window.__gps||0)+1;
+var n=Date.now(); var gap=window.__last?Math.round((n-window.__last)/1000):0; window.__last=n; window.__maxgap=Math.max(window.__maxgap||0,gap);
 var d=document.getElementById('gpsdbg');
 if(!d){d=document.createElement('div');d.id='gpsdbg';d.style='position:fixed;bottom:40px;left:0;right:0;background:#000;color:#ff0;padding:6px;font-size:12px;z-index:99999';document.body.appendChild(d);}
-d.textContent='GPS calls:'+window.__gps+' time:'+new Date().toLocaleTimeString()+' err:'+(error?(error.code||error.message):'none');
+d.textContent='GPS calls:'+window.__gps+' time:'+new Date().toLocaleTimeString()+' maxgap:'+window.__maxgap+'s err:'+(error?(error.code||error.message):'none');
 if (error || !location || currentTripId !== tripId) return;
           try {
            await fetch(`https://mychat-3awz.onrender.com/api/safetrip/${tripId}/location`, {
