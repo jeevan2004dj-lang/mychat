@@ -172,7 +172,8 @@ async function sendChatList(req, res, locked) {
 
     // Privacy: hide the other person's photo, and hide blue ticks if either side turned receipts off
     rows.forEach(function (r) {
-      if (Number(r.other_photo_on) !== 1) r.other_avatar = null;
+          if (Number(r.other_id) === me) r.other_name = "You (Message yourself)";
+      if (Number(r.other_photo_on) !== 1 && Number(r.other_id) !== me) r.other_avatar = null;
       const otherReceipts = Number(r.other_receipts_on) === 1;
       if (Number(r.last_sender) === me && (!myReceipts || !otherReceipts)) {
         r.last_read = 0;
@@ -195,7 +196,14 @@ async function sendChatList(req, res, locked) {
 }
 
 // Normal list: locked chats are never shown here
-router.get("/", function (req, res) {
+router.get("/", async function (req, res) {
+  try {
+    const me = req.user.id;
+    await db.query(
+      "INSERT INTO chats (user1_id, user2_id) SELECT ?, ? FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM chats WHERE user1_id = ? AND user2_id = ?)",
+      [me, me, me, me]
+    );
+  } catch (e) { console.error(e); }
   return sendChatList(req, res, 0);
 });
 
@@ -748,8 +756,8 @@ router.get("/:id/messages", async (req, res) => {
     res.json({
       me: me,
       other_id: otherId,
-      name: (pr.length && pr[0].nickname) ? pr[0].nickname : (o.length ? o[0].username : "Chat"),
-      other_avatar: (o.length && otherPhotoOn) ? o[0].avatar_url : null,
+          name: otherId === me ? "You" : ((pr.length && pr[0].nickname) ? pr[0].nickname : (o.length ? o[0].username : "Chat")),
+      other_avatar: (o.length && (otherPhotoOn || otherId === me)) ? o[0].avatar_url : null,
       messages: msgs,
       has_older: hasOlder,
             has_newer: hasNewer,
