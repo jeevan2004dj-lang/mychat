@@ -75,6 +75,7 @@ var ctx = { chatId: chatParam, otherName: "", grace: 60 };
 var errMsg = "";
 var skew = 0;                    // server time minus phone time
 var moreOpen = false;
+  var editing = false;
 var shown = "";
 var mapKey = "";
 var setupVals = { note: "", time: "" };
@@ -181,7 +182,7 @@ function setTrip(v) {
 function shapeKey() {
   if (errMsg) return "error";
   if (!trip) return "setup";
-  return [trip.id, trip.state, trip.role, trip.watching_ms > 0 ? 1 : 0, trip.extend_count, moreOpen ? 1 : 0].join("|");
+  return [trip.id, trip.state, trip.role, trip.watching_ms > 0 ? 1 : 0, trip.extend_count, moreOpen ? 1 : 0, editing ? 1 : 0].join("|");
 }
 function applyTrip(v) {
   var prevId = trip ? trip.id : 0;
@@ -399,6 +400,8 @@ function respond(action, minutes, b) {
 
 function renderSender(main) {
   var t = trip;
+    if (t.state === "cancelled") { trip = null; editing = false; renderSetup(main); return; }
+  if (t.state === "active" && editing) { renderEdit(main); return; }
   if (t.state === "done") {
     var done = el("div", "st-card ok");
     done.appendChild(el("div", "st-big", "You reached safely"));
@@ -459,13 +462,84 @@ function renderSender(main) {
   if (t.state === "active") {
     main.appendChild(el("div", "st-lbl", "Time to answer after the alert"));
     main.appendChild(graceChips());
+        main.appendChild(btn("Edit trip", "line", function () { editing = true; render(); }));
+    main.appendChild(btn("Cancel trip", "line", function (b) { cancelTrip(b); }));
   }
 }
+function renderEdit(main) {
+  var t = trip;
+  var ed = { note: t.note, time: istHM(t.due_ms), grace: t.grace_sec };
+  var card = el("div", "st-card");
+  card.appendChild(el("div", "st-big", "Edit trip"));
+  main.appendChild(card);
 
+  main.appendChild(el("div", "st-lbl", "Note"));
+  var note = el("input", "st-in");
+  note.type = "text";
+  note.maxLength = 100;
+  note.value = ed.note;
+  note.oninput = function () { ed.note = note.value; };
+  main.appendChild(note);
+
+  main.appendChild(el("div", "st-lbl", "Time you expect to arrive (India time)"));
+  var tm = el("input", "st-in");
+  tm.type = "time";
+  tm.value = ed.time;
+  tm.oninput = tm.onchange = function () { ed.time = tm.value; };
+  main.appendChild(tm);
+
+  main.appendChild(el("div", "st-lbl", "Time to answer after the alert"));
+  var wrap = el("div", "st-chips");
+  var chips = [];
+  GRACES.forEach(function (g) {
+    var b = el("button", "st-chip" + (ed.grace === g[0] ? " on" : ""), g[1]);
+    b.type = "button";
+    b.onclick = function () {
+      ed.grace = g[0];
+      chips.forEach(function (c) { c.className = "st-chip"; });
+      b.className = "st-chip on";
+    };
+    chips.push(b);
+    wrap.appendChild(b);
+  });
+  main.appendChild(wrap);
+
+  var er = el("div", "st-err");
+  main.appendChild(er);
+
+  main.appendChild(btn("Save changes", "green", function (b) {
+    var due = computeDue(ed.time);
+    if (!due) { er.textContent = "Pick the time."; return; }
+    b.disabled = true;
+    api("POST", "/" + t.id + "/edit", { note: ed.note.trim(), dueMs: due, graceSec: ed.grace }).then(function (r) {
+      if (r.data && r.data.trip) { editing = false; applyTrip(r.data.trip); render(); }
+      if (r.ok) toast("Trip updated");
+      else { er.textContent = r.net ? "No internet. Try again." : (r.data.error || "Could not save"); b.disabled = false; }
+    });
+  }));
+  main.appendChild(btn("Back", "line", function () { editing = false; render(); }));
+}
+
+function cancelTrip(b) {
+  if (!confirm("Cancel this Safe Trip?")) return;
+  b.disabled = true;
+  api("POST", "/" + trip.id + "/cancel").then(function (r) {
+    if (r.ok) { trip = null; editing = false; moreOpen = false; render(); toast("Trip cancelled"); return; }
+    if (r.data && r.data.trip) { applyTrip(r.data.trip); render(); }
+    toast(r.net ? "No internet. Try again." : (r.data.error || "Could not cancel"));
+    b.disabled = false;
+  });
+}
 /* ----- Receiver ----- */
 function renderReceiver(main) {
   var t = trip;
   var name = t.sender_name;
+    if (t.state === "cancelled") {
+    var cn = el("div", "st-card");
+    cn.appendChild(el("div", "st-big", name + " cancelled the trip"));
+    main.appendChild(cn);
+    return;
+  }
   if (t.state === "done") {
     var done = el("div", "st-card ok");
     done.appendChild(el("div", "st-big", name + " reached safely"));
