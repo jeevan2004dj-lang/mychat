@@ -223,11 +223,10 @@ async function sendFcm(toId, p) {
     Object.keys(p || {}).forEach(function (k) { data[k] = String(p[k]); });
     for (const r of rows) {
       try {
-        await fcm.send({
+               await fcm.send({
           token: r.token,
-          notification: { title: String(data.title || "New message"), body: String(data.body || "") },
           data: data,
-          android: { priority: "high", notification: { tag: String(data.tag || "") } }
+          android: { priority: "high", ttl: data.kind === "call" ? 30000 : 2419200000 }
         });
       } catch (e) {
         const c = String(e.code || "");
