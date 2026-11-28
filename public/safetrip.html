@@ -507,11 +507,16 @@ function renderEdit(main) {
   var er = el("div", "st-err");
   main.appendChild(er);
 
-  main.appendChild(btn("Save changes", "green", function (b) {
+   main.appendChild(btn("Save changes", "green", function (b) {
     var due = computeDue(ed.time);
     if (!due) { er.textContent = "Pick the time."; return; }
     b.disabled = true;
-    api("POST", "/" + t.id + "/edit", { note: ed.note.trim(), dueMs: due, graceSec: ed.grace }).then(function (r) {
+    er.textContent = "";
+    getPos().then(function () {
+      return api("POST", "/" + t.id + "/edit", { note: ed.note.trim(), dueMs: due, graceSec: ed.grace });
+    }, function () {
+      return { ok: false, data: { error: "Please turn on your location, then tap Save changes again." }, locFail: true };
+    }).then(function (r) {
       if (r.data && r.data.trip) { editing = false; applyTrip(r.data.trip); render(); }
       if (r.ok) toast("Trip updated");
       else { er.textContent = r.net ? "No internet. Try again." : (r.data.error || "Could not save"); b.disabled = false; }
