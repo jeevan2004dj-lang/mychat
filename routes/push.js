@@ -6,6 +6,19 @@ const db = require("../db");
 
 const router = express.Router();
 
+let fcm = null;
+try {
+  if (process.env.FIREBASE_SERVICE_ACCOUNT) {
+    const admin = require("firebase-admin");
+    admin.initializeApp({
+      credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT))
+    });
+    fcm = admin.messaging();
+  }
+} catch (e) {
+  console.error("Firebase start failed", e.message);
+}
+
 if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
   webpush.setVapidDetails(
     process.env.VAPID_SUBJECT || "mailto:test@example.com",
@@ -173,6 +186,63 @@ router.post("/send", auth, async function (req, res) {
     res.status(500).json({ error: "Server error" });
   }
 });
+
+/* ---------- Phone (APK) push ---------- */
+router.post("/fcm-token", auth, async function (req, res) {
+  try {
+    const token = String((req.body && req.body.token) || "").trim();
+    if (!token || token.length > 255) return res.status(400).json({ error: "Invalid token" });
+    await db.query(
+      "INSERT INTO fcm_tokens (user_id, token) VALUES (?, ?) ON DUPLICATE KEY UPDATE user_id = VALUES(user_id)",
+      [req.user.id, token]
+    );
+    res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.post("/fcm-remove", auth, async function (req, res) {
+  try {
+    const token = String((req.body && req.body.token) || "").trim();
+    if (token) await db.query("DELETE FROM fcm_tokens WHERE token = ? AND user_id = ?", [token, req.user.id]);
+    res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+async function sendFcm(toId, p) {
+  if (!fcm) return;
+  try {
+    const [rows] = await db.query("SELECT id, token FROM fcm_tokens WHERE user_id = ?", [toId]);
+    if (rows.length === 0) return;
+    const data = {};
+    Object.keys(p || {}).forEach(function (k) { data[k] = String(p[k]); });
+    for (const r of rows) {
+      try {
+        await fcm.send({
+          token: r.token,
+          notification: { title: String(data.title || "New message"), body: String(data.body || "") },
+          data: data,
+          android: { priority: "high", notification: { tag: String(data.tag || "") } }
+        });
+      } catch (e) {
+        const c = String(e.code || "");
+        if (c.indexOf("not-registered") >= 0 || c.indexOf("invalid") >= 0) {
+          await db.query("DELETE FROM fcm_tokens WHERE id = ?", [r.id]);
+        } else {
+          console.error("FCM error", c);
+        }
+      }
+    }
+  } catch (e) {
+    console.error("sendFcm failed", e);
+  }
+}
+router.sendFcm = sendFcm;
 
 /* ---------- Normal message notifications ---------- */
 
