@@ -212,13 +212,20 @@
   }
   function lockIsSet() {
     var L = getLock();
-    return !!(L && L.count && L.count() > 0);
+    if (!L) return false;
+    if (L.count && L.count() > 0) return true;
+    try {
+      var u = localStorage.getItem("mychat_user") || "";
+      if (localStorage.getItem("mychat_pin_on_" + u) === "1") return true;
+      if (localStorage.getItem("mychat_icon_lock") === "1") return true;
+    } catch (e) {}
+    return false;
   }
 
   /* Lock with the lock page on screen (used by "Lock the app" only) */
   function lockApp() {
     var L = getLock();
-    if (!L || !L.count || L.count() === 0 || !L.lockNow) {
+     if (!L || !lockIsSet() || !L.lockNow) {
       showMsg("Set up App lock first (Settings > App lock)");
       return false;
     }
@@ -230,8 +237,12 @@
   function lockSilent() {
     if (!lockIsSet()) return false;
     try {
-      sessionStorage.removeItem("mychat_unl");
+          sessionStorage.removeItem("mychat_unl");
       localStorage.removeItem("mychat_unl");
+      sessionStorage.removeItem("mychat_unl_pin");
+      localStorage.removeItem("mychat_unl_pin");
+      sessionStorage.removeItem("mychat_disg_ok");
+      localStorage.removeItem("mychat_disg_ls");
     } catch (e) {}
     return true;
   }
