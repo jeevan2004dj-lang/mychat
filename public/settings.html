@@ -608,7 +608,7 @@ function pageAlerts(b) {
       : "Alerts are off. Turn them on to choose what opens when you tap one."));
   }
   b.appendChild(mk("div", "note", "Saved on this device only. Other devices have their own setting."));
-  msgNotifCard(b);
+  if (on) msgNotifCard(b);
 }
 
 /* ---------- Privacy (saved on your account) ---------- */
