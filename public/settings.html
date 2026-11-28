@@ -442,7 +442,7 @@ var NAV = [
   ["busy", "moon", "Busy mode", "Auto-reply when you are busy"],
   ["panic", "alert", "Panic button", "Quick exit with a drag"]
 ];
-var TITLES = { alerts: "Alerts", privacy: "Privacy", lock: "App lock", secret: "Secret code", import: "Import chat", impexp: "Import and export", export: "Export chat",look: "Appearance", busy: "Busy mode", panic: "Panic button" };
+var TITLES = { alerts: "Alerts", privacy: "Privacy", lock: "App lock", lockpin: "PIN or password", lockicon: "App icon", lockdummy: "Dummy pages", secret: "Secret code", import: "Import chat", impexp: "Import and export", export: "Export chat",look: "Appearance", busy: "Busy mode", panic: "Panic button" };
 
 /* ---------- Alerts (saved on this device) ---------- */
 function b64(s) {
@@ -699,24 +699,216 @@ function pagePrivacy(b) {
 var lastLockCount = -1;
 function lockCount() { return window.MyChatLock ? window.MyChatLock.count() : 0; }
 
+/* ---------- App lock: 3 options + Lock again ---------- */
+var LP = { loaded: false, on: false, kind: "num", kindNew: "num", old: "", p1: "", p2: "" };
+var LOCK_AGAIN = { close: "Every time the app is closed", leave: "Every time I leave the app", idle: "After no activity", logout: "Only after log out" };
+var PIN_KINDS = [
+  ["num", "Numbers", "Digits only, 4 to 12"],
+  ["txt", "Letters", "Letters only, 4 to 30"],
+  ["both", "Numbers and letters", "At least 1 letter and 1 number, 4 to 30"]
+];
+
+function lsGet(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } }
+function iconName() { return lsGet("mychat_icon").toLowerCase(); }
+function iconLockOn() {
+  var n = iconName();
+  if (n.indexOf("calc") >= 0) return !!lsGet("mychat_calc_secret");
+  if (n.indexOf("weather") >= 0) return !!lsGet("mychat_weather_secret");
+  return false;
+}
+function locksOn() {
+  var a = [];
+  if (LP.on) a.push(["pin", "PIN or password"]);
+  if (iconLockOn()) a.push(["icon", "App icon"]);
+  if (lockCount() > 0) a.push(["dummy", "Dummy pages"]);
+  return a;
+}
+function lockAgainText() {
+  var L = window.MyChatLock;
+  if (!L) return LOCK_AGAIN.close;
+  var m = L.getMode();
+  if (m === "idle") { var i = L.getIdle(); return "After no activity for " + i + (i === 1 ? " minute" : " minutes"); }
+  return LOCK_AGAIN[m] || LOCK_AGAIN.close;
+}
+async function loadPin() {
+  try {
+    var d = await api("GET", "/api/lock/pin/status");
+    LP.on = !!d.on;
+    LP.kind = d.kind || "num";
+    LP.kindNew = LP.kind;
+  } catch (e) {}
+  LP.loaded = true;
+  if (S.page === "lock" || S.page === "lockpin") render();
+}
+function pinError(kind, v) {
+  if (kind === "num") return /^[0-9]{4,12}$/.test(v) ? "" : "Use 4 to 12 digits";
+  if (kind === "txt") return /^[A-Za-z]{4,30}$/.test(v) ? "" : "Use 4 to 30 letters only";
+  return (v.length >= 4 && v.length <= 30 && /[A-Za-z]/.test(v) && /[0-9]/.test(v)) ? "" : "Use 4 to 30 characters with at least 1 letter and 1 number";
+}
+
+/* Main page */
 function pageLock(b) {
   var L = window.MyChatLock;
   if (!L) { b.appendChild(mk("div", "hint", "App lock is not available on this page.")); return; }
-  var n = L.count();
-  var on = n > 0;
-  b.appendChild(card([toggleRow("App lock",
-    on ? "On. " + n + (n === 1 ? " spot" : " spots") + " added" : "Off. Anyone can open the app",
-    on,
-    function (v) {
-      if (v) { L.openSetup(); return; }
-      removeLock();
-    })]));
-  if (!on) {
-    b.appendChild(mk("div", "hint", "App lock is off. Turn it on to choose a hidden page and secret spots."));
-    return;
-  }
-  b.appendChild(card([row({ icon: "touch", title: "Set up lock", sub: "Change the page and the spots", chev: true, onclick: function () { L.openSetup(); } })]));
+  var on = locksOn();
+  function has(k) { return on.some(function (x) { return x[0] === k; }); }
+  var n = lockCount();
 
+  b.appendChild(mk("div", "note", "Choose how to lock your app. Each lock works on its own."));
+  b.appendChild(card([
+    row({ icon: "lock", title: "PIN or password", sub: LP.on ? "On" : "Off", chev: true, onclick: function () { openPage("lockpin", true); } }),
+    row({ icon: "globe", title: "App icon", sub: iconLockOn() ? "Icon + secret lock" : (iconName() && iconName() !== "default" ? "Icon only" : "Default icon"), chev: true, onclick: function () { openPage("lockicon", true); } }),
+    row({ icon: "file", title: "Dummy pages", sub: n > 0 ? "On. " + n + (n === 1 ? " spot" : " spots") + " added" : "Off", chev: true, onclick: function () { openPage("lockdummy", true); } })
+  ]));
+  if (on.length >= 3) {
+    b.appendChild(mk("div", "hint", "3 locks are on. Each lock adds one more step every time you open the app."));
+  }
+
+  b.appendChild(mk("div", "sec", "Lock again"));
+  var mode = L.getMode();
+  b.appendChild(card([
+    radioRow(LOCK_AGAIN.close, "", mode === "close", function () { L.setMode("close"); render(); }),
+    radioRow(LOCK_AGAIN.leave, "Home button, back or switching apps", mode === "leave", function () { L.setMode("leave"); render(); }),
+    radioRow(LOCK_AGAIN.idle, "Lock if you do not touch the app for some time", mode === "idle", function () { L.setMode("idle"); render(); }),
+    radioRow(LOCK_AGAIN.logout, "", mode === "logout", function () { L.setMode("logout"); render(); })
+  ]));
+  if (mode === "idle") {
+    b.appendChild(mk("div", "sec", "Lock after no activity for"));
+    var idleNow = L.getIdle();
+    b.appendChild(card([1, 2, 5, 10, 30].map(function (mins) {
+      return radioRow(mins + (mins === 1 ? " minute" : " minutes"), "", idleNow === mins, function () { L.setIdle(mins); render(); });
+    })));
+  }
+
+  if (on.length >= 2) {
+    b.appendChild(mk("div", "sec", "Which opens first"));
+    var first = lsGet("mychat_lock_first");
+    if (!has(first)) first = on[0][0];
+    b.appendChild(card(on.map(function (x) {
+      return radioRow(x[1], "", first === x[0], function () {
+        try { localStorage.setItem("mychat_lock_first", x[0]); } catch (e) {}
+        render();
+      });
+    })));
+  }
+  b.appendChild(mk("div", "note", "Lock again and Which opens first are saved on this device."));
+}
+
+/* PIN or password page */
+function pagePin(b) {
+  if (!LP.loaded) { b.appendChild(mk("div", "hint", "Loading...")); return; }
+  function field(ph, val) {
+    var i = mk("input", "field");
+    i.type = "password";
+    i.placeholder = ph;
+    i.maxLength = 30;
+    i.autocomplete = "off";
+    i.value = val;
+    return i;
+  }
+  b.appendChild(mk("div", "note", LP.on ? "PIN lock is on. To change it, type your current one first." : "Choose a PIN or password to open the app."));
+  b.appendChild(mk("div", "sec", "Type"));
+  b.appendChild(card(PIN_KINDS.map(function (k) {
+    return radioRow(k[1], k[2], LP.kindNew === k[0], function () { LP.kindNew = k[0]; render(); });
+  })));
+
+  var save = mk("button", "btn", "Save changes");
+  save.type = "button";
+  function changed() { return LP.p1 !== "" || LP.p2 !== ""; }
+  function upd() { save.classList.toggle("off", !changed()); }
+
+  if (LP.on) {
+    var fo = field("Current PIN or password", LP.old);
+    if (LP.kind === "num") fo.inputMode = "numeric";
+    fo.oninput = function () { LP.old = fo.value; };
+    b.appendChild(fo);
+  }
+  var f1 = field(LP.on ? "New PIN or password" : "PIN or password", LP.p1);
+  var f2 = field("Type it again", LP.p2);
+  if (LP.kindNew === "num") { f1.inputMode = "numeric"; f2.inputMode = "numeric"; }
+  f1.oninput = function () { LP.p1 = f1.value; upd(); };
+  f2.oninput = function () { LP.p2 = f2.value; upd(); };
+  b.appendChild(f1);
+  b.appendChild(f2);
+
+  var msg = mk("div", "msgline");
+  msg.style.color = "#b3402f";
+  b.appendChild(msg);
+  upd();
+
+  save.onclick = async function () {
+    if (!changed() || save.busy) return;
+    msg.textContent = "";
+    if (LP.on && !LP.old) { msg.textContent = "Enter your current PIN or password"; return; }
+    var er = pinError(LP.kindNew, LP.p1);
+    if (er) { msg.textContent = er; return; }
+    if (LP.p1 !== LP.p2) { msg.textContent = "The two entries do not match"; return; }
+    var kindName = PIN_KINDS.filter(function (k) { return k[0] === LP.kindNew; })[0][1];
+    var txt = "PIN lock: " + kindName + "\nLock again: " + lockAgainText();
+    if (locksOn().length + (LP.on ? 0 : 1) >= 3) txt += "\n\nEach lock adds one more step every time you open the app.";
+    if (!(await ask("Save PIN lock?", txt, "Save", false))) return;
+    save.busy = true;
+    try {
+      await api("POST", "/api/lock/pin/set", { kind: LP.kindNew, pin: LP.p1, oldPin: LP.old });
+      LP.on = true;
+      LP.kind = LP.kindNew;
+      LP.old = LP.p1 = LP.p2 = "";
+      toast("PIN lock saved");
+      render();
+    } catch (e) {
+      msg.textContent = e.message || "Could not save";
+    }
+    save.busy = false;
+  };
+  b.appendChild(save);
+
+  if (LP.on) {
+    b.appendChild(card([row({
+      icon: "trash", title: "Turn off PIN lock", sub: "Type your current PIN above first", red: true,
+      onclick: async function () {
+        if (!LP.old) { msg.textContent = "Enter your current PIN or password above"; return; }
+        if (!(await ask("Turn off PIN lock?", "The app will open without a PIN.", "Turn off", true))) return;
+        try {
+          await api("POST", "/api/lock/pin/off", { pin: LP.old });
+          LP.on = false;
+          LP.old = "";
+          toast("PIN lock is off");
+          render();
+        } catch (e) {
+          msg.textContent = e.message || "Could not turn off";
+        }
+      }
+    })]));
+  }
+}
+
+/* App icon page (the content comes from icon.js) */
+function pageIconLock(b) {
+  var host = mk("div");
+  b.appendChild(host);
+  var I = window.MyChatIcon;
+  if (!I || !I.mount) { host.appendChild(mk("div", "hint", "App icon page is not ready yet.")); return; }
+  I.mount(host, {
+    ask: ask,
+    toast: toast,
+    lockAgain: lockAgainText,
+    lockCount: function () { return locksOn().length; },
+    done: render
+  });
+}
+
+/* Dummy pages (the old app lock, moved here) */
+function pageDummy(b) {
+  var L = window.MyChatLock;
+  if (!L) { b.appendChild(mk("div", "hint", "Dummy pages are not available on this page.")); return; }
+  var n = L.count();
+  b.appendChild(mk("div", "note", "A hidden page (like No internet) with secret spots that open the app."));
+  b.appendChild(card([toggleRow("Dummy pages",
+    n > 0 ? "On. " + n + (n === 1 ? " spot" : " spots") + " added" : "Off",
+    n > 0,
+    function (v) { if (v) L.openSetup(); else removeLock(); })]));
+  if (n === 0) return;
+  b.appendChild(card([row({ icon: "touch", title: "Set up page and spots", sub: "Change the page and the spots", chev: true, onclick: function () { L.openSetup(); } })]));
   if (n > 1) {
     b.appendChild(mk("div", "sec", "To unlock, do"));
     var cur = String(L.getNeed());
@@ -727,22 +919,9 @@ function pageLock(b) {
       return radioRow(o[1], o[2], cur === o[0], function () { L.setNeed(o[0]); render(); });
     })));
   }
-
-  b.appendChild(mk("div", "sec", "Lock the app again"));
-  var mode = L.getMode();
-  b.appendChild(card([
-    radioRow("Every time the app is closed", "", mode === "close", function () { L.setMode("close"); render(); }),
-    radioRow("Every time I leave the app", "Home button, back or switching apps", mode === "leave", function () { L.setMode("leave"); render(); }),
-    radioRow("After no activity", "Lock if you do not touch the app for some time", mode === "idle", function () { L.setMode("idle"); render(); }),
-    radioRow("Only after log out", "", mode === "logout", function () { L.setMode("logout"); render(); })
-  ]));
-  if (mode === "idle") {
-    b.appendChild(mk("div", "sec", "Lock after no activity for"));
-    var idleNow = L.getIdle();
-    b.appendChild(card([1, 2, 5, 10, 30].map(function (mins) {
-      return radioRow(mins + (mins === 1 ? " minute" : " minutes"), "", idleNow === mins, function () { L.setIdle(mins); render(); });
-    })));
-  }
+  b.appendChild(card([row({ icon: "trash", title: "Remove dummy pages", red: true, onclick: removeLock })]));
+  b.appendChild(mk("div", "note", "Saved on this device only."));
+}
 
   b.appendChild(card([row({ icon: "trash", title: "Remove lock", red: true, onclick: removeLock })]));
   b.appendChild(mk("div", "note", "Saved on this device only."));
@@ -760,7 +939,7 @@ setInterval(function () {
   var c = lockCount();
   if (c !== lastLockCount) {
     lastLockCount = c;
-    if (S.page === "lock") render();
+      if (S.page === "lock" || S.page === "lockdummy") render();
   }
 }, 700);
 /* ---------- Secret code (hidden chats): change, or forgot with email OTP ---------- */
@@ -3342,6 +3521,9 @@ function renderDetail() {
   if (S.page === "alerts") pageAlerts(body);
   else if (S.page === "privacy") pagePrivacy(body);
   else if (S.page === "lock") pageLock(body);
+  else if (S.page === "lockpin") pagePin(body);
+  else if (S.page === "lockicon") pageIconLock(body);
+  else if (S.page === "lockdummy") pageDummy(body);
   else if (S.page === "secret") pageSecret(body);
   else if (S.page === "import") pageImport(body);
   else if (S.page === "impexp") pageImpExp(body);
@@ -3413,6 +3595,7 @@ loadMe();
 loadLook();
 loadPrivacy();
 loadPanic();
+loadPin();
 })();
 </script>
 </body>
