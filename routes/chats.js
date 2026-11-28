@@ -875,7 +875,7 @@ router.post("/me/privacy", async (req, res) => {
 const AP_THEMES = ["light", "dark", "midnight", "ocean", "sunset", "lavender", "rose", "coffee", "aurora", "sunrise", "lagoon", "forest"];
 const AP_FONTS = ["default", "Arial", "Verdana", "Georgia", "Times New Roman", "Courier New"];
 const AP_WALLS = ["None", "Dots", "Lines", "Waves", "custom"];
-const AP_PAGES = ["home", "chats", "lock", "locked"];
+const AP_PAGES = ["home", "chats", "lock", "locked", "entertainment", "tasks", "settings"];
 const AP_CLOUD = "https://res.cloudinary.com/t2npjdqf/";
 
 function cleanAppearance(a) {
