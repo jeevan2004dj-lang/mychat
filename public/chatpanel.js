@@ -310,7 +310,8 @@
     layout();
   }
 
-  function openChat(c) {
+   function openChat(c) {
+    inpFocus = false;
     view = "chat";
     searching = false;
     try { qInp.blur(); } catch (e) {}
