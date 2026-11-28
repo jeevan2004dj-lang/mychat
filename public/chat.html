@@ -31,6 +31,8 @@
   #selbar { overflow-x: auto; scrollbar-width: none; }
   #selbar::-webkit-scrollbar { display: none; }
   #selbar .count { flex: 1 0 auto; min-width: 30px; }
+    #selbar { gap: 8px; padding-right: 10px; }
+  #selbar .iconbtn { padding: 9px 10px !important; }
     #selAll, #selStar, #selPin, #selRemind { display: none !important; }
   .iconbtn svg, .back svg { display: block; }
   .inputbar { flex: none; align-items: center; }
@@ -325,6 +327,7 @@
   .box h3 { padding: 14px 16px 8px; font-size: 16px; color: var(--txt); }
   .box .sub { padding: 0 16px 8px; font-size: 13px; color: var(--sub); }
   .box .btns { display: flex; flex-direction: column; padding: 6px 10px 12px; gap: 6px; }
+    .box .btns { display: flex; flex-direction: column; padding: 8px 14px 16px; gap: 14px; }
   .box .btns button {
     padding: 11px; border: none; border-radius: 20px; font-size: 14px;
     cursor: pointer; background: var(--bar); color: var(--txt); font-weight: 600;
