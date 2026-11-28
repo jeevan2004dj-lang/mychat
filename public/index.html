@@ -319,7 +319,25 @@ if (!localStorage.getItem("mychat_token")) {
 var token = localStorage.getItem("mychat_token");
 var myName = localStorage.getItem("mychat_user") || "";
 document.getElementById("who").textContent = myName;
-
+/* phone app: save login, icon and tap setting for notifications; register the alert token again */
+(function () {
+  try {
+    var C = window.Capacitor;
+    var NP = C && C.Plugins && C.Plugins.NotifPlugin;
+    if (!NP) return;
+    NP.saveAuth({ token: token });
+    NP.setPref({ key: "icon", value: localStorage.getItem("mychat_icon") || "def" });
+    NP.setPref({ key: "tap", value: localStorage.getItem("mychat_tap") || "home" });
+    var ft = localStorage.getItem("mychat_fcm");
+    if (ft && localStorage.getItem("mychat_alerts_off") !== "1") {
+      fetch("/api/push/fcm-token", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        body: JSON.stringify({ token: ft })
+      }).catch(function () {});
+    }
+  } catch (e) {}
+})();
 var myId = null;
 try {
   myId = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).id;
