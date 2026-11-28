@@ -63,6 +63,10 @@
   var op = null;      // + - * /
   var fresh = true;   // next digit starts a new number
 
+   function openApp() {
+    try { sessionStorage.setItem("mychat_disg_ok", "1"); } catch (e) {}
+    location.replace("index.html");
+  }
   function secret() {
     try { return localStorage.getItem(SECRET_KEY) || ""; } catch (e) { return ""; }
   }
@@ -128,7 +132,7 @@
     // Secret number then "=" opens MyChat (only when no operator is pending)
     var s = secret();
     if (s && !op && raw === s) {
-      location.replace("index.html");
+           openApp();
       return;
     }
     if (op === null || cur === "Error") { raw = ""; return; }
@@ -166,6 +170,7 @@
   });
 
   show();
+  if (!secret()) openApp();
 })();
 </script>
 </body>
