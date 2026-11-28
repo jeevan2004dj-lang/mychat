@@ -2822,7 +2822,7 @@ app.post("/api/reminders", apiAuth, async function (req, res) {
     }
 
     // My alerts must be on
-    const [subs] = await db.query("SELECT COUNT(*) AS n FROM push_subs WHERE user_id = ?", [me]);
+    const [subs] = await db.query("SELECT (SELECT COUNT(*) FROM push_subs WHERE user_id = ?) + (SELECT COUNT(*) FROM fcm_tokens WHERE user_id = ?) AS n", [me, me]);
     if (!Number(subs[0].n)) {
       return res.status(400).json({ error: "Turn on alerts first", code: "alerts_off" });
     }
