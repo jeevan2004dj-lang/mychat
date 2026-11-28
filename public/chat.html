@@ -840,7 +840,7 @@ function setAv(el, url, name) {
   } else {
     el.classList.remove("img");
     el.style.backgroundImage = "";
-    el.textContent = String(name || "").slice(0, 2).toUpperCase();
+       el.textContent = window.MyChatInitials ? window.MyChatInitials(name) : String(name || "").slice(0, 2).toUpperCase();
   }
 }
 var app = $("app");
@@ -852,7 +852,7 @@ var downBtn = $("downBtn");
 var dcount = $("dcount");
 
 $("nm").textContent = chatName;
-$("av").textContent = chatName.slice(0, 2).toUpperCase();
+$("av").textContent = window.MyChatInitials ? window.MyChatInitials(chatName) : chatName.slice(0, 2).toUpperCase();
 document.title = chatName + " - MyChat";
 
 /* ---------- Icons ---------- */
