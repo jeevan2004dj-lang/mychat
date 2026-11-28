@@ -1188,7 +1188,7 @@ function pageLook(b) {
   });
   pc.appendChild(grid);
 
-  pc.appendChild(mk("div", "ap-lbl", "Your message colour"));
+   pc.appendChild(mk("div", "ap-lbl", "Your message colour (chats only)"));
   var bc = mk("div", "ap-row");
   var auto = mk("button", "ap-chip", "Auto");
   auto.type = "button";
@@ -1208,7 +1208,7 @@ function pageLook(b) {
 
   /* ----- Text tab: size + font ----- */
   var px = panels.text;
-  px.appendChild(mk("div", "ap-lbl", "Text size (message text)"));
+  px.appendChild(mk("div", "ap-lbl", "Text size (ticked pages and chats)"));
   var sr = mk("div", "ap-size");
   var mi = mk("button", "lkb", "-");
   var pl = mk("button", "lkb", "+");
@@ -1275,7 +1275,7 @@ function pageLook(b) {
 
   /* ----- Wallpaper tab ----- */
   var pw = panels.wall;
-  pw.appendChild(mk("div", "ap-lbl", "Chat wallpaper"));
+  pw.appendChild(mk("div", "ap-lbl", "Chat wallpaper (chats only)"));
   var wc = mk("div", "ap-row");
   var wchips = {};
   K.WALL_NAMES.forEach(function (w) {
