@@ -2,7 +2,7 @@
   var KEY = "mychat_look";
 
   var THEMES = {
-        light:    { bg: ["#ffffff", "#ffffff"], bar: ["#dff3e4", "#c9ebd3"], out: ["#e3f4c8", "#e3f4c8"], msgbg: "#ffffff", inbub: "#efe9fa", intx: "#2e2347", txt: "#1c2a21", sub: "#3f7a57", inb: "#ffffff", bd: "#e2e9e2", accent: "#4caf7a", otx: "#2a3d0b" },    dark:     { bg: ["#121b16", "#0b120e"], bar: ["#1b2a21", "#14201a"], out: ["#2d5a42", "#23473a"], txt: "#e6efe9", sub: "#8fc4a5", inb: "#22302a", bd: "#2c3d34", accent: "#3d9467", otx: "#e6efe9" },
+        light:    { bg: ["#ffffff", "#ffffff"], bar: ["#dff3e4", "#c9ebd3"], out: ["#e3f4c8", "#e3f4c8"], msgbg: "#ffffff", inbub: "#ffffff", intx: "#1c2a21", txt: "#1c2a21", sub: "#3f7a57", inb: "#ffffff", bd: "#e2e9e2", accent: "#4caf7a", otx: "#2a3d0b" },    dark:     { bg: ["#121b16", "#0b120e"], bar: ["#1b2a21", "#14201a"], out: ["#2d5a42", "#23473a"], txt: "#e6efe9", sub: "#8fc4a5", inb: "#22302a", bd: "#2c3d34", accent: "#3d9467", otx: "#e6efe9" },
     midnight: { bg: ["#000000", "#0a0f18"], bar: ["#0d0d0d", "#161b26"], out: ["#1f3b5c", "#2b5a8f"], txt: "#f2f2f2", sub: "#9a9a9a", inb: "#1a1a1a", bd: "#2a2a2a", accent: "#3b82c4", otx: "#f2f2f2" },
     ocean:    { bg: ["#eef5fb", "#d9eaf8"], bar: ["#d6e8f7", "#bcd9f2"], out: ["#cfe5f7", "#a9d0f2"], txt: "#14283a", sub: "#2f6a9b", inb: "#ffffff", bd: "#d3e2ef", accent: "#2f80c8", otx: "#14283a" },
     sunset:   { bg: ["#fbf3ec", "#fbe0cb"], bar: ["#f8dfc9", "#f6c9a5"], out: ["#f8dfc9", "#f5bf93"], txt: "#33200f", sub: "#a5551a", inb: "#ffffff", bd: "#efdccb", accent: "#e0762b", otx: "#33200f" },
