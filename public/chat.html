@@ -1225,6 +1225,7 @@ function setStatus(text, isTyping) {
 }
 
 function showPresence(p) {
+  if (window.__self) return;
   if (!p || p.error) return;
   if (p.hidden) {
     otherOnline = false;
@@ -2203,7 +2204,7 @@ var ak = m.client_id || m.id;
   var tm = document.createElement("span");
   tm.textContent = fmtTime(m.created_at);
   meta.appendChild(tm);
-  if (mine && !m.deleted) meta.appendChild(makeTick(m));
+  if (mine && !m.deleted && !window.__self) meta.appendChild(makeTick(m));
   b.appendChild(meta);
 
   col.appendChild(b);
@@ -4754,8 +4755,13 @@ async function loadOld() {
     otherName = data.name;
     $("nm").textContent = data.name;
     setAv($("av"), data.other_avatar, data.name);
-    otherAvatar = data.other_avatar;
+     otherAvatar = data.other_avatar;
     iBlocked = !!data.blocked;
+    if (Number(otherId) === myId) {
+      window.__self = true;
+      $("callBtn").style.display = "none";
+      setStatus("Message yourself", false);
+    }
     pins = data.pins || [];
     mergeStarred(data.starred);
     addMessages(data.messages || []);
