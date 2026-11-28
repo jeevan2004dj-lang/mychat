@@ -3768,6 +3768,41 @@ function openSafeTrip() {
   window.location.href = "safetrip.html?chat=" + chatId;
 }
 function openMenu(ev) {
+  var gm = $("gmenu");
+  var wasOpen = gm.style.display === "flex";
+  openMenuAll(ev);
+  if (wasOpen) return;
+  var keep = ["Video call", "Audio call", "Search in chat", "Starred messages", "Media, links and docs", "Reminders", "Scheduled messages", "Safe Trip"];
+  var rest = ["Appearance", "Hide and lock", "Special alert", "Watch video", "Export chat", "Block contact", "Unblock contact", "Clear chat"];
+  var main = [], more = [];
+  Array.prototype.slice.call(gm.children).forEach(function (b) {
+    (keep.indexOf(b.textContent) > -1 ? main : more).push(b);
+  });
+  function pos(list) {
+    return function (a, b) {
+      var x = list.indexOf(a.textContent), y = list.indexOf(b.textContent);
+      return (x < 0 ? 99 : x) - (y < 0 ? 99 : y);
+    };
+  }
+  main.sort(pos(keep));
+  more.sort(pos(rest));
+  function page(name) {
+    gm.innerHTML = "";
+    if (name === "more") {
+      var bk = document.createElement("button"); bk.type = "button"; bk.textContent = "\u2039  Back";
+      bk.onclick = function (e) { e.stopPropagation(); page("main"); };
+      gm.appendChild(bk);
+      more.forEach(function (b) { gm.appendChild(b); });
+    } else {
+      main.forEach(function (b) { gm.appendChild(b); });
+      var mb = document.createElement("button"); mb.type = "button"; mb.textContent = "More  \u203A";
+      mb.onclick = function (e) { e.stopPropagation(); page("more"); };
+      gm.appendChild(mb);
+    }
+  }
+  page("main");
+}
+function openMenuAll(ev) {
   ev.stopPropagation();
   var gm = $("gmenu");
   if (gm.style.display === "flex") { gm.style.display = "none"; return; }
