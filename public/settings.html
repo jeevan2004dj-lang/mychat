@@ -258,6 +258,7 @@ var EMBED = new URLSearchParams(window.location.search).get("embed") === "1" || 
 var CLOUD = "t2npjdqf";
 var PRESET = "mychat_upload";
 var API_PUSH = "/api/push";
+try { var NP = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NotifPlugin; if (NP) NP.saveAuth({ token: token }); } catch (e) {}
 
 /* ---------- Icons ---------- */
 var ICONS = {
