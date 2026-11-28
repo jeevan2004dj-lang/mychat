@@ -330,6 +330,8 @@
   #sInp { flex: 1; min-width: 0; border: none; outline: none; background: transparent; color: var(--txt); font-family: inherit; font-size: 16px; padding: 0 6px; }
   #sCnt { font-size: 12px; color: var(--sub); white-space: nowrap; }
   #send { touch-action: none; }
+    .inputbar { align-items: flex-end; }
+  .inputbar #inp { resize: none; overflow-y: auto; max-height: 120px; line-height: 1.35; padding-top: 9px; padding-bottom: 9px; border-radius: 20px; box-sizing: border-box; font-family: inherit; }
   .remprev { margin: 0 16px 8px; padding: 6px 10px; border-left: 3px solid var(--accent); background: rgba(128,128,128,0.12); border-radius: 6px; font-size: 13px; color: var(--txt); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .remnote { margin: 0 16px 8px; font-size: 12px; color: var(--sub); }
   .remerr { margin: 0 16px 6px; font-size: 13px; color: #b3402f; min-height: 16px; }
@@ -530,7 +532,7 @@
   <footer class="inputbar" id="inputbar">
     <button class="iconbtn" id="plusBtn" type="button" aria-label="Attach"></button>
     <button class="iconbtn" id="emojiBtn" type="button" aria-label="Emoji"></button>
-    <input id="inp" type="text" placeholder="Type a message" autocomplete="off" maxlength="2000">
+    <textarea id="inp" rows="1" placeholder="Type a message" autocomplete="off" maxlength="2000"></textarea>
     <button class="send" id="send" type="button" aria-label="Send"></button>
   </footer>
 
@@ -863,7 +865,9 @@ function saveDraft(v) {
     else localStorage.removeItem(draftKey);
   } catch (e) {}
 }
+function autosize() { inp.style.height = "auto"; inp.style.height = Math.min(inp.scrollHeight, 120) + "px"; }
 try { inp.value = localStorage.getItem(draftKey) || ""; } catch (e) {}
+autosize();
 
 /* ---------- Keyboard fix (phone page only) ---------- */
 function fit() {
@@ -2646,7 +2650,7 @@ $("selEdit").onclick = function () {
   if (!editingId) savedDraft = inp.value;
   editingId = m.id;
   replyTo = null;
-  inp.value = m.text;
+ inp.value = m.text; autosize();
   // photo, video, audio or file message: the box is for the caption
   inp.placeholder = (m.image_url || m.media_url) ? "Add a caption" : "Type a message";
   clearSelection();
@@ -3088,7 +3092,7 @@ function updateReplyBar() {
 }
 function endEdit() {
   editingId = null;
-  inp.value = savedDraft;
+inp.value = savedDraft; autosize();
   inp.placeholder = "Type a message";
   savedDraft = "";
   updateReplyBar();
@@ -5548,9 +5552,11 @@ function sendMsg() {
   inp.value = "";
   saveDraft("");
   clearUnread();
+  autosize();
   if ($("emojipanel").style.display !== "flex") inp.focus();
 }
-  function afterInputChange() {
+function afterInputChange() {
+  autosize();
   showErr("");
   if (editingId) return;
   saveDraft(inp.value);
@@ -5558,7 +5564,9 @@ function sendMsg() {
 }
 if (window.MyChatPanic && window.MyChatPanic.attachDrag) window.MyChatPanic.attachDrag($("send"), sendMsg);
 else $("send").onclick = sendMsg;
-inp.onkeydown = function (e) { if (e.key === "Enter") sendMsg(); };
+inp.onkeydown = function (e) {
+  if (e.key === "Enter" && !e.shiftKey && !window.matchMedia("(pointer: coarse)").matches) { e.preventDefault(); sendMsg(); }
+};
 inp.oninput = afterInputChange;
 
 /* ---------- Attach menu, preview and media (media.js) ---------- */
