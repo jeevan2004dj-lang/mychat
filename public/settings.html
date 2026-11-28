@@ -453,7 +453,34 @@ function b64(s) {
   for (var i = 0; i < r.length; i++) o[i] = r.charCodeAt(i);
   return o;
 }
+function apkPush() {
+  try {
+    var C = window.Capacitor;
+    if (C && C.isNativePlatform && C.isNativePlatform() && C.Plugins && C.Plugins.PushNotifications) return C.Plugins.PushNotifications;
+  } catch (e) {}
+  return null;
+}
+async function allowApk(P) {
+  try {
+    var perm = await P.checkPermissions();
+    if (perm.receive !== "granted") perm = await P.requestPermissions();
+    if (perm.receive !== "granted") { toast("Alerts are blocked in phone settings"); return false; }
+    await P.removeAllListeners();
+    var got = new Promise(function (resolve) {
+      P.addListener("registration", function (t) { resolve(t.value); });
+      P.addListener("registrationError", function () { resolve(""); });
+      setTimeout(function () { resolve(""); }, 10000);
+    });
+    await P.register();
+    var tk = await got;
+    if (!tk) { toast("Could not get phone token"); return false; }
+    await api("POST", API_PUSH + "/fcm-token", { token: tk });
+    localStorage.setItem("mychat_fcm", tk);
+    return true;
+  } catch (e) { toast("Could not turn on alerts"); return false; }
+}
 function isOn() {
+  if (apkPush()) return !!localStorage.getItem("mychat_fcm") && localStorage.getItem("mychat_alerts_off") !== "1";
   return ("Notification" in window) && Notification.permission === "granted" && localStorage.getItem("mychat_alerts_off") !== "1";
 }
 function getTap() { try { return localStorage.getItem("mychat_tap") || ""; } catch (e) { return ""; } }
@@ -480,12 +507,23 @@ async function subscribePush() {
   } catch (e) { return false; }
 }
 async function allowAlerts() {
+  var P = apkPush();
+  if (P) return allowApk(P);
   if (!("Notification" in window)) { toast("Alerts are not supported on this browser"); return false; }
   if (Notification.permission === "default") await Notification.requestPermission();
   if (Notification.permission !== "granted") { toast("Alerts are blocked in your browser settings"); return false; }
   return subscribePush();
 }
 async function stopAlerts() {
+  if (apkPush()) {
+    try {
+      localStorage.setItem("mychat_alerts_off", "1");
+      var tk = localStorage.getItem("mychat_fcm");
+      if (tk) await api("POST", API_PUSH + "/fcm-remove", { token: tk });
+      localStorage.removeItem("mychat_fcm");
+    } catch (e) {}
+    return;
+  }
   try {
     localStorage.setItem("mychat_alerts_off", "1");
     var reg = await navigator.serviceWorker.getRegistration();
@@ -545,8 +583,9 @@ function msgNotifCard(b) {
 loadMsgN();
 
 function pageAlerts(b) {
-  var supported = "Notification" in window;
-  var denied = supported && Notification.permission === "denied";
+   var apk = !!apkPush();
+  var supported = apk || ("Notification" in window);
+  var denied = !apk && supported && Notification.permission === "denied";
   var on = supported && isOn();
   var sub = !supported ? "Not supported on this browser"
     : denied ? "Blocked in browser settings"
@@ -554,6 +593,8 @@ function pageAlerts(b) {
   b.appendChild(card([toggleRow("Allow alerts", sub, on, toggleAlerts)]));
   if (!supported) {
     b.appendChild(mk("div", "hint", "This browser cannot show alerts."));
+   } else if (on && apk) {
+    b.appendChild(mk("div", "note", "Alerts are on for this phone."));
   } else if (on) {
     b.appendChild(mk("div", "note", "When you tap an alert, open:"));
     b.appendChild(card([
