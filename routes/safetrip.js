@@ -577,7 +577,43 @@ router.post("/:id/watching", auth, wrap(async function (req, res) {
   }
   res.json({ ok: true, trip: tripView(t2, me) });
 }));
+// Edit my trip (only before the time is up)
+router.post("/:id/edit", auth, wrap(async function (req, res) {
+  const me = Number(req.user.id);
+  const id = Number(req.params.id);
+  const b = req.body || {};
+  const note = String(b.note || "").trim().slice(0, 100) || "Safe trip";
+  const dueMs = Math.floor(Number(b.dueMs));
+  const grace = cleanGrace(b.graceSec, 0);
+  const now = Date.now();
+  if (!id || !grace) return res.status(400).json({ error: "Invalid request" });
+  if (!(dueMs >= now + 60000)) return res.status(400).json({ error: "Pick a time at least 1 minute from now" });
+  if (dueMs > now + MAX_AHEAD_MS) return res.status(400).json({ error: "Pick a time within the next 24 hours" });
+  const [r] = await db.query(
+    "UPDATE safe_trips SET note = ?, due_ms = ?, grace_sec = ? WHERE id = ? AND sender_id = ? AND state = 'active'",
+    [note, dueMs, grace, id, me]
+  );
+  const t = await loadTrip(id);
+  if (!t || Number(t.sender_id) !== me) return res.status(404).json({ error: "Trip not found" });
+  if (!r.affectedRows) return res.status(400).json({ error: "The time is up. This trip cannot be edited now", trip: tripView(t, me) });
+  res.json({ ok: true, trip: tripView(t, me) });
+}));
 
+// Cancel my trip (only before the time is up). The receiver is not told.
+router.post("/:id/cancel", auth, wrap(async function (req, res) {
+  const me = Number(req.user.id);
+  const id = Number(req.params.id);
+  if (!id) return res.status(400).json({ error: "Invalid request" });
+  const [r] = await db.query(
+    "UPDATE safe_trips SET state = 'cancelled', ended_ms = ? WHERE id = ? AND sender_id = ? AND state = 'active'",
+    [Date.now(), id, me]
+  );
+  const t = await loadTrip(id);
+  if (!t || Number(t.sender_id) !== me) return res.status(404).json({ error: "Trip not found" });
+  if (!r.affectedRows) return res.status(400).json({ error: "The time is up. This trip cannot be cancelled now", trip: tripView(t, me) });
+  emitTo(me, "safetrip_update", { trip_id: id, chat_id: Number(t.chat_id), state: "cancelled" });
+  res.json({ ok: true, trip: tripView(t, me) });
+}));
 /* ---------- The timer (server.js runs it every 15 seconds) ---------- */
 let timerBusy = false;
 
