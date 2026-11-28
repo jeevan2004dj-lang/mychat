@@ -362,7 +362,19 @@ router.post("/delivered", auth, async function (req, res) {
     res.status(500).json({ error: "Server error" });
   }
 });
-
+// Mark as read button on the notification
+router.post("/mark-read", auth, async function (req, res) {
+  try {
+    const chatId = Number(req.body && req.body.chatId);
+    if (!chatId) return res.json({ ok: true });
+    const fn = req.app.get("markSeen");
+    if (fn) await fn(req.user.id, chatId);
+    res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
 function previewOf(msg) {
   const t = String(msg.text || "").trim();
   if (t) return t.length > 120 ? t.slice(0, 120) + "..." : t;
