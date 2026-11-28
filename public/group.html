@@ -38,10 +38,17 @@
 
    .mwrap { position: relative; flex: 1; min-height: 0; display: flex; }
   html.sky .msgs {
-    --sky-fade: 0.25;
-    background-image: linear-gradient(rgba(255,255,255,var(--sky-fade)), rgba(255,255,255,var(--sky-fade))), var(--sky-img);
-    background-size: auto, cover;
-    background-position: 0 0, center;
+    --sky-fade: 0.45;
+    --sky-edge: 0.95;
+    --sky-edge-h: 44px;
+    background-color: var(--sky-bg, #eaf5ff);
+    background-image:
+      linear-gradient(to bottom, rgba(255,255,255,var(--sky-edge)), rgba(255,255,255,0)),
+      linear-gradient(to top, rgba(255,255,255,var(--sky-edge)), rgba(255,255,255,0)),
+      linear-gradient(rgba(255,255,255,var(--sky-fade)), rgba(255,255,255,var(--sky-fade))),
+      var(--sky-img);
+    background-size: 100% var(--sky-edge-h), 100% var(--sky-edge-h), 100% 100%, 100% auto;
+    background-position: top, bottom, 0 0, top center;
     background-repeat: no-repeat;
   }
   .msgs { flex: 1; min-height: 0; gap: 0; padding: 8px 2px; overscroll-behavior: contain; overflow-anchor: none; }
@@ -703,7 +710,20 @@ applyLook();
     var n = skyName();
     if (n === last) return;
     last = n;
-    msgs.style.setProperty("--sky-img", 'url("/bg/bg-' + n + '.jpg")');
+       msgs.style.setProperty("--sky-img", 'url("/bg/bg-' + n + '.jpg")');
+    var im = new Image();
+    im.onload = function () {
+      try {
+        var c = document.createElement("canvas");
+        c.width = 16; c.height = 16;
+        var x = c.getContext("2d");
+        x.drawImage(im, 0, 0, 16, 16);
+        var d = x.getImageData(0, 15, 16, 1).data, r = 0, g = 0, b = 0;
+        for (var i = 16; i < 48; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
+        msgs.style.setProperty("--sky-bg", "rgb(" + Math.round(r / 8) + "," + Math.round(g / 8) + "," + Math.round(b / 8) + ")");
+      } catch (e) {}
+    };
+    im.src = "/bg/bg-" + n + ".jpg";
   }
   updateSky();
   setInterval(updateSky, 60000);
