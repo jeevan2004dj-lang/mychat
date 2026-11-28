@@ -36,7 +36,14 @@
   .inputbar .iconbtn { flex: none; }
   .avatar.img { background-size: cover; background-position: center; color: transparent; }
 
-  .mwrap { position: relative; flex: 1; min-height: 0; display: flex; }
+   .mwrap { position: relative; flex: 1; min-height: 0; display: flex; }
+  html.sky .msgs {
+    --sky-fade: 0.25;
+    background-image: linear-gradient(rgba(255,255,255,var(--sky-fade)), rgba(255,255,255,var(--sky-fade))), var(--sky-img);
+    background-size: auto, cover;
+    background-position: 0 0, center;
+    background-repeat: no-repeat;
+  }
   .msgs { flex: 1; min-height: 0; gap: 0; padding: 8px 2px; overscroll-behavior: contain; overflow-anchor: none; }
   .emptynote { align-self: center; margin-top: 30px; color: var(--sub); font-size: 14px; }
   .olderrow { align-self: center; padding: 6px 12px; font-size: 12px; color: var(--sub); cursor: pointer; }
@@ -673,6 +680,35 @@ function applyLook() {
   } catch (e) {}
 }
 applyLook();
+
+/* ---------- Sky background by time of day ---------- */
+(function () {
+  var SKIP = ["dark", "midnight", "aurora", "sunrise", "lagoon", "forest"];
+  var root = document.documentElement;
+  var last = "";
+  function skyName() {
+    var h = new Date().getHours();
+    if (h >= 5 && h < 10) return "morning";
+    if (h >= 10 && h < 13) return "clouds";
+    if (h >= 13 && h < 16) return "afternoon";
+    if (h >= 16 && h < 19) return "evening";
+    return "night";
+  }
+  function updateSky() {
+    var wp = (getComputedStyle(root).getPropertyValue("--wp-img") || "").trim();
+    var theme = root.getAttribute("data-theme") || "light";
+    var on = (wp === "" || wp === "none") && SKIP.indexOf(theme) < 0;
+    root.classList.toggle("sky", on);
+    if (!on) { last = ""; return; }
+    var n = skyName();
+    if (n === last) return;
+    last = n;
+    msgs.style.setProperty("--sky-img", 'url("/bg/bg-' + n + '.jpg")');
+  }
+  updateSky();
+  setInterval(updateSky, 60000);
+  new MutationObserver(updateSky).observe(root, { attributes: true, attributeFilter: ["style", "data-theme"] });
+})();
 
 /* ---------- Typing indicator ---------- */
 var typers = {};
