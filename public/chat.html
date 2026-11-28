@@ -428,6 +428,8 @@
   }
   #send { touch-action: none; }
      /* Safe Trip cards */
+  .msg:has(> .stcard), .msg:has(> .mimg) { padding: 3px 3px 4px 3px; }
+  .stcard { border-width: 1px; }
   .stcard { min-width: 230px; max-width: 100%; border-radius: 14px; overflow: hidden; background: #fff; color: #1e293b; border: 1.5px solid #b8c4d0; }
   .stc-h { padding: 9px 12px; font-size: 14px; font-weight: 500; }
   .stcard.green .stc-h { background: #c4e8d4; color: #145a37; }
