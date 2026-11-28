@@ -447,9 +447,12 @@
     .mcol .msg.autoreply.haspic .mtext { max-width: 56%; margin-bottom: 14px; }
   }
   #send { touch-action: none; }
-    .inputbar { align-items: flex-end; }
-  .inputbar #inp { resize: none; overflow-y: auto; max-height: 120px; line-height: 1.35; padding-top: 9px; padding-bottom: 9px; border-radius: 20px; box-sizing: border-box; font-family: inherit; }
-     /* Safe Trip cards */
+     .inputbar { align-items: flex-end; }
+  .inputbar .iconbtn, .inputbar .send { border: 0 !important; box-shadow: none !important; outline: 0 !important; flex: none; }
+  .inputbar .iconbtn { background: transparent !important; }
+  .inputbar .send { background: #4caf7a !important; }
+  .inputbar #inp { flex: 1; min-width: 0; height: 40px; max-height: 120px; resize: none; overflow-y: auto; line-height: 1.35; padding: 7px 14px; border: 1px solid #c9ccd1 !important; border-radius: 20px; box-sizing: border-box; font-family: inherit; outline: none !important; box-shadow: none !important; }
+  .inputbar #inp:focus { border: 1px solid #c9ccd1 !important; outline: none !important; box-shadow: none !important; }     /* Safe Trip cards */
   .msg:has(> .stcard), .msg:has(> .mimg) { padding: 3px 3px 4px 3px; }
   .stcard { border-width: 1px; }
   .stcard { min-width: 230px; max-width: 100%; border-radius: 14px; overflow: hidden; background: #fff; color: #1e293b; border: 1.5px solid #b8c4d0; }
@@ -1011,7 +1014,7 @@ function saveDraft(v) {
     else localStorage.removeItem(draftKey);
   } catch (e) {}
 }
-function autosize() { inp.style.height = "auto"; inp.style.height = Math.min(inp.scrollHeight, 120) + "px"; }
+function autosize() { inp.style.height = "auto"; inp.style.height = Math.max(40, Math.min(inp.scrollHeight + 2, 120)) + "px"; }
 try { inp.value = localStorage.getItem(draftKey) || ""; } catch (e) {}
 autosize();
 
