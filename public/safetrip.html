@@ -220,7 +220,7 @@ async function loadContext() {
 
 async function refresh() {
   if (!trip || refreshing || document.visibilityState === "hidden") return;
-  if (trip.state === "done") return;
+  if (trip.state === "done" || trip.state === "cancelled") return;
   refreshing = true;
   var r = await api("GET", "/" + trip.id);
   refreshing = false;
