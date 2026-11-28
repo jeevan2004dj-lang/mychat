@@ -73,6 +73,20 @@
   html[data-theme="light"] .mwrap { background: #ffffff; }
   html[data-theme="light"] .msgs { background-color: #ffffff; background-image: linear-gradient(rgba(0,0,0,var(--wp-dim,0)), rgba(0,0,0,var(--wp-dim,0))), var(--wp-img, none); background-size: auto, var(--wp-size, auto); background-position: 0 0, center; }
   .mcol .msg.in { background: var(--in-bub, var(--inb)); color: var(--in-txt, var(--txt)); }
+    html.sky .msgs {
+    --sky-fade: 0.72;
+    --sky-edge: 0.95;
+    --sky-edge-h: 44px;
+    background-color: var(--sky-bg, #eaf5ff);
+    background-image:
+      linear-gradient(to bottom, rgba(255,255,255,var(--sky-edge)), rgba(255,255,255,0)),
+      linear-gradient(to top, rgba(255,255,255,var(--sky-edge)), rgba(255,255,255,0)),
+      linear-gradient(rgba(255,255,255,var(--sky-fade)), rgba(255,255,255,var(--sky-fade))),
+      var(--sky-img);
+    background-size: 100% var(--sky-edge-h), 100% var(--sky-edge-h), 100% 100%, 100% auto;
+    background-position: top, bottom, 0 0, top center;
+    background-repeat: no-repeat;
+  }
   .mrow.out + .mrow.out .msg.out { border-top-right-radius: 12px; }
   .msg::after { content: ""; display: block; clear: both; }
   .mtext { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
@@ -902,6 +916,48 @@ $("downIcon").innerHTML = icon(P.down);
 $("rbClose").innerHTML = icon(P.close);
 $("pinX").innerHTML = smallIcon(P.close, 18);
 $("send").innerHTML = smallIcon(P.send, 20);
+  
+/* ---------- Sky background by time of day ---------- */
+(function () {
+  var SKIP = ["dark", "midnight", "aurora", "sunrise", "lagoon", "forest"];
+  var root = document.documentElement;
+  var last = "";
+  function skyName() {
+    var h = new Date().getHours();
+    if (h >= 5 && h < 10) return "morning";
+    if (h >= 10 && h < 13) return "clouds";
+    if (h >= 13 && h < 16) return "afternoon";
+    if (h >= 16 && h < 19) return "evening";
+    return "night";
+  }
+  function updateSky() {
+    var wp = (getComputedStyle(root).getPropertyValue("--wp-img") || "").trim();
+    var theme = root.getAttribute("data-theme") || "light";
+    var on = (wp === "" || wp === "none") && SKIP.indexOf(theme) < 0;
+    root.classList.toggle("sky", on);
+    if (!on) { last = ""; return; }
+    var n = skyName();
+    if (n === last) return;
+    last = n;
+    msgs.style.setProperty("--sky-img", 'url("/bg/bg-' + n + '.jpg")');
+    var im = new Image();
+    im.onload = function () {
+      try {
+        var c = document.createElement("canvas");
+        c.width = 16; c.height = 16;
+        var x = c.getContext("2d");
+        x.drawImage(im, 0, 0, 16, 16);
+        var d = x.getImageData(0, 15, 16, 1).data, r = 0, g = 0, b = 0;
+        for (var i = 16; i < 48; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
+        msgs.style.setProperty("--sky-bg", "rgb(" + Math.round(r / 8) + "," + Math.round(g / 8) + "," + Math.round(b / 8) + ")");
+      } catch (e) {}
+    };
+    im.src = "/bg/bg-" + n + ".jpg";
+  }
+  updateSky();
+  setInterval(updateSky, 60000);
+  new MutationObserver(updateSky).observe(root, { attributes: true, attributeFilter: ["style", "data-theme"] });
+})();
 
 /* ---------- Draft ---------- */
 var draftKey = "mychat_draft_" + (localStorage.getItem("mychat_user") || "") + "_" + chatId;
