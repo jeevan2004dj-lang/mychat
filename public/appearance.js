@@ -209,7 +209,15 @@ var PAGE_LABELS = { home: "Home", chats: "Chats", lock: "Hide and lock", locked:
     var a = readCache();
     if (a) { all = normalize(a); show(); }
   });
-
+  // Initials for circles without a photo: "Jeevan Derangula" = JD, "Jeevan" = J
+  window.MyChatInitials = function (name) {
+    var s = String(name || "").replace(/[^\p{L}\p{N}\s]/gu, " ").trim();
+    var w = s.split(/\s+/).filter(Boolean);
+    if (!w.length) return "?";
+    var a = Array.from(w[0])[0] || "";
+    var b = w.length > 1 ? (Array.from(w[1])[0] || "") : "";
+    return (a + b).toUpperCase();
+  };
   // EDIT 3: forGroup is added to the public API
   window.MyChatLook = {
     THEMES: THEMES, THEME_NAMES: NAMES, LABELS: LABELS, FONTS: FONTS,
