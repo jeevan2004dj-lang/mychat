@@ -95,7 +95,335 @@
     } catch (e) {}
   }
   function touch() {
-    try { if (unlocked() && tok()) localStorage.setItem(ACT, String(Date.now())); } catch (e) {}
+    try { if (allOk() && tok()) localStorage.setItem(ACT, String(Date.now())); } catch (e) {}
+  }
+
+  /* ---------- PIN lock, icon lock, order ---------- */
+  var PUNL = "mychat_unl_pin";
+  var DISG = "mychat_disg_ls";
+  var SDISG = "mychat_disg_ok";
+  function ls(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } }
+  function isTop() { return window.self === window.top; }
+  function onFake() { return /\/(weather|calc)\.html$/.test(location.pathname); }
+  function pinOn() { return ls("mychat_pin_on_" + who()) === "1"; }
+  function pinKind() { return ls("mychat_pin_kind_" + who()) || "num"; }
+  function iconPage() {
+    if (ls("mychat_icon_lock") !== "1") return "";
+    var n = ls("mychat_icon").toLowerCase();
+    if (n.indexOf("calc") >= 0 && ls("mychat_calc_secret")) return "/calc.html";
+    if (n.indexOf("weather") >= 0 && ls("mychat_weather_secret")) return "/weather.html";
+    return "";
+  }
+  function tokOk(key) {
+    var t = tok(), c = load();
+    try {
+      if (c.mode === "close" || c.mode === "leave") return sessionStorage.getItem(key) === t;
+      if (localStorage.getItem(key) !== t) return false;
+      if (c.mode === "idle") return Date.now() - Number(localStorage.getItem(ACT) || 0) < idleMin(c) * 60000;
+      return true;
+    } catch (e) { return true; }
+  }
+  function pinUnlocked() { return !isTop() || onFake() || !tok() || !pinOn() || tokOk(PUNL); }
+  function iconUnlocked() {
+    if (!isTop() || onFake() || !tok() || !iconPage()) return true;
+    var t = tok(), c = load();
+    try {
+      var sv = sessionStorage.getItem(SDISG) === "1";
+      if (c.mode === "close" || c.mode === "leave") return sv;
+      if (sv) {
+        localStorage.setItem(DISG, t);
+        localStorage.setItem(ACT, String(Date.now()));
+        sessionStorage.removeItem(SDISG);
+      }
+      if (localStorage.getItem(DISG) !== t) return false;
+      if (c.mode === "idle") return Date.now() - Number(localStorage.getItem(ACT) || 0) < idleMin(c) * 60000;
+      return true;
+    } catch (e) { return true; }
+  }
+  function anyLockOn() { return load().spots.length > 0 || (!!tok() && pinOn()) || !!iconPage(); }
+  function allOk() { return unlocked() && pinUnlocked() && iconUnlocked(); }
+  function clearAllUnl() {
+    try {
+      sessionStorage.removeItem(UNL); localStorage.removeItem(UNL);
+      sessionStorage.removeItem(PUNL); localStorage.removeItem(PUNL);
+      sessionStorage.removeItem(SDISG); localStorage.removeItem(DISG);
+    } catch (e) {}
+  }
+  function markAll() {
+    var t = tok();
+    try {
+      sessionStorage.setItem(UNL, t); localStorage.setItem(UNL, t);
+      sessionStorage.setItem(PUNL, t); localStorage.setItem(PUNL, t);
+      sessionStorage.setItem(SDISG, "1"); localStorage.setItem(DISG, t);
+      localStorage.setItem(ACT, String(Date.now()));
+    } catch (e) {}
+  }
+  function markPinOk() {
+    var t = tok();
+    try {
+      sessionStorage.setItem(PUNL, t); localStorage.setItem(PUNL, t);
+      localStorage.setItem(ACT, String(Date.now()));
+    } catch (e) {}
+  }
+  /* shows the first lock that is still closed, in the order the user chose */
+  function gate() {
+    if (!tok() || onFake()) return;
+    var order = ["pin", "icon", "dummy"];
+    var first = ls("mychat_lock_first");
+    var i = order.indexOf(first);
+    if (i > 0) { order.splice(i, 1); order.unshift(first); }
+    for (var k = 0; k < order.length; k++) {
+      var s = order[k];
+      if (s === "pin" && !pinUnlocked()) { showPin(); return; }
+      if (s === "icon" && !iconUnlocked()) { location.replace(iconPage()); return; }
+      if (s === "dummy" && !unlocked()) { showLock(); return; }
+    }
+  }
+  function lapi(method, url, body) {
+    return fetch(url, {
+      method: method,
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok() },
+      body: body ? JSON.stringify(body) : undefined
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        if (!r.ok) throw new Error(d.error || "Something went wrong");
+        return d;
+      });
+    });
+  }
+  function toast(t) {
+    var d = T("div", "position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:rgba(30,40,35,.92);color:#fff;padding:9px 16px;border-radius:18px;font:13px Arial,sans-serif;z-index:2147483600;max-width:90%;text-align:center;", t);
+    document.documentElement.appendChild(d);
+    setTimeout(function () { d.remove(); }, 3500);
+  }
+  function syncPin() {
+    if (!isTop() || !tok() || onFake()) return;
+    lapi("GET", "/api/lock/pin/status").then(function (d) {
+      try {
+        localStorage.setItem("mychat_pin_on_" + who(), d.on ? "1" : "0");
+        localStorage.setItem("mychat_pin_kind_" + who(), d.kind || "num");
+      } catch (e) {}
+      var o = document.getElementById("mcpin");
+      if (!d.on && o) o.remove();
+      gate();
+    }).catch(function () {});
+    try {
+      if (!sessionStorage.getItem("mychat_notice_chk")) {
+        sessionStorage.setItem("mychat_notice_chk", "1");
+        lapi("GET", "/api/auth/pin-notice").then(function (d) {
+          if (d.reset) toast("Your lock was reset");
+        }).catch(function () {});
+      }
+    } catch (e) {}
+  }
+
+  /* ---------- PIN screen + forgot flow ---------- */
+  function showPin() {
+    if (document.getElementById("mcpin")) return;
+    var ov = el("div", "position:fixed;left:0;top:0;right:0;bottom:0;background:#f1f5f1;z-index:2147483000;overflow:auto;font:15px Arial,sans-serif;color:#1c2a21;");
+    ov.id = "mcpin";
+    var box = el("div", "max-width:360px;margin:0 auto;padding:56px 20px 30px;box-sizing:border-box;display:flex;flex-direction:column;gap:12px;");
+    ov.appendChild(box);
+    document.documentElement.appendChild(ov);
+    var waitUntil = 0, msg = null, onHome = true;
+
+    function say(t, ok) { if (msg) { msg.style.color = ok ? "#1f8a4c" : "#b3402f"; msg.textContent = t; } }
+    function fld(ph, mode) {
+      var i = el("input", "width:100%;box-sizing:border-box;padding:12px;border:1px solid #d5ded5;border-radius:10px;font-size:16px;background:#fff;");
+      i.type = mode === "tel" ? "tel" : mode === "text" ? "text" : "password";
+      if (mode === "tel" || mode === "num") i.inputMode = "numeric";
+      i.placeholder = ph;
+      i.autocomplete = "off";
+      return i;
+    }
+    function btn(t, main) {
+      var b = T("button", "border:none;border-radius:22px;padding:12px;font-size:15px;font-weight:600;cursor:pointer;" + (main ? "background:#4caf7a;color:#fff;" : "background:#e3efe6;color:#1f5a36;"), t);
+      b.type = "button";
+      return b;
+    }
+    function act(t, main, fn) {
+      var b = btn(t, main);
+      b.onclick = function () {
+        if (b.busy) return;
+        b.busy = true;
+        b.style.opacity = ".6";
+        Promise.resolve().then(fn).catch(function (e) {
+          var m = e && e.message;
+          say(!m || m === "Failed to fetch" ? "Cannot reach the server" : m, false);
+        }).then(function () { b.busy = false; b.style.opacity = "1"; });
+      };
+      return b;
+    }
+    function link(t, fn) {
+      var a = T("div", "text-align:center;color:#1f6fd1;cursor:pointer;font-size:14px;padding:4px;", t);
+      a.onclick = fn;
+      return a;
+    }
+    function head(t, sub) {
+      onHome = false;
+      msg = null;
+      box.innerHTML = "";
+      box.appendChild(T("div", "font-size:22px;font-weight:600;text-align:center;", t));
+      if (sub) box.appendChild(T("div", "font-size:13px;color:#3f7a57;text-align:center;line-height:1.5;", sub));
+    }
+    function addMsg() {
+      msg = T("div", "min-height:18px;font-size:13px;text-align:center;", "");
+      box.appendChild(msg);
+    }
+    function finish(t) {
+      markPinOk();
+      ov.remove();
+      if (t) toast(t);
+      gate();
+    }
+    function resetDone(kind) {
+      try {
+        localStorage.setItem("mychat_pin_on_" + who(), "1");
+        localStorage.setItem("mychat_pin_kind_" + who(), kind);
+      } catch (e) {}
+      finish("New PIN saved");
+    }
+    function newPin() {
+      var kind = "num";
+      var row = el("div", "display:flex;gap:6px;");
+      var names = [["num", "Numbers"], ["txt", "Letters"], ["both", "Both"]];
+      var f1 = fld("New PIN or password", "num");
+      var f2 = fld("Type it again", "num");
+      function paint() {
+        row.innerHTML = "";
+        names.forEach(function (n) {
+          var b = T("button", "flex:1;border:none;border-radius:16px;padding:8px 4px;font-size:13px;cursor:pointer;" + (kind === n[0] ? "background:#4caf7a;color:#fff;" : "background:#e3efe6;color:#1f5a36;"), n[1]);
+          b.type = "button";
+          b.onclick = function () {
+            kind = n[0];
+            f1.inputMode = f2.inputMode = kind === "num" ? "numeric" : "text";
+            paint();
+          };
+          row.appendChild(b);
+        });
+      }
+      paint();
+      box.appendChild(T("div", "font-size:13px;color:#3f7a57;", "New lock type"));
+      box.appendChild(row);
+      box.appendChild(f1);
+      box.appendChild(f2);
+      return {
+        get: function () {
+          var v = f1.value, er = "";
+          if (kind === "num" && !/^[0-9]{4,12}$/.test(v)) er = "Use 4 to 12 digits";
+          else if (kind === "txt" && !/^[A-Za-z]{4,30}$/.test(v)) er = "Use 4 to 30 letters only";
+          else if (kind === "both" && !(v.length >= 4 && v.length <= 30 && /[A-Za-z]/.test(v) && /[0-9]/.test(v))) er = "Use 4 to 30 characters with at least 1 letter and 1 number";
+          if (!er && v !== f2.value) er = "The two entries do not match";
+          return { kind: kind, pin: v, error: er };
+        }
+      };
+    }
+
+    function home() {
+      head("Enter " + (pinKind() === "num" ? "PIN" : "password"));
+      onHome = true;
+      if (waitUntil > 0) {
+        box.appendChild(T("div", "background:#fff8e6;color:#6b5210;border-radius:10px;padding:10px;font-size:13px;line-height:1.5;text-align:center;", "Your lock will be removed on " + new Date(waitUntil).toLocaleString() + ". Type your PIN before that to cancel."));
+      }
+      var f = fld(pinKind() === "num" ? "PIN" : "Password", pinKind() === "num" ? "num" : "");
+      box.appendChild(f);
+      addMsg();
+      var go = act("Unlock", true, function () {
+        var v = f.value;
+        if (!v) { say("Enter your " + (pinKind() === "num" ? "PIN" : "password")); return; }
+        return lapi("POST", "/api/lock/pin/verify", { pin: v }).then(function () {
+          if (waitUntil > 0) lapi("POST", "/api/auth/pin-wait-cancel").catch(function () {});
+          finish();
+        });
+      });
+      f.onkeydown = function (e) { if (e.key === "Enter") go.onclick(); };
+      box.appendChild(go);
+      box.appendChild(link("Forgot PIN or password?", forgot1));
+      setTimeout(function () { try { f.focus(); } catch (e) {} }, 100);
+    }
+
+    function forgot1() {
+      head("Forgot PIN or password", "Step 1 of 2. Enter your mobile number and the email on your account. We will send a code.");
+      var m = fld("10-digit mobile number", "tel");
+      m.maxLength = 10;
+      var e1 = fld("Email on your account", "text");
+      box.appendChild(m);
+      box.appendChild(e1);
+      addMsg();
+      box.appendChild(act("Send code to my email", true, function () {
+        var mv = m.value.trim(), ev = e1.value.trim().toLowerCase();
+        if (!/^[6-9][0-9]{9}$/.test(mv)) { say("Enter a valid 10-digit mobile number"); return; }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ev)) { say("Enter a valid email"); return; }
+        return lapi("POST", "/api/auth/pin-forgot", { mobile: mv, email: ev }).then(forgot2);
+      }));
+      box.appendChild(link("Could not receive OTP?", forgot3));
+      box.appendChild(link("Back", home));
+    }
+
+    function forgot2() {
+      head("Enter the code", "Step 2 of 2. Type the 6-digit code we emailed you (valid 2 minutes), then choose your new lock.");
+      var c = fld("6-digit code", "tel");
+      c.maxLength = 6;
+      box.appendChild(c);
+      var np = newPin();
+      addMsg();
+      box.appendChild(act("Save new lock", true, function () {
+        var code = c.value.trim();
+        if (!/^[0-9]{6}$/.test(code)) { say("Enter the 6-digit code"); return; }
+        var r = np.get();
+        if (r.error) { say(r.error); return; }
+        return lapi("POST", "/api/auth/pin-reset", { method: "otp", code: code, kind: r.kind, pin: r.pin }).then(function () { resetDone(r.kind); });
+      }));
+      box.appendChild(link("Could not receive OTP?", forgot3));
+      box.appendChild(link("Back", home));
+    }
+
+    function forgot3() {
+      head("Use your login password", "Enter your registered mobile number and your MyChat login password. Then choose a new lock.");
+      var m = fld("Registered mobile number", "tel");
+      m.maxLength = 10;
+      var p = fld("Login password", "");
+      box.appendChild(m);
+      box.appendChild(p);
+      var np = newPin();
+      addMsg();
+      box.appendChild(act("Save new lock", true, function () {
+        var mv = m.value.trim();
+        if (!/^[6-9][0-9]{9}$/.test(mv)) { say("Enter a valid 10-digit mobile number"); return; }
+        if (!p.value) { say("Enter your login password"); return; }
+        var r = np.get();
+        if (r.error) { say(r.error); return; }
+        return lapi("POST", "/api/auth/pin-reset", { method: "password", mobile: mv, password: p.value, kind: r.kind, pin: r.pin }).then(function () { resetDone(r.kind); });
+      }));
+      box.appendChild(link("Can't do any of these?", waitScreen));
+      box.appendChild(link("Back", home));
+    }
+
+    function waitScreen() {
+      head("Remove the lock after 5 days?", "If nothing else works, the lock will be removed after 5 days. Until then the app stays locked. If you remember your PIN before that, type it and the wait is cancelled.");
+      addMsg();
+      box.appendChild(act("Start 5-day wait", true, function () {
+        return lapi("POST", "/api/auth/pin-wait-start").then(function (d) {
+          waitUntil = Number(d.wait_until) || 0;
+          home();
+        });
+      }));
+      box.appendChild(link("Back", home));
+    }
+
+    home();
+    lapi("GET", "/api/auth/pin-wait").then(function (d) {
+      if (d.removed) {
+        try { localStorage.setItem("mychat_pin_on_" + who(), "0"); } catch (e) {}
+        lapi("GET", "/api/auth/pin-notice").catch(function () {});
+        ov.remove();
+        toast("Your lock was reset");
+        gate();
+        return;
+      }
+      waitUntil = Number(d.wait_until) || 0;
+      if (waitUntil > 0 && onHome && document.getElementById("mcpin")) home();
+    }).catch(function () {});
   }
 
   /* ---------- the fake pages ---------- */
@@ -371,7 +699,8 @@
     if (c.page >= 4 && window.self === window.top) stopTimer = startTimer(ov, c.page);
     var detach = attach(ov, c.spots, needOf(c), null, function () {
       detach();
-      if (stopTimer) stopTimer();
+          if (stopTimer) stopTimer();
+      setTimeout(gate, 0);
       markUnlocked();
       ov.remove();
     });
@@ -561,54 +890,45 @@
     drawPanel();
   }
 
-  window.MyChatLock = {
+   window.MyChatLock = {
     openSetup: openSetup,
     getMode: function () { return load().mode; },
-    setMode: function (v) {
-      var c = load();
-      c.mode = v;
-      save(c);
-      markUnlocked();
-    },
+    setMode: function (v) { var c = load(); c.mode = v; save(c); markAll(); },
     getIdle: function () { return idleMin(load()); },
-    setIdle: function (v) {
-      var c = load();
-      c.idleMin = Number(v);
-      save(c);
-      markUnlocked();
-    },
+    setIdle: function (v) { var c = load(); c.idleMin = Number(v); save(c); markAll(); },
     count: function () { return load().spots.length; },
     lockNow: function () {
-      if (load().spots.length === 0) return false;
-      try { sessionStorage.removeItem(UNL); localStorage.removeItem(UNL); } catch (e) {}
-      showLock();
+      if (!anyLockOn()) return false;
+      clearAllUnl();
+      gate();
       return true;
     },
     clear: function () {
-      try {
-        localStorage.removeItem(cfgKey());
-        localStorage.removeItem(UNL);
-        localStorage.removeItem(ACT);
-        sessionStorage.removeItem(UNL);
-      } catch (e) {}
+      var c = load();
+      c.spots = [];
+      delete c.need;
+      save(c);
+      markAll();
     },
     getNeed: function () { return load().need || "all"; },
-    setNeed: function (v) {
-      var c = load();
-      c.need = v;
-      save(c);
-      markUnlocked();
+    setNeed: function (v) { var c = load(); c.need = v; save(c); markAll(); },
+    markAll: markAll,
+    pinChanged: function (on, kind) {
+      try {
+        localStorage.setItem("mychat_pin_on_" + who(), on ? "1" : "0");
+        if (kind) localStorage.setItem("mychat_pin_kind_" + who(), kind);
+      } catch (e) {}
+      markAll();
     }
   };
 
   /* ---------- start ---------- */
   if (location.search.indexOf("lock=1") >= 0) {
-    if (load().spots.length) {
-      try { sessionStorage.removeItem(UNL); localStorage.removeItem(UNL); } catch (e) {}
-    }
+    if (anyLockOn()) clearAllUnl();
     try { history.replaceState(null, "", location.pathname); } catch (e) {}
   }
-  if (!unlocked()) showLock();
+  gate();
+  syncPin();
 
   /* ---------- watching your activity (counts the idle time) ---------- */
   var lastAct = 0;
@@ -617,30 +937,26 @@
     if (now - lastAct < 1000) return;
     lastAct = now;
     if (!tok()) return;
-    if (unlocked()) touch(); else showLock();
+    if (allOk()) touch(); else gate();
   }
   ["pointerdown", "touchstart", "keydown", "scroll", "wheel", "mousemove"].forEach(function (name) {
     window.addEventListener(name, onActivity, { capture: true, passive: true });
   });
 
   if (window.self === window.top) {
-    // every few seconds: lock if the idle time is over
     setInterval(function () {
       if (document.hidden) return;
-      if (!unlocked()) showLock();
+      if (!allOk()) gate();
     }, 3000);
 
     var leaveTimer = null;
     document.addEventListener("visibilitychange", function () {
       if (document.hidden) {
         var c = load();
-        if (c.spots.length && c.mode === "leave") {
+        if (anyLockOn() && c.mode === "leave") {
           clearTimeout(leaveTimer);
           leaveTimer = setTimeout(function () {
-            if (document.hidden) {
-              try { sessionStorage.removeItem(UNL); localStorage.removeItem(UNL); } catch (e) {}
-              showLock();
-            }
+            if (document.hidden) { clearAllUnl(); gate(); }
           }, 400);
         } else {
           touch();
@@ -648,10 +964,10 @@
         return;
       }
       clearTimeout(leaveTimer);
-      if (!unlocked()) showLock(); else touch();
+      if (!allOk()) gate(); else touch();
     });
     window.addEventListener("pageshow", function (ev) {
-      if (ev.persisted && !unlocked()) showLock();
+      if (ev.persisted && !allOk()) gate();
     });
   }
 })();
