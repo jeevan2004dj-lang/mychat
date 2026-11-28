@@ -31,6 +31,7 @@
   #selbar { overflow-x: auto; scrollbar-width: none; }
   #selbar::-webkit-scrollbar { display: none; }
   #selbar .count { flex: 1 0 auto; min-width: 30px; }
+    #selAll, #selStar, #selPin, #selRemind { display: none !important; }
   .iconbtn svg, .back svg { display: block; }
   .inputbar { flex: none; align-items: center; }
   .inputbar .iconbtn { flex: none; }
@@ -645,6 +646,7 @@
     <button class="iconbtn" id="selFwd" type="button" aria-label="Forward"></button>
     <button class="iconbtn" id="selRemind" type="button" aria-label="Remind me" style="display:none"></button>
     <button class="iconbtn" id="selDel" type="button" aria-label="Delete"></button>
+        <button class="iconbtn" id="selMore" type="button" aria-label="More"></button>
   </header>
   <header class="chatbar" id="sbar" style="display:none">
     <button class="iconbtn" id="sClose" type="button" aria-label="Close search"></button>
@@ -907,6 +909,26 @@ $("selDown").innerHTML = icon(P.download);
 $("selFwd").innerHTML = icon(P.fwd);
 $("selRemind").innerHTML = icon(P.bell);
 $("selDel").innerHTML = icon(P.del);
+  $("selMore").innerHTML = icon(P.dots);
+$("selMore").onclick = function (ev) {
+  ev.stopPropagation();
+  var gm = $("gmenu");
+  if (gm.style.display === "flex") { gm.style.display = "none"; return; }
+  gm.innerHTML = "";
+  var sm = selectedIds().map(function (id) { return byId[id]; }).filter(Boolean);
+  var allStar = sm.length > 0 && sm.every(function (m) { return m.starred; });
+  [["Select all", "selAll"], [allStar ? "Unstar" : "Star", "selStar"], ["Pin", "selPin"], ["Remind me", "selRemind"]].forEach(function (it) {
+    var src = $(it[1]);
+    if (src.style.display === "none") return;
+    var label = it[1] === "selPin" ? src.getAttribute("aria-label") : it[0];
+    var b = document.createElement("button");
+    b.type = "button";
+    b.textContent = label;
+    b.onclick = function () { gm.style.display = "none"; src.onclick(); };
+    gm.appendChild(b);
+  });
+  gm.style.display = "flex";
+};
 $("sClose").innerHTML = icon(P.back);
 $("sUp").innerHTML = icon(P.up);
 $("sDn").innerHTML = icon(P.down);
