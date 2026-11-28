@@ -614,7 +614,24 @@ function needTracking() {
   return !!(trip && trip.role === "sender" && OPEN.indexOf(trip.state) >= 0);
 }
 function syncTracking() {
-  if (needTracking()) startTracking(); else stopTracking();
+  var nativeApp = window.Capacitor &&
+    window.Capacitor.isNativePlatform &&
+    window.Capacitor.isNativePlatform();
+
+  if (nativeApp) {
+    stopTracking();
+
+    if (needTracking()) {
+      window.startNativeSafeTrip(trip.id, token)
+        .catch(function (e) { console.error(e); });
+    } else {
+      window.stopNativeSafeTrip();
+    }
+    return;
+  }
+
+  if (needTracking()) startTracking();
+  else stopTracking();
 }
 function startTracking() {
   if (!navigator.geolocation) { locIssue = "off"; return; }
