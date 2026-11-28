@@ -159,8 +159,11 @@
 
   /* ready-list app: open the app, or its website if it is missing */
   function openApp(n) {
-    var a = APPS[n];
+       var a = APPS[n];
     if (!a) return;
+    var nat = false;
+    try { nat = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); } catch (e) {}
+    if (nat) { go(a.web); return; }
     if (/android/i.test(navigator.userAgent)) {
       go("intent://" + a.host + "/#Intent;scheme=" + a.sc + ";package=" + a.pkg +
         ";S.browser_fallback_url=" + encodeURIComponent(a.web) + ";end");
