@@ -2033,9 +2033,12 @@ function updateDown() {
   dcount.style.display = newCount > 0 ? "flex" : "none";
   dcount.textContent = newCount > 99 ? "99+" : String(newCount);
 }
+var lastTop = 0;
 msgs.addEventListener("scroll", function () {
-  if (userMoving) stick = isNearBottom();
+  if (msgs.scrollTop < lastTop - 2) { stick = false; userMove(); }
+  else if (userMoving) stick = isNearBottom();
   else if (stick && !isNearBottom()) msgs.scrollTop = msgs.scrollHeight;
+  lastTop = msgs.scrollTop;
   updateDown();
   if (msgs.scrollTop < 60 && hasOlder && !loadingOlder && Date.now() - (window.__rl || 0) > 500) loadOlder();
   if (unreadFrom && unreadAt && Date.now() - unreadAt > 3000 && isNearBottom()) clearUnread();
