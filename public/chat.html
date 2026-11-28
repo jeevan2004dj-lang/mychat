@@ -776,6 +776,16 @@ if (window.twemoji) {
    ====================================================================== */
 if (window.__redir) return;
 
+/* Back button: go to the chat list instead of closing the app */
+if (window.self === window.top) {
+  try { history.pushState({ mcb: 1 }, ""); } catch (e) {}
+  window.addEventListener("popstate", function () {
+    var fromSite = document.referrer && document.referrer.indexOf(location.origin) === 0 && document.referrer.indexOf("login") < 0;
+    if (fromSite) history.back();
+    else location.replace("index.html");
+  });
+}
+
 var EMBED = !!window.__embed;
 var token = localStorage.getItem("mychat_token");
 var params = new URLSearchParams(window.location.search);
