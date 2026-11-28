@@ -2453,7 +2453,9 @@ function updateDown() {
 }
 
 msgs.addEventListener("scroll", function () {
-  if (userMoving) stick = isNearBottom() && !hasNewer;
+if (msgs.scrollTop < lastTop - 2) { stick = false; userMove(); }
+else if (userMoving) stick = isNearBottom() && !hasNewer;
+lastTop = msgs.scrollTop;
   else if (stick && !hasNewer && !isNearBottom()) msgs.scrollTop = msgs.scrollHeight;
   updateDown();
    if (msgs.scrollTop < 60 && hasOlder && !loadingOlder && Date.now() - (window.__rl || 0) > 500) loadOlder();
