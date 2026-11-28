@@ -447,6 +447,8 @@
     .mcol .msg.autoreply.haspic .mtext { max-width: 56%; margin-bottom: 14px; }
   }
   #send { touch-action: none; }
+    .inputbar { align-items: flex-end; }
+  .inputbar #inp { resize: none; overflow-y: auto; max-height: 120px; line-height: 1.35; padding-top: 9px; padding-bottom: 9px; border-radius: 20px; box-sizing: border-box; font-family: inherit; }
      /* Safe Trip cards */
   .msg:has(> .stcard), .msg:has(> .mimg) { padding: 3px 3px 4px 3px; }
   .stcard { border-width: 1px; }
@@ -717,7 +719,7 @@ html.sky.live.kbv .mwrap {
   <footer class="inputbar" id="inputbar">
     <button class="iconbtn" id="plusBtn" type="button" aria-label="Attach"></button>
     <button class="iconbtn" id="emojiBtn" type="button" aria-label="Emoji"></button>
-    <input id="inp" type="text" placeholder="Type a message" autocomplete="off" maxlength="2000">
+    <textarea id="inp" rows="1" placeholder="Type a message" autocomplete="off" maxlength="2000"></textarea>
     <button class="send" id="send" type="button" aria-label="Send"></button>
   </footer>
 
@@ -1009,7 +1011,9 @@ function saveDraft(v) {
     else localStorage.removeItem(draftKey);
   } catch (e) {}
 }
+function autosize() { inp.style.height = "auto"; inp.style.height = Math.min(inp.scrollHeight, 120) + "px"; }
 try { inp.value = localStorage.getItem(draftKey) || ""; } catch (e) {}
+autosize();
 
 /* ---------- State ---------- */
 var myId = null;
@@ -3122,7 +3126,7 @@ $("selEdit").onclick = function () {
   if (!editingId) savedDraft = inp.value;
   editingId = m.id;
   replyTo = null;
-  inp.value = m.text;
+ inp.value = m.text; autosize();
   clearSelection();
   updateReplyBar();
   inp.focus();
@@ -3630,7 +3634,7 @@ function updateReplyBar() {
 
 function endEdit() {
   editingId = null;
-  inp.value = savedDraft;
+ inp.value = savedDraft; autosize();
   savedDraft = "";
   updateReplyBar();
 }
@@ -5078,10 +5082,12 @@ function sendMsg() {
   inp.value = "";
   saveDraft("");
   clearUnread();
+ autosize();
   if ($("emojipanel").style.display !== "flex") inp.focus();
 }
 
 function afterInputChange() {
+  autosize();
   showErr("");
   if (editingId) return;
   saveDraft(inp.value);
@@ -5098,7 +5104,9 @@ function afterInputChange() {
 
 if (window.MyChatPanic && window.MyChatPanic.attachDrag) window.MyChatPanic.attachDrag($("send"), sendMsg);
 else $("send").onclick = sendMsg;
-inp.onkeydown = function (e) { if (e.key === "Enter") sendMsg(); };
+inp.onkeydown = function (e) {
+  if (e.key === "Enter" && !e.shiftKey && !window.matchMedia("(pointer: coarse)").matches) { e.preventDefault(); sendMsg(); }
+};
 inp.oninput = afterInputChange;
 function tellFocus() {
   if (!window.__mini) return;
