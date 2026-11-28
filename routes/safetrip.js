@@ -100,6 +100,16 @@ function baseUrl(req) {
   if (!/^https?:\/\/[A-Za-z0-9._:\-]+$/.test(b)) return "";
   return b.slice(0, 200);
 }
+function cardText(kind, t, extra) {
+  const lines = [
+    "[[safetrip:" + kind + "]]",
+    "Name: " + t.sender_name,
+    "Trip: " + t.note,
+    ((kind === "start" || kind === "edit") ? "Arrives by: " : "Was due: ") + istTime(t.due_ms)
+  ];
+  if (extra) lines.push(extra);
+  return lines.join("\n");
+}
 function tripUrl(t) {
   return String(t.base_url || "") + "/safetrip.html?trip=" + Number(t.id);
 }
@@ -280,7 +290,7 @@ async function onShare(t) {
   emitUpdate(t, !blocked);
   if (blocked) return;
 
-  await postChat(t, "\u26A0\uFE0F " + t.sender_name + " did not respond. Live location is being shared.\n" + url);
+  await postChat(t, cardText("alert", t, url));
   await pushTo(rid, {
     kind: "reminder",
     title: "\u26A0\uFE0F " + t.sender_name + " did not respond",
@@ -302,7 +312,7 @@ async function afterRespond(t, prev, action, mins) {
   const url = tripUrl(t);
   const wasSharing = prev === "sharing";
   if (action === "reached") {
-    if (wasSharing) await postChat(t, "\u2705 " + t.sender_name + " reached safely. Live location sharing stopped.");
+    if (wasSharing) await postChat(t, cardText("safe", t, "Reached at: " + istTime(Date.now())));
     await pushTo(rid, {
       kind: "reminder",
       title: "\u2705 " + t.sender_name + " is safe",
@@ -311,7 +321,7 @@ async function afterRespond(t, prev, action, mins) {
       url: url
     });
   } else {
-    if (wasSharing) await postChat(t, "\u23F3 " + t.sender_name + " needs more time (" + mins + " min). Live location sharing stopped.");
+    if (wasSharing) await postChat(t, cardText("more", t, "Extra time: " + mins + " min"));
     await pushTo(rid, {
       kind: "reminder",
       title: t.sender_name + " needs more time",
@@ -456,7 +466,15 @@ router.post("/create", auth, wrap(async function (req, res) {
     [me, grace]
   );
   const t = await loadTrip(ins.insertId);
-  emitTo(me, "safetrip_update", { trip_id: Number(t.id), chat_id: chatId, state: "active" });
+   emitTo(me, "safetrip_update", { trip_id: Number(t.id), chat_id: chatId, state: "active" });
+  await postChat(t, cardText("start", t));
+  await pushTo(otherId, {
+    kind: "reminder",
+    title: "Safe Trip started: " + t.sender_name,
+    body: t.note + ". Arrives by " + istTime(t.due_ms) + ".",
+    tag: "trip-r-" + t.id,
+    url: tripUrl(t)
+  });
   res.json({ ok: true, trip: tripView(t, me) });
 }));
 
@@ -596,6 +614,16 @@ router.post("/:id/edit", auth, wrap(async function (req, res) {
   const t = await loadTrip(id);
   if (!t || Number(t.sender_id) !== me) return res.status(404).json({ error: "Trip not found" });
   if (!r.affectedRows) return res.status(400).json({ error: "The time is up. This trip cannot be edited now", trip: tripView(t, me) });
+  if (!(await blockedEither(me, Number(t.receiver_id)))) {
+    await postChat(t, cardText("edit", t));
+    await pushTo(Number(t.receiver_id), {
+      kind: "reminder",
+      title: "Safe Trip updated: " + t.sender_name,
+      body: t.note + ". Arrives by " + istTime(t.due_ms) + ".",
+      tag: "trip-r-" + t.id,
+      url: tripUrl(t)
+    });
+  }
   res.json({ ok: true, trip: tripView(t, me) });
 }));
 
