@@ -35,8 +35,8 @@
   var WALL_NAMES = ["None", "Dots", "Lines", "Waves"];
 
   // Pages the look can apply on
-  var PAGES = ["home", "chats", "lock", "locked"];
-  var PAGE_LABELS = { home: "Home", chats: "Chats", lock: "Hide and lock", locked: "Locked page" };
+ var PAGES = ["home", "chats", "lock", "locked", "entertainment", "tasks", "settings"];
+var PAGE_LABELS = { home: "Home", chats: "Chats", lock: "Hide and lock", locked: "Locked page", entertainment: "Entertainment", tasks: "Tasks", settings: "Settings" };
 
   var DEF = { mode: "all", theme: "light", font: "default", size: 15 };
 
@@ -90,7 +90,9 @@
     var p = (location.pathname.split("/").pop() || "index.html").toLowerCase();
     if (p === "chat.html" || p === "group.html") return "chats";
     if (p === "locked.html") return "locked";
-    if (p === "settings.html") return "lock";
+    if (p === "entertainment.html") return "entertainment";
+    if (p === "tasks.html") return "tasks";
+    if (p === "settings.html") return "settings";
     return "home";
   }
 
