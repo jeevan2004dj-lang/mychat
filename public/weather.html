@@ -65,6 +65,10 @@
   var SEC = secret();
   var NO_SECRET = !SEC;
   if (!SEC) SEC = { k: "city", m: "tap", n: 3 };
+  if (NO_SECRET) {
+    try { sessionStorage.setItem("mychat_disg_ok", "1"); } catch (e) {}
+    location.replace("index.html");
+  }
 
   /* ---------- weather ---------- */
   function info(code) {
@@ -176,7 +180,8 @@
   var stopTimer = null;
 
   function unlock() {
-    if (stopTimer) stopTimer();
+      if (stopTimer) stopTimer();
+    try { sessionStorage.setItem("mychat_disg_ok", "1"); } catch (e) {}
     location.replace("index.html");
   }
   function keyOf(e) {
