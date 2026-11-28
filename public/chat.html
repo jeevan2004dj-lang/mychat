@@ -67,8 +67,10 @@
     position: relative; max-width: 100%; padding: 6px 9px 6px 10px; border-radius: 12px;
     font-size: var(--msg-size); line-height: 1.35; box-shadow: 0 1px 0.5px rgba(0,0,0,0.08);
   }
-  .mcol .msg.in { border-top-left-radius: 3px; }
+   .mcol .msg.in { border-top-left-radius: 3px; }
   .mcol .msg.out { border-top-right-radius: 3px; }
+  .mrow.in + .mrow.in .msg.in { border-top-left-radius: 12px; }
+  .mrow.out + .mrow.out .msg.out { border-top-right-radius: 12px; }
   .msg::after { content: ""; display: block; clear: both; }
   .mtext { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
   .mtext a { color: inherit; text-decoration: underline; }
