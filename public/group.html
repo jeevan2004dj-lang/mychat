@@ -771,7 +771,7 @@ function setAvEl(el, url, name) {
     el.textContent = "";
   } else {
     el.style.backgroundImage = "";
-    el.textContent = String(name || "").slice(0, 2).toUpperCase();
+       el.textContent = window.MyChatInitials ? window.MyChatInitials(name) : String(name || "").slice(0, 2).toUpperCase();
   }
 }
 function paintHeader() {
@@ -3533,7 +3533,7 @@ function paintAvatar(el, url, name) {
     el.textContent = "";
   } else {
     el.style.backgroundImage = "";
-    el.textContent = String(name || "").slice(0, 2).toUpperCase();
+       el.textContent = window.MyChatInitials ? window.MyChatInitials(name) : String(name || "").slice(0, 2).toUpperCase();
   }
 }
 function makeZoomable(el) {
