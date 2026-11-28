@@ -468,12 +468,12 @@ async function allowApk(P) {
     await P.removeAllListeners();
     var got = new Promise(function (resolve) {
       P.addListener("registration", function (t) { resolve(t.value); });
-      P.addListener("registrationError", function () { resolve(""); });
+      P.addListener("registrationError", function (e) { resolve("ERR:" + ((e && (e.error || e.message)) || "unknown")); });
       setTimeout(function () { resolve(""); }, 10000);
     });
     await P.register();
     var tk = await got;
-    if (!tk) { toast("Could not get phone token"); return false; }
+      if (!tk || tk.indexOf("ERR:") === 0) { toast(tk || "Timed out, no token"); return false; }
     await api("POST", API_PUSH + "/fcm-token", { token: tk });
     localStorage.setItem("mychat_fcm", tk);
     return true;
