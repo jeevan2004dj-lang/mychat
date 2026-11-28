@@ -584,9 +584,28 @@
   html.live #inp { background: rgba(255,255,255,0.92) !important; color: #000 !important; }
    html.live .inputbar .iconbtn { color: #fff; }
   /* keyboard open: chat starts below the video, messages hide at its edge */
-  html.live.kbv .mwrap { margin-top: calc(44px + 56.25vw + 8px); align-items: stretch; }
+html.live.kbv .mwrap {
+  margin-top: calc(44px + 56.25vw + 8px); align-items: stretch;
+  background-color: var(--inb);
+  background-image: linear-gradient(rgba(0,0,0,var(--wp-dim,0)), rgba(0,0,0,var(--wp-dim,0))), var(--wp-img, none), linear-gradient(var(--bg), var(--bg));
+  background-size: auto, var(--wp-size, auto), auto;
+  background-position: 0 0, center, 0 0;
+}
   html.live.kbv .msgs { flex: 1 1 auto; max-height: none; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 40px); mask-image: linear-gradient(to bottom, transparent 0, #000 40px); }
-  html.live.kbv .msgs::before { content: ""; margin-top: auto; }
+ html.live.kbv .msgs::before { content: ""; margin-top: auto; }
+html.live.kbv #normalbar, html.live.kbv #sbar { background: #1f2a24 !important; }
+html.sky.live.kbv .mwrap {
+  --sky-fade: 0.72; --sky-edge: 0.95; --sky-edge-h: 44px;
+  background-color: var(--sky-bg, #eaf5ff);
+  background-image:
+    linear-gradient(to bottom, rgba(255,255,255,var(--sky-edge)), rgba(255,255,255,0)),
+    linear-gradient(to top, rgba(255,255,255,var(--sky-edge)), rgba(255,255,255,0)),
+    linear-gradient(rgba(255,255,255,var(--sky-fade)), rgba(255,255,255,var(--sky-fade))),
+    var(--sky-img);
+  background-size: 100% var(--sky-edge-h), 100% var(--sky-edge-h), 100% 100%, 100% auto;
+  background-position: top, bottom, 0 0, top center;
+  background-repeat: no-repeat;
+}
 </style>
 </head>
 <body>
@@ -965,7 +984,7 @@ $("send").innerHTML = smallIcon(P.send, 20);
     var n = skyName();
     if (n === last) return;
     last = n;
-    msgs.style.setProperty("--sky-img", 'url("/bg/bg-' + n + '.jpg")');
+    msgs.parentNode.style.setProperty("--sky-img", 'url("/bg/bg-' + n + '.jpg")');
     var im = new Image();
     im.onload = function () {
       try {
@@ -975,7 +994,7 @@ $("send").innerHTML = smallIcon(P.send, 20);
         x.drawImage(im, 0, 0, 16, 16);
         var d = x.getImageData(0, 15, 16, 1).data, r = 0, g = 0, b = 0;
         for (var i = 16; i < 48; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
-        msgs.style.setProperty("--sky-bg", "rgb(" + Math.round(r / 8) + "," + Math.round(g / 8) + "," + Math.round(b / 8) + ")");
+        msgs.parentNode.style.setProperty("--sky-bg", "rgb(" + Math.round(r / 8) + "," + Math.round(g / 8) + "," + Math.round(b / 8) + ")");
       } catch (e) {}
     };
     im.src = "/bg/bg-" + n + ".jpg";
