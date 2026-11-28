@@ -80,14 +80,15 @@
           g.appendChild(mk("div", "ss", o[2]));
           r.appendChild(g);
           r.appendChild(mk("div", "rd" + (cur() === o[0] ? " on" : "")));
-          r.onclick = function () {
-            if (cur() === o[0]) return;
-            confirmChange(names[o[0]], function () {
-              set("mychat_icon", o[0]);
-              apply();
-              draw();
-            });
-          };
+       r.onclick = function () {
+  if (cur() === o[0]) return;
+  confirmChange(names[o[0]], function () {
+    set("mychat_icon", o[0]);
+    try { window.Capacitor.Plugins.AppIcon.setIcon({ name: o[0] }); } catch (e) {}
+    apply();
+    draw();
+  });
+};
           card.appendChild(r);
         });
         box.appendChild(mk("div", "note", "After you change the icon, remove the app and install it again. Your chats and settings stay safe."));
