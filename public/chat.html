@@ -2451,21 +2451,21 @@ function updateDown() {
   dcount.style.display = newCount > 0 ? "flex" : "none";
   dcount.textContent = newCount > 99 ? "99+" : String(newCount);
 }
-
+var lastTop = 0;
 msgs.addEventListener("scroll", function () {
-if (msgs.scrollTop < lastTop - 2) { stick = false; userMove(); }
-else if (userMoving) stick = isNearBottom() && !hasNewer;
-lastTop = msgs.scrollTop;
+  if (msgs.scrollTop < lastTop - 2) { stick = false; userMove(); }
+  else if (userMoving) stick = isNearBottom() && !hasNewer;
   else if (stick && !hasNewer && !isNearBottom()) msgs.scrollTop = msgs.scrollHeight;
+  lastTop = msgs.scrollTop;
   updateDown();
-   if (msgs.scrollTop < 60 && hasOlder && !loadingOlder && Date.now() - (window.__rl || 0) > 500) loadOlder();
+  if (msgs.scrollTop < 60 && hasOlder && !loadingOlder && Date.now() - (window.__rl || 0) > 500) loadOlder();
   if (hasNewer && !loadingNewer && isNearBottom()) loadNewer();
   if (unreadFrom && unreadAt && Date.now() - unreadAt > 3000 && isNearBottom()) clearUnread();
 });
 ["pointerdown", "mousedown"].forEach(function (n) {
   downBtn.addEventListener(n, function (e) { if (document.activeElement === inp) e.preventDefault(); });
 });
-  var lastTop = 0;
+  
 var userMoving = false, dragging = false, userTimer = null;
 function userMove() {
   userMoving = true;
