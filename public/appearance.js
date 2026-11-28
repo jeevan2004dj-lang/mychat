@@ -80,7 +80,8 @@
 
   var root = document.documentElement;
   function apply(a) {
-    var v = vars(a);
+     var v = vars(a);
+    root.setAttribute("data-theme", (a && a.theme) || "light");
     for (var k in v) root.style.setProperty(k, v[k]);
   }
 
