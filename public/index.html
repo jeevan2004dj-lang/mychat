@@ -1699,7 +1699,7 @@ function setAv(el, url, name) {
   } else {
     el.classList.remove("img");
     el.style.backgroundImage = "";
-    el.textContent = String(name || "").slice(0, 2).toUpperCase();
+    el.textContent = window.MyChatInitials ? window.MyChatInitials(name) : String(name || "").slice(0, 2).toUpperCase();
   }
 }
 
