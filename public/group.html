@@ -29,6 +29,7 @@
   .chatbar .count { flex: 1; font-size: 18px; font-weight: 600; }
   #selbar { overflow-x: auto; scrollbar-width: none; }
   #selbar::-webkit-scrollbar { display: none; }
+  #selAll, #selStar, #selPin, #selInfo, #selRemind { display: none !important; }
   #selbar .count { flex: 1 0 auto; min-width: 30px; }
   .iconbtn svg, .back svg { display: block; }
   .inputbar { flex: none; align-items: center; }
@@ -457,7 +458,8 @@
     <button class="iconbtn" id="selInfo" type="button" aria-label="Message info"></button>
     <button class="iconbtn" id="selFwd" type="button" aria-label="Forward"></button>
     <button class="iconbtn" id="selRemind" type="button" aria-label="Remind me" style="display:none"></button>
-    <button class="iconbtn" id="selDel" type="button" aria-label="Delete"></button>
+       <button class="iconbtn" id="selDel" type="button" aria-label="Delete"></button>
+    <button class="iconbtn" id="selMore" type="button" aria-label="More"></button>
   </header>
 
   <header class="chatbar" id="sbar" style="display:none">
@@ -765,6 +767,26 @@ $("selInfo").innerHTML = icon(P.info);
 $("selFwd").innerHTML = icon(P.fwd);
 $("selRemind").innerHTML = icon(P.bell);
 $("selDel").innerHTML = icon(P.del);
+$("selMore").innerHTML = icon(P.dots);
+$("selMore").onclick = function (ev) {
+  ev.stopPropagation();
+  var gm = $("gmenu");
+  if (gm.style.display === "flex") { gm.style.display = "none"; return; }
+  gm.innerHTML = "";
+  var sm = selectedIds().map(function (id) { return byId[id]; }).filter(Boolean);
+  var allStar = sm.length > 0 && sm.every(function (m) { return m.starred; });
+  [["Select all", "selAll"], [allStar ? "Unstar" : "Star", "selStar"], ["Pin", "selPin"], ["Message info", "selInfo"], ["Remind me", "selRemind"]].forEach(function (it) {
+    var src = $(it[1]);
+    if (src.style.display === "none") return;
+    var label = it[1] === "selPin" ? src.getAttribute("aria-label") : it[0];
+    var b = document.createElement("button");
+    b.type = "button";
+    b.textContent = label;
+    b.onclick = function () { gm.style.display = "none"; src.onclick(); };
+    gm.appendChild(b);
+  });
+  gm.style.display = "flex";
+};
 $("sClose").innerHTML = icon(P.back);
 $("sUp").innerHTML = icon(P.up);
 $("sDn").innerHTML = icon(P.down);
