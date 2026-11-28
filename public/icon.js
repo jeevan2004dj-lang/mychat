@@ -41,7 +41,7 @@
       var ov = mk("div", "ov");
       var dg = mk("div", "dg");
       dg.appendChild(mk("div", "tt", "Change app icon to " + name + "?"));
-      dg.appendChild(mk("div", "ss", "To use the new icon, you need to remove the app and install it again. Your chats and settings will come back safely after you log in."));
+      dg.appendChild(mk("div", "ss", "The app will close to change the icon. Open it again from your home screen. Your chats and settings stay safe."));
       var r = mk("div", "row");
       var no = mk("button", "btn soft", "Cancel");
       var ok = mk("button", "btn", "Change icon");
