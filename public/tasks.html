@@ -161,7 +161,7 @@ button,.tap{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 <body>
 <script>if(!localStorage.getItem("mychat_token")){location.href="login.html"}</script>
 <div class="app" id="app">
-  <header class="topbar"><div class="avatar" id="myAv" style="width:34px;height:34px;font-size:13px;flex:none"></div><h1 id="siteName">MyChat</h1><span id="title" style="display:none"></span><span class="who" id="who"></span><button class="logout" id="logout" type="button">Logout</button></header>
+  <header class="topbar"><a class="tkback" href="index.html" aria-label="Back">&#8592;</a><div class="avatar" id="myAv" style="width:34px;height:34px;font-size:13px;flex:none"></div><h1 id="siteName">MyChat</h1><span id="title" style="display:none"></span><span class="who" id="who"></span><button class="logout" id="logout" type="button">Logout</button></header>
   <main class="tkmain" id="main"></main>
   <nav class="tknav" id="nav"></nav>
   <div class="gbar" id="gbar"><button type="button" onclick="location.href='index.html'"><b>&#128172;</b>Chats<span class="gb" id="cbdg"></span></button><button type="button" onclick="location.href='entertainment.html'"><b>&#127916;</b>Entertainment</button><button type="button" class="on" onclick="go('my')"><b>&#9989;</b>Tasks<span class="tdt" id="tdt"></span></button></div>
