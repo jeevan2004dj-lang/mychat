@@ -229,6 +229,3 @@
 
   window.MyChatIcon = { mount: mount };
 })();
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
-  else start();
-})();
