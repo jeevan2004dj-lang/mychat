@@ -69,7 +69,8 @@
   }
    .mcol .msg.in { border-top-left-radius: 3px; }
   .mcol .msg.out { border-top-right-radius: 3px; }
-   .mrow.in + .mrow.in .msg.in { border-top-left-radius: 12px; }
+    .mrow.in + .mrow.in .msg.in { border-top-left-radius: 12px; }
+  .mwrap, .msgs { background-color: var(--msg-bg, transparent); }
   .mcol .msg.in { background: var(--in-bub, var(--inb)); color: var(--in-txt, var(--txt)); }
   .mrow.out + .mrow.out .msg.out { border-top-right-radius: 12px; }
   .msg::after { content: ""; display: block; clear: both; }
