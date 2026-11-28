@@ -426,7 +426,19 @@ root.classList.add("cp-kbv");
       var lv = wantLive();
     var lk = lv && kb;
      if (lv !== liveSent || lk !== kbSent) { liveSent = lv; kbSent = lk; postLive(); }
+       if (lk && mode === "long") {
+      var vb = document.getElementById("playerBox");
+      if (vb) {
+        try {
+          frame.contentDocument.documentElement.style.setProperty(
+            "--vbot", Math.round(vb.getBoundingClientRect().bottom - vv.offsetTop + 8) + "px");
+        } catch (e) {}
+      }
+    }
     vcSync(lk && mode === "long");
+     if (!lk) {
+      try { frame.contentDocument.documentElement.style.removeProperty("--vbot"); } catch (e) {}
+    }
     placeFab();
   }
 
