@@ -448,6 +448,11 @@ socket.on("connect",function(){socket.emit("app_visible",{visible:document.visib
 socket.on("tasks_changed",function(d){if(d&&d.text&&+d.by!==myId)toast(d.text);soon()});
 socket.on("new_message",chatBadge);socket.on("unread_cleared",chatBadge);socket.on("new_group_message",chatBadge);socket.on("group_read",chatBadge);document.addEventListener("visibilitychange",function(){socket.emit("app_visible",{visible:document.visibilityState==="visible"});if(document.visibilityState==="visible")soon()})}
 window.addEventListener("pagehide",function(){try{if(socket)socket.disconnect()}catch(e){}});
+window.__mcBack=function(){
+var w=document.querySelector(".ckw");if(w){w.remove();return"handled"}
+if($("ov").style.display==="flex"){cm();return"handled"}
+if(S.tab=="groups"&&S.g){go("groups");return"handled"}
+location.href="index.html";return"handled"};
 setInterval(function(){if(document.visibilityState==="visible"&&$("ov").style.display!=="flex")autoRef()},60000);
 function fit(){var h=(window.visualViewport?window.visualViewport.height:window.innerHeight);document.documentElement.style.setProperty("--ah",h+"px")}
 fit();window.addEventListener("resize",fit);window.addEventListener("orientationchange",fit);if(window.visualViewport)window.visualViewport.addEventListener("resize",fit);
