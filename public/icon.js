@@ -216,8 +216,18 @@
       set("mychat_weather_secret", (lock && P.icon === "weather") ? JSON.stringify(P.w) : "");
       apply();
       saved = readSaved();
-      if (iconChanged) {
-        try { window.Capacitor.Plugins.AppIcon.setIcon({ name: P.icon }); } catch (e) {}
+          if (iconChanged) {
+        try {
+          var C = window.Capacitor;
+          if (!C || !C.Plugins || !C.Plugins.AppIcon) {
+            ctx.toast("AppIcon plugin NOT found. Is this the APK?");
+          } else {
+            await C.Plugins.AppIcon.setIcon({ name: P.icon });
+            ctx.toast("setIcon OK. App should close.");
+          }
+        } catch (e) {
+          ctx.toast("setIcon error: " + (e && e.message ? e.message : e));
+        }
       }
      try { localStorage.setItem("mychat_icon_lock", lock ? "1" : "0"); window.MyChatLock.markAll(); } catch (e) {}
       ctx.toast("Saved");
