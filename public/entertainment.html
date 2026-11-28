@@ -14,7 +14,8 @@
   .en-app { display: flex; flex-direction: column; height: 100%; width: 100%; max-width: 1400px; margin: 0 auto; background: var(--bg); }
   .en-top { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; flex: none; border-bottom: 1px solid var(--bd); background: var(--bar); }
   .en-top h1 { flex: 1; margin: 0; font-size: 20px; color: var(--txt); }
-  .en-back { width: 38px; height: 38px; border: 0; border-radius: 50%; background: none; color: var(--txt); font-size: 22px; cursor: pointer; }
+    .en-back { width: 38px; height: 38px; border: 0; border-radius: 50%; background: none; color: var(--txt); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
+  .en-back svg { display: block; }
   .en-shortsbtn { padding: 7px 14px; border: 1px solid var(--accent); border-radius: 18px; background: var(--inb); color: var(--txt); font-size: 13px; font-weight: 600; cursor: pointer; }
   .en-chips { display: flex; gap: 8px; padding: 6px 12px; overflow-x: auto; flex: none; border-bottom: 1px solid var(--bd); background: var(--inb); }
   .en-chip { flex: none; padding: 7px 14px; border: 1px solid var(--bd); border-radius: 18px; background: var(--inb); color: var(--txt); font-size: 14px; cursor: pointer; }
@@ -198,7 +199,7 @@ if (!localStorage.getItem("mychat_token")) window.location.href = "login.html";
 
 <div class="en-app">
   <header class="en-top">
-    <button class="en-back" id="back" type="button" aria-label="Back">&#8592;</button>
+    <button class="en-back" id="back" type="button" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg></button>
     <h1>MyChat Entertainment</h1>
         <select class="en-lang" id="lang">
       <option value="te">Telugu</option>
