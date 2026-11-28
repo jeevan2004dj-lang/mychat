@@ -10,7 +10,7 @@
 <script src="appearance.js"></script>
 <style>
   html, body { height: 100%; margin: 0; }
-  body { background: var(--bg); color: var(--txt); font-family: Roboto, Arial, "Noto Sans Telugu", sans-serif; }
+  body { background: var(--bg); color: var(--txt); font-family: var(--font), "Noto Sans Telugu", sans-serif; }
   .en-app { display: flex; flex-direction: column; height: 100%; width: 100%; max-width: 1400px; margin: 0 auto; background: var(--bg); }
   .en-top { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; flex: none; border-bottom: 1px solid var(--bd); background: var(--bar); }
   .en-top h1 { flex: 1; margin: 0; font-size: 20px; color: var(--txt); }
@@ -736,6 +736,13 @@ document.addEventListener("visibilitychange", function () {
 document.getElementById("back").onclick = function () {
   try { sessionStorage.removeItem("mychat_ent_play"); } catch (e) {}
   window.location.href = "index.html";
+};
+window.__mcBack = function () {
+  if (shorts.style.display === "block") { closeSBar(); closeShorts(); return "handled"; }
+  if (player.style.display === "flex") { closePlayer(); return "handled"; }
+  try { sessionStorage.removeItem("mychat_ent_play"); } catch (e) {}
+  window.location.href = "index.html";
+  return "handled";
 };
 
 var langSel = document.getElementById("lang");
