@@ -215,7 +215,7 @@ var PAGE_LABELS = { home: "Home", chats: "Chats", lock: "Hide and lock", locked:
     var w = s.split(/\s+/).filter(Boolean);
     if (!w.length) return "?";
     var a = Array.from(w[0])[0] || "";
-    var b = w.length > 1 ? (Array.from(w[1])[0] || "") : "";
+    var b = w.length > 1 ? (Array.from(w[1])[0] || "") : (Array.from(w[0])[1] || "");
     return (a + b).toUpperCase();
   };
   // EDIT 3: forGroup is added to the public API
