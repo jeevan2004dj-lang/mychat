@@ -79,6 +79,13 @@
   var mode = "";         // "" | long | short  (what is playing)
    var liveSent = false;
   var kbSent = false;
+  var inpFocus = false;
+  window.addEventListener("message", function (e) {
+    if (!e.data || typeof e.data.mychatFocus !== "boolean") return;
+    if (e.source !== frame.contentWindow) return;
+    inpFocus = e.data.mychatFocus;
+    layout();
+  });
 
   /* ---------- chat button ---------- */
   var fab = el("button", "cp-fab", "\uD83D\uDCAC");
@@ -319,8 +326,9 @@
     layout();
   }
 
-  function closeAll() {
+    function closeAll() {
     view = "none";
+    inpFocus = false;
     searching = false;
     sheet.style.display = "none";
     panel.style.display = "none";
@@ -392,8 +400,10 @@
     var root = document.documentElement;
     var vv = window.visualViewport;
     var H = window.innerHeight;
-    var kb = !!vv && (H - vv.height - vv.offsetTop > 100);
+       var vh = vv ? vv.height : H;
+    var vt = vv ? vv.offsetTop : 0;
     var phone = isPhone();
+    var kb = (H - vh - vt > 100) || (inpFocus && phone && view === "chat");
 
     // picker: sit just above the keyboard
     if (view === "pick") {
@@ -404,11 +414,11 @@
     // live chat on the phone
     if (view === "chat" && phone) {
            if (kb) {
-                        panel.style.top = vv.offsetTop + "px";
+                        panel.style.top = vt + "px";
 panel.style.bottom = "auto";
-panel.style.height = vv.height + "px";
+panel.style.height = vh + "px";
 root.classList.add("cp-kbv");
-        root.style.setProperty("--kbh", vv.height + "px");
+        root.style.setProperty("--kbh", vh + "px");
         window.scrollTo(0, 0);
       } else {
         panel.style.top = "auto";
@@ -431,7 +441,7 @@ root.classList.add("cp-kbv");
       if (vb) {
         try {
           frame.contentDocument.documentElement.style.setProperty(
-            "--vbot", Math.round(vb.getBoundingClientRect().bottom - vv.offsetTop + 8) + "px");
+            "--vbot", Math.round(vb.getBoundingClientRect().bottom - vt + 8) + "px");
         } catch (e) {}
       }
     }
