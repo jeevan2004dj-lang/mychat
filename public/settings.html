@@ -925,10 +925,6 @@ function pageDummy(b) {
   b.appendChild(mk("div", "note", "Saved on this device only."));
 }
 
-  b.appendChild(card([row({ icon: "trash", title: "Remove lock", red: true, onclick: removeLock })]));
-  b.appendChild(mk("div", "note", "Saved on this device only."));
-}
-
 async function removeLock() {
   var ok = await ask("Remove app lock?", "All spots and lock settings will be deleted.", "Remove", true);
   if (!ok) return;
