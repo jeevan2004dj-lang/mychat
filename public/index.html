@@ -2096,10 +2096,7 @@ window.__mcBack = function () {
   if (av && av.style.display === "flex") { closeAv(); return "handled"; }
   if (selectedIds().length > 0) { clearSelection(); return "handled"; }
   if (searchInp.value) { searchInp.value = ""; searchQuery = ""; render(); return "handled"; }
-  if (Date.now() - mcLast < 2000) return "exit";
-  mcLast = Date.now();
-  showErr("Press Back again to exit");
-  return "handled";
+   return "exit";
 };
 (async function () {
   try {
