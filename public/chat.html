@@ -423,6 +423,16 @@
     .mcol .msg.autoreply.haspic .mtext { max-width: 56%; margin-bottom: 14px; }
   }
   #send { touch-action: none; }
+  /* Safe Trip cards */
+  .stcard { min-width: 230px; max-width: 100%; border-radius: 12px; overflow: hidden; background: #fff; color: #1e293b; border: 1px solid #e2e8f0; }
+  .stc-h { padding: 8px 12px; font-size: 14px; font-weight: 700; color: #fff; }
+  .stcard.green .stc-h { background: #16a34a; }
+  .stcard.red .stc-h { background: #dc2626; }
+  .stcard.amber .stc-h { background: #d97706; }
+  .stc-b { padding: 8px 12px 10px; }
+  .stc-r { font-size: 13px; margin: 3px 0; overflow-wrap: anywhere; }
+  .stc-r b { color: #64748b; font-weight: 600; margin-right: 4px; }
+  .stc-btn { display: block; margin-top: 8px; padding: 10px; border-radius: 10px; background: #dc2626; color: #fff; text-align: center; font-weight: 700; font-size: 14px; text-decoration: none; cursor: pointer; }
     /* call lines */
   .mrow.callrow { justify-content: center; padding-top: 16px !important; padding-bottom: 16px !important; }
   .mrow.callrow .mcol { align-items: center; max-width: 90%; }
@@ -1032,10 +1042,70 @@ function mediaLabel(m) {
   return "";
 }
 
+var ST_T = { start: ["Safe Trip started", "green"], edit: ["Safe Trip updated", "green"], alert: ["No response, live location on", "red"], safe: ["Reached safely", "green"], more: ["Needs more time", "amber"] };
+var ST_L = ["Name", "Trip", "Arrives by", "Was due", "Reached at", "Extra time"];
+function stParse(text) {
+  var mt = /^\[\[safetrip:(start|edit|alert|safe|more)\]\]\s*\n?([\s\S]*)$/.exec(String(text || ""));
+  if (!mt) return null;
+  var info = ST_T[mt[1]];
+  var out = { kind: mt[1], title: info[0], color: info[1], rows: [], url: "" };
+  mt[2].split("\n").forEach(function (ln) {
+    ln = ln.trim();
+    if (!ln) return;
+    if (/^https?:\/\//i.test(ln)) { out.url = ln; return; }
+    var mm = /^([^:]+):\s*(.*)$/.exec(ln);
+    if (mm && ST_L.indexOf(mm[1]) >= 0 && mm[2]) out.rows.push([mm[1], mm[2]]);
+  });
+  return out;
+}
+function stPlain(t) {
+  var p = stParse(t);
+  return p ? p.title : t;
+}
+function stCard(m) {
+  var p = stParse(m.text);
+  if (!p) return null;
+  var card = document.createElement("div");
+  card.className = "stcard " + p.color;
+  var h = document.createElement("div");
+  h.className = "stc-h";
+  h.textContent = p.title;
+  card.appendChild(h);
+  var b = document.createElement("div");
+  b.className = "stc-b";
+  p.rows.forEach(function (r) {
+    var d = document.createElement("div");
+    d.className = "stc-r";
+    var l = document.createElement("b");
+    l.textContent = r[0] + ":";
+    d.appendChild(l);
+    d.appendChild(document.createTextNode(r[1]));
+    b.appendChild(d);
+  });
+  if (p.kind === "alert" && p.url) {
+    var a = document.createElement("a");
+    a.className = "stc-btn";
+    a.href = p.url;
+    a.textContent = "View live location";
+    a.onclick = function (ev) {
+      ev.preventDefault();
+      if (selCount() > 0) return;
+      ev.stopPropagation();
+      try {
+        var u = new URL(p.url, location.href);
+        if (u.origin === location.origin) { location.href = u.pathname + u.search; return; }
+      } catch (e) {}
+      window.open(p.url, "_blank", "noopener");
+    };
+    b.appendChild(a);
+  }
+  card.appendChild(b);
+  return card;
+}
 function snippet(m) {
   if (!m) return "";
   if (m.deleted) return "This message was deleted";
-  var t = String(m.text || mediaLabel(m));
+  var t = stPlain(String(m.text || mediaLabel(m)));
   if (m.poll) t = mediaLabel(m);
   return t.length > 100 ? t.slice(0, 100) + "..." : t;
 }
@@ -2039,7 +2109,7 @@ var ak = m.client_id || m.id;
     qt.className = "qt";
     var qo = byId[m.reply_to];
     var qlabel = (qo && !qo.deleted && !qo.text) ? mediaLabel(qo) : "";
-    qt.textContent = m.reply_deleted ? "This message was deleted" : (qlabel || String(m.reply_text || "") || mediaLabel(qo));
+    qt.textContent = m.reply_deleted ? "This message was deleted" : (qlabel || stPlain(String(m.reply_text || "")) || mediaLabel(qo));
     q.appendChild(qn);
     q.appendChild(qt);
     q.onclick = function (ev) {
@@ -2083,7 +2153,8 @@ var ak = m.client_id || m.id;
       tx.appendChild(document.createTextNode(m.text));
     }
     else linkify(tx, m.text);
-    b.appendChild(tx);
+    var stc = (!m.deleted && !ckind) ? stCard(m) : null;
+    if (stc) b.appendChild(stc); else b.appendChild(tx);
   }
 
   var meta = document.createElement("span");
