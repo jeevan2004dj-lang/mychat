@@ -37,7 +37,7 @@
   }
 
   .hd {
-    display: flex; align-items: center; gap: 8px; padding: 12px; flex: none;
+    display: flex; align-items: center; gap: 8px; padding: 12px; flex: none;     position: sticky; top: 0; z-index: 20;
     background: var(--bar); color: var(--txt); font-size: 16px; font-weight: 600; min-height: 52px;
   }
   .hd button { border: none; background: none; color: var(--txt); cursor: pointer; display: flex; padding: 4px; }
@@ -950,7 +950,7 @@ var LK_SIZES = [12, 13, 14, 15, 16, 17, 18, 20, 22, 24];
   var css =
     ".lqwrap{display:block}" +
     ".lqwrap.side{display:flex;gap:6px;align-items:flex-start}" +
-    ".lqpv{position:sticky;top:0;z-index:5;padding:8px 10px 6px;background:var(--bg)}" +
+    ".lqpv{position:sticky;top:52px;z-index:5;padding:8px 10px 6px;background:var(--bg)}" +
     ".lqwrap.side .lqpv{width:42%;flex:none}" +
     ".lqset{min-width:0}" +
     ".lqwrap.side .lqset{flex:1}" +
