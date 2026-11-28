@@ -82,7 +82,9 @@ var PAGE_LABELS = { home: "Home", chats: "Chats", lock: "Hide and lock", locked:
   function apply(a) {
      var v = vars(a);
     root.setAttribute("data-theme", (a && a.theme) || "light");
-    for (var k in v) root.style.setProperty(k, v[k]);
+     for (var k in v) root.style.setProperty(k, v[k]);
+    var zs = parseInt(v["--msg-size"], 10);
+    root.style.zoom = (pageKey() === "chats" || !(zs >= 12 && zs <= 24)) ? "" : String(Math.round(zs / 15 * 100) / 100);
   }
 
   // EDIT 1: group.html counts as the "Chats" page (same as chat.html)
