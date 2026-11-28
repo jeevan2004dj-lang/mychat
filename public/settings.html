@@ -3372,6 +3372,18 @@ window.addEventListener("popstate", function () {
   S.page = (history.state && history.state.p) || "";
   render();
 });
+window.__mcBack = function () {
+  var d = document.querySelector(".ov, .dialov");
+  if (d) { d.remove(); return "handled"; }
+  if (LKCHAT || LKGRP) { lkBack(); return "handled"; }
+  if (S.page) {
+    if (history.state && history.state.p) history.back();
+    else { S.page = ""; render(); }
+    return "handled";
+  }
+  window.location.href = "index.html";
+  return "handled";
+};
 window.addEventListener("resize", function () { renderMenu(); });
 
 /* Live changes from the server (for example, when privacy changes elsewhere) */
