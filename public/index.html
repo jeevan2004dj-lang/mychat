@@ -2088,6 +2088,19 @@ window.addEventListener("pageshow", function (ev) {
   });
 })();
 window.addEventListener("storage", function () { render(); });
+
+/* Back button (Android app): press twice to exit */
+var mcLast = 0;
+window.__mcBack = function () {
+  var av = document.getElementById("avView");
+  if (av && av.style.display === "flex") { closeAv(); return "handled"; }
+  if (selectedIds().length > 0) { clearSelection(); return "handled"; }
+  if (searchInp.value) { searchInp.value = ""; searchQuery = ""; render(); return "handled"; }
+  if (Date.now() - mcLast < 2000) return "exit";
+  mcLast = Date.now();
+  showErr("Press Back again to exit");
+  return "handled";
+};
 (async function () {
   try {
     var cc = await MyChatOffline.cacheGet("chats");
