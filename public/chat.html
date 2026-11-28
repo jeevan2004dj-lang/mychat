@@ -5101,6 +5101,12 @@ if (window.MyChatPanic && window.MyChatPanic.attachDrag) window.MyChatPanic.atta
 else $("send").onclick = sendMsg;
 inp.onkeydown = function (e) { if (e.key === "Enter") sendMsg(); };
 inp.oninput = afterInputChange;
+function tellFocus() {
+  if (!window.__mini) return;
+  try { window.parent.postMessage({ mychatFocus: document.activeElement === inp }, "*"); } catch (e) {}
+}
+inp.addEventListener("focus", tellFocus);
+inp.addEventListener("blur", function () { setTimeout(tellFocus, 150); });
 
 /* ---------- Attach menu, preview and media (media.js) ---------- */
 // media.js calls this for each item after it is uploaded. It sends the message to the server.
