@@ -790,7 +790,9 @@
     try { initGroupClock(Number(window.MyChatGroupId)); } catch (e) {}
   }
 
-  if (!("Notification" in window)) return;
+   if (!("Notification" in window)) {
+    try { window.Notification = { permission: "denied" }; } catch (e) {}
+  }
   if (Notification.permission === "granted" && localStorage.getItem("mychat_alerts_off") !== "1") subscribe();
   if (isGroup) return;
   if (isOn() && !getTap() && !isChat && window.self === window.top) setTimeout(pickTap, 800);
