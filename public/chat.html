@@ -776,15 +776,28 @@ if (window.twemoji) {
    ====================================================================== */
 if (window.__redir) return;
 
-/* Back button: go to the chat list instead of closing the app */
-if (window.self === window.top) {
-  try { history.pushState({ mcb: 1 }, ""); } catch (e) {}
-  window.addEventListener("popstate", function () {
-    var fromSite = document.referrer && document.referrer.indexOf(location.origin) === 0 && document.referrer.indexOf("login") < 0;
-    if (fromSite) history.back();
-    else location.replace("index.html");
-  });
-}
+/* Back button (Android app): close popups first, then go to the chat list */
+window.__mcBack = function () {
+  if (window.self !== window.top) return "exit";
+  if (selCount() > 0) { clearSelection(); return "handled"; }
+  if (searching) { closeSearch(); return "handled"; }
+  var iv = document.getElementById("imgView");
+  if (iv && iv.style.display === "flex") { document.getElementById("imgClose").click(); return "handled"; }
+  var av = document.getElementById("avView");
+  if (av && av.style.display === "flex") { document.getElementById("avClose").click(); return "handled"; }
+  var pops = document.querySelectorAll("#app > .pm-screen, #app > .overlay");
+  for (var i = pops.length - 1; i >= 0; i--) {
+    var p = pops[i];
+    if (p.id === "delModal" || p.id === "fwdModal") {
+      if (p.style.display === "flex") { p.style.display = "none"; return "handled"; }
+      continue;
+    }
+    p.remove();
+    return "handled";
+  }
+  location.replace("index.html");
+  return "handled";
+};
 
 var EMBED = !!window.__embed;
 var token = localStorage.getItem("mychat_token");
