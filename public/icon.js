@@ -219,6 +219,7 @@
       if (iconChanged) {
         try { window.Capacitor.Plugins.AppIcon.setIcon({ name: P.icon }); } catch (e) {}
       }
+     try { localStorage.setItem("mychat_icon_lock", lock ? "1" : "0"); window.MyChatLock.markAll(); } catch (e) {}
       ctx.toast("Saved");
       ctx.done();
     }
