@@ -162,7 +162,7 @@ button,.tap{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 <body>
 <script>if(!localStorage.getItem("mychat_token")){location.href="login.html"}</script>
 <div class="app" id="app">
-  <header class="topbar"><a class="tkback" href="index.html" aria-label="Back">&#8592;</a><div class="avatar" id="myAv" style="width:34px;height:34px;font-size:13px;flex:none"></div><h1 id="siteName">MyChat</h1><span id="title" style="display:none"></span><span class="who" id="who"></span><button class="logout" id="logout" type="button">Logout</button></header>
+  <header class="topbar"><a class="tkback" href="index.html" aria-label="Back">&#8592;</a><div class="avatar" id="myAv" style="width:34px;height:34px;font-size:13px;flex:none"></div><h1 id="siteName">MyChat</h1><span id="title" style="display:none"></span><button class="logout" id="logout" type="button">Logout</button></header>
   <main class="tkmain" id="main"></main>
   <nav class="tknav" id="nav"></nav>
   <div class="gbar" id="gbar"><button type="button" onclick="location.href='index.html'"><b>&#128172;</b>Chats<span class="gb" id="cbdg"></span></button><button type="button" onclick="location.href='entertainment.html'"><b>&#127916;</b>Entertainment</button><button type="button" class="on" onclick="go('my')"><b>&#9989;</b>Tasks<span class="tdt" id="tdt"></span></button></div>
@@ -229,11 +229,10 @@ function ask(msg,lb,fn){CF=fn;openS('<h3>'+msg+'</h3><div style="height:12px"></
 function nav(){$("nav").innerHTML=[["my","✅","My Tasks"],["groups","👥","Groups"],["al","🔔","Alerts"],["pg","📊","Progress"]].map(function(x){return'<button class="'+(S.tab==x[0]?"on":"")+'" onclick="go(\''+x[0]+'\')"><b>'+x[1]+'</b>'+x[2]+(x[0]=="al"&&un?'<span class="bdg">'+un+'</span>':"")+'</button>'}).join("");var d=$("tdt");if(d)d.style.display=un>0?"block":"none"}
 function chatBadge(){var h={headers:{Authorization:"Bearer "+token}};Promise.all([fetch("/api/chats",h).then(function(r){return r.ok?r.json():null}).catch(function(){return null}),fetch("/api/groups",h).then(function(r){return r.ok?r.json():null}).catch(function(){return null})]).then(function(a){var n=0;if(a[0])(a[0].chats||[]).forEach(function(c){if(+c.muted!==1)if(+c.unread>0)n++});if(a[1])(a[1].groups||[]).forEach(function(g){if(+g.unread>0)n++});var e=$("cbdg");e.textContent=n>99?"99+":n;e.style.display=n?"block":"none"})}
 function go(t,g){S.tab=t;S.g=g||0;S.gf=[];S.q="";S.cd="";S.mo="";cm();$("main").scrollTop=0;refresh()}
-$("who").textContent=localStorage.getItem("mychat_user")||"";
 function setAv(el,url,name){if(url){el.classList.add("img");el.style.backgroundImage='url("'+url.replace("/upload/","/upload/w_150,h_150,c_fill,g_face/")+'")';el.textContent=""}else{el.classList.remove("img");el.style.backgroundImage="";el.textContent=String(name||"").slice(0,2).toUpperCase()}}
 setAv($("myAv"),null,localStorage.getItem("mychat_user")||"");
 fetch("/api/chats/me",{headers:{Authorization:"Bearer "+token}}).then(function(r){return r.json()}).then(function(d){if(d&&d.avatar_url)setAv($("myAv"),d.avatar_url,localStorage.getItem("mychat_user")||"")}).catch(function(){});
-$("logout").onclick=logout;function refresh(){var my=++seq;nav();chatBadge();api("/alerts/count").then(function(d){if(un!=d.unread){un=d.unread;nav()}}).catch(function(){});
+$("logout").onclick=function(){ask("Log out of MyChat?","Logout",logout)};function refresh(){var my=++seq;nav();chatBadge();api("/alerts/count").then(function(d){if(un!=d.unread){un=d.unread;nav()}}).catch(function(){});
 var p=S.tab=="my"?pMy():S.tab=="groups"?(S.g?pGroup():pGroups()):S.tab=="al"?pAl():pProg();
 p.then(function(r){if(my!=seq)return;var o=typeof r=="string"?{h:r}:r;LT=o.lt||null;var m=$("main"),s=m.scrollTop;m.innerHTML=o.h;if($("tl"))drawList();m.classList.toggle("gdp",S.tab=="groups"&&!!S.g&&!!cur&&cur.total>0&&cur.done==cur.total);m.scrollTop=s}).catch(function(e){if(my!=seq)return;fail(e);if(S.g&&/not found/i.test(e.message))go("groups")})}
 /* automatic refresh waits while the person is typing in the search box */
