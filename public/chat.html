@@ -617,6 +617,18 @@ html.live.kbv .msgs { -webkit-mask-image: linear-gradient(to bottom, transparent
 html.live.kbv .inputbar { background: #fff !important; }
 html.live.kbv .inputbar .iconbtn { color: #1c2a21 !important; }
 html.live.kbv #inp { background: #fff !important; color: #1c2a21 !important; }
+/* Shorts: floating chat text over the video */
+html.live.shorts #normalbar, html.live.shorts #sbar, html.live.shorts.kbv #normalbar, html.live.shorts.kbv #sbar { background: linear-gradient(to bottom, rgba(0,0,0,.6), rgba(0,0,0,0)) !important; }
+html.live.shorts.kbv .mwrap { margin-top: 0 !important; align-items: flex-end !important; background: transparent !important; background-image: none !important; -webkit-mask-image: none !important; mask-image: none !important; }
+html.live.shorts .msgs, html.live.shorts.kbv .msgs { flex: 0 1 auto !important; max-height: 38vh !important; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 40%) !important; mask-image: linear-gradient(to bottom, transparent 0, #000 40%) !important; }
+html.live.shorts .mrow { padding: 1px 12px !important; justify-content: flex-start !important; }
+html.live.shorts .mrow .mcol { align-items: flex-start !important; max-width: 82% !important; }
+html.live.shorts .mcol .msg.in, html.live.shorts .mcol .msg.out { background: transparent !important; box-shadow: none !important; border-radius: 0 !important; padding: 0 !important; font-size: 14px; text-shadow: 0 1px 3px #000, 0 0 2px #000; }
+html.live.shorts .mcol .msg.in { color: #fff !important; }
+html.live.shorts .mcol .msg.out { color: #b7f0c2 !important; }
+html.live.shorts .msg .meta { display: none !important; }
+html.live.shorts .sname { display: inline !important; margin: 0 5px 0 0 !important; font-size: 12px !important; color: #9fd8ff !important; }
+html.live.shorts .msg .mtext { display: inline; }
 </style>
 </head>
 <body>
@@ -646,7 +658,8 @@ html.live.kbv #inp { background: #fff !important; color: #1c2a21 !important; }
   window.addEventListener("message", function (e) {
     if (e.source !== window.parent || !e.data || typeof e.data.mychatLive !== "boolean") return;
        document.documentElement.classList.toggle("live", e.data.mychatLive && !!window.__mini);
-    document.documentElement.classList.toggle("kbv", !!e.data.mychatKb && e.data.mychatLive && !!window.__mini);
+        document.documentElement.classList.toggle("kbv", !!e.data.mychatKb && e.data.mychatLive && !!window.__mini);
+    document.documentElement.classList.toggle("shorts", !!e.data.mychatShort && e.data.mychatLive && !!window.__mini);
     if (window.__liveRefresh) window.__liveRefresh();
   });
 })();
