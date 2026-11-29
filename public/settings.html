@@ -669,8 +669,8 @@ function privLastSeen(b) {
   h.appendChild(mk("div", "", "Last seen and online"));
   b.appendChild(h);
   var c = mk("div", "pc");
+    c.appendChild(radioRow("Hide mine only", "Others cannot see mine, I still see theirs", S.priv.ls === 2, function () { saveLs(2); }));
   c.appendChild(radioRow("Show to everyone", "Everyone sees each other", S.priv.ls === 1, function () { saveLs(1); }));
-  c.appendChild(radioRow("Hide mine only", "Others cannot see mine, I still see theirs", S.priv.ls === 2, function () { saveLs(2); }));
   c.appendChild(radioRow("Hide both", "Others cannot see mine, I cannot see theirs", S.priv.ls === 0, function () { saveLs(0); }));
   b.appendChild(c);
 }
