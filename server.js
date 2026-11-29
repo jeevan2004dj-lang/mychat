@@ -1366,8 +1366,9 @@ io.on("connection", function (socket) {
   /* ---------- GROUPS ---------- */
 
   // GROUPS: typing indicator
-  socket.on("group_typing", async function (data) {
+   socket.on("group_typing", async function (data) {
     try {
+      console.log("GROUP_TYPING from user", me, JSON.stringify(data));
       const gid = Number(data && data.groupId);
       if (!gid) return;
       const [mem] = await db.query("SELECT user_id FROM group_members WHERE group_id = ?", [gid]);
