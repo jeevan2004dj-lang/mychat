@@ -161,7 +161,7 @@ const chatCache = {};
 
 /* ---------- Privacy settings (read receipts, last seen, typing, photo) ---------- */
 const PRIV_COLUMNS = ["priv_receipts", "priv_lastseen", "priv_typing", "priv_photo"];
-const PRIV_DEFAULT = { receipts: true, lastseen: true, typing: true, photo: true };
+const PRIV_DEFAULT = { receipts: true, lastseen: true, ls: 1, typing: true, photo: true };
 // userId -> privacy settings (cleared when the user changes them)
 const privCache = {};
 
@@ -305,7 +305,8 @@ async function getPriv(uid) {
     const r = rows[0];
     const p = {
       receipts: Number(r.priv_receipts) !== 0,
-      lastseen: Number(r.priv_lastseen) !== 0,
+            lastseen: Number(r.priv_lastseen) === 1,
+      ls: Number(r.priv_lastseen),
       typing: Number(r.priv_typing) !== 0,
       photo: Number(r.priv_photo) !== 0
     };
@@ -329,7 +330,7 @@ async function emitPresence(uid, isOnline, lastSeen) {
   for (let i = 0; i < ids.length; i++) {
     const vid = ids[i];
     const vp = vid === uid ? p : await getPriv(vid);
-    const hidden = !p.lastseen || !vp.lastseen;
+       const hidden = vid !== uid && (p.ls !== 1 || vp.ls === 0);
     const payload = hidden ? { user_id: uid, hidden: true } : { user_id: uid, online: isOnline };
     if (!hidden && lastSeen) payload.last_seen = lastSeen;
     io.to("user:" + vid).emit("presence", payload);
@@ -1190,7 +1191,7 @@ io.on("connection", function (socket) {
       if (uid !== me) {
         const mine = await getPriv(me);
         const theirs = await getPriv(uid);
-        if (!mine.lastseen || !theirs.lastseen) return ack && ack({ hidden: true });
+               if (mine.ls === 0 || theirs.ls !== 1) return ack && ack({ hidden: true });
         // A blocked contact never sees my online status
         const bl = await blockedBetween(me, uid);
         if (bl.length) return ack && ack({ hidden: true });
