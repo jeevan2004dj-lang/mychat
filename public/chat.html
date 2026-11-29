@@ -608,13 +608,15 @@ html.live.kbv .mwrap { -webkit-mask-image: linear-gradient(to bottom, transparen
   background-position: top, bottom, 0 0, top center;
   background-repeat: no-repeat;
 }
-  /* Entertainment live chat: black top, nothing see-through */
+ /* Entertainment live chat: black chat, normal input */
 html.live #normalbar, html.live #sbar { background: linear-gradient(to bottom, rgba(0,0,0,.75), rgba(0,0,0,0)) !important; }
 html.live #normalbar, html.live #normalbar *, html.live #sbar, html.live #sbar * { color: #fff !important; }
 html.live.kbv #normalbar, html.live.kbv #sbar { background: #000 !important; }
-html.live.kbv .mwrap, html.live.kbv .msgs { -webkit-mask-image: none !important; mask-image: none !important; }
-html.live.kbv .mwrap { background-color: #f4f8fb; }
-html.live.kbv .mwrap::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 40px; z-index: 3; pointer-events: none; background: linear-gradient(to bottom, #000, rgba(0,0,0,0)); }
+html.live.kbv .mwrap { background: #000 !important; border-top: 0 !important; }
+html.live.kbv .msgs { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 70px) !important; mask-image: linear-gradient(to bottom, transparent 0, #000 70px) !important; }
+html.live.kbv .inputbar { background: #fff !important; }
+html.live.kbv .inputbar .iconbtn { color: #1c2a21 !important; }
+html.live.kbv #inp { background: #fff !important; color: #1c2a21 !important; }
 </style>
 </head>
 <body>
