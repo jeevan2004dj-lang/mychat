@@ -5709,6 +5709,27 @@ makeZoomable($("imgBig"));
 
 /* ---------- Image viewer (WhatsApp style) ---------- */
 var ivList = [], ivPos = 0;
+  /* Android app: real share sheet and quiet save */
+setTimeout(function () {
+  function tools() {
+    try { return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.PhotoTools; } catch (e) { return null; }
+  }
+  var oldSave = $("ivSave").onclick, oldShare = $("ivShare").onclick;
+  $("ivSave").onclick = function () {
+    var t = tools(), m = ivList[ivPos];
+    if (!t || !m) { if (oldSave) oldSave(); return; }
+    toast("Saving photo");
+    t.save({ url: m.image_url.replace("/upload/", "/upload/f_jpg,q_auto/") })
+      .then(function () {}, function () { toast("Could not save"); });
+  };
+  $("ivShare").onclick = function () {
+    var t = tools(), m = ivList[ivPos];
+    if (!t || !m) { if (oldShare) oldShare(); return; }
+    toast("Preparing photo");
+    t.share({ url: m.image_url.replace("/upload/", "/upload/f_jpg,w_1600,q_auto/") })
+      .then(function () {}, function () { toast("Could not share"); });
+  };
+}, 0);
 $("imgClose").innerHTML = icon('<line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>');
 $("ivPrev").innerHTML = icon('<polyline points="15 18 9 12 15 6"/>');
 $("ivNext").innerHTML = icon('<polyline points="9 18 15 12 9 6"/>');
