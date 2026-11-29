@@ -494,8 +494,17 @@ root.classList.add("cp-kbv");
    function hookTap() {
     var d;
     try { d = frame.contentDocument; } catch (e) { return; }
-    if (!d || !d.body || d.__vtap) return;
+       if (!d || !d.body || d.__vtap) return;
     d.__vtap = 1;
+    try {
+      var cs = d.createElement("style");
+      cs.textContent =
+        "textarea,input[type=text],input:not([type]),[contenteditable=true]{" +
+        "box-sizing:border-box!important;min-height:44px!important;" +
+        "padding:12px 16px!important;line-height:20px!important;" +
+        "display:block;resize:none}";
+      d.head.appendChild(cs);
+    } catch (e) {}
     function empty(e) {
       var t = e.target;
       return t === d.documentElement || t === d.body || t.id === "app" || (t.classList && t.classList.contains("app"));
