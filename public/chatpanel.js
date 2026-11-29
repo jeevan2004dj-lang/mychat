@@ -441,6 +441,7 @@
        var vh = vv ? vv.height : H;
     var vt = vv ? vv.offsetTop : 0;
     var phone = isPhone();
+     root.classList.toggle("cp-open", view === "chat" && phone);
      var kb = (H - vh - vt > 100) || (inpFocus && phone && view === "chat");
     panel.style.width = (!phone && st.pw) ? clamp(st.pw, 280, window.innerWidth - 24) + "px" : "";
 
