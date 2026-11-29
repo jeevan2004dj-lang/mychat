@@ -838,7 +838,8 @@ router.get("/me/privacy", async (req, res) => {
     const u = r.length ? r[0] : {};
     res.json({
       receipts: Number(u.priv_receipts) !== 0,
-      lastseen: Number(u.priv_lastseen) !== 0,
+           lastseen: Number(u.priv_lastseen) === 1,
+      ls: Number(u.priv_lastseen),
       typing: Number(u.priv_typing) !== 0,
       photo: Number(u.priv_photo) !== 0
     });
@@ -862,6 +863,13 @@ router.post("/me/privacy", async (req, res) => {
         vals.push(on ? 1 : 0);
       }
     });
+        if (body.ls !== undefined && body.ls !== null) {
+      const n = Number(body.ls);
+      if (n === 0 || n === 1 || n === 2) {
+        sets.push("priv_lastseen = ?");
+        vals.push(n);
+      }
+    }
     if (sets.length === 0) return res.status(400).json({ error: "Nothing to save" });
     vals.push(req.user.id);
     await db.query("UPDATE users SET " + sets.join(", ") + " WHERE id = ?", vals);
