@@ -560,7 +560,7 @@
   html.mini .gmenu { top: 44px; }
   html.mini .inputbar { padding: 4px 6px; gap: 4px; }
   html.mini .inputbar .iconbtn { padding: 4px; }
-  html.mini #inp { height: 34px; font-size: 15px; padding: 0 10px; }
+  html.mini #inp { font-size: 15px; line-height: 20px; padding: 9px 12px !important; }
   html.mini .send { width: 34px; height: 34px; }
   html.mini .plusmenu { bottom: 50px; }
   html.mini .emojipanel { height: 150px; }
@@ -581,22 +581,21 @@
   html.live .tick.seen { color: #34b7f1; }
   html.live .mrow.sel { background: transparent; }
   html.live .mrow.sel .msg { box-shadow: 0 0 0 2px rgba(255,255,255,0.9); }
-  html.live .inputbar { background: rgba(0,0,0,0.5) !important; }
+  html.live .inputbar { background: rgba(255,255,255,0.92) !important; }
   html.live #inp { background: rgba(255,255,255,0.92) !important; color: #000 !important; }
-   html.live .inputbar .iconbtn { color: #fff; }
+   html.live .inputbar .iconbtn { color: #1c2a21; }
   /* keyboard open: chat starts below the video, messages hide at its edge */
 html.live.kbv .mwrap {
   margin-top: var(--vbot, calc(44px + 56.25vw + 8px)); align-items: stretch;
-  background-color: var(--inb);
-  background-image: linear-gradient(rgba(0,0,0,var(--wp-dim,0)), rgba(0,0,0,var(--wp-dim,0))), var(--wp-img, none), linear-gradient(var(--bg), var(--bg));
-  background-size: auto, var(--wp-size, auto), auto;
+  background-color: #f4f8fb;
+  background-image: linear-gradient(rgba(0,0,0,var(--wp-dim,0)), rgba(0,0,0,var(--wp-dim,0))), var(--wp-img, none), linear-gradient(#f4f8fb, #f4f8fb);  background-size: auto, var(--wp-size, auto), auto;
   background-position: 0 0, center, 0 0;
 }
   html.live.kbv .msgs { flex: 1 1 auto; max-height: none; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 40px); mask-image: linear-gradient(to bottom, transparent 0, #000 40px); }
  html.live.kbv .msgs::before { content: ""; margin-top: auto; }
 html.live.kbv #normalbar, html.live.kbv #sbar { background: linear-gradient(to bottom, rgba(255,255,255,0.9), rgba(255,255,255,0)) !important; }
-html.live.kbv .inputbar { background: var(--bg) !important; border-top: 0 !important; }
-html.live.kbv .inputbar .iconbtn { color: var(--txt) !important; }
+html.live.kbv .inputbar { background: #ffffff !important; border-top: 0 !important; }
+html.live.kbv .inputbar .iconbtn { color: #1c2a21 !important; }
 html.live.kbv .mwrap { -webkit-mask-image: linear-gradient(to bottom, transparent 0, rgba(0,0,0,.4) 28px, #000 80px, #000 calc(100% - 24px), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, rgba(0,0,0,.4) 28px, #000 80px, #000 calc(100% - 24px), transparent 100%); }html.sky.live.kbv .mwrap {
   --sky-fade: 0.72; --sky-edge: 0.95; --sky-edge-h: 44px;
   background-color: var(--sky-bg, #eaf5ff);
