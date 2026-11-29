@@ -506,7 +506,7 @@ var sbT = null;
     function empty(e) {
       var t = e.target;
       return t === d.documentElement || t === d.body || t.id === "app" || t.id === "msgs" || (t.classList && (t.classList.contains("app") || t.classList.contains("mwrap")));
-    }f
+    }
     function onVideo(e) {
       var b = document.getElementById("playerBox");
           if (kbSent && mode === "short") return true;
