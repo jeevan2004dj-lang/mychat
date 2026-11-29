@@ -491,23 +491,35 @@ root.classList.add("cp-kbv");
     placeFab();
   }
 
-   function hookTap() {
+var sbT = null;
+  function showShortBtns() {
+    var root = document.documentElement;
+    root.classList.add("cp-sbtn");
+    clearTimeout(sbT);
+    sbT = setTimeout(function () { root.classList.remove("cp-sbtn"); }, 4000);
+  }
+  function hookTap() {
     var d;
     try { d = frame.contentDocument; } catch (e) { return; }
        if (!d || !d.body || d.__vtap) return;
     d.__vtap = 1;
     function empty(e) {
       var t = e.target;
-      return t === d.documentElement || t === d.body || t.id === "app" || (t.classList && t.classList.contains("app"));
-    }
+      return t === d.documentElement || t === d.body || t.id === "app" || t.id === "msgs" || (t.classList && (t.classList.contains("app") || t.classList.contains("mwrap")));
+    }f
     function onVideo(e) {
       var b = document.getElementById("playerBox");
+          if (kbSent && mode === "short") return true;
       if (!b || !kbSent || mode !== "long") return false;
       var fr = frame.getBoundingClientRect();
       return e.clientY + fr.top <= b.getBoundingClientRect().bottom;
     }
     d.addEventListener("mousedown", function (e) { if (empty(e) && onVideo(e)) e.preventDefault(); }, true);
-    d.addEventListener("click", function (e) { if (empty(e) && onVideo(e)) vshow(); }, true);
+      d.addEventListener("click", function (e) {
+      if (!(empty(e) && onVideo(e))) return;
+      if (mode === "short") { showShortBtns(); return; }
+      vshow();
+    }, true);
   }
 
   frame.addEventListener("load", function () {
