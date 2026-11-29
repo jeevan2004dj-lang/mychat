@@ -418,7 +418,7 @@
   html.mini .gmenu { top: 44px; }
   html.mini .inputbar { padding: 4px 6px; gap: 4px; }
   html.mini .inputbar .iconbtn { padding: 4px; }
-  html.mini #inp { height: 34px; font-size: 15px; padding: 0 10px; }
+  html.mini #inp { font-size: 15px; line-height: 20px; padding: 9px 12px !important; }
   html.mini .send { width: 34px; height: 34px; }
   html.mini .plusmenu { bottom: 50px; }
   html.mini .emojipanel { height: 150px; }
@@ -426,23 +426,24 @@
   html.mini .msgs { padding: 4px 2px; }
 
   html.live, html.live body, html.live .app { background: transparent !important; }
-  html.live #normalbar, html.live #sbar { position: absolute; top: 0; left: 0; right: 0; z-index: 30; background: rgba(0,0,0,0.45) !important; border-bottom: 0; }
-  html.live #normalbar, html.live #normalbar *, html.live #sbar, html.live #sbar * { color: #fff !important; }
+   html.live #normalbar, html.live #sbar { position: absolute; top: 0; left: 0; right: 0; z-index: 30; background: linear-gradient(to bottom, rgba(255,255,255,0.9), rgba(255,255,255,0)) !important; border-bottom: 0; }
+  html.live #normalbar, html.live #normalbar *, html.live #sbar, html.live #sbar * { color: #1c2a21 !important; }
   html.live #selbar, html.live #reactbar, html.live .pinbar, html.live .reqbar { display: none !important; }
   html.live .mwrap { background: transparent; align-items: flex-end; }
   html.live .msgs { display: flex; flex-direction: column; flex: 0 1 auto; width: 100%; max-height: 50vh; overflow-x: hidden; overflow-y: auto !important; justify-content: flex-start; background: transparent; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 18%); mask-image: linear-gradient(to bottom, transparent, #000 18%); }
   html.live .dayline, html.live .unreadline, html.live .olderrow, html.live .olderbtn, html.live .emptynote { display: none !important; }
   html.live .downbtn { width: 36px; height: 36px; right: 10px; bottom: 8px; background: rgba(0,0,0,0.6) !important; border: 0 !important; color: #fff !important; }
-  html.live .mcol .msg.in { background: rgba(20,20,20,0.7) !important; color: #fff !important; }
-  html.live .mcol .msg.out { background: rgba(46,160,100,0.78) !important; color: #fff !important; }
-  html.live .msg .meta { color: rgba(255,255,255,0.7); }
-    html.live .gtick { color: #fff !important; }
+   html.live .mcol .msg.in { background: rgba(255,255,255,0.95) !important; color: #1c2a21 !important; }
+  html.live .mcol .msg.out { background: rgba(220,248,198,0.95) !important; color: #1c2a21 !important; }
+  html.live .msg .meta { color: rgba(0,0,0,0.55); }
+    html.live .gtick { color: #667781 !important; }
   #livePop img.emoji, #liveEmo img.emoji { height: 1em; width: 1em; vertical-align: middle; margin: 0; }
-  html.live .mrow.sys .notice { background: rgba(20,20,20,0.7); color: #fff; border: 0; }
-  html.live .replybar, html.live .nosend, html.live .inputbar { background: rgba(0,0,0,0.5) !important; color: #fff; }
+   html.live .mrow.sys .notice { background: rgba(255,255,255,0.92); color: #1c2a21; border: 0; }
+  html.live .replybar, html.live .nosend, html.live .inputbar { background: rgba(255,255,255,0.92) !important; color: #1c2a21; }
   html.live #inp { background: rgba(255,255,255,0.92) !important; color: #000 !important; }
-   html.live .inputbar .iconbtn { color: #fff; }
-  html.live.kbv .mwrap { margin-top: calc(44px + 56.25vw + 8px); align-items: stretch; }
+   html.live .inputbar .iconbtn { color: #1c2a21; }
+   html.live.kbv .mwrap { margin-top: var(--vbot, calc(44px + 56.25vw + 8px)); align-items: stretch; background: #f4f8fb; }
+  html.live.kbv .inputbar { background: #ffffff !important; }
   html.live.kbv .msgs { flex: 1 1 auto; max-height: none; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 40px); mask-image: linear-gradient(to bottom, transparent 0, #000 40px); }
   html.live.kbv .msgs::before { content: ""; margin-top: auto; }
   .failbar { display:flex; align-items:center; gap:8px; margin:2px 6px 0; font-size:12px; color:#d23b3b; }
