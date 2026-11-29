@@ -569,8 +569,8 @@
 
     /* live mode: floating chat over a playing video (phone only) */
   html.live, html.live body, html.live .app { background: transparent !important; }
-  html.live #normalbar, html.live #sbar { position: absolute; top: 0; left: 0; right: 0; z-index: 30; background: linear-gradient(to bottom, rgba(0,0,0,0.6), rgba(0,0,0,0)) !important; border-bottom: 0; }
-  html.live #normalbar, html.live #normalbar *, html.live #sbar, html.live #sbar * { color: #fff !important; }
+  html.live #normalbar, html.live #sbar { position: absolute; top: 0; left: 0; right: 0; z-index: 30; background: linear-gradient(to bottom, rgba(255,255,255,0.9), rgba(255,255,255,0)) !important; border-bottom: 0; }
+  html.live #normalbar, html.live #normalbar *, html.live #sbar, html.live #sbar * { color: #1c2a21 !important; }
     html.live #selbar, html.live .pinbar { display: none !important; }
  html.live #reactbar { display: none !important; }
 #livePop img.emoji, #liveEmo img.emoji { height: 1em; width: 1em; vertical-align: middle; margin: 0; }
@@ -595,11 +595,9 @@ html.live.kbv .mwrap {
   html.live.kbv .msgs { flex: 1 1 auto; max-height: none; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 40px); mask-image: linear-gradient(to bottom, transparent 0, #000 40px); }
  html.live.kbv .msgs::before { content: ""; margin-top: auto; }
 html.live.kbv #normalbar, html.live.kbv #sbar { background: linear-gradient(to bottom, rgba(0,0,0,0.6), rgba(0,0,0,0)) !important; }
-html.live.kbv .inputbar { background: var(--bg) !important; }
+html.live.kbv .inputbar { background: var(--bg) !important; border-top: 0 !important; }
 html.live.kbv .inputbar .iconbtn { color: var(--txt) !important; }
-html.live.kbv .mwrap::before { content: ""; position: absolute; left: 0; right: 0; top: -40px; height: 40px; pointer-events: none; z-index: 2; background: linear-gradient(to bottom, rgba(0,0,0,0), var(--bg)); }
-html.sky.live.kbv .mwrap::before { background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,0.95)); }
-html.sky.live.kbv .mwrap {
+html.live.kbv .mwrap { -webkit-mask-image: linear-gradient(to bottom, transparent 0, rgba(0,0,0,.4) 28px, #000 80px, #000 calc(100% - 24px), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, rgba(0,0,0,.4) 28px, #000 80px, #000 calc(100% - 24px), transparent 100%); }html.sky.live.kbv .mwrap {
   --sky-fade: 0.72; --sky-edge: 0.95; --sky-edge-h: 44px;
   background-color: var(--sky-bg, #eaf5ff);
   background-image:
