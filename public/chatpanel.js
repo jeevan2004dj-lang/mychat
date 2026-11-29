@@ -431,7 +431,7 @@
   function wantLive() { return view === "chat" && isPhone(); }
 
   function postLive() {
-    try { frame.contentWindow.postMessage({ mychatLive: wantLive(), mychatKb: !!kbSent }, "*"); } catch (e) {}
+    try { frame.contentWindow.postMessage({ mychatLive: wantLive(), mychatKb: !!kbSent, mychatShort: mode === "short" }, "*"); } catch (e) {}
   }
 
   function layout() {
