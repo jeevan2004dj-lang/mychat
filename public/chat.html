@@ -2481,7 +2481,7 @@ function updateDown() {
 var lastTop = 0;
 msgs.addEventListener("scroll", function () {
   if (msgs.scrollTop < lastTop - 0.5) { stick = false; userMove(); }
-  else if (userMoving) stick = isNearBottom() && !hasNewer;
+  else if (userMoving) stick = (msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 5) && !hasNewer;
   else if (stick && !hasNewer && !isNearBottom()) msgs.scrollTop = msgs.scrollHeight;
   lastTop = msgs.scrollTop;
   updateDown();
