@@ -576,7 +576,7 @@ async function notifyGroupMessage(toId, msg) {
       const gname = gr.length ? String(gr[0].name) : "Group";
       const who = String(msg.sender_name || "").trim() || "Someone";
       title = gname;
-      body = mode === 1 ? who + ": " + previewOf(msg) : who + " sent a message";
+      body = mode === 1 ? previewOf(msg) : "sent a message";
     }
 
         const count = await unreadTotal(toId);
@@ -585,10 +585,11 @@ async function notifyGroupMessage(toId, msg) {
       count: count,
       title: title,
       body: body,
-      tag: "group-" + groupId,
+            tag: "group-" + groupId,
+      sender: (!locked && mode !== 3) ? (String(msg.sender_name || "").trim() || "Someone") : "",
       chatId: 0,
       groupId: locked ? 0 : groupId,
-        canReply: false,
+       canReply: !locked,
       msgId: 0
     });
     sendFcm(toId, JSON.parse(payload));
