@@ -136,6 +136,10 @@ html.cp-kbv .en-player .box iframe { inset: 0 auto auto 50% !important; width: c
   html.cp-kbv .en-x { display: none !important; }
     html.cp-kbv .en-player { background: #000 !important; }
   html.cp-kbv .en-pinfo, html.cp-kbv .en-next { visibility: hidden !important; }
+  html.cp-kbv .en-info, html.cp-kbv .en-like, html.cp-kbv .en-sx, html.cp-kbv .en-auto, html.cp-kbv .en-sopen { opacity: 0 !important; pointer-events: none !important; transition: opacity .2s; }
+  html.cp-kbv.cp-sbtn .en-info, html.cp-kbv.cp-sbtn .en-like, html.cp-kbv.cp-sbtn .en-sx, html.cp-kbv.cp-sbtn .en-auto, html.cp-kbv.cp-sbtn .en-sopen { opacity: 1 !important; }
+  html.cp-kbv.cp-sbtn .en-like, html.cp-kbv.cp-sbtn .en-sx, html.cp-kbv.cp-sbtn .en-auto, html.cp-kbv.cp-sbtn .en-sopen { pointer-events: auto !important; }
+  html.cp-kbv.cp-sbtn .cp-panel { pointer-events: none !important; }
 }
 /* video fixed, only Up next scrolls */
 .en-player { overflow: hidden !important; }
