@@ -42,7 +42,12 @@
     ".cp-vl.on .cp-vs{opacity:1;pointer-events:auto}" +
     ".cp-vs button{border:0;background:none;color:#fff;width:44px;height:44px;border-radius:50%;padding:0;display:flex;align-items:center;justify-content:center}" +
     ".cp-vs button.pp{background:rgba(255,255,255,.22);width:48px;height:48px}" +
+           ".cp-rz{position:absolute;z-index:5;touch-action:none}" +
+    ".cp-rz.l{left:0;top:22px;bottom:0;width:12px;cursor:ew-resize}" +
+    ".cp-rz.t{top:0;left:22px;right:0;height:12px;cursor:ns-resize}" +
+    ".cp-rz.tl{left:0;top:0;width:22px;height:22px;cursor:nwse-resize;background:linear-gradient(135deg,rgba(0,0,0,.35) 0 35%,transparent 35%)}" +
         "@media (max-width:700px){" +
+    ".cp-rz{display:none}" +
     ".cp-panel{left:0;right:0;width:100%;max-height:none;border:0;border-radius:0;box-shadow:none;background:transparent}" +
     ".cp-h{display:none}" +
     ".cp-f{background:transparent}" +
@@ -108,6 +113,35 @@
   var frame = el("iframe", "cp-f");
   frame.title = "Chat";
   panel.appendChild(head); panel.appendChild(frame);
+
+  function mkRz(cls, sx, sy) {
+    var h = el("div", "cp-rz " + cls);
+    h.addEventListener("pointerdown", function (e) {
+      e.preventDefault();
+      var x0 = e.clientX, y0 = e.clientY;
+      var r = panel.getBoundingClientRect(), w0 = r.width, h0 = r.height;
+      frame.style.pointerEvents = "none";
+      function mv(ev) {
+        if (sx) st.pw = clamp(Math.round(w0 - (ev.clientX - x0)), 280, window.innerWidth - 24);
+        if (sy) st.ph = clamp(Math.round(h0 - (ev.clientY - y0)), 240, window.innerHeight - 24);
+        layout();
+      }
+      function up() {
+        window.removeEventListener("pointermove", mv);
+        window.removeEventListener("pointerup", up);
+        window.removeEventListener("pointercancel", up);
+        frame.style.pointerEvents = "";
+        save();
+      }
+      window.addEventListener("pointermove", mv);
+      window.addEventListener("pointerup", up);
+      window.addEventListener("pointercancel", up);
+    });
+    panel.appendChild(h);
+  }
+  mkRz("l", true, false);
+  mkRz("t", false, true);
+  mkRz("tl", true, true);
 
   /* ---------- picker (chats and groups) ---------- */
   var sheet = el("div", "cp-sheet");
@@ -404,7 +438,8 @@
        var vh = vv ? vv.height : H;
     var vt = vv ? vv.offsetTop : 0;
     var phone = isPhone();
-    var kb = (H - vh - vt > 100) || (inpFocus && phone && view === "chat");
+     var kb = (H - vh - vt > 100) || (inpFocus && phone && view === "chat");
+    panel.style.width = (!phone && st.pw) ? clamp(st.pw, 280, window.innerWidth - 24) + "px" : "";
 
     // picker: sit just above the keyboard
     if (view === "pick") {
@@ -427,10 +462,10 @@ root.classList.add("cp-kbv");
         panel.style.height = clamp(Math.round(H * 0.45), 260, 400) + "px";
         root.classList.remove("cp-kbv");
       }
-    } else {
+     } else {
       panel.style.top = "";
       panel.style.bottom = "";
-      panel.style.height = "";
+      panel.style.height = (!phone && st.ph) ? clamp(st.ph, 240, window.innerHeight - 24) + "px" : "";
       root.classList.remove("cp-kbv");
     }
 
