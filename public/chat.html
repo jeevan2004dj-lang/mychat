@@ -377,9 +377,25 @@
   }
   .dateinp { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; right: 40px; top: 40px; }
     .mimg { display: block; width: 100%; height: auto; max-height: 260px; object-fit: cover; object-position: top; border-radius: 9px; margin-bottom: 3px; cursor: pointer; }   .msg:has(> .mimg) { width: 240px; max-width: 100%; }
-  .imgview { position: absolute; inset: 0; background: #000; display: none; align-items: center; justify-content: center; z-index: 70; }
-  .imgview img { max-width: 100%; max-height: 100%; }
-  .imgview .x { position: absolute; top: 12px; right: 12px; width: 40px; height: 40px; border-radius: 50%; border: none; background: rgba(255,255,255,0.25); color: #fff; font-size: 20px; cursor: pointer; }
+    .imgview { position: absolute; inset: 0; background: #000; display: none; flex-direction: column; z-index: 70; }
+  .iv-top { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 8px; color: #fff; }
+  .iv-btn { border: 0; background: none; color: #fff; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; cursor: pointer; flex: none; }
+  .iv-who { flex: 1; min-width: 0; }
+  .iv-name { margin: 0; font-size: 16px; font-weight: 600; color: #fff; }
+  .iv-time { margin: 0; font-size: 12px; color: #b5b5b5; }
+  .iv-count { font-size: 13px; color: #b5b5b5; padding-right: 8px; }
+  .iv-stage { flex: 1; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .imgview img#imgBig { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .iv-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border-radius: 50%; border: 0; background: rgba(0,0,0,0.55); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .iv-nav.prev { left: 8px; }
+  .iv-nav.next { right: 8px; }
+  .iv-strip { flex: none; display: flex; gap: 6px; overflow-x: auto; padding: 10px; scrollbar-width: none; }
+  .iv-strip::-webkit-scrollbar { display: none; }
+  .iv-th { flex: none; width: 44px; height: 44px; border-radius: 6px; background: #333 center/cover no-repeat; opacity: 0.6; border: 2px solid transparent; box-sizing: border-box; cursor: pointer; }
+  .iv-th.on { opacity: 1; border-color: #4caf7a; }
+  .iv-bar { flex: none; display: flex; justify-content: space-around; padding: 8px 10px 14px; border-top: 1px solid #2a2a2a; }
+  .iv-act { border: 0; background: none; color: #fff; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 12px; font-family: inherit; cursor: pointer; padding: 4px 16px; }
+  .iv-act.red { color: #f09595; }
   .plusmenu { position: absolute; left: 8px; bottom: 64px; background: var(--inb); border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,0.25); display: none; flex-direction: column; z-index: 30; overflow: hidden; }
   .plusmenu button { background: none; border: none; padding: 12px 18px; font-size: 15px; text-align: left; cursor: pointer; color: var(--txt); }
   .plusmenu button:hover { background: rgba(128,128,128,0.15); }
@@ -768,9 +784,26 @@ html.live.shorts .msg .mtext { display: inline; }
   <input type="file" id="filePhoto" accept="image/*,video/*" multiple hidden>
   <input type="file" id="fileAudio" accept="audio/*,.m4a,.mp3,.wav,.ogg,.aac,.amr,.opus,.flac" multiple hidden>
   <input type="file" id="fileAny" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.rtf,.odt,.zip,.rar,.7z,application/pdf,application/msword,application/vnd.ms-excel,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/zip,text/plain" multiple hidden>
-  <div class="imgview" id="imgView">
-    <button class="x" id="imgClose" type="button">&#10005;</button>
-    <img id="imgBig" alt="">
+   <div class="imgview" id="imgView">
+    <div class="iv-top">
+      <button class="iv-btn" id="imgClose" type="button" aria-label="Close"></button>
+      <div class="iv-who">
+        <p class="iv-name" id="ivName"></p>
+        <p class="iv-time" id="ivTime"></p>
+      </div>
+      <span class="iv-count" id="ivCount"></span>
+    </div>
+    <div class="iv-stage" id="ivStage">
+      <img id="imgBig" alt="">
+      <button class="iv-nav prev" id="ivPrev" type="button" aria-label="Previous"></button>
+      <button class="iv-nav next" id="ivNext" type="button" aria-label="Next"></button>
+    </div>
+    <div class="iv-strip" id="ivStrip"></div>
+    <div class="iv-bar">
+      <button class="iv-act" id="ivShare" type="button"></button>
+      <button class="iv-act" id="ivSave" type="button"></button>
+      <button class="iv-act red" id="ivDel" type="button"></button>
+    </div>
   </div>
 
   <div class="avview" id="avView">
@@ -2293,8 +2326,7 @@ var ak = m.client_id || m.id;
     im.onclick = function (ev) {
       if (selCount() > 0) return;
       ev.stopPropagation();
-      $("imgBig").src = m.image_url;
-      $("imgView").style.display = "flex";
+           openViewer(m.id);
     };
     b.appendChild(im);
   }
@@ -5226,6 +5258,120 @@ $("imgClose").onclick = function () {
   $("imgBig").src = "";
 };
 
+/* ---------- Image viewer (WhatsApp style) ---------- */
+var ivList = [], ivPos = 0;
+$("imgClose").innerHTML = icon('<line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>');
+$("ivPrev").innerHTML = icon('<polyline points="15 18 9 12 15 6"/>');
+$("ivNext").innerHTML = icon('<polyline points="9 18 15 12 9 6"/>');
+$("ivShare").innerHTML = icon('<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>') + "<span>Share</span>";
+$("ivSave").innerHTML = icon(P.download) + "<span>Save</span>";
+$("ivDel").innerHTML = icon(P.del) + "<span>Delete</span>";
+
+function openViewer(id) {
+  ivList = messages.filter(function (x) { return x.image_url && !x.deleted; });
+  ivPos = 0;
+  for (var i = 0; i < ivList.length; i++) if (ivList[i].id === id) ivPos = i;
+  $("imgView").style.display = "flex";
+  ivDraw();
+}
+function ivDraw() {
+  var m = ivList[ivPos];
+  if (!m) { $("imgClose").onclick(); return; }
+  if ($("imgBig").resetZoom) $("imgBig").resetZoom();
+  $("imgBig").src = m.image_url;
+  $("ivName").textContent = senderName(m.sender_id);
+  $("ivTime").textContent = dayLabel(new Date(m.created_at)) + ", " + fmtTime(m.created_at);
+  $("ivCount").textContent = (ivPos + 1) + " of " + ivList.length;
+  $("ivPrev").style.visibility = ivPos > 0 ? "visible" : "hidden";
+  $("ivNext").style.visibility = ivPos < ivList.length - 1 ? "visible" : "hidden";
+  var strip = $("ivStrip");
+  strip.innerHTML = "";
+  ivList.forEach(function (x, i) {
+    var t = document.createElement("div");
+    t.className = "iv-th" + (i === ivPos ? " on" : "");
+    t.style.backgroundImage = 'url("' + x.image_url.replace("/upload/", "/upload/w_150,h_150,c_fill/") + '")';
+    t.onclick = function () { ivPos = i; ivDraw(); };
+    strip.appendChild(t);
+  });
+  var on = strip.querySelector(".on");
+  if (on) on.scrollIntoView({ inline: "center", block: "nearest" });
+}
+function ivGo(d) {
+  var n = ivPos + d;
+  if (n < 0 || n >= ivList.length) return;
+  ivPos = n;
+  ivDraw();
+}
+$("ivPrev").onclick = function () { ivGo(-1); };
+$("ivNext").onclick = function () { ivGo(1); };
+
+var ivSx = null;
+$("ivStage").addEventListener("pointerdown", function (e) { ivSx = e.clientX; });
+$("ivStage").addEventListener("pointerup", function (e) {
+  if (ivSx === null) return;
+  var dx = e.clientX - ivSx;
+  ivSx = null;
+  var tr = $("imgBig").style.transform || "";
+  if (tr && tr.indexOf("scale(1)") < 0) return;
+  if (Math.abs(dx) > 60) ivGo(dx < 0 ? 1 : -1);
+});
+document.addEventListener("keydown", function (e) {
+  if ($("imgView").style.display !== "flex") return;
+  if (e.key === "ArrowLeft") ivGo(-1);
+  else if (e.key === "ArrowRight") ivGo(1);
+  else if (e.key === "Escape") $("imgClose").onclick();
+});
+
+$("ivSave").onclick = function () {
+  var m = ivList[ivPos];
+  if (!m) return;
+  var a = document.createElement("a");
+  a.href = m.image_url.replace("/upload/", "/upload/fl_attachment/");
+  a.download = "photo";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  toast("Downloading photo");
+};
+
+$("ivShare").onclick = async function () {
+  var m = ivList[ivPos];
+  if (!m) return;
+  try {
+    var r = await fetch(m.image_url.replace("/upload/", "/upload/w_1200,q_auto/"));
+    var b = await r.blob();
+    var f = new File([b], "photo.jpg", { type: b.type || "image/jpeg" });
+    if (navigator.canShare && navigator.canShare({ files: [f] })) {
+      await navigator.share({ files: [f] });
+      return;
+    }
+  } catch (e) {
+    if (e && e.name === "AbortError") return;
+  }
+  if (navigator.share) {
+    try { await navigator.share({ url: m.image_url }); } catch (e) {}
+    return;
+  }
+  copyText(m.image_url).then(function (ok) { toast(ok ? "Link copied" : "Could not share"); });
+};
+
+$("ivDel").onclick = function () {
+  var m = ivList[ivPos];
+  if (!m) return;
+  var bx = openBox("Delete photo?", 90);
+  function del(forAll) {
+    bx.close();
+    qSend("delete_messages", { chatId: chatId, ids: [m.id], forAll: forAll });
+    ivList.splice(ivPos, 1);
+    if (ivPos >= ivList.length) ivPos = ivList.length - 1;
+    ivDraw();
+  }
+  var list = [];
+  if (m.sender_id === myId) list.push(mkBtn("Delete for everyone", "danger", function () { del(true); }));
+  list.push(mkBtn("Delete for me", "danger", function () { del(false); }));
+  list.push(mkBtn("Cancel", "", bx.close));
+  bx.box.appendChild(btnRow(list));
+};
 ["fileCam", "filePhoto", "fileAudio", "fileAny"].forEach(function (id) {
   $(id).onchange = function () {
     var fs = Array.prototype.slice.call(this.files);
