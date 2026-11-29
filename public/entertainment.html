@@ -197,6 +197,9 @@ html.cp-kbv .en-player .box iframe { inset: 0 auto auto 50% !important; width: c
   .en-auto { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); right: 62px; z-index: 7; height: 40px; padding: 0 14px; border: 0; border-radius: 20px; background: rgba(255,255,255,.22); color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
 .en-auto.on { background: #1D9E75; }
 .en-ssearch.open ~ .en-auto { display: none; }
+  .en-gbar button { position: relative; }
+.en-cbdg { display:none; position:absolute; top:3px; left:55%; background:#d23b3b; color:#fff; font-size:10px; font-weight:600; line-height:16px; min-width:6px; text-align:center; border-radius:9px; padding:0 5px; }
+.en-tdot { display:none; position:absolute; top:6px; left:55%; width:10px; height:10px; border-radius:50%; background:#d23b3b; border:2px solid var(--bar); }
 </style>
 </head>
 <body>
@@ -233,9 +236,9 @@ if (!localStorage.getItem("mychat_token")) window.location.href = "login.html";
    <main class="en-list" id="list"></main>
   <button class="en-up" id="upBtn" type="button" aria-label="Go to top" onclick="document.getElementById('list').scrollTo({ top: 0, behavior: 'smooth' })"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg></button>
   <nav class="en-gbar">
-    <button type="button" onclick="window.location.href='index.html'"><b>&#128172;</b>Chats</button>
-    <button type="button" class="on"><b>&#127916;</b>Entertainment</button>
-    <button type="button" onclick="window.location.href='tasks.html'"><b>&#9989;</b>Tasks</button>
+    <button type="button" onclick="window.location.href='index.html'"><b>&#128172;</b>Chats<span class="en-cbdg" id="enCbdg"></span></button>
+<button type="button" class="on"><b>&#127916;</b>Entertainment</button>
+<button type="button" onclick="window.location.href='tasks.html'"><b>&#9989;</b>Tasks<span class="en-tdot" id="enTdot"></span></button>
   </nav>
 </div>
 
@@ -805,6 +808,56 @@ if (lastPlay && lastPlay.list && lastPlay.list.length && lastPlay.idx >= 0) {
   }
   window.addEventListener("resize", onSize);
   if (window.visualViewport) window.visualViewport.addEventListener("resize", onSize);
+})();
+</script>
+  <script src="/socket.io/socket.io.js"></script>
+<script>
+(function () {
+  var tk = localStorage.getItem("mychat_token");
+  function getJ(u) {
+    return fetch(u, { headers: { Authorization: "Bearer " + tk } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; });
+  }
+  function chatBadge() {
+    Promise.all([getJ("/api/chats"), getJ("/api/groups")]).then(function (a) {
+      var n = 0;
+      if (a[0]) (a[0].chats || []).forEach(function (c) {
+        if (Number(c.muted) !== 1) n += Number(c.unread) || 0;
+      });
+      if (a[1]) (a[1].groups || []).forEach(function (g) {
+        if (Number(g.muted) !== 1 && Number(g.locked) !== 1) n += Number(g.unread) || 0;
+      });
+      var e = document.getElementById("enCbdg");
+      e.textContent = n > 99 ? "99+" : n;
+      e.style.display = n > 0 ? "block" : "none";
+    });
+  }
+  function taskDot() {
+    getJ("/api/tasks/alerts/count").then(function (d) {
+      document.getElementById("enTdot").style.display =
+        d && Number(d.unread) > 0 ? "block" : "none";
+    });
+  }
+  function all() { chatBadge(); taskDot(); }
+  all();
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") all();
+  });
+  window.addEventListener("pageshow", function (e) { if (e.persisted) all(); });
+  if (typeof io !== "undefined") {
+    var so = io({ auth: { token: tk } });
+    so.on("connect", function () {
+      so.emit("app_visible", { visible: document.visibilityState === "visible" });
+      all();
+    });
+    so.on("new_message", chatBadge);
+    so.on("unread_cleared", chatBadge);
+    so.on("new_group_message", chatBadge);
+    so.on("group_read", chatBadge);
+    so.on("tasks_changed", taskDot);
+    window.addEventListener("pagehide", function () { try { so.disconnect(); } catch (x) {} });
+  }
 })();
 </script>
 <script src="chatpanel.js?v=21"></script>
