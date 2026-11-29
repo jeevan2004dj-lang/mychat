@@ -375,6 +375,38 @@ router.post("/mark-read", auth, async function (req, res) {
     res.status(500).json({ error: "Server error" });
   }
 });
+// Group reply typed on a notification
+router.post("/group-reply", auth, async function (req, res) {
+  try {
+    const groupId = Number(req.body && req.body.groupId);
+    const text = String((req.body && req.body.text) || "").trim();
+    if (!groupId || !text || text.length > 2000) {
+      return res.status(400).json({ error: "Invalid message" });
+    }
+    const fn = req.app.get("sendGroupReply");
+    if (!fn) return res.status(500).json({ error: "Server error" });
+    const r = await fn(req.user.id, groupId, text);
+    if (r && r.error) return res.status(r.status || 400).json({ error: r.error });
+    res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// Group Mark as read button on the notification
+router.post("/group-mark-read", auth, async function (req, res) {
+  try {
+    const groupId = Number(req.body && req.body.groupId);
+    if (!groupId) return res.json({ ok: true });
+    const fn = req.app.get("markGroupSeen");
+    if (fn) await fn(req.user.id, groupId);
+    res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
 function previewOf(msg) {
   const t = String(msg.text || "").trim();
   if (t) return t.length > 120 ? t.slice(0, 120) + "..." : t;
