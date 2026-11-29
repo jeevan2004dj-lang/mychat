@@ -455,7 +455,7 @@
            if (kb) {
                         panel.style.top = vt + "px";
 panel.style.bottom = "auto";
-panel.style.height = (vh - 48) + "px";
+panel.style.height = vh + "px";
 root.classList.add("cp-kbv");
         root.style.setProperty("--kbh", vh + "px");
         window.scrollTo(0, 0);
@@ -480,7 +480,7 @@ root.classList.add("cp-kbv");
       if (vb) {
         try {
           frame.contentDocument.documentElement.style.setProperty(
-            "--vbot", Math.round(vb.getBoundingClientRect().bottom - vt - 70) + "px");
+            "--vbot", Math.round(vb.getBoundingClientRect().bottom - vt) + "px");
         } catch (e) {}
       }
     }
