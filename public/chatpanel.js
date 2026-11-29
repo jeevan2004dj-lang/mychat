@@ -417,7 +417,7 @@
            if (kb) {
                         panel.style.top = vt + "px";
 panel.style.bottom = "auto";
-panel.style.height = vh + "px";
+panel.style.height = (vh - 48) + "px";
 root.classList.add("cp-kbv");
         root.style.setProperty("--kbh", vh + "px");
         window.scrollTo(0, 0);
