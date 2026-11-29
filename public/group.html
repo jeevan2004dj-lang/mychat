@@ -5706,6 +5706,11 @@ $("pmFile").onclick = function () { $("fileAny").click(); };
 $("pmPoll").onclick = openPollMaker;
 $("pmLoc").onclick = openLocationSender;
 makeZoomable($("imgBig"));
+  $("imgClose").onclick = function () {
+  if ($("imgBig").resetZoom) $("imgBig").resetZoom();
+  $("imgView").style.display = "none";
+  $("imgBig").src = "";
+};
 
 /* ---------- Image viewer (WhatsApp style) ---------- */
 var ivList = [], ivPos = 0;
