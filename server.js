@@ -792,6 +792,122 @@ async function markSeen(me, chatId) {
   io.to("user:" + me).emit("unread_cleared", { chat_id: chatId });
 }
 app.set("markSeen", markSeen);
+
+// Group reply typed on a notification: sends a normal group text message
+async function sendGroupReply(me, groupId, text) {
+  me = Number(me);
+  groupId = Number(groupId);
+  text = String(text || "").trim();
+  if (!groupId || !text || text.length > 2000) return { error: "Invalid message", status: 400 };
+
+  const [mem] = await db.query("SELECT user_id FROM group_members WHERE group_id = ?", [groupId]);
+  const ids = mem.map(function (r) { return Number(r.user_id); });
+  if (ids.indexOf(me) < 0) return { error: "Not allowed", status: 403 };
+
+  const [lk] = await db.query(
+    "SELECT locked FROM group_prefs WHERE group_id = ? AND user_id = ? AND locked = 1",
+    [groupId, me]
+  );
+  if (lk.length) return { error: "Not allowed", status: 403 };
+
+  const gp = await groupsRoutes.getPerms(groupId);
+  if (gp.only_admins_send && !(await groupsRoutes.isAdminOf(groupId, me))) {
+    return { error: "Only admins can send messages", status: 403 };
+  }
+
+  const [result] = await db.query(
+    "INSERT INTO group_messages (group_id, sender_id, text) VALUES (?, ?, ?)",
+    [groupId, me, text]
+  );
+  const [u] = await db.query("SELECT username FROM users WHERE id = ?", [me]);
+
+  const msg = {
+    id: result.insertId,
+    group_id: groupId,
+    sender_id: me,
+    sender_name: u.length ? u[0].username : "",
+    text: text,
+    created_at: new Date().toISOString(),
+    edited: 0,
+    deleted: 0,
+    forwarded: 0,
+    reply_to: null,
+    reply_text: null,
+    reply_sender: null,
+    reply_sender_name: "",
+    reply_deleted: 0,
+    image_url: null,
+    media_url: null,
+    media_type: null,
+    media_name: null,
+    lat: null,
+    lng: null,
+    loc_label: "",
+    poll: null,
+    client_id: null,
+    reactions: []
+  };
+  ids.forEach(function (id) { io.to("user:" + id).emit("new_group_message", msg); });
+  notifyNewGroup(msg, ids);
+
+  try {
+    const nowD = new Date();
+    for (let i = 0; i < ids.length; i++) {
+      const uid = ids[i];
+      if (uid === me || !online[uid]) continue;
+      await db.query(
+        "INSERT IGNORE INTO group_receipts (group_id, message_id, user_id, delivered_at) VALUES (?, ?, ?, ?)",
+        [groupId, result.insertId, uid, nowD]
+      );
+    }
+    io.to("user:" + me).emit("group_receipt", { group_id: groupId });
+  } catch (e2) {
+    console.error(e2);
+  }
+  return { ok: true };
+}
+app.set("sendGroupReply", sendGroupReply);
+
+// Group Mark as read button on the notification: same effect as opening the group
+async function markGroupSeen(me, groupId) {
+  me = Number(me);
+  groupId = Number(groupId);
+  if (!groupId) return;
+  const [vm] = await db.query(
+    "SELECT visible_from FROM group_members WHERE group_id = ? AND user_id = ?",
+    [groupId, me]
+  );
+  if (!vm.length) return;
+  const vf = Number(vm[0].visible_from) || 0;
+  const ids = await groupsRoutes.memberIds(groupId);
+
+  let on = true;
+  try {
+    const [rr] = await db.query("SELECT priv_receipts FROM users WHERE id = ?", [me]);
+    on = !rr.length || Number(rr[0].priv_receipts) !== 0;
+  } catch (e1) {
+    on = true;
+  }
+
+  const nowR = new Date();
+  await db.query(
+    "INSERT INTO group_receipts (group_id, message_id, user_id, delivered_at, read_at) " +
+    "SELECT gm.group_id, gm.id, ?, ?, ? FROM group_messages gm " +
+    "WHERE gm.group_id = ? AND gm.sender_id <> ? AND gm.id > ? " +
+    "AND gm.id > COALESCE((SELECT r.last_read_id FROM group_reads r WHERE r.group_id = gm.group_id AND r.user_id = ?), 0) " +
+    "ON DUPLICATE KEY UPDATE delivered_at = COALESCE(delivered_at, VALUES(delivered_at)), read_at = COALESCE(read_at, VALUES(read_at))",
+    [me, nowR, on ? nowR : null, groupId, me, Math.max(vf - 1, 0), me]
+  );
+  await db.query(
+    "INSERT INTO group_reads (group_id, user_id, last_read_id) " +
+    "SELECT ?, ?, COALESCE(MAX(id), 0) FROM group_messages WHERE group_id = ? " +
+    "ON DUPLICATE KEY UPDATE last_read_id = VALUES(last_read_id)",
+    [groupId, me, groupId]
+  );
+  ids.forEach(function (id) { io.to("user:" + id).emit("group_receipt", { group_id: groupId }); });
+  io.to("user:" + me).emit("group_read", { group_id: groupId });
+}
+app.set("markGroupSeen", markGroupSeen);
 // When a user comes online, all messages waiting for him become "delivered"
 async function markPendingDelivered(me) {
   const [rows] = await db.query(
