@@ -537,6 +537,12 @@ var sbT = null;
     window.visualViewport.addEventListener("scroll", layout);
   }
   window.addEventListener("resize", layout);
+   document.addEventListener("mousedown", function (e) {
+  if (view !== "chat" || !kbSent || mode !== "short") return;
+  var t = e.target;
+  if (t.closest && (t.closest(".cp-panel") || t.closest("input"))) return;
+  e.preventDefault();
+}, true);
 
   /* ---------- watch what is playing (long video or Short) ---------- */
   function curMode() {
