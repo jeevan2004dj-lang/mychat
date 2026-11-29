@@ -590,8 +590,9 @@ async function pushTasks(uid, rows, listName) {
       title: "Task reminder",
       body: body,
       tag: rows.length === 1 ? "task-" + rows[0].id : "tasks-" + uid,
-      chatId: 0,
+           chatId: 0,
       url: "/tasks.html",
+      taskId: rows.length === 1 ? String(rows[0].id) : "",
       key: rows.length === 1
         ? jwt.sign({ t: Number(rows[0].id), u: Number(uid) }, process.env.JWT_SECRET + ":tasknotif", { expiresIn: "24h" })
         : ""
