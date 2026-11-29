@@ -355,9 +355,9 @@
     sheet.style.display = "none";
     title.textContent = c.name || "Chat";
     if (c.kind === "group") {
-      frame.src = "group.html?id=" + encodeURIComponent(c.id) + "&name=" + encodeURIComponent(c.name || "Group") + "&embed=1&v=16";
+      frame.src = "group.html?id=" + encodeURIComponent(c.id) + "&name=" + encodeURIComponent(c.name || "Group") + "&embed=1&v=17";
     } else {
-      frame.src = "chat.html?id=" + encodeURIComponent(c.id) + "&name=" + encodeURIComponent(c.name || "Chat") + "&v=16";
+      frame.src = "chat.html?id=" + encodeURIComponent(c.id) + "&name=" + encodeURIComponent(c.name || "Chat") + "&v=17";
     }
     panel.style.display = "flex";
     fab.style.display = "none";
