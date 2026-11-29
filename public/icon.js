@@ -65,7 +65,7 @@
     var save, msg;
 
     function changed() { return JSON.stringify(norm(P)) !== JSON.stringify(norm(saved)); }
-    function upd() { if (save) save.classList.toggle("off", !changed()); }
+    function upd() { if (save) { save.classList.toggle("off", !changed()); save.disabled = !changed(); } }
 
     function draw() {
       host.innerHTML = "";
@@ -234,7 +234,24 @@
       ctx.done();
     }
 
-    draw();
+      draw();
+
+    /* ask Android which icon is really on, and fix the saved value if it differs */
+    try {
+      var C0 = window.Capacitor;
+      if (C0 && C0.Plugins && C0.Plugins.AppIcon && C0.Plugins.AppIcon.getIcon) {
+        C0.Plugins.AppIcon.getIcon().then(function (r) {
+          var real = r && r.name;
+          if (!ICONS[real] || real === cur()) return;
+          set("mychat_icon", real);
+          if (real === "def") { set("mychat_calc_secret", ""); set("mychat_weather_secret", ""); }
+          apply();
+          saved = readSaved();
+          P = JSON.parse(JSON.stringify(saved));
+          draw();
+        }).catch(function () {});
+      }
+    } catch (e) {}
   }
 
   window.MyChatIcon = { mount: mount };
