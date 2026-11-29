@@ -618,7 +618,8 @@ async function loadPrivacy() {
     var d = await api("GET", "/api/chats/me/privacy");
     S.priv = {
       receipts: !!d.receipts,
-      lastseen: !!d.lastseen,
+           lastseen: !!d.lastseen,
+      ls: d.ls !== undefined ? Number(d.ls) : (d.lastseen ? 1 : 0),
       typing: !!d.typing,
       photo: !!d.photo
     };
@@ -645,7 +646,34 @@ async function savePriv(key, val) {
     toast(e.message || "Could not save. Try again");
   }
 }
-
+async function saveLs(v) {
+  var old = S.priv.ls;
+  S.priv.ls = v;
+  S.priv.lastseen = v === 1;
+  render();
+  try {
+    await api("POST", "/api/chats/me/privacy", { ls: v });
+    tell("privacy_changed");
+  } catch (e) {
+    S.priv.ls = old;
+    S.priv.lastseen = old === 1;
+    render();
+    toast(e.message || "Could not save. Try again");
+  }
+}
+function privLastSeen(b) {
+  var h = mk("div", "ph");
+  var pi = mk("div", "pi");
+  pi.innerHTML = svg("clock", 17);
+  h.appendChild(pi);
+  h.appendChild(mk("div", "", "Last seen and online"));
+  b.appendChild(h);
+  var c = mk("div", "pc");
+  c.appendChild(radioRow("Show to everyone", "Everyone sees each other", S.priv.ls === 1, function () { saveLs(1); }));
+  c.appendChild(radioRow("Hide mine only", "Others cannot see mine, I still see theirs", S.priv.ls === 2, function () { saveLs(2); }));
+  c.appendChild(radioRow("Hide both", "Others cannot see mine, I cannot see theirs", S.priv.ls === 0, function () { saveLs(0); }));
+  b.appendChild(c);
+}
 function avatarHtml(dot, showPhoto) {
   var has = showPhoto && S.avatar;
   var style = has ? ' style="background-image:url(\'' + S.avatar.replace("/upload/", "/upload/w_100,h_100,c_fill,g_face/") + '\');color:transparent"' : "";
@@ -713,12 +741,7 @@ function pagePrivacy(b) {
       ? "Ticks turn blue when they read your message. You also see when they read yours."
       : "Ticks stay grey. You will not see blue ticks on others either. Grey ticks (delivered) always stay.");
 
-  privSection(b, "lastseen", "clock", "Last seen and online", "Last seen and online", "Off hides both, including the green dot",
-    previewHead(p.lastseen, true, p.lastseen ? "online" : "") +
-    '<div class="pmc"><div class="pbl pin">Hi, are you free?</div><div class="pbl pout">Yes, tell me</div></div>',
-    p.lastseen
-      ? "Others see a green dot and online or your last seen time."
-      : "No green dot and no last seen. You also will not see these for others.");
+  privLastSeen(b);
 
   privSection(b, "typing", "kb", "Typing", "Typing indicator", "Show when you are typing",
     previewHead(false, true, p.typing ? "typing..." : "") +
