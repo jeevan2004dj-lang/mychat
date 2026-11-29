@@ -783,6 +783,25 @@ if (lastPlay && lastPlay.list && lastPlay.list.length && lastPlay.idx >= 0) {
   loadTopic("home");
 }
 </script>
+<script>
+(function () {
+  var tm1, tm2;
+  function snapShort() {
+    try {
+      var c = window.cur;
+      var s = document.getElementById("shorts");
+      if (c && c.slide && s && s.style.display === "block") c.slide.scrollIntoView({ block: "start" });
+    } catch (e) {}
+  }
+  function onSize() {
+    clearTimeout(tm1); clearTimeout(tm2);
+    tm1 = setTimeout(snapShort, 80);
+    tm2 = setTimeout(snapShort, 400);
+  }
+  window.addEventListener("resize", onSize);
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", onSize);
+})();
+</script>
 <script src="chatpanel.js?v=16"></script>
 </body>
 </html>
