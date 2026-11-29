@@ -442,7 +442,7 @@ root.classList.add("cp-kbv");
       if (vb) {
         try {
           frame.contentDocument.documentElement.style.setProperty(
-            "--vbot", Math.round(vb.getBoundingClientRect().bottom - vt + 8) + "px");
+            "--vbot", Math.round(vb.getBoundingClientRect().bottom - vt - 70) + "px");
         } catch (e) {}
       }
     }
