@@ -5727,12 +5727,28 @@ setTimeout(function () {
     t.save({ url: m.image_url.replace("/upload/", "/upload/f_jpg,q_auto/") })
       .then(function () {}, function () { toast("Could not save"); });
   };
-  $("ivShare").onclick = function () {
-    var t = tools(), m = ivList[ivPos];
-    if (!t || !m) { if (oldShare) oldShare(); return; }
-    toast("Preparing photo");
-    t.share({ url: m.image_url.replace("/upload/", "/upload/f_jpg,w_1600,q_auto/") })
-      .then(function () {}, function () { toast("Could not share"); });
+   $("ivShare").onclick = function () {
+    var m = ivList[ivPos];
+    if (!m) return;
+    var bx = openBox("Share photo", 90);
+    bx.box.appendChild(btnRow([
+      mkBtn("Send in MyChat", "main", function () {
+        bx.close();
+        $("imgClose").onclick();
+        clearSelection();
+        setSelected(m.id, true);
+        $("selFwd").onclick();
+      }),
+      mkBtn("Other apps", "", function () {
+        bx.close();
+        var t = tools();
+        if (!t) { if (oldShare) oldShare(); return; }
+        toast("Preparing photo");
+        t.share({ url: m.image_url.replace("/upload/", "/upload/f_jpg,w_1600,q_auto/") })
+          .then(function () {}, function () { toast("Could not share"); });
+      }),
+      mkBtn("Cancel", "", bx.close)
+    ]));
   };
 }, 0);
 $("imgClose").innerHTML = icon('<line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>');
