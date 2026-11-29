@@ -114,28 +114,31 @@
   frame.title = "Chat";
   panel.appendChild(head); panel.appendChild(frame);
 
-  function mkRz(cls, sx, sy) {
+   function mkRz(cls, sx, sy) {
     var h = el("div", "cp-rz " + cls);
     h.addEventListener("pointerdown", function (e) {
       e.preventDefault();
       var x0 = e.clientX, y0 = e.clientY;
       var r = panel.getBoundingClientRect(), w0 = r.width, h0 = r.height;
-      frame.style.pointerEvents = "none";
+      var cover = el("div");
+      cover.style.cssText = "position:fixed;inset:0;z-index:9999;cursor:" + getComputedStyle(h).cursor + ";touch-action:none";
+      document.body.appendChild(cover);
+      try { cover.setPointerCapture(e.pointerId); } catch (x) {}
       function mv(ev) {
         if (sx) st.pw = clamp(Math.round(w0 - (ev.clientX - x0)), 280, window.innerWidth - 24);
         if (sy) st.ph = clamp(Math.round(h0 - (ev.clientY - y0)), 240, window.innerHeight - 24);
         layout();
       }
       function up() {
-        window.removeEventListener("pointermove", mv);
-        window.removeEventListener("pointerup", up);
-        window.removeEventListener("pointercancel", up);
-        frame.style.pointerEvents = "";
+        cover.removeEventListener("pointermove", mv);
+        cover.removeEventListener("pointerup", up);
+        cover.removeEventListener("pointercancel", up);
+        if (cover.parentNode) cover.parentNode.removeChild(cover);
         save();
       }
-      window.addEventListener("pointermove", mv);
-      window.addEventListener("pointerup", up);
-      window.addEventListener("pointercancel", up);
+      cover.addEventListener("pointermove", mv);
+      cover.addEventListener("pointerup", up);
+      cover.addEventListener("pointercancel", up);
     });
     panel.appendChild(h);
   }
