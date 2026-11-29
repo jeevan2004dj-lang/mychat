@@ -5594,6 +5594,30 @@ inp.onkeydown = function (e) {
   if (e.key === "Enter" && !e.shiftKey && !window.matchMedia("(pointer: coarse)").matches) { e.preventDefault(); sendMsg(); }
 };
 inp.oninput = afterInputChange;
+function tellFocus() {
+  if (!MINI) return;
+  try { window.parent.postMessage({ mychatFocus: document.activeElement === inp }, "*"); } catch (e) {}
+}
+inp.addEventListener("focus", tellFocus);
+inp.addEventListener("blur", function () { setTimeout(tellFocus, 150); });
+(function () {
+  if (!MINI) return;
+  var P = window.parent, full = 0, shrunk = false;
+  function chk() {
+    var vv = P.visualViewport;
+    full = Math.max(full, P.innerHeight);
+    var small = (full - (vv ? vv.height : P.innerHeight)) > 100;
+    if (small) shrunk = true;
+    else if (shrunk) {
+      shrunk = false;
+      if (document.activeElement === inp) inp.blur();
+    }
+  }
+  try {
+    if (P.visualViewport) P.visualViewport.addEventListener("resize", chk);
+    P.addEventListener("resize", chk);
+  } catch (e) {}
+})();
 
 /* ---------- Attach menu, preview and media (media.js) ---------- */
 // media.js calls this for each item after it is uploaded. It sends the message to the group.
