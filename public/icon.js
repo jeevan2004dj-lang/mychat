@@ -33,7 +33,7 @@
   }
 
   var LOGO = {
-    def: '<svg viewBox="0 0 64 64" width="100%" height="100%"><rect width="64" height="64" rx="14" fill="#4caf7a"/><path d="M16 22a6 6 0 0 1 6-6h20a6 6 0 0 1 6 6v14a6 6 0 0 1-6 6H31l-9 8v-8a6 6 0 0 1-6-6z" fill="#fff"/></svg>',
+    def: '<img src="mychat_logo.png" style="width:100%;height:100%;border-radius:14px;object-fit:cover" alt="">',
     calc: '<svg viewBox="0 0 64 64" width="100%" height="100%"><rect width="64" height="64" rx="14" fill="#2B2F36"/><rect x="14" y="10" width="36" height="12" rx="3" fill="#8fd6a8"/><g fill="#fff"><circle cx="20" cy="34" r="3.5"/><circle cx="32" cy="34" r="3.5"/><circle cx="44" cy="34" r="3.5"/><circle cx="20" cy="44" r="3.5"/><circle cx="32" cy="44" r="3.5"/><circle cx="44" cy="44" r="3.5"/><circle cx="20" cy="54" r="3.5"/><circle cx="32" cy="54" r="3.5"/></g><circle cx="44" cy="54" r="3.5" fill="#ff9800"/></svg>',
     weather: '<svg viewBox="0 0 64 64" width="100%" height="100%"><rect width="64" height="64" rx="14" fill="#3b82c4"/><circle cx="24" cy="25" r="9" fill="#ffd54f"/><path d="M20 47a8 8 0 0 1 2-15 11 11 0 0 1 21 3 6 6 0 0 1-1 12z" fill="#fff"/></svg>'
   };
