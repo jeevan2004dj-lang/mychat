@@ -41,9 +41,9 @@ function pinCheck(pin, stored) {
   return h === p[1];
 }
 function pinValid(kind, v) {
-  if (kind === "num") return /^[0-9]{4,12}$/.test(v);
-  if (kind === "txt") return /^[A-Za-z]{4,30}$/.test(v);
-  if (kind === "both") return v.length >= 4 && v.length <= 30 && /[A-Za-z]/.test(v) && /[0-9]/.test(v);
+  if (kind === "num") return /^[0-9]{3,12}$/.test(v);
+  if (kind === "txt") return /^[A-Za-z]{3,30}$/.test(v);
+  if (kind === "both") return v.length >= 3 && v.length <= 30 && /[A-Za-z]/.test(v) && /[0-9]/.test(v);
   return false;
 }
 // returns "" if the PIN is right, otherwise the error text (5 wrong tries = wait 30 seconds)
@@ -127,6 +127,89 @@ app.post("/api/lock/pin/off", apiAuth, async function (req, res) {
     if (er) return res.status(400).json({ error: er });
     await db.query("DELETE FROM lock_pins WHERE user_id = ?", [me]);
     res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+/* ---------- Chat analytics lock ---------- */
+const bcryptAn = require("bcryptjs");
+let anTableReady = false;
+async function anTable() {
+  if (anTableReady) return;
+  await db.query("CREATE TABLE IF NOT EXISTS lock_an_tries (user_id INT NOT NULL PRIMARY KEY, tries INT NOT NULL DEFAULT 0, blocked_until BIGINT NOT NULL DEFAULT 0)");
+  anTableReady = true;
+}
+function anPass(uid) {
+  return jwt.sign({ id: Number(uid), an: 1 }, process.env.JWT_SECRET, { expiresIn: "5m" });
+}
+// login password check: 5 wrong tries = wait 30 seconds. Returns "" if right, else the error text
+async function anCheckPassword(uid, password) {
+  await anTable();
+  await db.query("INSERT IGNORE INTO lock_an_tries (user_id) VALUES (?)", [uid]);
+  const [t] = await db.query("SELECT tries, blocked_until FROM lock_an_tries WHERE user_id = ?", [uid]);
+  const now = Date.now();
+  if (Number(t[0].blocked_until) > now) {
+    return "Too many wrong tries. Wait " + Math.ceil((Number(t[0].blocked_until) - now) / 1000) + " seconds";
+  }
+  const [us] = await db.query("SELECT password_hash FROM users WHERE id = ?", [uid]);
+  if (us.length && password && await bcryptAn.compare(String(password), us[0].password_hash)) {
+    await db.query("UPDATE lock_an_tries SET tries = 0 WHERE user_id = ?", [uid]);
+    return "";
+  }
+  const n = Number(t[0].tries) + 1;
+  if (n >= 5) {
+    await db.query("UPDATE lock_an_tries SET tries = 0, blocked_until = ? WHERE user_id = ?", [now + 30000, uid]);
+    return "Too many wrong tries. Wait 30 seconds";
+  }
+  await db.query("UPDATE lock_an_tries SET tries = ? WHERE user_id = ?", [n, uid]);
+  return "Wrong password";
+}
+
+// Open: PIN if I have a PIN lock, else my login password. Gives a short pass.
+app.post("/api/lock/an/open", apiAuth, async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const row = await pinRow(me);
+    let er;
+    if (row) er = await pinVerify(me, row, String((req.body && req.body.pin) || ""));
+    else er = await anCheckPassword(me, String((req.body && req.body.password) || ""));
+    if (er) return res.status(400).json({ error: er });
+    res.json({ ok: true, pass: anPass(me) });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// Renew the pass quietly (only while the old pass is still valid)
+app.post("/api/lock/an/renew", apiAuth, function (req, res) {
+  try {
+    const p = jwt.verify(String(req.headers["x-an-pass"] || ""), process.env.JWT_SECRET);
+    if (!p.an || Number(p.id) !== Number(req.user.id)) throw new Error("bad");
+    res.json({ ok: true, pass: anPass(req.user.id) });
+  } catch (e) {
+    res.status(401).json({ error: "Locked" });
+  }
+});
+
+// Forgot PIN: login password is right, so save the new PIN (it also becomes the App lock PIN)
+app.post("/api/lock/an/reset", apiAuth, async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const kind = String((req.body && req.body.kind) || "");
+    const pin = String((req.body && req.body.pin) || "");
+    if (!pinValid(kind, pin)) return res.status(400).json({ error: "This PIN or password is not valid" });
+    const er = await anCheckPassword(me, String((req.body && req.body.password) || ""));
+    if (er) return res.status(400).json({ error: er });
+    await pinTable();
+    await db.query(
+      "INSERT INTO lock_pins (user_id, kind, pin_hash, tries, blocked_until) VALUES (?, ?, ?, 0, 0) " +
+      "ON DUPLICATE KEY UPDATE kind = VALUES(kind), pin_hash = VALUES(pin_hash), tries = 0, blocked_until = 0",
+      [me, kind, pinHash(pin)]
+    );
+    res.json({ ok: true, pass: anPass(me) });
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: "Server error" });
