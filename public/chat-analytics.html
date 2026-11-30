@@ -10,7 +10,8 @@
 <script src="appearance.js"></script>
 <style>
   html, body { position: fixed; inset: 0; width: 100%; overflow: hidden; }
-  .wrap { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px 30px; background: var(--bg); }
+  .app { height: 100%; min-height: 0; max-height: 100%; }
+  .wrap { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 12px 14px calc(90px + env(safe-area-inset-bottom, 0px)); background: var(--bg); }
   .inner { max-width: 1000px; margin: 0 auto; }
   .sub { font-size: 12px; color: var(--sub); }
   .topbar .t { flex: 1; min-width: 0; }
@@ -26,12 +27,11 @@
 
   .sec { font-size: 13px; font-weight: 600; color: var(--sub); margin: 18px 0 8px; }
   .dt { font-size: 12px; color: var(--sub); margin: -4px 0 8px; }
+  .dt .to { margin: 0 8px; opacity: .75; }
   .g2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px; align-items: start; }
+  .list { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
 
   .cd { background: var(--inb); border: 1px solid var(--bd); border-radius: 12px; padding: 10px 12px; }
-  .cd .l { font-size: 12px; color: var(--sub); }
-  .cd .n { font-size: 18px; font-weight: 600; line-height: 1.3; margin-top: 3px; }
-  .cd .x { font-size: 12px; color: var(--sub); margin-top: 1px; }
 
   .k { --c: #639922; background: color-mix(in srgb, var(--c) 9%, var(--inb)); border: 1.5px solid color-mix(in srgb, var(--c) 38%, var(--inb)); color: color-mix(in srgb, var(--c) 55%, var(--txt)); border-radius: 12px; padding: 8px 11px; }
   .c-g { --c: #639922; }
@@ -45,6 +45,10 @@
   .k .r2 { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
   .k .n { font-size: 18px; font-weight: 600; line-height: 1.3; }
   .k .x { font-size: 12px; opacity: .8; }
+  .k.sm .n { font-size: 16px; }
+  .k .u { font-size: 12px; font-weight: 600; }
+  .k.rw { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .k.rw .n { font-size: 16px; line-height: 1.1; white-space: nowrap; }
   .pl { font-size: 11px; font-weight: 600; padding: 0 7px; border-radius: 10px; line-height: 16px; white-space: nowrap; color: var(--txt); background: color-mix(in srgb, var(--sub) 14%, var(--inb)); border: 2px solid color-mix(in srgb, var(--sub) 45%, var(--inb)); }
 
   .tbl { background: var(--inb); border: 1px solid var(--bd); border-radius: 12px; overflow: hidden; }
@@ -58,18 +62,26 @@
   .tr .no { color: var(--sub); }
 
   .box { background: var(--inb); border: 1px solid var(--bd); border-radius: 12px; }
-  .hrs { display: flex; align-items: flex-end; gap: 3px; height: 100px; padding: 12px 10px 8px; }
-  .hrs div { flex: 1; height: 0; border-radius: 3px 3px 0 0; background: color-mix(in srgb, var(--accent) 35%, var(--inb)); transition: height .9s cubic-bezier(.2,.8,.2,1); }
-  .hrs div.top { background: var(--accent); }
-  .ax { display: flex; justify-content: space-between; font-size: 10px; color: var(--sub); padding: 3px 6px 0; }
-  .note { font-size: 12px; font-weight: 600; color: var(--accent); padding: 4px 4px 0; }
+  .hb { padding: 12px 8px 8px; }
+  .hrs { display: flex; align-items: flex-end; height: 92px; }
+  .hrs .c { flex: 1; height: 100%; display: flex; align-items: flex-end; justify-content: center; }
+  .hrs i { display: block; width: 68%; height: 0; border-radius: 2px 2px 0 0; background: color-mix(in srgb, var(--c) 38%, var(--inb)); transition: height .9s cubic-bezier(.2,.8,.2,1); }
+  .hrs i.top { background: color-mix(in srgb, var(--c) 70%, var(--inb)); }
+  .hl { display: flex; margin-top: 4px; }
+  .hl span { flex: 1; text-align: center; font-size: 9px; color: var(--sub); }
+  .ap { display: flex; gap: 8px; margin-top: 5px; }
+  .ap div { flex: 1; border-top: 1.5px solid var(--bd); text-align: center; font-size: 11px; font-weight: 600; color: var(--sub); padding-top: 3px; }
+  .key { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: 11px; color: var(--sub); }
+  .key span { display: flex; align-items: center; gap: 4px; }
+  .key i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+  .note { font-size: 12px; font-weight: 600; color: #378ADD; padding: 5px 4px 0; }
 
   .lw { padding: 8px; }
   .lw svg { display: block; }
-  .ln { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 1.2s ease; }
-  .ar { fill: var(--accent); opacity: 0; transition: opacity 1s ease .5s; }
+  .ln { fill: none; stroke: #378ADD; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 1.2s ease; }
+  .ar { fill: #378ADD; opacity: 0; transition: opacity 1s ease .5s; }
   .on2 .ln { stroke-dashoffset: 0; }
-  .on2 .ar { opacity: .16; }
+  .on2 .ar { opacity: .14; }
 
   .seg { display: flex; background: var(--bar); border-radius: 20px; padding: 3px; margin-bottom: 8px; }
   .seg label { flex: 1; text-align: center; position: relative; font-size: 13px; }
@@ -77,8 +89,9 @@
   .seg span { display: block; padding: 7px 0; border-radius: 16px; color: var(--txt); }
   .seg input:checked + span { background: var(--accent); color: #fff; font-weight: 600; }
   .row { display: flex; justify-content: space-between; font-size: 13px; padding: 3px 0; }
-  .bar { height: 8px; background: var(--bar); border-radius: 4px; overflow: hidden; margin-top: 4px; }
-  .bar span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .9s cubic-bezier(.2,.8,.2,1); }
+  .bar { height: 9px; background: var(--bar); border-radius: 5px; overflow: hidden; margin-top: 4px; }
+  .bar span { display: block; height: 100%; width: 0; border-radius: 5px; background: var(--accent); transition: width .9s cubic-bezier(.2,.8,.2,1); }
+  .bar span#bt { background: #7F77DD; }
   .empty { text-align: center; color: var(--sub); font-size: 13px; padding: 10px 0; }
   .load { text-align: center; color: var(--sub); padding: 30px 0; }
 
@@ -150,18 +163,20 @@
     return tr(n / 10000000) + "Cr";
   }
   function exact(n) { return Number(n).toLocaleString("en-IN"); }
-  function dur(m) {
+  function durH(m) {
     if (m === null || m === undefined) return "-";
-    if (m < 1) return "<1 min";
-    if (m < 60) return Math.round(m) + " min";
+    function u(t) { return '<span class="u">' + t + "</span>"; }
+    if (m < 1) return "&lt;1 " + u("min");
+    if (m < 60) return Math.round(m) + " " + u("min");
     var h = Math.floor(m / 60), r = Math.round(m % 60);
-    return h + " h" + (r ? " " + r + " m" : "");
+    return h + " " + u("h") + (r ? " " + r + " " + u("m") : "");
   }
   var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   var MF = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   function dparts(s) { var p = String(s).split("-"); return { y: +p[0], m: +p[1], d: +p[2] }; }
   function dlabel(s) { var p = dparts(s); return p.d + " " + MON[p.m - 1] + " " + p.y; }
   function hlabel(h) { return (h % 12 || 12) + (h < 12 ? " AM" : " PM"); }
+  function hcol(h) { return h < 6 ? "#7F77DD" : h < 12 ? "#BA7517" : h < 18 ? "#378ADD" : "#D4537E"; }
 
   function anim(el, to, kind) {
     var from = Number(el.dataset.cur || 0);
@@ -254,9 +269,11 @@
       (e ? '<div class="x"><span class="cu" data-k="e" data-t="' + n + '">0</span></div>' : "") +
       "</div>";
   }
-  function plain(label, valueHtml, subHtml) {
-    return '<div class="cd"><div class="l">' + label + '</div><div class="n">' + valueHtml + "</div>" +
-      (subHtml ? '<div class="x">' + subHtml + "</div>" : "") + "</div>";
+  function kplain(cls, label, valueHtml) {
+    return '<div class="k sm ' + cls + '"><div class="l">' + label + '</div><div class="n">' + valueHtml + "</div></div>";
+  }
+  function rowcard(cls, label, sub, valueHtml) {
+    return '<div class="k rw ' + cls + '"><div><div class="l">' + label + '</div><div class="x">' + sub + '</div></div><div class="n">' + valueHtml + "</div></div>";
   }
   function pc(n, total) { return total > 0 ? Math.round(n * 100 / total) : 0; }
 
@@ -274,6 +291,9 @@
   function three(x) {
     if (x && typeof x === "object") return { me: num(x.me), them: num(x.them), missed: num(x.missed) };
     return { me: 0, them: 0, missed: 0 };
+  }
+  function kd(c, name) {
+    return '<span><i style="background:color-mix(in srgb,' + c + ' 60%,var(--inb))"></i>' + name + "</span>";
   }
 
   /* ---------- line chart (no scroll: points are grouped to fit the width) ---------- */
@@ -328,7 +348,7 @@
     s += '<path class="ln" pathLength="1" d="' + d + '"/>';
     pts.forEach(function (p, i) {
       var x = X(i).toFixed(1), y = Y(p.n).toFixed(1);
-      s += '<circle cx="' + x + '" cy="' + y + '" r="' + (i === top ? 4 : 2.5) + '" style="fill:var(--accent);stroke:var(--inb);stroke-width:1.5"/>';
+      s += '<circle cx="' + x + '" cy="' + y + '" r="' + (i === top ? 4 : 2.5) + '" style="fill:#378ADD;stroke:var(--inb);stroke-width:1.5"/>';
       s += '<text x="' + x + '" y="' + (y - 7) + '" text-anchor="middle" style="font-size:9px;fill:var(--sub)">' + fmt(p.n) + "</text>";
       s += '<text x="' + x + '" y="' + (base + 12) + '" text-anchor="middle" style="font-size:9px;fill:var(--sub)">' + p.l + "</text>";
     });
@@ -352,7 +372,8 @@
     var daily = getDaily(d);
     var f = d.from || (daily.length ? daily[0].d : "");
     var t = d.to || (daily.length ? daily[daily.length - 1].d : "");
-    var dr = f && t ? (f === t ? dlabel(f) : dlabel(f) + " to " + dlabel(t)) : "";
+    var dr = "";
+    if (f && t) dr = f === t ? dlabel(f) : dlabel(f) + '<span class="to">to</span>' + dlabel(t);
 
     var h = "";
     h += '<div class="sec" style="margin-top:4px">Messages</div><div class="g2">';
@@ -375,11 +396,14 @@
     // hours
     var maxH = Math.max.apply(null, d.hours);
     var topH = d.hours.indexOf(maxH);
-    h += '<div class="sec">Most messaging hours</div>' + (dr ? '<div class="dt">' + dr + "</div>" : "") + '<div class="box"><div class="hrs" id="hrs">';
+    h += '<div class="sec">Most messaging hours</div>' + (dr ? '<div class="dt">' + dr + "</div>" : "") + '<div class="box hb"><div class="hrs">';
     d.hours.forEach(function (v, i) {
-      h += '<div class="' + (maxH > 0 && i === topH ? "top" : "") + '" data-h="' + (maxH ? Math.round(v / maxH * 80) : 0) + '"></div>';
+      h += '<div class="c"><i class="' + (maxH > 0 && i === topH ? "top" : "") + '" style="--c:' + hcol(i) + '" data-h="' + (maxH ? Math.round(v / maxH * 80) : 0) + '"></i></div>';
     });
-    h += '</div><div class="ax"><span>12a</span><span>6a</span><span>12p</span><span>6p</span><span>11p</span></div></div>';
+    h += '</div><div class="hl">';
+    for (var q = 0; q < 24; q++) h += "<span>" + (q % 12 || 12) + "</span>";
+    h += '</div><div class="ap"><div>AM</div><div>PM</div></div>';
+    h += '<div class="key">' + kd("#7F77DD", "Night") + kd("#BA7517", "Morning") + kd("#378ADD", "Afternoon") + kd("#D4537E", "Evening") + "</div></div>";
     if (maxH > 0) h += '<div class="note">Busiest: ' + hlabel(topH) + "</div>";
 
     // messages line chart (day, week, month or year)
@@ -393,7 +417,7 @@
 
     // reply time
     h += '<div class="sec">Reply time (average)</div><div class="g2">';
-    h += plain("Mine", dur(d.reply.me)) + plain("Theirs", dur(d.reply.them));
+    h += kplain("c-g", "Mine", durH(d.reply.me)) + kplain("c-b", "Theirs", durH(d.reply.them));
     h += "</div>";
 
     // who starts / ends
@@ -403,12 +427,12 @@
     h += '<div class="cd"><div class="row"><span>Me</span><span><span id="vm" class="cu0">0</span>%</span></div><div class="bar"><span id="bm"></span></div>' +
       '<div class="row" style="margin-top:6px"><span>Them</span><span><span id="vt" class="cu0">0</span>%</span></div><div class="bar"><span id="bt"></span></div></div>';
 
-    // more
-    h += '<div class="sec">More numbers</div><div class="g2">';
-    h += plain("Busiest day", d.busiest ? fmt(d.busiest.count) : "-", d.busiest ? dlabel(d.busiest.date) : "");
-    h += plain("Night chat", pc(d.night, total) + "%", "12 AM to 5 AM");
-    h += plain("Avg length (me)", d.avglen.me === null ? "-" : String(Math.round(d.avglen.me)), "characters");
-    h += plain("Avg length (them)", d.avglen.them === null ? "-" : String(Math.round(d.avglen.them)), "characters");
+    // more numbers
+    h += '<div class="sec">More numbers</div><div class="list">';
+    h += rowcard("c-a", "Busiest day", d.busiest ? dlabel(d.busiest.date) : "", d.busiest ? fmt(d.busiest.count) : "-");
+    h += rowcard("c-p", "Night chat", "12 AM to 5 AM", pc(d.night, total) + "%");
+    h += rowcard("c-g", "Avg length (me)", "characters", d.avglen.me === null ? "-" : String(Math.round(d.avglen.me)));
+    h += rowcard("c-b", "Avg length (them)", "characters", d.avglen.them === null ? "-" : String(Math.round(d.avglen.them)));
     h += "</div>";
 
     $("body").innerHTML = h;
@@ -417,7 +441,7 @@
     for (var i = 0; i < cus.length; i++) anim(cus[i], Number(cus[i].dataset.t), cus[i].dataset.k);
 
     setTimeout(function () {
-      var bs = document.querySelectorAll(".hrs div");
+      var bs = document.querySelectorAll(".hrs i");
       for (var j = 0; j < bs.length; j++) bs[j].style.height = bs[j].dataset.h + "px";
       var lc = document.querySelector(".lc");
       if (lc) lc.classList.add("on2");
