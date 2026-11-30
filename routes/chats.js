@@ -663,7 +663,7 @@ router.get("/:id/messages", async (req, res) => {
     const [msgs] = await db.query(
       `SELECT * FROM (
          SELECT m.id, m.sender_id, m.text, m.seen, m.delivered, m.created_at,
-                              m.edited, m.deleted, m.forwarded, m.reply_to, m.image_url, m.media_url, m.media_type, m.media_name, m.auto_reply, m.busy_pic, m.lat, m.lng, m.loc_label, m.poll_id,
+                              m.edited, m.deleted, m.forwarded, m.reply_to, m.image_url, m.media_url, m.media_type, m.media_name, m.auto_reply, m.file_removed, m.busy_pic, m.lat, m.lng, m.loc_label, m.poll_id,
              IF(r.lat IS NOT NULL, '📍 Location', IF(r.poll_id IS NOT NULL, CONCAT('📊 ', LEFT(r.text, 150)), IF(r.image_url IS NOT NULL AND r.text = '', '📷 Photo', LEFT(r.text, 200)))) AS reply_text,
                 r.sender_id AS reply_sender,
                 r.deleted AS reply_deleted
@@ -1264,11 +1264,17 @@ router.delete("/:id/scheduled/:sid", async (req, res) => {
     const chat = await memberChat(me, chatId);
     if (!chat) return res.status(404).json({ error: "Chat not found" });
 
+        const [old] = await db.query(
+      "SELECT media_url FROM scheduled_messages WHERE id = ? AND chat_id = ? AND sender_id = ? AND status = 'pending'",
+      [sid, chatId, me]
+    );
     const [del] = await db.query(
       "DELETE FROM scheduled_messages WHERE id = ? AND chat_id = ? AND sender_id = ? AND status = 'pending'",
       [sid, chatId, me]
     );
     if (!del.affectedRows) return res.status(404).json({ error: "Not found. It may already be sent." });
+    const df = req.app.get("dropFiles");
+    if (df && old.length && old[0].media_url) df([old[0].media_url]).catch(function (e) { console.error(e); });
     res.json({ ok: true });
   } catch (e) {
     console.error(e);
