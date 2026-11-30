@@ -1515,14 +1515,28 @@ router.get("/:id/analytics", async (req, res) => {
     let from = anAdd(today, -6), to = today;
     if (rg === "today") { from = today; }
     else if (rg === "30d") { from = anAdd(today, -29); }
+    else if (rg === "1y") { from = anAdd(today, -364); }
     else if (rg === "custom") {
       const f = String(req.query.from || ""), t = String(req.query.to || "");
       const ok = /^\d{4}-\d{2}-\d{2}$/;
       if (!ok.test(f) || !ok.test(t)) return res.status(400).json({ error: "Pick both dates" });
       if (f > t) return res.status(400).json({ error: "The first date must be before the second" });
       if (t > today) return res.status(400).json({ error: "The date cannot be in the future" });
-      if (anDays(f, t) > 366) return res.status(400).json({ error: "Pick up to 1 year" });
       from = f; to = t;
+    }
+    if (rg === "all") {
+      if (anTz === null) {
+        const [tz0] = await db.query("SELECT TIMESTAMPDIFF(MINUTE, UTC_TIMESTAMP(), NOW()) AS o");
+        anTz = Number(tz0[0].o) || 0;
+      }
+      const [fm] = await db.query(
+        "SELECT DATE_FORMAT(DATE_ADD(MIN(m.created_at), INTERVAL ? MINUTE), '%Y-%m-%d') AS d FROM messages m " +
+        "WHERE m.chat_id = ? AND m.id > ? AND m.deleted = 0 AND m.auto_reply = 0 " +
+        "AND NOT EXISTS (SELECT 1 FROM message_hidden h WHERE h.message_id = m.id AND h.user_id = ?)",
+        [330 - anTz, chatId, cleared, me]
+      );
+      from = fm.length && fm[0].d ? fm[0].d : today;
+      if (from > today) from = today;
     }
     const spanDays = anDays(from, to);
     const startStr = from + " 00:00:00";
@@ -1555,8 +1569,14 @@ router.get("/:id/analytics", async (req, res) => {
     cols.push("SUM(CASE WHEN NOT " + CALL + " AND HOUR(" + IST + ") < 5 THEN 1 ELSE 0 END) AS night");
     cols.push("AVG(CASE WHEN NOT " + CALL + " AND m.sender_id = ? AND m.text <> '' THEN CHAR_LENGTH(m.text) END) AS len_me"); p1.push(me);
     cols.push("AVG(CASE WHEN NOT " + CALL + " AND m.sender_id <> ? AND m.text <> '' THEN CHAR_LENGTH(m.text) END) AS len_them"); p1.push(me);
-    cols.push("SUM(CASE WHEN m.text LIKE '🎥 Video call %' THEN 1 ELSE 0 END) AS vcalls");
-    cols.push("SUM(CASE WHEN m.text LIKE '📞 Voice call %' THEN 1 ELSE 0 END) AS acalls");
+        cols.push("SUM(CASE WHEN m.media_type = 'audio' AND m.media_url IS NOT NULL AND m.sender_id = ? THEN 1 ELSE 0 END) AS vme"); p1.push(me);
+    cols.push("SUM(CASE WHEN m.media_type = 'audio' AND m.media_url IS NOT NULL AND m.sender_id <> ? THEN 1 ELSE 0 END) AS vthem"); p1.push(me);
+    cols.push("SUM(CASE WHEN m.text LIKE '🎥 Video call %' AND m.sender_id = ? THEN 1 ELSE 0 END) AS vcme"); p1.push(me);
+    cols.push("SUM(CASE WHEN m.text LIKE '🎥 Video call %' AND m.sender_id <> ? THEN 1 ELSE 0 END) AS vcthem"); p1.push(me);
+    cols.push("SUM(CASE WHEN m.text = 'Missed video call' THEN 1 ELSE 0 END) AS vcmiss");
+    cols.push("SUM(CASE WHEN m.text LIKE '📞 Voice call %' AND m.sender_id = ? THEN 1 ELSE 0 END) AS acme"); p1.push(me);
+    cols.push("SUM(CASE WHEN m.text LIKE '📞 Voice call %' AND m.sender_id <> ? THEN 1 ELSE 0 END) AS acthem"); p1.push(me);
+    cols.push("SUM(CASE WHEN m.text = 'Missed voice call' THEN 1 ELSE 0 END) AS acmiss");
     for (let h = 0; h < 24; h++) {
       cols.push("SUM(CASE WHEN NOT " + CALL + " AND HOUR(" + IST + ") = " + h + " THEN 1 ELSE 0 END) AS h" + h);
     }
@@ -1640,7 +1660,10 @@ router.get("/:id/analytics", async (req, res) => {
       received: Number(c.received) || 0,
       images: Number(c.images) || 0,
       links: Number(c.links) || 0,
-      voice: 0,
+           voice: { me: Number(c.vme) || 0, them: Number(c.vthem) || 0 },
+      daily: daily,
+      from: from,
+      to: to,
       hours: hours,
       days: days,
       gran: gran,
@@ -1655,7 +1678,10 @@ router.get("/:id/analytics", async (req, res) => {
         them: c.len_them === null || c.len_them === undefined ? null : Number(c.len_them)
       },
       night: Number(c.night) || 0,
-      calls: { video: Number(c.vcalls) || 0, audio: Number(c.acalls) || 0 }
+        calls: {
+        video: { me: Number(c.vcme) || 0, them: Number(c.vcthem) || 0, missed: Number(c.vcmiss) || 0 },
+        audio: { me: Number(c.acme) || 0, them: Number(c.acthem) || 0, missed: Number(c.acmiss) || 0 }
+      }
     });
   } catch (e) {
     console.error(e);
