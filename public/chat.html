@@ -1464,6 +1464,7 @@ function norm(m) {
   m.reply_deleted = !!Number(m.reply_deleted);
   m.reactions = m.reactions || [];
   m.auto_reply = !!Number(m.auto_reply);
+    m.file_removed = !!Number(m.file_removed);
   m.busy_pic = Number(m.busy_pic) || 0;
   m.lat = (m.lat === null || m.lat === undefined || m.lat === "") ? null : Number(m.lat);
   m.lng = (m.lng === null || m.lng === undefined || m.lng === "") ? null : Number(m.lng);
@@ -2112,7 +2113,7 @@ function liveMark() {
 window.__liveRefresh = function () { selected = {}; render("bottom"); updateSelUI(); };
 var rowCache = {};
 function rowSig(m) {
-  return JSON.stringify([m.text, m.seen, m.delivered, m.deleted, m.edited, m.starred, m.pending, m.failed, m.fail_error, m.reactions, m.poll, m.lat, m.lng, m.loc_label, m.image_url, m.media_url, m.forwarded, m.reply_text, m.reply_deleted, m.auto_reply, m.busy_pic, liveMap[m.id] || null, otherName, busyPic]);
+  return JSON.stringify([m.text, m.seen, m.delivered, m.deleted, m.edited, m.starred, m.pending, m.failed, m.fail_error, m.reactions, m.poll, m.lat, m.lng, m.loc_label, m.image_url, m.media_url, m.file_removed, m.forwarded, m.reply_text, m.reply_deleted, m.auto_reply, m.busy_pic, liveMap[m.id] || null, otherName, busyPic]);
 }
 function getRow(m) {
   var sig = rowSig(m);
@@ -2316,7 +2317,13 @@ var ak = m.client_id || m.id;
     b.appendChild(q);
   }
 
-  if (m.image_url && !m.deleted) {
+  if (m.file_removed && !m.deleted && (m.image_url || m.media_url)) {
+    var fr0 = document.createElement("div");
+    fr0.className = "mtext";
+    fr0.style.cssText = "font-style:italic;color:var(--sub)";
+    fr0.textContent = "\uD83D\uDCC4 File no longer available";
+    b.appendChild(fr0);
+  } else if (m.image_url && !m.deleted) {
     var im = document.createElement("img");
     im.className = "mimg";
     im.src = m.image_url.replace("/upload/", "/upload/w_600,q_auto/");
@@ -2330,7 +2337,7 @@ var ak = m.client_id || m.id;
     };
     b.appendChild(im);
   }
-  if (m.media_url && !m.deleted && window.MyChatMedia) {
+  if (m.media_url && !m.deleted && !m.file_removed && window.MyChatMedia) {
     window.MyChatMedia.bubble(b, m, selCount);
   }
   if (m.poll && !m.deleted) b.appendChild(buildPoll(m));
@@ -3226,6 +3233,7 @@ $("selDown").onclick = function () {
   var ids = selectedIds();
   var m = ids.length === 1 ? byId[ids[0]] : null;
   if (!m || !m.image_url) return;
+  markSaved(m.id);
   var a = document.createElement("a");
   a.href = m.image_url.replace("/upload/", "/upload/fl_attachment/");
   a.download = "photo";
@@ -4731,10 +4739,24 @@ function tellSeen() {
     }, 600);
   }
 }
-
+function deviceId() {
+  var k = "mychat_device", v = "";
+  try { v = localStorage.getItem(k) || ""; } catch (e) {}
+  if (!v) {
+    v = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : (Date.now() + "-" + Math.random().toString(36).slice(2));
+    try { localStorage.setItem(k, v); } catch (e) {}
+  }
+  return v;
+}
+function markSaved(id) {
+  if (socket && id > 0) socket.emit("file_saved", { chatId: chatId, messageId: id });
+}
+function markSavedUrl(url) {
+  messages.forEach(function (x) { if (x.image_url === url || x.media_url === url) markSaved(x.id); });
+}
 function connectSocket() {
   if (typeof io === "undefined") return;
-  socket = io({ auth: { token: token } });
+  socket = io({ auth: { token: token, deviceId: deviceId() } });
   MyChatOffline.setSocket(socket);
     if (window.MyChatCall) window.MyChatCall.init({ socket: socket, myId: myId });
   if (window.MyChatPanic && window.MyChatPanic.registerSocket) window.MyChatPanic.registerSocket(socket);
@@ -4807,7 +4829,11 @@ function connectSocket() {
   socket.on("messages_seen", function (d) {
     if (Number(d.chat_id) === chatId) markMineSeen();
   });
-
+  socket.on("files_removed", function (d) {
+    if (Number(d.chat_id) !== chatId) return;
+    (d.ids || []).forEach(function (id) { var m = byId[Number(id)]; if (m) m.file_removed = true; });
+    render("keep");
+  });
   socket.on("message_edited", function (d) {
     if (Number(d.chat_id) !== chatId) return;
     var m = byId[Number(d.id)];
@@ -5231,7 +5257,7 @@ function mediaQueue(o) {
     file: o.blob, uploadKind: o.kind, name: o.name, trim: tr, meta: takeReply(payload)
   }).then(function () { return true; });
 }
-if (window.MyChatMedia) window.MyChatMedia.setup({ app: app, emit: mediaEmit, queue: mediaQueue });
+if (window.MyChatMedia) window.MyChatMedia.setup({ app: app, emit: mediaEmit, queue: mediaQueue, onSave: markSavedUrl });
 function openPreview(files) {
   if (!files || !files.length) return;
   if (!window.MyChatMedia) { toast("Media tools did not load. Refresh the page"); return; }
@@ -5267,7 +5293,8 @@ setTimeout(function () {
   }
   var oldSave = $("ivSave").onclick, oldShare = $("ivShare").onclick;
   $("ivSave").onclick = function () {
-    var t = tools(), m = ivList[ivPos];
+       var t = tools(), m = ivList[ivPos];
+    if (m) markSaved(m.id);
     if (!t || !m) { if (oldSave) oldSave(); return; }
     toast("Saving photo");
     t.save({ url: m.image_url.replace("/upload/", "/upload/f_jpg,q_auto/") })
@@ -5305,7 +5332,7 @@ $("ivSave").innerHTML = icon(P.download) + "<span>Save</span>";
 $("ivDel").innerHTML = icon(P.del) + "<span>Delete</span>";
 
 function openViewer(id) {
-  ivList = messages.filter(function (x) { return x.image_url && !x.deleted; });
+  ivList = messages.filter(function (x) { return x.image_url && !x.deleted && !x.file_removed; });
   ivPos = 0;
   for (var i = 0; i < ivList.length; i++) if (ivList[i].id === id) ivPos = i;
   $("imgView").style.display = "flex";
