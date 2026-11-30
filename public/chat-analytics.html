@@ -11,6 +11,7 @@
 <style>
   html, body { position: fixed; inset: 0; width: 100%; overflow: hidden; }
   .wrap { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px 30px; background: var(--bg); }
+  .inner { max-width: 1000px; margin: 0 auto; }
   .sub { font-size: 12px; color: var(--sub); }
   .topbar .t { flex: 1; min-width: 0; }
   .topbar h1 { font-size: 18px; }
@@ -24,12 +25,37 @@
   .cerr { color: #d23b3b; font-size: 12px; min-height: 16px; margin-bottom: 4px; }
 
   .sec { font-size: 13px; font-weight: 600; color: var(--sub); margin: 18px 0 8px; }
-  .g2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .dt { font-size: 12px; color: var(--sub); margin: -4px 0 8px; }
+  .g2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px; align-items: start; }
+
   .cd { background: var(--inb); border: 1px solid var(--bd); border-radius: 12px; padding: 10px 12px; }
   .cd .l { font-size: 12px; color: var(--sub); }
   .cd .n { font-size: 18px; font-weight: 600; line-height: 1.3; margin-top: 3px; }
-  .cd .x { font-size: 11px; color: var(--sub); margin-top: 1px; }
-  .cd .p { font-size: 12px; font-weight: 600; color: var(--accent); margin-top: 3px; }
+  .cd .x { font-size: 12px; color: var(--sub); margin-top: 1px; }
+
+  .k { --c: #639922; background: color-mix(in srgb, var(--c) 9%, var(--inb)); border: 1.5px solid color-mix(in srgb, var(--c) 38%, var(--inb)); color: color-mix(in srgb, var(--c) 55%, var(--txt)); border-radius: 12px; padding: 8px 11px; }
+  .c-g { --c: #639922; }
+  .c-b { --c: #378ADD; }
+  .c-p { --c: #7F77DD; }
+  .c-a { --c: #BA7517; }
+  .c-r { --c: #D4537E; }
+  .c-t { --c: #1D9E75; }
+  .c-o { --c: #D85A30; }
+  .k .l { font-size: 12px; }
+  .k .r2 { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .k .n { font-size: 18px; font-weight: 600; line-height: 1.3; }
+  .k .x { font-size: 12px; opacity: .8; }
+  .pl { font-size: 11px; font-weight: 600; padding: 0 7px; border-radius: 10px; line-height: 16px; white-space: nowrap; color: var(--txt); background: color-mix(in srgb, var(--sub) 14%, var(--inb)); border: 2px solid color-mix(in srgb, var(--sub) 45%, var(--inb)); }
+
+  .tbl { background: var(--inb); border: 1px solid var(--bd); border-radius: 12px; overflow: hidden; }
+  .tr { display: grid; grid-template-columns: 1.5fr .8fr .8fr .9fr .8fr; align-items: center; gap: 4px; padding: 9px 10px; font-size: 13px; text-align: center; }
+  .tr + .tr { border-top: 1px solid var(--bd); }
+  .tr.th { font-size: 11px; color: var(--sub); padding: 7px 10px 5px; }
+  .tr .nm { display: flex; align-items: center; gap: 6px; text-align: left; font-size: 12px; min-width: 0; }
+  .tr .ic { width: 22px; height: 22px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--c) 22%, var(--inb)); color: color-mix(in srgb, var(--c) 70%, var(--txt)); }
+  .tr .tt { font-weight: 600; font-size: 14px; }
+  .tr .ms { color: #d23b3b; }
+  .tr .no { color: var(--sub); }
 
   .box { background: var(--inb); border: 1px solid var(--bd); border-radius: 12px; }
   .hrs { display: flex; align-items: flex-end; gap: 3px; height: 100px; padding: 12px 10px 8px; }
@@ -38,15 +64,12 @@
   .ax { display: flex; justify-content: space-between; font-size: 10px; color: var(--sub); padding: 3px 6px 0; }
   .note { font-size: 12px; font-weight: 600; color: var(--accent); padding: 4px 4px 0; }
 
-  .dwrap { overflow-x: auto; padding: 10px 8px 8px; }
-  .dcols { display: flex; align-items: flex-end; gap: 4px; height: 130px; width: max-content; min-width: 100%; }
-  .dc { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; min-width: 26px; }
-  .dc.w { min-width: 44px; }
-  .dc .bw { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; width: 100%; }
-  .dc .v { font-size: 9px; color: var(--sub); height: 12px; line-height: 12px; white-space: nowrap; }
-  .dc .b { width: 100%; height: 0; border-radius: 3px 3px 0 0; background: color-mix(in srgb, var(--accent) 35%, var(--inb)); transition: height .9s cubic-bezier(.2,.8,.2,1); }
-  .dc .b.top { background: var(--accent); }
-  .dc .l { font-size: 9px; color: var(--sub); margin-top: 3px; height: 12px; line-height: 12px; white-space: nowrap; }
+  .lw { padding: 8px; }
+  .lw svg { display: block; }
+  .ln { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 1.2s ease; }
+  .ar { fill: var(--accent); opacity: 0; transition: opacity 1s ease .5s; }
+  .on2 .ln { stroke-dashoffset: 0; }
+  .on2 .ar { opacity: .16; }
 
   .seg { display: flex; background: var(--bar); border-radius: 20px; padding: 3px; margin-bottom: 8px; }
   .seg label { flex: 1; text-align: center; position: relative; font-size: 13px; }
@@ -57,7 +80,7 @@
   .bar { height: 8px; background: var(--bar); border-radius: 4px; overflow: hidden; margin-top: 4px; }
   .bar span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .9s cubic-bezier(.2,.8,.2,1); }
   .empty { text-align: center; color: var(--sub); font-size: 13px; padding: 10px 0; }
-    .load { text-align: center; color: var(--sub); padding: 30px 0; }
+  .load { text-align: center; color: var(--sub); padding: 30px 0; }
 
   #anlock { position: fixed; inset: 0; z-index: 50; background: var(--bg); overflow: auto; }
   #anlock .lb { max-width: 360px; margin: 0 auto; padding: 56px 20px 30px; display: flex; flex-direction: column; gap: 12px; }
@@ -85,16 +108,18 @@
   </header>
 
   <div class="wrap">
-    <div class="chips" id="chips"></div>
-    <div class="cust" id="cust">
-      <input type="date" id="cFrom">
-      <span class="sub">to</span>
-      <input type="date" id="cTo">
-      <button type="button" id="cGo">Apply</button>
-    </div>
-    <div class="cerr" id="cerr"></div>
+    <div class="inner">
+      <div class="chips" id="chips"></div>
+      <div class="cust" id="cust">
+        <input type="date" id="cFrom">
+        <span class="sub">to</span>
+        <input type="date" id="cTo">
+        <button type="button" id="cGo">Apply</button>
+      </div>
+      <div class="cerr" id="cerr"></div>
 
-    <div id="body"><div class="load">Loading...</div></div>
+      <div id="body"><div class="load">Loading...</div></div>
+    </div>
   </div>
 </div>
 
@@ -133,9 +158,9 @@
     return h + " h" + (r ? " " + r + " m" : "");
   }
   var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  var MF = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   function dparts(s) { var p = String(s).split("-"); return { y: +p[0], m: +p[1], d: +p[2] }; }
   function dlabel(s) { var p = dparts(s); return p.d + " " + MON[p.m - 1] + " " + p.y; }
-  function dshort(s) { var p = dparts(s); return p.d + " " + MON[p.m - 1]; }
   function hlabel(h) { return (h % 12 || 12) + (h < 12 ? " AM" : " PM"); }
 
   function anim(el, to, kind) {
@@ -155,10 +180,11 @@
   }
 
   /* ---------- filter ---------- */
-  var RANGES = [["today", "Today"], ["7d", "7 days"], ["30d", "1 month"], ["custom", "Custom"]];
+  var RANGES = [["today", "Today"], ["7d", "7 days"], ["30d", "1 month"], ["1y", "1 year"], ["all", "All time"], ["custom", "Custom"]];
   var range = "7d";
   var cFrom = "", cTo = "";
   var data = null;
+  var lastBW = 0;
 
   function todayStr() {
     var d = new Date(Date.now() + 330 * 60000);
@@ -203,7 +229,7 @@
     $("body").innerHTML = '<div class="load">Loading...</div>';
     fetch("/api/chats/" + chatId + "/analytics?" + qs, { headers: { Authorization: "Bearer " + token, "x-an-pass": pass } })
       .then(function (r) {
-               if (r.status === 401) { showLock(); return null; }
+        if (r.status === 401) { showLock(); return null; }
         return r.json().then(function (d) { return { ok: r.ok, d: d }; });
       })
       .then(function (r) {
@@ -217,12 +243,15 @@
       });
   }
 
-  /* ---------- draw ---------- */
-  function card(label, n, pct) {
-    return '<div class="cd"><div class="l">' + label + '</div>' +
-      '<div class="n"><span class="cu" data-k="f" data-t="' + n + '">0</span></div>' +
-      '<div class="x"><span class="cu" data-k="e" data-t="' + n + '">0</span></div>' +
-      (pct === null ? "" : '<div class="p"><span class="cu" data-k="p" data-t="' + pct + '">0</span>%</div>') +
+  /* ---------- small builders ---------- */
+  function cnt(n) { return '<span class="cu" data-k="f" data-t="' + n + '">0</span>'; }
+
+  function card(cls, label, n, pct) {
+    var e = fmt(n) !== exact(n);
+    return '<div class="k ' + cls + '"><div class="l">' + label + '</div>' +
+      '<div class="r2"><span class="n"><span class="cu" data-k="f" data-t="' + n + '">0</span></span>' +
+      '<span class="pl"><span class="cu" data-k="p" data-t="' + pct + '">0</span>%</span></div>' +
+      (e ? '<div class="x"><span class="cu" data-k="e" data-t="' + n + '">0</span></div>' : "") +
       "</div>";
   }
   function plain(label, valueHtml, subHtml) {
@@ -231,49 +260,135 @@
   }
   function pc(n, total) { return total > 0 ? Math.round(n * 100 / total) : 0; }
 
+  var ICON = {
+    mic: '<path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/>',
+    vid: '<polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/>',
+    ph: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>'
+  };
+  function trow(cls, icon, name, tot, me, them, missed) {
+    return '<div class="tr ' + cls + '"><span class="nm"><span class="ic"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + ICON[icon] + '</svg></span>' + name + '</span>' +
+      '<span class="tt">' + cnt(tot) + '</span><span>' + cnt(me) + '</span><span>' + cnt(them) + '</span>' +
+      (missed === null ? '<span class="no">-</span>' : '<span class="ms">' + cnt(missed) + '</span>') + '</div>';
+  }
+  function num(x) { return Number(x) || 0; }
+  function three(x) {
+    if (x && typeof x === "object") return { me: num(x.me), them: num(x.them), missed: num(x.missed) };
+    return { me: 0, them: 0, missed: 0 };
+  }
+
+  /* ---------- line chart (no scroll: points are grouped to fit the width) ---------- */
+  function getDaily(d) {
+    if (Array.isArray(d.daily)) return d.daily;
+    if (Array.isArray(d.days) && d.gran === "day") return d.days;
+    return [];
+  }
+
+  function model(daily, W) {
+    var pw = W - 36, ms = {}, mc = 0;
+    daily.forEach(function (x) {
+      var p = dparts(x.d), k = p.y * 12 + p.m;
+      if (!ms[k]) { ms[k] = 1; mc++; }
+    });
+    var dayMax = Math.min(14, Math.floor(pw / 30) + 1);
+    var monMax = Math.min(30, Math.floor(pw / 22) + 1);
+    var gran = daily.length <= dayMax ? "day" : mc <= 2 ? "week" : mc <= monMax ? "month" : "year";
+    var wide = W >= 480;
+    var fullM = gran === "month" ? (mc <= 1 || pw / (mc - 1) >= 62) : wide;
+    var pts = [], grp = [], lastK = null, lastG = null;
+    daily.forEach(function (x) {
+      var p = dparts(x.d), mk = p.y * 12 + p.m, mn = fullM ? MF[p.m - 1] : MON[p.m - 1];
+      var key, lab, gk, gl;
+      if (gran === "day") { key = x.d; lab = String(p.d); gk = mk; gl = mn; }
+      else if (gran === "week") { var b = Math.min(3, Math.floor((p.d - 1) / 7)); key = mk * 10 + b; lab = "W" + (b + 1); gk = mk; gl = mn; }
+      else if (gran === "month") { key = mk; lab = mn; gk = p.y; gl = String(p.y); }
+      else { key = p.y; lab = String(p.y); gk = null; gl = ""; }
+      if (key !== lastK) {
+        pts.push({ n: 0, l: lab });
+        lastK = key;
+        if (gk !== null && gk !== lastG) { grp.push({ l: gl, a: pts.length - 1, b: pts.length - 1 }); lastG = gk; }
+      }
+      pts[pts.length - 1].n += num(x.n);
+      if (grp.length && gk !== null) grp[grp.length - 1].b = pts.length - 1;
+    });
+    return { gran: gran, pts: pts, grp: grp };
+  }
+
+  function lineChart(M, W) {
+    var pts = M.pts, n = pts.length;
+    if (!n) return "";
+    var H = 150, L = 18, T = 22, base = H - 34, pw = W - 2 * L, ph = base - T, mx = 0, top = 0;
+    pts.forEach(function (p, i) { if (p.n > mx) { mx = p.n; top = i; } });
+    if (mx <= 0) mx = 1;
+    function X(i) { return n === 1 ? W / 2 : L + i * pw / (n - 1); }
+    function Y(v) { return T + (1 - v / mx) * ph; }
+    var d = pts.map(function (p, i) { return (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(p.n).toFixed(1); }).join(" ");
+    var s = '<div class="box lw"><svg class="lc" viewBox="0 0 ' + W + " " + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="Messages line chart">';
+    s += '<line x1="' + L + '" x2="' + (W - L) + '" y1="' + base + '" y2="' + base + '" style="stroke:var(--bd);stroke-width:1"/>';
+    s += '<path class="ar" d="' + d + " L" + X(n - 1).toFixed(1) + " " + base + " L" + X(0).toFixed(1) + " " + base + ' Z"/>';
+    s += '<path class="ln" pathLength="1" d="' + d + '"/>';
+    pts.forEach(function (p, i) {
+      var x = X(i).toFixed(1), y = Y(p.n).toFixed(1);
+      s += '<circle cx="' + x + '" cy="' + y + '" r="' + (i === top ? 4 : 2.5) + '" style="fill:var(--accent);stroke:var(--inb);stroke-width:1.5"/>';
+      s += '<text x="' + x + '" y="' + (y - 7) + '" text-anchor="middle" style="font-size:9px;fill:var(--sub)">' + fmt(p.n) + "</text>";
+      s += '<text x="' + x + '" y="' + (base + 12) + '" text-anchor="middle" style="font-size:9px;fill:var(--sub)">' + p.l + "</text>";
+    });
+    M.grp.forEach(function (g, i) {
+      var x = (X(g.a) + X(g.b)) / 2;
+      s += '<text x="' + x.toFixed(1) + '" y="' + (H - 4) + '" text-anchor="middle" style="font-size:10px;font-weight:600;fill:var(--txt)">' + g.l + "</text>";
+      if (i > 0) {
+        var sx = ((X(g.a) + X(g.a - 1)) / 2).toFixed(1);
+        s += '<line x1="' + sx + '" x2="' + sx + '" y1="' + (base + 3) + '" y2="' + (H - 2) + '" style="stroke:var(--bd);stroke-width:1"/>';
+      }
+    });
+    return s + "</svg></div>";
+  }
+
+  /* ---------- draw ---------- */
   function render() {
     var d = data;
     var total = d.sent + d.received;
     $("sum").textContent = exact(total) + (total === 1 ? " message" : " messages");
 
+    var daily = getDaily(d);
+    var f = d.from || (daily.length ? daily[0].d : "");
+    var t = d.to || (daily.length ? daily[daily.length - 1].d : "");
+    var dr = f && t ? (f === t ? dlabel(f) : dlabel(f) + " to " + dlabel(t)) : "";
+
     var h = "";
     h += '<div class="sec" style="margin-top:4px">Messages</div><div class="g2">';
-    h += card("Sent", d.sent, pc(d.sent, total));
-    h += card("Received", d.received, pc(d.received, total));
-    h += card("Images", d.images, pc(d.images, total));
-    h += card("Links", d.links, pc(d.links, total));
-    h += card("Voice notes", d.voice || 0, pc(d.voice || 0, total));
+    h += card("c-g", "Sent", d.sent, pc(d.sent, total));
+    h += card("c-b", "Received", d.received, pc(d.received, total));
+    h += card("c-p", "Images", d.images, pc(d.images, total));
+    h += card("c-a", "Links", d.links, pc(d.links, total));
     h += "</div>";
     if (total === 0) h += '<div class="empty">No messages in this period</div>';
+
+    // voice notes and calls (table)
+    var vo = three(d.voice), vc = three(d.calls && d.calls.video), ac = three(d.calls && d.calls.audio);
+    h += '<div class="sec">Voice notes and calls</div><div class="tbl">';
+    h += '<div class="tr th"><span style="text-align:left">Type</span><span>Total</span><span>By me</span><span>Received</span><span>Missed</span></div>';
+    h += trow("c-r", "mic", "Voice notes", vo.me + vo.them, vo.me, vo.them, null);
+    h += trow("c-t", "vid", "Video calls", vc.me + vc.them + vc.missed, vc.me, vc.them, vc.missed);
+    h += trow("c-o", "ph", "Audio calls", ac.me + ac.them + ac.missed, ac.me, ac.them, ac.missed);
+    h += "</div>";
 
     // hours
     var maxH = Math.max.apply(null, d.hours);
     var topH = d.hours.indexOf(maxH);
-    h += '<div class="sec">Most messaging hours</div><div class="box"><div class="hrs" id="hrs">';
+    h += '<div class="sec">Most messaging hours</div>' + (dr ? '<div class="dt">' + dr + "</div>" : "") + '<div class="box"><div class="hrs" id="hrs">';
     d.hours.forEach(function (v, i) {
       h += '<div class="' + (maxH > 0 && i === topH ? "top" : "") + '" data-h="' + (maxH ? Math.round(v / maxH * 80) : 0) + '"></div>';
     });
     h += '</div><div class="ax"><span>12a</span><span>6a</span><span>12p</span><span>6p</span><span>11p</span></div></div>';
     if (maxH > 0) h += '<div class="note">Busiest: ' + hlabel(topH) + "</div>";
 
-    // days
-    if (range !== "today" && d.days && d.days.length > 1) {
-      var maxD = 0, topD = -1;
-      d.days.forEach(function (x, i) { if (x.n > maxD) { maxD = x.n; topD = i; } });
-      h += '<div class="sec">Messages by ' + (d.gran === "week" ? "week" : "day") + '</div><div class="box dwrap"><div class="dcols">';
-      var lastMon = -1;
-      d.days.forEach(function (x, i) {
-        var p = dparts(x.d);
-        var lab;
-        if (d.gran === "week") lab = dshort(x.d);
-        else { lab = String(p.d); if (p.m !== lastMon) lab = p.d + " " + MON[p.m - 1]; }
-        lastMon = p.m;
-        h += '<div class="dc' + (d.gran === "week" ? " w" : "") + '"><div class="bw">' +
-          '<div class="v">' + (x.n > 0 ? fmt(x.n) : "") + '</div>' +
-          '<div class="b' + (maxD > 0 && i === topD ? " top" : "") + '" data-h="' + (maxD ? Math.round(x.n / maxD * 90) : 0) + '"></div>' +
-          '</div><div class="l">' + lab + "</div></div>";
-      });
-      h += "</div></div>";
+    // messages line chart (day, week, month or year)
+    var bw = $("body").clientWidth || 300;
+    lastBW = bw;
+    var W = Math.max(240, bw - 18);
+    if (daily.length > 1) {
+      var M = model(daily, W);
+      h += '<div class="sec">Messages by ' + M.gran + "</div>" + (dr ? '<div class="dt">' + dr + "</div>" : "") + lineChart(M, W);
     }
 
     // reply time
@@ -296,20 +411,16 @@
     h += plain("Avg length (them)", d.avglen.them === null ? "-" : String(Math.round(d.avglen.them)), "characters");
     h += "</div>";
 
-    // calls
-    h += '<div class="sec">Calls</div><div class="g2">';
-    h += card("Video calls", d.calls.video, null);
-    h += card("Audio calls", d.calls.audio, null);
-    h += "</div>";
-
     $("body").innerHTML = h;
 
     var cus = document.querySelectorAll(".cu");
     for (var i = 0; i < cus.length; i++) anim(cus[i], Number(cus[i].dataset.t), cus[i].dataset.k);
 
     setTimeout(function () {
-      var bs = document.querySelectorAll(".hrs div, .dc .b");
+      var bs = document.querySelectorAll(".hrs div");
       for (var j = 0; j < bs.length; j++) bs[j].style.height = bs[j].dataset.h + "px";
+      var lc = document.querySelector(".lc");
+      if (lc) lc.classList.add("on2");
     }, 60);
 
     var rs = document.querySelectorAll("input[name=w]");
@@ -317,7 +428,7 @@
     showWho("s");
   }
 
-    /* ---------- lock screen ---------- */
+  /* ---------- lock screen ---------- */
   var pass = "";
   var renewTimer = null;
   var MISM = "The two entries do not match";
@@ -478,7 +589,7 @@
       }
       var f = fld(pinOn ? (kind === "num" ? "PIN" : "Password") : "Login password", "password", pinOn && kind === "num");
       addMsg();
-           if (typeof note === "string") say(note, true);
+      if (typeof note === "string") say(note, true);
       var go = btn("Unlock", false, function () {
         if (!f.value) { say("Enter it first"); return; }
         var body = pinOn ? { pin: f.value } : { password: f.value };
@@ -595,7 +706,14 @@
     $("bt").style.width = pt + "%";
   }
 
-    drawChips();
+  /* redraw when the screen width really changes (phone turned, window resized) */
+  window.addEventListener("resize", function () {
+    if (!data || !$("body")) return;
+    var bw = $("body").clientWidth;
+    if (bw && Math.abs(bw - lastBW) > 24) render();
+  });
+
+  drawChips();
   showLock();
 })();
 </script>
