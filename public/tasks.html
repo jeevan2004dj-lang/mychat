@@ -241,6 +241,17 @@ function autoRef(){var a=document.activeElement;if(a&&a.id=="sq"){pend=1;return}
 function soon(){clearTimeout(rt);rt=setTimeout(autoRef,300)}
 $("main").onscroll=function(){$("up").style.display=(S.tab=="pg"&&this.scrollTop>300)?"block":"none"};
 $("up").onclick=function(){$("main").scrollTo({top:0,behavior:"smooth"})};
+/* switch tab (and optionally open a group) */
+function go(tab,g){
+  S.tab=tab;
+  S.g=g||0;
+  S.mo="";
+  S.q="";
+  OPEN=0;
+  cm();
+  $("main").scrollTop=0;
+  refresh();
+}
 /* search */
 function sbox(){return'<div class="sbw"><input class="inp" id="sq" type="text" enterkeyhint="search" autocomplete="off" placeholder="🔍 Search tasks, steps or people" value="'+esc(S.q)+'" oninput="onQ(this.value)" onfocus="showSg()" onblur="sqBlur()"><button class="sbx" id="sbx" type="button" onclick="clrQ()" style="display:'+(S.q?"block":"none")+'" aria-label="Clear">✕</button><div class="sug" id="sg"></div></div>'}
 function hit(t,q){if(!q)return true;var s=[t.title,t.note,t.assigned_name,t.list_name].concat((t.steps||[]).map(function(x){return x.t})).join(" ").toLowerCase();return s.indexOf(q)>=0}
