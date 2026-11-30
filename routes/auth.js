@@ -425,9 +425,9 @@ async function pinRec(uid) {
   return r[0];
 }
 function pinOk(kind, v) {
-  if (kind === "num") return /^[0-9]{4,12}$/.test(v);
-  if (kind === "txt") return /^[A-Za-z]{4,30}$/.test(v);
-  if (kind === "both") return v.length >= 4 && v.length <= 30 && /[A-Za-z]/.test(v) && /[0-9]/.test(v);
+    if (kind === "num") return /^[0-9]{3,12}$/.test(v);
+  if (kind === "txt") return /^[A-Za-z]{3,30}$/.test(v);
+  if (kind === "both") return v.length >= 3 && v.length <= 30 && /[A-Za-z]/.test(v) && /[0-9]/.test(v);
   return false;
 }
 function pinMakeHash(pin) {
