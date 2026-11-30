@@ -1496,6 +1496,14 @@ function anDays(a, b) {
 router.get("/:id/analytics", async (req, res) => {
   try {
     const me = req.user.id;
+
+    // needs a valid pass from the analytics lock
+    try {
+      const pz = jwt.verify(String(req.headers["x-an-pass"] || ""), process.env.JWT_SECRET);
+      if (!pz || Number(pz.an) !== 1 || Number(pz.id) !== Number(me)) throw new Error("bad");
+    } catch (e) {
+      return res.status(401).json({ error: "Locked" });
+    }
     const chatId = Number(req.params.id);
     const chat = await memberChat(me, chatId);
     if (!chat) return res.status(404).json({ error: "Chat not found" });
