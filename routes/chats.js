@@ -1482,4 +1482,177 @@ router.get("/:id/export", async (req, res) => {
   }
 });
 
+/* ---------- Chat analytics (numbers only, no message text) ---------- */
+let anTz = null;
+function anAdd(s, n) {
+  const p = String(s).split("-");
+  return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + n)).toISOString().slice(0, 10);
+}
+function anDays(a, b) {
+  const x = String(a).split("-"), y = String(b).split("-");
+  return Math.round((Date.UTC(+y[0], +y[1] - 1, +y[2]) - Date.UTC(+x[0], +x[1] - 1, +x[2])) / 86400000) + 1;
+}
+
+router.get("/:id/analytics", async (req, res) => {
+  try {
+    const me = req.user.id;
+    const chatId = Number(req.params.id);
+    const chat = await memberChat(me, chatId);
+    if (!chat) return res.status(404).json({ error: "Chat not found" });
+    const cleared = await clearedOf(chatId, me);
+
+    // range (India time)
+    const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
+    const rg = String(req.query.range || "7d");
+    let from = anAdd(today, -6), to = today;
+    if (rg === "today") { from = today; }
+    else if (rg === "30d") { from = anAdd(today, -29); }
+    else if (rg === "custom") {
+      const f = String(req.query.from || ""), t = String(req.query.to || "");
+      const ok = /^\d{4}-\d{2}-\d{2}$/;
+      if (!ok.test(f) || !ok.test(t)) return res.status(400).json({ error: "Pick both dates" });
+      if (f > t) return res.status(400).json({ error: "The first date must be before the second" });
+      if (t > today) return res.status(400).json({ error: "The date cannot be in the future" });
+      if (anDays(f, t) > 366) return res.status(400).json({ error: "Pick up to 1 year" });
+      from = f; to = t;
+    }
+    const spanDays = anDays(from, to);
+    const startStr = from + " 00:00:00";
+    const endStr = anAdd(to, 1) + " 00:00:00";
+
+    // how far the database clock is from UTC (so hours and days come out in India time)
+    if (anTz === null) {
+      const [tz] = await db.query("SELECT TIMESTAMPDIFF(MINUTE, UTC_TIMESTAMP(), NOW()) AS o");
+      anTz = Number(tz[0].o) || 0;
+    }
+    const shift = 330 - anTz;
+    const IST = "DATE_ADD(m.created_at, INTERVAL " + shift + " MINUTE)";
+    const BASE =
+      "m.chat_id = ? AND m.id > ? AND m.deleted = 0 AND m.auto_reply = 0 " +
+      "AND m.created_at >= DATE_SUB(?, INTERVAL " + shift + " MINUTE) " +
+      "AND m.created_at < DATE_SUB(?, INTERVAL " + shift + " MINUTE) " +
+      "AND NOT EXISTS (SELECT 1 FROM message_hidden h WHERE h.message_id = m.id AND h.user_id = ?)";
+    const baseP = [chatId, cleared, startStr, endStr, me];
+    const CALL =
+      "(m.text IN ('Missed voice call', 'Missed video call', 'Declined call') " +
+      "OR m.text LIKE '🎥 Video call %' OR m.text LIKE '📞 Voice call %')";
+
+    // query 1: all the counts and the 24 hours
+    const cols = [];
+    const p1 = [];
+    cols.push("SUM(CASE WHEN NOT " + CALL + " AND m.sender_id = ? THEN 1 ELSE 0 END) AS sent"); p1.push(me);
+    cols.push("SUM(CASE WHEN NOT " + CALL + " AND m.sender_id <> ? THEN 1 ELSE 0 END) AS received"); p1.push(me);
+    cols.push("SUM(CASE WHEN NOT " + CALL + " AND m.image_url IS NOT NULL THEN 1 ELSE 0 END) AS images");
+    cols.push("SUM(CASE WHEN NOT " + CALL + " AND (m.text LIKE '%http://%' OR m.text LIKE '%https://%' OR m.text LIKE '%www.%') THEN 1 ELSE 0 END) AS links");
+    cols.push("SUM(CASE WHEN NOT " + CALL + " AND HOUR(" + IST + ") < 5 THEN 1 ELSE 0 END) AS night");
+    cols.push("AVG(CASE WHEN NOT " + CALL + " AND m.sender_id = ? AND m.text <> '' THEN CHAR_LENGTH(m.text) END) AS len_me"); p1.push(me);
+    cols.push("AVG(CASE WHEN NOT " + CALL + " AND m.sender_id <> ? AND m.text <> '' THEN CHAR_LENGTH(m.text) END) AS len_them"); p1.push(me);
+    cols.push("SUM(CASE WHEN m.text LIKE '🎥 Video call %' THEN 1 ELSE 0 END) AS vcalls");
+    cols.push("SUM(CASE WHEN m.text LIKE '📞 Voice call %' THEN 1 ELSE 0 END) AS acalls");
+    for (let h = 0; h < 24; h++) {
+      cols.push("SUM(CASE WHEN NOT " + CALL + " AND HOUR(" + IST + ") = " + h + " THEN 1 ELSE 0 END) AS h" + h);
+    }
+    const q1 = db.query("SELECT " + cols.join(", ") + " FROM messages m WHERE " + BASE, p1.concat(baseP));
+
+    // query 2: messages per day
+    const q2 = db.query(
+      "SELECT DATE_FORMAT(" + IST + ", '%Y-%m-%d') AS d, COUNT(*) AS n FROM messages m WHERE " + BASE +
+      " AND NOT " + CALL + " GROUP BY d",
+      baseP
+    );
+
+    // query 3: who starts and who ends each day
+    const dayKey = "DATE_FORMAT(" + IST + ", '%Y-%m-%d')";
+    const q3 = db.query(
+      "SELECT SUM(CASE WHEN rf = 1 AND sid = ? THEN 1 ELSE 0 END) AS sm, " +
+      "SUM(CASE WHEN rf = 1 AND sid <> ? THEN 1 ELSE 0 END) AS st, " +
+      "SUM(CASE WHEN rl = 1 AND sid = ? THEN 1 ELSE 0 END) AS em, " +
+      "SUM(CASE WHEN rl = 1 AND sid <> ? THEN 1 ELSE 0 END) AS et FROM (" +
+      "SELECT m.sender_id AS sid, " +
+      "ROW_NUMBER() OVER (PARTITION BY " + dayKey + " ORDER BY m.created_at, m.id) AS rf, " +
+      "ROW_NUMBER() OVER (PARTITION BY " + dayKey + " ORDER BY m.created_at DESC, m.id DESC) AS rl " +
+      "FROM messages m WHERE " + BASE + " AND NOT " + CALL + ") t",
+      [me, me, me, me].concat(baseP)
+    );
+
+    // query 4: reply time (a reply must come within 6 hours)
+    const q4 = db.query(
+      "SELECT t.sid, AVG(TIMESTAMPDIFF(SECOND, t.pt, t.ct)) AS secs FROM (" +
+      "SELECT m.sender_id AS sid, m.created_at AS ct, " +
+      "LAG(m.sender_id) OVER (ORDER BY m.created_at, m.id) AS ps, " +
+      "LAG(m.created_at) OVER (ORDER BY m.created_at, m.id) AS pt " +
+      "FROM messages m WHERE " + BASE + " AND NOT " + CALL + ") t " +
+      "WHERE t.ps IS NOT NULL AND t.ps <> t.sid AND TIMESTAMPDIFF(SECOND, t.pt, t.ct) BETWEEN 0 AND 21600 " +
+      "GROUP BY t.sid",
+      baseP
+    );
+
+    const out = await Promise.all([q1, q2, q3, q4]);
+    const c = out[0][0][0] || {};
+    const dayRows = out[1][0];
+    const w = out[2][0][0] || {};
+    const rr = out[3][0];
+
+    const hours = [];
+    for (let h = 0; h < 24; h++) hours.push(Number(c["h" + h]) || 0);
+
+    // days (fill empty days with 0)
+    const map = {};
+    dayRows.forEach(function (r) { map[r.d] = Number(r.n) || 0; });
+    const daily = [];
+    for (let i = 0; i < spanDays; i++) {
+      const d = anAdd(from, i);
+      daily.push({ d: d, n: map[d] || 0 });
+    }
+    let busiest = null;
+    daily.forEach(function (x) {
+      if (x.n > 0 && (!busiest || x.n > busiest.count)) busiest = { date: x.d, count: x.n };
+    });
+    let gran = "day";
+    let days = daily;
+    if (spanDays > 60) {
+      gran = "week";
+      days = [];
+      for (let i = 0; i < daily.length; i += 7) {
+        let sum = 0;
+        for (let k = i; k < Math.min(i + 7, daily.length); k++) sum += daily[k].n;
+        days.push({ d: daily[i].d, n: sum });
+      }
+    }
+
+    const reply = { me: null, them: null };
+    rr.forEach(function (r) {
+      const mins = Number(r.secs) / 60;
+      if (Number(r.sid) === Number(me)) reply.me = mins;
+      else reply.them = mins;
+    });
+
+    res.json({
+      sent: Number(c.sent) || 0,
+      received: Number(c.received) || 0,
+      images: Number(c.images) || 0,
+      links: Number(c.links) || 0,
+      voice: 0,
+      hours: hours,
+      days: days,
+      gran: gran,
+      reply: reply,
+      who: {
+        start: { me: Number(w.sm) || 0, them: Number(w.st) || 0 },
+        end: { me: Number(w.em) || 0, them: Number(w.et) || 0 }
+      },
+      busiest: busiest,
+      avglen: {
+        me: c.len_me === null || c.len_me === undefined ? null : Number(c.len_me),
+        them: c.len_them === null || c.len_them === undefined ? null : Number(c.len_them)
+      },
+      night: Number(c.night) || 0,
+      calls: { video: Number(c.vcalls) || 0, audio: Number(c.acalls) || 0 }
+    });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
 module.exports = router;
