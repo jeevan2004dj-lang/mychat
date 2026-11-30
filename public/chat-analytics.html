@@ -57,10 +57,24 @@
   .bar { height: 8px; background: var(--bar); border-radius: 4px; overflow: hidden; margin-top: 4px; }
   .bar span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .9s cubic-bezier(.2,.8,.2,1); }
   .empty { text-align: center; color: var(--sub); font-size: 13px; padding: 10px 0; }
-  .load { text-align: center; color: var(--sub); padding: 30px 0; }
+    .load { text-align: center; color: var(--sub); padding: 30px 0; }
+
+  #anlock { position: fixed; inset: 0; z-index: 50; background: var(--bg); overflow: auto; }
+  #anlock .lb { max-width: 360px; margin: 0 auto; padding: 56px 20px 30px; display: flex; flex-direction: column; gap: 12px; }
+  #anlock h2 { font-size: 22px; font-weight: 600; text-align: center; margin: 0; }
+  #anlock .ls { font-size: 13px; color: var(--sub); text-align: center; line-height: 1.5; }
+  #anlock input { width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid var(--bd); border-radius: 10px; font-size: 16px; background: var(--inb); color: var(--txt); font-family: inherit; }
+  #anlock .lbtn { border: 0; border-radius: 22px; padding: 12px; font-size: 15px; font-weight: 600; cursor: pointer; font-family: inherit; background: var(--accent); color: #fff; }
+  #anlock .lbtn.alt { background: var(--bar); color: var(--txt); }
+  #anlock .lk { text-align: center; color: var(--accent); cursor: pointer; font-size: 14px; padding: 4px; }
+  #anlock .lm { min-height: 18px; font-size: 13px; text-align: center; color: #d23b3b; }
+  #anlock .lm.ok { color: var(--accent); }
+  #anlock .rl { font-size: 12px; color: #d23b3b; margin-top: -6px; }
+  #anlock .lt { display: flex; gap: 6px; }
 </style>
 </head>
 <body>
+<div id="anlock" style="display:none"></div>
 <div class="app">
   <header class="topbar">
     <a class="back" id="back" href="#" aria-label="Back"><svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg></a>
@@ -187,9 +201,9 @@
     var qs = "range=" + range;
     if (range === "custom") qs += "&from=" + cFrom + "&to=" + cTo;
     $("body").innerHTML = '<div class="load">Loading...</div>';
-    fetch("/api/chats/" + chatId + "/analytics?" + qs, { headers: { Authorization: "Bearer " + token } })
+    fetch("/api/chats/" + chatId + "/analytics?" + qs, { headers: { Authorization: "Bearer " + token, "x-an-pass": pass } })
       .then(function (r) {
-        if (r.status === 401) { location.href = "login.html"; return null; }
+               if (r.status === 401) { showLock(); return null; }
         return r.json().then(function (d) { return { ok: r.ok, d: d }; });
       })
       .then(function (r) {
@@ -303,6 +317,272 @@
     showWho("s");
   }
 
+    /* ---------- lock screen ---------- */
+  var pass = "";
+  var renewTimer = null;
+  var MISM = "The two entries do not match";
+
+  function lapi(method, url, body) {
+    return fetch(url, {
+      method: method,
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+      body: body ? JSON.stringify(body) : undefined
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        if (!r.ok) throw new Error(d.error || "Something went wrong");
+        return d;
+      });
+    });
+  }
+
+  function startRenew() {
+    clearInterval(renewTimer);
+    renewTimer = setInterval(function () {
+      fetch("/api/lock/an/renew", { method: "POST", headers: { Authorization: "Bearer " + token, "x-an-pass": pass } })
+        .then(function (r) {
+          return r.json().then(function (d) {
+            if (r.ok && d.pass) pass = d.pass; else showLock();
+          });
+        })
+        .catch(function () {});
+    }, 240000);
+  }
+
+  function showLock() {
+    clearInterval(renewTimer);
+    pass = "";
+    var ov = $("anlock");
+    var box = document.createElement("div");
+    box.className = "lb";
+    ov.innerHTML = "";
+    ov.appendChild(box);
+    ov.style.display = "block";
+    var msg = null, pinOn = true, kind = "num", waitUntil = 0, savedPw = "";
+
+    function mk(tag, cls, text) {
+      var e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (text) e.textContent = text;
+      return e;
+    }
+    function say(t, ok) {
+      if (msg) { msg.className = "lm" + (ok ? " ok" : ""); msg.textContent = t; }
+    }
+    function head(t, sub) {
+      box.innerHTML = "";
+      msg = null;
+      box.appendChild(mk("h2", "", t));
+      if (sub) box.appendChild(mk("div", "ls", sub));
+    }
+    function fld(ph, type, numeric) {
+      var i = document.createElement("input");
+      i.type = type;
+      i.placeholder = ph;
+      i.autocomplete = "off";
+      if (numeric) i.inputMode = "numeric";
+      box.appendChild(i);
+      return i;
+    }
+    function addMsg() { msg = mk("div", "lm", ""); box.appendChild(msg); }
+    function btn(t, alt, fn) {
+      var b = mk("button", "lbtn" + (alt ? " alt" : ""), t);
+      b.type = "button";
+      b.onclick = function () {
+        if (b.busy) return;
+        b.busy = true;
+        b.style.opacity = ".6";
+        Promise.resolve().then(fn).catch(function (e) {
+          var m = e && e.message;
+          say(!m || m === "Failed to fetch" ? "Cannot reach the server" : m);
+        }).then(function () { b.busy = false; b.style.opacity = "1"; });
+      };
+      box.appendChild(b);
+      return b;
+    }
+    function lnk(t, fn) {
+      var a = mk("div", "lk", t);
+      a.onclick = fn;
+      box.appendChild(a);
+    }
+    function done(d) {
+      pass = d.pass;
+      ov.style.display = "none";
+      ov.innerHTML = "";
+      startRenew();
+      load();
+    }
+    function synced(k) {
+      try { if (window.MyChatLock) window.MyChatLock.pinChanged(true, k); } catch (e) {}
+    }
+
+    function newPinForm() {
+      var k = "num";
+      var names = [["num", "Numbers"], ["txt", "Letters"], ["both", "Both"]];
+      var row = mk("div", "lt");
+      box.appendChild(row);
+      var f1 = fld("New PIN or password", "password", true);
+      var f2 = fld("Type it again", "password", true);
+      var red = mk("div", "");
+      box.appendChild(red);
+      function errs() {
+        var v = f1.value, e = [];
+        if (k === "num") {
+          if (!/^[0-9]*$/.test(v)) e.push("Only numbers are allowed");
+          if (v.length < 3 || v.length > 12) e.push("Use 3 to 12 digits");
+        } else if (k === "txt") {
+          if (!/^[A-Za-z]*$/.test(v)) e.push("Only letters are allowed");
+          if (v.length < 3 || v.length > 30) e.push("Use 3 to 30 letters");
+        } else {
+          if (v.length < 3 || v.length > 30) e.push("Use 3 to 30 characters");
+          if (!/[A-Za-z]/.test(v)) e.push("Add at least 1 letter");
+          if (!/[0-9]/.test(v)) e.push("Add at least 1 number");
+        }
+        if (f2.value && f2.value !== v) e.push(MISM);
+        return e;
+      }
+      function paintRed() {
+        red.innerHTML = "";
+        if (!f1.value && !f2.value) return;
+        errs().forEach(function (t) { red.appendChild(mk("div", "rl", t)); });
+      }
+      function paintKind() {
+        row.innerHTML = "";
+        names.forEach(function (n) {
+          var b = mk("button", "lbtn" + (k === n[0] ? "" : " alt"), n[1]);
+          b.type = "button";
+          b.style.cssText = "flex:1;padding:8px 4px;font-size:13px;";
+          b.onclick = function () {
+            k = n[0];
+            f1.inputMode = f2.inputMode = k === "num" ? "numeric" : "text";
+            paintKind();
+            paintRed();
+          };
+          row.appendChild(b);
+        });
+      }
+      f1.oninput = f2.oninput = paintRed;
+      paintKind();
+      return {
+        get: function () {
+          var e = errs();
+          if (f2.value !== f1.value && e.indexOf(MISM) < 0) e.push(MISM);
+          return { kind: k, pin: f1.value, errors: e };
+        }
+      };
+    }
+
+    function home(note) {
+      head(pinOn ? (kind === "num" ? "Enter PIN" : "Enter password") : "Enter login password", "Chat analytics is locked");
+      if (waitUntil > 0) {
+        box.appendChild(mk("div", "ls", "Your lock will be removed on " + new Date(waitUntil).toLocaleString() + ". Enter your PIN before that to cancel."));
+      }
+      var f = fld(pinOn ? (kind === "num" ? "PIN" : "Password") : "Login password", "password", pinOn && kind === "num");
+      addMsg();
+           if (typeof note === "string") say(note, true);
+      var go = btn("Unlock", false, function () {
+        if (!f.value) { say("Enter it first"); return; }
+        var body = pinOn ? { pin: f.value } : { password: f.value };
+        return lapi("POST", "/api/lock/an/open", body).then(function (d) {
+          if (pinOn && waitUntil > 0) lapi("POST", "/api/auth/pin-wait-cancel").catch(function () {});
+          done(d);
+        });
+      });
+      f.onkeydown = function (e) { if (e.key === "Enter") go.onclick(); };
+      if (pinOn) lnk("Forgot PIN?", forgot1);
+      lnk("Back", goBack);
+      setTimeout(function () { try { f.focus(); } catch (e) {} }, 100);
+    }
+
+    function forgot1() {
+      head("Forgot PIN", "Enter your login password.");
+      var p = fld("Login password", "password", false);
+      addMsg();
+      btn("Continue", false, function () {
+        if (!p.value) { say("Enter your login password"); return; }
+        savedPw = p.value;
+        setPin("password");
+      });
+      lnk("Forgot login password?", otp1);
+      lnk("Back", home);
+    }
+
+    function setPin(method) {
+      head("Set new PIN or password", "This becomes your PIN everywhere, also for the app lock.");
+      var cf = null;
+      if (method === "otp") {
+        cf = fld("6-digit code", "tel", true);
+        cf.maxLength = 6;
+      }
+      var np = newPinForm();
+      addMsg();
+      btn("Save new PIN", false, function () {
+        var code = "";
+        if (cf) {
+          code = cf.value.trim();
+          if (!/^[0-9]{6}$/.test(code)) { say("Enter the 6-digit code"); return; }
+        }
+        var r = np.get();
+        if (r.errors.length) { say(r.errors[0]); return; }
+        if (method === "password") {
+          return lapi("POST", "/api/lock/an/reset", { password: savedPw, kind: r.kind, pin: r.pin }).then(function (d) {
+            synced(r.kind);
+            done(d);
+          });
+        }
+        return lapi("POST", "/api/auth/pin-reset", { method: "otp", code: code, kind: r.kind, pin: r.pin }).then(function () {
+          synced(r.kind);
+          pinOn = true;
+          kind = r.kind;
+          waitUntil = 0;
+          home("New PIN saved. Enter it to open.");
+        });
+      });
+      if (method === "otp") lnk("Did not get OTP?", waitScreen);
+      lnk("Back", method === "otp" ? otp1 : forgot1);
+    }
+
+    function otp1() {
+      head("Forgot login password", "Enter your mobile number and the email on your account. We will send a code.");
+      var m = fld("10-digit mobile number", "tel", true);
+      m.maxLength = 10;
+      var e1 = fld("Email on your account", "text", false);
+      addMsg();
+      btn("Send code to my email", false, function () {
+        var mv = m.value.trim(), ev = e1.value.trim().toLowerCase();
+        if (!/^[6-9][0-9]{9}$/.test(mv)) { say("Enter a valid 10-digit mobile number"); return; }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ev)) { say("Enter a valid email"); return; }
+        return lapi("POST", "/api/auth/pin-forgot", { mobile: mv, email: ev }).then(function () { setPin("otp"); });
+      });
+      lnk("Did not get OTP?", waitScreen);
+      lnk("Back", forgot1);
+    }
+
+    function waitScreen() {
+      head("Remove the lock after 5 days?", "If nothing else works, the lock is removed after 5 days. Until then analytics stays locked. If you remember your PIN, enter it and the wait is cancelled.");
+      addMsg();
+      btn("Start 5-day wait", false, function () {
+        return lapi("POST", "/api/auth/pin-wait-start").then(function (d) {
+          waitUntil = Number(d.wait_until) || 0;
+          home();
+        });
+      });
+      lnk("Back", home);
+    }
+
+    head("Chat analytics", "Loading...");
+    lapi("GET", "/api/lock/pin/status")
+      .then(function (d) { pinOn = !!d.on; kind = d.kind || "num"; })
+      .catch(function () {})
+      .then(function () {
+        if (!pinOn) return null;
+        return lapi("GET", "/api/auth/pin-wait").then(function (d) {
+          if (d.removed) pinOn = false;
+          waitUntil = Number(d.wait_until) || 0;
+        }).catch(function () {});
+      })
+      .then(function () { home(); });
+  }
+
   function showWho(mode) {
     var w = data.who[mode === "s" ? "start" : "end"];
     var t = w.me + w.them;
@@ -315,8 +595,8 @@
     $("bt").style.width = pt + "%";
   }
 
-  drawChips();
-  load();
+    drawChips();
+  showLock();
 })();
 </script>
 </body>
