@@ -1284,6 +1284,7 @@ io.use(function (socket, next) {
   try {
     const token = socket.handshake.auth && socket.handshake.auth.token;
     socket.user = jwt.verify(token, process.env.JWT_SECRET);
+        socket.deviceId = String((socket.handshake.auth && socket.handshake.auth.deviceId) || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
     next();
   } catch (e) {
     next(new Error("Please login again"));
@@ -1300,6 +1301,10 @@ io.on("connection", function (socket) {
 
   // Private room for this user
   socket.join("user:" + me);
+    if (socket.deviceId) {
+    db.query("INSERT IGNORE INTO user_devices (user_id, device_id, first_seen) VALUES (?, ?, ?)", [me, socket.deviceId, Date.now()])
+      .catch(function (e) { console.error(e); });
+  }
 
   // Online
   online[me] = (online[me] || 0) + 1;
@@ -1361,7 +1366,25 @@ io.on("connection", function (socket) {
       }
     }, 4000);
   });
-
+  // This device downloaded or saved a file
+  socket.on("file_saved", async function (data) {
+    try {
+      const chatId = Number(data && data.chatId);
+      const mid = Number(data && data.messageId);
+      if (!chatId || !mid || !socket.deviceId) return;
+      const chat = await getChat(chatId);
+      if (!chat || !isMember(chat, Number(me))) return;
+      const [r] = await db.query(
+        "UPDATE file_saves fs JOIN messages m ON m.id = fs.message_id SET fs.saved = 1 " +
+        "WHERE fs.message_id = ? AND fs.user_id = ? AND fs.device_id = ? AND m.chat_id = ?",
+        [mid, Number(me), socket.deviceId, chatId]
+      );
+      if (!r.affectedRows) return;
+      await checkAllSaved(mid, chat);
+    } catch (e) {
+      console.error(e);
+    }
+  });
   // This screen opened (or closed) a chat
   socket.on("chat_open", function (data) {
     const id = Number(data && data.chatId);
@@ -1521,6 +1544,8 @@ io.on("connection", function (socket) {
       );
 
       const otherId = otherOf(chat, me);
+
+            await registerFileNeeds(result.insertId, Number(me), otherId, !!(image || mediaUrl));
 
       // delivered stays false until the other phone says "I got it"
       const msg = {
@@ -2655,7 +2680,12 @@ io.on("connection", function (socket) {
           "SELECT id FROM messages WHERE chat_id = ? AND sender_id = ? AND id IN (?)",
           [chatId, me, ids]
         );
-        const okIds = mine.map(function (r) { return Number(r.id); });
+                const okIds = mine.map(function (r) { return Number(r.id); });
+        const [fl] = await db.query("SELECT image_url, media_url FROM messages WHERE id IN (?) AND file_removed = 0", [okIds.length ? okIds : [0]]);
+        const fileUrls = [];
+        fl.forEach(function (r) {
+          [r.image_url, r.media_url].forEach(function (u) { if (u && fileUrls.indexOf(u) < 0) fileUrls.push(u); });
+        });
         if (okIds.length === 0) return ack && ack({ error: "Not allowed" });
 
         await db.query(
@@ -2663,7 +2693,9 @@ io.on("connection", function (socket) {
           [chatId, okIds]
         );
         await db.query("DELETE FROM message_reactions WHERE message_id IN (?)", [okIds]);
-        await db.query("DELETE FROM chat_stars WHERE message_id IN (?)", [okIds]);
+              await db.query("DELETE FROM chat_stars WHERE message_id IN (?)", [okIds]);
+        await db.query("DELETE FROM file_saves WHERE message_id IN (?)", [okIds]);
+        dropFiles(fileUrls).catch(function (e) { console.error(e); });
         const [dp] = await db.query("DELETE FROM chat_pins WHERE chat_id = ? AND message_id IN (?)", [chatId, okIds]);
 
         const payload = { chat_id: chatId, ids: okIds, for_all: true };
@@ -3106,7 +3138,153 @@ function nextRepeatAt(prevIso, type, daysStr) {
   }
   return null;
 }
+/* ---------- Cloudinary file cleanup ---------- */
+function cloudParse(url) {
+  const m = /^https:\/\/res\.cloudinary\.com\/t2npjdqf\/(image|video|raw)\/upload\/(.+)$/.exec(String(url || ""));
+  if (!m) return null;
+  const parts = m[2].split("/");
+  let vi = -1;
+  for (let i = 0; i < parts.length; i++) { if (/^v\d+$/.test(parts[i])) { vi = i; break; } }
+  if (vi < 0) return null;
+  let id = decodeURIComponent(parts.slice(vi + 1).join("/"));
+  if (m[1] !== "raw") id = id.replace(/\.[^./]+$/, "");
+  return { type: m[1], id: id };
+}
 
+// true = file is gone (or not ours). false = failed, try again later
+async function cloudDelete(url) {
+  const p = cloudParse(url);
+  if (!p) return true;
+  const key = process.env.CLOUDINARY_API_KEY;
+  const secret = process.env.CLOUDINARY_API_SECRET;
+  if (!key || !secret) { console.error("Cloudinary keys are missing"); return false; }
+  try {
+    const ts = Math.floor(Date.now() / 1000);
+    const sig = nodeCrypto.createHash("sha1").update("public_id=" + p.id + "&timestamp=" + ts + secret).digest("hex");
+    const res = await fetch("https://api.cloudinary.com/v1_1/t2npjdqf/" + p.type + "/destroy", {
+      method: "POST",
+      body: new URLSearchParams({ public_id: p.id, timestamp: String(ts), api_key: key, signature: sig })
+    });
+    const d = await res.json().catch(function () { return {}; });
+    return d.result === "ok" || d.result === "not found";
+  } catch (e) {
+    console.error("Cloudinary delete failed", e);
+    return false;
+  }
+}
+
+// Is this file still needed by something else? (on any error: yes, keep it)
+async function fileInUse(url, selfId, cut) {
+  try {
+    let sql = "SELECT 1 FROM messages WHERE (image_url = ? OR media_url = ?) AND deleted = 0 AND file_removed = 0 AND id <> ?";
+    const p = [url, url, Number(selfId) || 0];
+    if (cut) {
+      sql += " AND NOT ((files_saved_at IS NOT NULL AND files_saved_at <= ?) OR (file_sent_at IS NOT NULL AND file_sent_at <= ?))";
+      p.push(cut.saved, cut.old);
+    }
+    const [a] = await db.query(sql + " LIMIT 1", p);
+    if (a.length) return true;
+    const like = "%" + url + "%";
+    const checks = [
+      ["SELECT 1 FROM group_messages WHERE (image_url = ? OR media_url = ?) AND deleted = 0 LIMIT 1", [url, url]],
+      ["SELECT 1 FROM scheduled_messages WHERE media_url = ? AND status = 'pending' LIMIT 1", [url]],
+      ["SELECT 1 FROM users WHERE avatar_url = ? LIMIT 1", [url]],
+      ["SELECT 1 FROM chat_groups WHERE avatar_url = ? LIMIT 1", [url]],
+      ["SELECT 1 FROM users WHERE appearance LIKE ? LIMIT 1", [like]],
+      ["SELECT 1 FROM chat_prefs WHERE appearance LIKE ? LIMIT 1", [like]]
+    ];
+    for (let i = 0; i < checks.length; i++) {
+      const [r] = await db.query(checks[i][0], checks[i][1]);
+      if (r.length) return true;
+    }
+    return false;
+  } catch (e) {
+    console.error(e);
+    return true;
+  }
+}
+
+// File is gone from Cloudinary: mark the messages and tell the phones
+async function markRemoved(url) {
+  const [rs] = await db.query("SELECT id, chat_id FROM messages WHERE (image_url = ? OR media_url = ?) AND file_removed = 0", [url, url]);
+  if (!rs.length) return;
+  const ids = rs.map(function (r) { return Number(r.id); });
+  await db.query("UPDATE messages SET file_removed = 1 WHERE id IN (?)", [ids]);
+  await db.query("DELETE FROM file_saves WHERE message_id IN (?)", [ids]);
+  const by = {};
+  rs.forEach(function (r) { (by[r.chat_id] = by[r.chat_id] || []).push(Number(r.id)); });
+  const keys = Object.keys(by);
+  for (let i = 0; i < keys.length; i++) {
+    const chat = await getChat(Number(keys[i]));
+    if (!chat) continue;
+    const pl = { chat_id: Number(keys[i]), ids: by[keys[i]] };
+    io.to("user:" + chat.user1_id).emit("files_removed", pl);
+    io.to("user:" + chat.user2_id).emit("files_removed", pl);
+  }
+}
+
+// Delete now (delete for everyone, deleted scheduled message), unless still used
+async function dropFiles(urls) {
+  for (let i = 0; i < urls.length; i++) {
+    if (!urls[i]) continue;
+    if (await fileInUse(urls[i], 0, null)) continue;
+    if (await cloudDelete(urls[i])) await markRemoved(urls[i]);
+  }
+}
+app.set("dropFiles", dropFiles);
+
+// A message with a file was sent: remember which devices must save it
+async function registerFileNeeds(messageId, senderId, otherId, hasFile) {
+  if (!hasFile) return;
+  try {
+    await db.query("UPDATE messages SET file_sent_at = ? WHERE id = ?", [Date.now(), messageId]);
+    await db.query(
+      "INSERT IGNORE INTO file_saves (message_id, user_id, device_id, saved) " +
+      "SELECT ?, user_id, device_id, 0 FROM user_devices WHERE user_id IN (?, ?)",
+      [messageId, Number(senderId), Number(otherId)]
+    );
+  } catch (e) {
+    console.error("File register failed", e);
+  }
+}
+
+async function checkAllSaved(mid, chat) {
+  const [x] = await db.query(
+    "SELECT COUNT(*) AS n, SUM(saved = 0) AS open_n, COUNT(DISTINCT user_id) AS u FROM file_saves WHERE message_id = ?",
+    [mid]
+  );
+  const need = Number(chat.user1_id) === Number(chat.user2_id) ? 1 : 2;
+  if (Number(x[0].n) > 0 && Number(x[0].open_n) === 0 && Number(x[0].u) >= need) {
+    await db.query("UPDATE messages SET files_saved_at = ? WHERE id = ? AND files_saved_at IS NULL", [Date.now(), mid]);
+  }
+}
+
+// Every hour: 48 hours after all saved, or 30 days after sending
+let fileCleanBusy = false;
+async function cleanupFiles() {
+  if (fileCleanBusy) return;
+  fileCleanBusy = true;
+  try {
+    const now = Date.now();
+    const cut = { saved: now - 48 * 3600000, old: now - 30 * 86400000 };
+    const [rows] = await db.query(
+      "SELECT id, image_url, media_url FROM messages WHERE file_removed = 0 AND deleted = 0 AND file_sent_at IS NOT NULL " +
+      "AND (image_url IS NOT NULL OR media_url IS NOT NULL) " +
+      "AND ((files_saved_at IS NOT NULL AND files_saved_at <= ?) OR file_sent_at <= ?) ORDER BY id LIMIT 100",
+      [cut.saved, cut.old]
+    );
+    for (let i = 0; i < rows.length; i++) {
+      const urls = [rows[i].image_url, rows[i].media_url].filter(Boolean);
+      for (let k = 0; k < urls.length; k++) {
+        if (await fileInUse(urls[k], rows[i].id, cut)) continue;
+        if (await cloudDelete(urls[k])) await markRemoved(urls[k]);
+      }
+    }
+  } catch (e) {
+    console.error("File cleanup failed", e);
+  }
+  fileCleanBusy = false;
+}
 let schedBusy = false;
 
 async function deliverDueScheduled() {
@@ -3184,6 +3362,7 @@ async function deliverDueScheduled() {
           created_at: new Date().toISOString()
         };
 
+               await registerFileNeeds(result.insertId, Number(s.sender_id), otherOf(chat, Number(s.sender_id)), !!(imageUrl || mediaUrl));
         const otherId = otherOf(chat, Number(s.sender_id));
         io.to("user:" + otherId).emit("new_message", msg);
         io.to("user:" + s.sender_id).emit("new_message", msg);
@@ -3526,6 +3705,11 @@ async function ensureChatExtras() {
   try {
     await groupsRoutes.ensureSchema();
     await addColTo("messages", "lat", "DOUBLE NULL");
+        await addColTo("messages", "file_removed", "TINYINT NOT NULL DEFAULT 0");
+    await addColTo("messages", "files_saved_at", "BIGINT NULL");
+    await addColTo("messages", "file_sent_at", "BIGINT NULL");
+    await db.query("CREATE TABLE IF NOT EXISTS user_devices (user_id INT NOT NULL, device_id VARCHAR(64) NOT NULL, first_seen BIGINT NOT NULL, PRIMARY KEY (user_id, device_id))");
+    await db.query("CREATE TABLE IF NOT EXISTS file_saves (message_id INT NOT NULL, user_id INT NOT NULL, device_id VARCHAR(64) NOT NULL, saved TINYINT NOT NULL DEFAULT 0, PRIMARY KEY (message_id, user_id, device_id), INDEX (message_id))");
     await addColTo("messages", "lng", "DOUBLE NULL");
     await addColTo("messages", "loc_label", "VARCHAR(200) NULL");
     await addColTo("scheduled_messages", "repeat_type", "VARCHAR(10) NOT NULL DEFAULT 'once'");
@@ -3599,6 +3783,8 @@ ensurePrivacyColumns().then(ensureHideTables).then(ensureNotifColumn).then(ensur
     setInterval(deliverDueReminders, 15 * 1000);
     setInterval(deliverDuePollReminders, 15 * 1000);
     setInterval(checkBusy, 15 * 1000);
+    setInterval(cleanupFiles, 60 * 60 * 1000);
+    setTimeout(cleanupFiles, 120000);
     setInterval(tasksRoutes.runReminders, 15 * 1000);
     setInterval(safetripRoutes.runTimer, 15 * 1000);
   });
