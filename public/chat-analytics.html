@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat analytics</title>
+<script src="lock.js"></script>
+<script src="panic.js"></script>
+<link rel="stylesheet" href="style.css">
+<script src="appearance.js"></script>
+<style>
+  html, body { position: fixed; inset: 0; width: 100%; overflow: hidden; }
+  .wrap { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px 30px; background: var(--bg); }
+  .sub { font-size: 12px; color: var(--sub); }
+  .topbar .t { flex: 1; min-width: 0; }
+  .topbar h1 { font-size: 18px; }
+
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .chip { padding: 7px 14px; border: 1px solid var(--bd); border-radius: 18px; background: var(--inb); color: var(--txt); font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit; }
+  .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .cust { display: none; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+  .cust input { padding: 8px 10px; border: 1px solid var(--bd); border-radius: 10px; background: var(--inb); color: var(--txt); font-family: inherit; font-size: 14px; }
+  .cust button { padding: 8px 16px; border: 0; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; font-family: inherit; }
+  .cerr { color: #d23b3b; font-size: 12px; min-height: 16px; margin-bottom: 4px; }
+
+  .sec { font-size: 13px; font-weight: 600; color: var(--sub); margin: 18px 0 8px; }
+  .g2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .cd { background: var(--inb); border: 1px solid var(--bd); border-radius: 12px; padding: 10px 12px; }
+  .cd .l { font-size: 12px; color: var(--sub); }
+  .cd .n { font-size: 18px; font-weight: 600; line-height: 1.3; margin-top: 3px; }
+  .cd .x { font-size: 11px; color: var(--sub); margin-top: 1px; }
+  .cd .p { font-size: 12px; font-weight: 600; color: var(--accent); margin-top: 3px; }
+
+  .box { background: var(--inb); border: 1px solid var(--bd); border-radius: 12px; }
+  .hrs { display: flex; align-items: flex-end; gap: 3px; height: 100px; padding: 12px 10px 8px; }
+  .hrs div { flex: 1; height: 0; border-radius: 3px 3px 0 0; background: color-mix(in srgb, var(--accent) 35%, var(--inb)); transition: height .9s cubic-bezier(.2,.8,.2,1); }
+  .hrs div.top { background: var(--accent); }
+  .ax { display: flex; justify-content: space-between; font-size: 10px; color: var(--sub); padding: 3px 6px 0; }
+  .note { font-size: 12px; font-weight: 600; color: var(--accent); padding: 4px 4px 0; }
+
+  .dwrap { overflow-x: auto; padding: 10px 8px 8px; }
+  .dcols { display: flex; align-items: flex-end; gap: 4px; height: 130px; width: max-content; min-width: 100%; }
+  .dc { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; min-width: 26px; }
+  .dc.w { min-width: 44px; }
+  .dc .bw { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; width: 100%; }
+  .dc .v { font-size: 9px; color: var(--sub); height: 12px; line-height: 12px; white-space: nowrap; }
+  .dc .b { width: 100%; height: 0; border-radius: 3px 3px 0 0; background: color-mix(in srgb, var(--accent) 35%, var(--inb)); transition: height .9s cubic-bezier(.2,.8,.2,1); }
+  .dc .b.top { background: var(--accent); }
+  .dc .l { font-size: 9px; color: var(--sub); margin-top: 3px; height: 12px; line-height: 12px; white-space: nowrap; }
+
+  .seg { display: flex; background: var(--bar); border-radius: 20px; padding: 3px; margin-bottom: 8px; }
+  .seg label { flex: 1; text-align: center; position: relative; font-size: 13px; }
+  .seg input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; }
+  .seg span { display: block; padding: 7px 0; border-radius: 16px; color: var(--txt); }
+  .seg input:checked + span { background: var(--accent); color: #fff; font-weight: 600; }
+  .row { display: flex; justify-content: space-between; font-size: 13px; padding: 3px 0; }
+  .bar { height: 8px; background: var(--bar); border-radius: 4px; overflow: hidden; margin-top: 4px; }
+  .bar span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .9s cubic-bezier(.2,.8,.2,1); }
+  .empty { text-align: center; color: var(--sub); font-size: 13px; padding: 10px 0; }
+  .load { text-align: center; color: var(--sub); padding: 30px 0; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <a class="back" id="back" href="#" aria-label="Back"><svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg></a>
+    <div class="t">
+      <h1>Chat analytics</h1>
+      <div class="sub" id="sum"></div>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <div class="chips" id="chips"></div>
+    <div class="cust" id="cust">
+      <input type="date" id="cFrom">
+      <span class="sub">to</span>
+      <input type="date" id="cTo">
+      <button type="button" id="cGo">Apply</button>
+    </div>
+    <div class="cerr" id="cerr"></div>
+
+    <div id="body"><div class="load">Loading...</div></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var token = localStorage.getItem("mychat_token");
+  if (!token) { location.href = "login.html"; return; }
+  var params = new URLSearchParams(location.search);
+  var chatId = Number(params.get("id"));
+  var chatName = params.get("name") || "Chat";
+  if (!chatId) { location.href = "index.html"; return; }
+
+  function $(id) { return document.getElementById(id); }
+
+  function goBack() {
+    location.href = "chat.html?id=" + chatId + "&name=" + encodeURIComponent(chatName);
+  }
+  $("back").onclick = function (e) { e.preventDefault(); goBack(); };
+  window.__mcBack = function () { goBack(); return "handled"; };
+
+  /* ---------- number formatting: 999, 1K, 1.23K, 1L, 1.23L, 1Cr ---------- */
+  function tr(x) { return String(Math.floor(x * 100) / 100); }
+  function fmt(n) {
+    n = Math.round(n);
+    if (n < 1000) return String(n);
+    if (n < 100000) return tr(n / 1000) + "K";
+    if (n < 10000000) return tr(n / 100000) + "L";
+    return tr(n / 10000000) + "Cr";
+  }
+  function exact(n) { return Number(n).toLocaleString("en-IN"); }
+  function dur(m) {
+    if (m === null || m === undefined) return "-";
+    if (m < 1) return "<1 min";
+    if (m < 60) return Math.round(m) + " min";
+    var h = Math.floor(m / 60), r = Math.round(m % 60);
+    return h + " h" + (r ? " " + r + " m" : "");
+  }
+  var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function dparts(s) { var p = String(s).split("-"); return { y: +p[0], m: +p[1], d: +p[2] }; }
+  function dlabel(s) { var p = dparts(s); return p.d + " " + MON[p.m - 1] + " " + p.y; }
+  function dshort(s) { var p = dparts(s); return p.d + " " + MON[p.m - 1]; }
+  function hlabel(h) { return (h % 12 || 12) + (h < 12 ? " AM" : " PM"); }
+
+  function anim(el, to, kind) {
+    var from = Number(el.dataset.cur || 0);
+    var s = performance.now();
+    function show(v) {
+      el.textContent = kind === "f" ? fmt(v) : kind === "e" ? exact(v) : String(v);
+      el.dataset.cur = v;
+    }
+    function step(now) {
+      var p = Math.min(1, (now - s) / 1000);
+      p = 1 - Math.pow(1 - p, 3);
+      show(Math.round(from + (to - from) * p));
+      if (p < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
+  /* ---------- filter ---------- */
+  var RANGES = [["today", "Today"], ["7d", "7 days"], ["30d", "1 month"], ["custom", "Custom"]];
+  var range = "7d";
+  var cFrom = "", cTo = "";
+  var data = null;
+
+  function todayStr() {
+    var d = new Date(Date.now() + 330 * 60000);
+    return d.getUTCFullYear() + "-" + ("0" + (d.getUTCMonth() + 1)).slice(-2) + "-" + ("0" + d.getUTCDate()).slice(-2);
+  }
+
+  function drawChips() {
+    var c = $("chips");
+    c.innerHTML = "";
+    RANGES.forEach(function (r) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "chip" + (range === r[0] ? " on" : "");
+      b.textContent = r[1];
+      b.onclick = function () {
+        range = r[0];
+        $("cerr").textContent = "";
+        $("cust").style.display = range === "custom" ? "flex" : "none";
+        drawChips();
+        if (range !== "custom") load();
+      };
+      c.appendChild(b);
+    });
+  }
+  $("cFrom").max = todayStr();
+  $("cTo").max = todayStr();
+  $("cGo").onclick = function () {
+    var f = $("cFrom").value, t = $("cTo").value;
+    if (!f || !t) { $("cerr").textContent = "Pick both dates"; return; }
+    if (f > t) { $("cerr").textContent = "The first date must be before the second"; return; }
+    cFrom = f; cTo = t;
+    $("cerr").textContent = "";
+    load();
+  };
+
+  /* ---------- load from server ---------- */
+  var seq = 0;
+  function load() {
+    var my = ++seq;
+    var qs = "range=" + range;
+    if (range === "custom") qs += "&from=" + cFrom + "&to=" + cTo;
+    $("body").innerHTML = '<div class="load">Loading...</div>';
+    fetch("/api/chats/" + chatId + "/analytics?" + qs, { headers: { Authorization: "Bearer " + token } })
+      .then(function (r) {
+        if (r.status === 401) { location.href = "login.html"; return null; }
+        return r.json().then(function (d) { return { ok: r.ok, d: d }; });
+      })
+      .then(function (r) {
+        if (!r || my !== seq) return;
+        if (!r.ok) { $("body").innerHTML = '<div class="load">' + (r.d.error || "Could not load") + "</div>"; return; }
+        data = r.d;
+        render();
+      })
+      .catch(function () {
+        if (my === seq) $("body").innerHTML = '<div class="load">Cannot reach the server</div>';
+      });
+  }
+
+  /* ---------- draw ---------- */
+  function card(label, n, pct) {
+    return '<div class="cd"><div class="l">' + label + '</div>' +
+      '<div class="n"><span class="cu" data-k="f" data-t="' + n + '">0</span></div>' +
+      '<div class="x"><span class="cu" data-k="e" data-t="' + n + '">0</span></div>' +
+      (pct === null ? "" : '<div class="p"><span class="cu" data-k="p" data-t="' + pct + '">0</span>%</div>') +
+      "</div>";
+  }
+  function plain(label, valueHtml, subHtml) {
+    return '<div class="cd"><div class="l">' + label + '</div><div class="n">' + valueHtml + "</div>" +
+      (subHtml ? '<div class="x">' + subHtml + "</div>" : "") + "</div>";
+  }
+  function pc(n, total) { return total > 0 ? Math.round(n * 100 / total) : 0; }
+
+  function render() {
+    var d = data;
+    var total = d.sent + d.received;
+    $("sum").textContent = exact(total) + (total === 1 ? " message" : " messages");
+
+    var h = "";
+    h += '<div class="sec" style="margin-top:4px">Messages</div><div class="g2">';
+    h += card("Sent", d.sent, pc(d.sent, total));
+    h += card("Received", d.received, pc(d.received, total));
+    h += card("Images", d.images, pc(d.images, total));
+    h += card("Links", d.links, pc(d.links, total));
+    h += card("Voice notes", d.voice || 0, pc(d.voice || 0, total));
+    h += "</div>";
+    if (total === 0) h += '<div class="empty">No messages in this period</div>';
+
+    // hours
+    var maxH = Math.max.apply(null, d.hours);
+    var topH = d.hours.indexOf(maxH);
+    h += '<div class="sec">Most messaging hours</div><div class="box"><div class="hrs" id="hrs">';
+    d.hours.forEach(function (v, i) {
+      h += '<div class="' + (maxH > 0 && i === topH ? "top" : "") + '" data-h="' + (maxH ? Math.round(v / maxH * 80) : 0) + '"></div>';
+    });
+    h += '</div><div class="ax"><span>12a</span><span>6a</span><span>12p</span><span>6p</span><span>11p</span></div></div>';
+    if (maxH > 0) h += '<div class="note">Busiest: ' + hlabel(topH) + "</div>";
+
+    // days
+    if (range !== "today" && d.days && d.days.length > 1) {
+      var maxD = 0, topD = -1;
+      d.days.forEach(function (x, i) { if (x.n > maxD) { maxD = x.n; topD = i; } });
+      h += '<div class="sec">Messages by ' + (d.gran === "week" ? "week" : "day") + '</div><div class="box dwrap"><div class="dcols">';
+      var lastMon = -1;
+      d.days.forEach(function (x, i) {
+        var p = dparts(x.d);
+        var lab;
+        if (d.gran === "week") lab = dshort(x.d);
+        else { lab = String(p.d); if (p.m !== lastMon) lab = p.d + " " + MON[p.m - 1]; }
+        lastMon = p.m;
+        h += '<div class="dc' + (d.gran === "week" ? " w" : "") + '"><div class="bw">' +
+          '<div class="v">' + (x.n > 0 ? fmt(x.n) : "") + '</div>' +
+          '<div class="b' + (maxD > 0 && i === topD ? " top" : "") + '" data-h="' + (maxD ? Math.round(x.n / maxD * 90) : 0) + '"></div>' +
+          '</div><div class="l">' + lab + "</div></div>";
+      });
+      h += "</div></div>";
+    }
+
+    // reply time
+    h += '<div class="sec">Reply time (average)</div><div class="g2">';
+    h += plain("Mine", dur(d.reply.me)) + plain("Theirs", dur(d.reply.them));
+    h += "</div>";
+
+    // who starts / ends
+    h += '<div class="sec" id="wt">Who starts the chat</div>';
+    h += '<div class="seg"><label><input type="radio" name="w" value="s" checked><span>Start</span></label>' +
+      '<label><input type="radio" name="w" value="e"><span>End</span></label></div>';
+    h += '<div class="cd"><div class="row"><span>Me</span><span><span id="vm" class="cu0">0</span>%</span></div><div class="bar"><span id="bm"></span></div>' +
+      '<div class="row" style="margin-top:6px"><span>Them</span><span><span id="vt" class="cu0">0</span>%</span></div><div class="bar"><span id="bt"></span></div></div>';
+
+    // more
+    h += '<div class="sec">More numbers</div><div class="g2">';
+    h += plain("Busiest day", d.busiest ? fmt(d.busiest.count) : "-", d.busiest ? dlabel(d.busiest.date) : "");
+    h += plain("Night chat", pc(d.night, total) + "%", "12 AM to 5 AM");
+    h += plain("Avg length (me)", d.avglen.me === null ? "-" : String(Math.round(d.avglen.me)), "characters");
+    h += plain("Avg length (them)", d.avglen.them === null ? "-" : String(Math.round(d.avglen.them)), "characters");
+    h += "</div>";
+
+    // calls
+    h += '<div class="sec">Calls</div><div class="g2">';
+    h += card("Video calls", d.calls.video, null);
+    h += card("Audio calls", d.calls.audio, null);
+    h += "</div>";
+
+    $("body").innerHTML = h;
+
+    var cus = document.querySelectorAll(".cu");
+    for (var i = 0; i < cus.length; i++) anim(cus[i], Number(cus[i].dataset.t), cus[i].dataset.k);
+
+    setTimeout(function () {
+      var bs = document.querySelectorAll(".hrs div, .dc .b");
+      for (var j = 0; j < bs.length; j++) bs[j].style.height = bs[j].dataset.h + "px";
+    }, 60);
+
+    var rs = document.querySelectorAll("input[name=w]");
+    for (var k = 0; k < rs.length; k++) rs[k].onchange = function () { showWho(this.value); };
+    showWho("s");
+  }
+
+  function showWho(mode) {
+    var w = data.who[mode === "s" ? "start" : "end"];
+    var t = w.me + w.them;
+    var pm = pc(w.me, t);
+    var pt = t > 0 ? 100 - pm : 0;
+    $("wt").textContent = mode === "s" ? "Who starts the chat" : "Who ends the chat";
+    anim($("vm"), pm, "p");
+    anim($("vt"), pt, "p");
+    $("bm").style.width = pm + "%";
+    $("bt").style.width = pt + "%";
+  }
+
+  drawChips();
+  load();
+})();
+</script>
+</body>
+</html>
