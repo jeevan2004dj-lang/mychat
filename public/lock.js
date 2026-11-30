@@ -310,9 +310,9 @@
       return {
         get: function () {
           var v = f1.value, er = "";
-          if (kind === "num" && !/^[0-9]{4,12}$/.test(v)) er = "Use 4 to 12 digits";
-          else if (kind === "txt" && !/^[A-Za-z]{4,30}$/.test(v)) er = "Use 4 to 30 letters only";
-          else if (kind === "both" && !(v.length >= 4 && v.length <= 30 && /[A-Za-z]/.test(v) && /[0-9]/.test(v))) er = "Use 4 to 30 characters with at least 1 letter and 1 number";
+                    if (kind === "num" && !/^[0-9]{3,12}$/.test(v)) er = "Use 3 to 12 digits";
+          else if (kind === "txt" && !/^[A-Za-z]{3,30}$/.test(v)) er = "Use 3 to 30 letters only";
+          else if (kind === "both" && !(v.length >= 3 && v.length <= 30 && /[A-Za-z]/.test(v) && /[0-9]/.test(v))) er = "Use 3 to 30 characters with at least 1 letter and 1 number";
           if (!er && v !== f2.value) er = "The two entries do not match";
           return { kind: kind, pin: v, error: er };
         }
