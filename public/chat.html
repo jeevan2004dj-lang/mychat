@@ -3941,8 +3941,7 @@ function openMenu(ev) {
   openMenuAll(ev);
   if (wasOpen) return;
   var keep = ["Video call", "Audio call", "Search in chat", "Starred messages", "Media, links and docs", "Reminders", "Scheduled messages", "Safe Trip"];
-  var rest = ["Appearance", "Hide and lock", "Special alert", "Watch video", "Export chat", "Block contact", "Unblock contact", "Clear chat"];
-  var main = [], more = [];
+    var rest = ["Appearance", "Hide and lock", "Special alert", "Watch video", "Export chat", "Chat analytics", "Block contact", "Unblock contact", "Clear chat"];  var main = [], more = [];
   Array.prototype.slice.call(gm.children).forEach(function (b) {
     (keep.indexOf(b.textContent) > -1 ? main : more).push(b);
   });
@@ -3992,7 +3991,8 @@ function openMenuAll(ev) {
   [
     ["Starred messages", openStarred],
     ["Media, links and docs", openGallery],
-    ["Export chat", exportChat],
+        ["Export chat", exportChat],
+    ["Chat analytics", function () { window.location.href = "chat-analytics.html?id=" + chatId + "&name=" + encodeURIComponent(otherName); }],
         ["Safe Trip", openSafeTrip],
     [iBlocked ? "Unblock contact" : "Block contact", toggleBlock],
     ["Clear chat", clearChat]
