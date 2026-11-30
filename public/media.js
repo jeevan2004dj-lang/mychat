@@ -21,7 +21,7 @@ var CROPPER_CSS = "https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/croppe
 var VIEWABLE = { pdf: 1, doc: 1, docx: 1, xls: 1, xlsx: 1, ppt: 1, pptx: 1 };
 var COLORS = ["#ffffff", "#ff3b30", "#ffcc00", "#34c759", "#0a84ff", "#000000"];
 
-var cfg = { app: null, emit: null, queue: null };
+var cfg = { app: null, emit: null, queue: null, onSave: null };
 var S = null;
 var cssDone = false;
 
@@ -164,6 +164,7 @@ async function upload(blob, kind, name) {
   }
 }
 function download(url, name) {
+  if (cfg.onSave) { try { cfg.onSave(url); } catch (e) {} }
   var a = document.createElement("a");
   a.href = String(url).replace("/upload/", "/upload/fl_attachment/");
   a.download = name || "file";
@@ -914,7 +915,8 @@ window.MyChatMedia = {
   setup: function (o) {
         cfg.app = o.app;
     cfg.emit = o.emit;
-    cfg.queue = o.queue || null;
+        cfg.queue = o.queue || null;
+    cfg.onSave = o.onSave || null;
     addCss();
   },
   preview: preview,
