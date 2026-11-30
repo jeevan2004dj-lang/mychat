@@ -768,11 +768,11 @@ function lockCount() { return window.MyChatLock ? window.MyChatLock.count() : 0;
 /* ---------- App lock: 3 options + Lock again ---------- */
 var LP = { loaded: false, on: false, kind: "num", kindNew: "num", old: "", p1: "", p2: "" };
 var LOCK_AGAIN = { close: "Every time the app is closed", leave: "Every time I leave the app", idle: "After no activity", logout: "Only after log out" };
-var PIN_KINDS = [
-  ["num", "Numbers", "Digits only, 4 to 12"],
-  ["txt", "Letters", "Letters only, 4 to 30"],
-  ["both", "Numbers and letters", "At least 1 letter and 1 number, 4 to 30"]
-];
+function pinError(kind, v) {
+  if (kind === "num") return /^[0-9]{3,12}$/.test(v) ? "" : "Use 3 to 12 digits";
+  if (kind === "txt") return /^[A-Za-z]{3,30}$/.test(v) ? "" : "Use 3 to 30 letters only";
+  return (v.length >= 3 && v.length <= 30 && /[A-Za-z]/.test(v) && /[0-9]/.test(v)) ? "" : "Use 3 to 30 characters with at least 1 letter and 1 number";
+}
 
 function lsGet(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } }
 function iconName() { return lsGet("mychat_icon").toLowerCase(); }
@@ -807,9 +807,9 @@ async function loadPin() {
   if (S.page === "lock" || S.page === "lockpin") render();
 }
 function pinError(kind, v) {
-  if (kind === "num") return /^[0-9]{4,12}$/.test(v) ? "" : "Use 4 to 12 digits";
-  if (kind === "txt") return /^[A-Za-z]{4,30}$/.test(v) ? "" : "Use 4 to 30 letters only";
-  return (v.length >= 4 && v.length <= 30 && /[A-Za-z]/.test(v) && /[0-9]/.test(v)) ? "" : "Use 4 to 30 characters with at least 1 letter and 1 number";
+  if (kind === "num") return /^[0-9]{3,12}$/.test(v) ? "" : "Use 3 to 12 digits";
+  if (kind === "txt") return /^[A-Za-z]{3,30}$/.test(v) ? "" : "Use 3 to 30 letters only";
+  return (v.length >= 3 && v.length <= 30 && /[A-Za-z]/.test(v) && /[0-9]/.test(v)) ? "" : "Use 3 to 30 characters with at least 1 letter and 1 number";
 }
 
 /* Main page */
