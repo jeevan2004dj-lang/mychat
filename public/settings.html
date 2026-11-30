@@ -768,11 +768,11 @@ function lockCount() { return window.MyChatLock ? window.MyChatLock.count() : 0;
 /* ---------- App lock: 3 options + Lock again ---------- */
 var LP = { loaded: false, on: false, kind: "num", kindNew: "num", old: "", p1: "", p2: "" };
 var LOCK_AGAIN = { close: "Every time the app is closed", leave: "Every time I leave the app", idle: "After no activity", logout: "Only after log out" };
-function pinError(kind, v) {
-  if (kind === "num") return /^[0-9]{3,12}$/.test(v) ? "" : "Use 3 to 12 digits";
-  if (kind === "txt") return /^[A-Za-z]{3,30}$/.test(v) ? "" : "Use 3 to 30 letters only";
-  return (v.length >= 3 && v.length <= 30 && /[A-Za-z]/.test(v) && /[0-9]/.test(v)) ? "" : "Use 3 to 30 characters with at least 1 letter and 1 number";
-}
+var PIN_KINDS = [
+  ["num", "Numbers", "Digits only, 3 to 12"],
+  ["txt", "Letters", "Letters only, 3 to 30"],
+  ["both", "Numbers and letters", "At least 1 letter and 1 number, 3 to 30"]
+];
 
 function lsGet(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } }
 function iconName() { return lsGet("mychat_icon").toLowerCase(); }
