@@ -49,6 +49,14 @@
   .k .u { font-size: 12px; font-weight: 600; }
   .k.rw { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
     .k.rw .n { font-size: 16px; line-height: 1.1; white-space: nowrap; }
+  .k.dual .l { display:flex; align-items:center; justify-content:space-between; gap:4px; font-size:11px; white-space:nowrap; }
+.k.dual .ab { width:18px; height:18px; flex:none; border-radius:5px; background:#E3E3E3; color:#555; display:inline-flex; align-items:center; justify-content:center; }
+.k.dual .ab svg { transform:rotate(30deg); }
+.k.dual .pl { font-size:10px; padding:0 5px; line-height:15px; border-width:1.5px; }
+.k.dual .r3 { display:flex; align-items:center; margin-top:3px; line-height:1.3; }
+.k.dual .it { flex:1; display:flex; align-items:center; gap:5px; font-size:15px; font-weight:600; }
+.k.dual .it.r { justify-content:flex-end; }
+.k.dual .ln { width:1px; height:18px; margin:0 6px; background:color-mix(in srgb, var(--c) 45%, var(--inb)); }
   .pl { font-size: 11px; font-weight: 600; padding: 0 7px; border-radius: 10px; line-height: 16px; white-space: nowrap; color: var(--txt); background: color-mix(in srgb, var(--sub) 14%, var(--inb)); border: 2px solid color-mix(in srgb, var(--sub) 45%, var(--inb)); }
 
   .tbl { background: var(--inb); border: 1px solid var(--bd); border-radius: 12px; overflow: hidden; }
@@ -288,6 +296,21 @@
       (missed === null ? '<span class="no">-</span>' : '<span class="ms">' + cnt(missed) + '</span>') + '</div>';
   }
   function num(x) { return Number(x) || 0; }
+  function ico(p, s) { return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>'; }
+var P = {
+  img: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>',
+  vid: ICON.vid,
+  up: '<line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/>',
+  ur: '<line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/>',
+  dl: '<line x1="17" y1="7" x2="7" y2="17"/><polyline points="17 17 7 17 7 7"/>'
+};
+function dual(cls, label, arrow, pct, i1, v1, i2, v2) {
+  return '<div class="k dual ' + cls + '"><div class="l"><span>' + label + '</span>' +
+    (arrow ? '<span class="ab">' + ico(P.up, 12) + '</span>' : '') +
+    (pct === null ? '' : '<span class="pl"><span class="cu" data-k="p" data-t="' + pct + '">0</span>%</span>') + '</div>' +
+    '<div class="r3"><span class="it">' + ico(P[i1], 15) + cnt(v1) + '</span><span class="ln"></span>' +
+    '<span class="it r">' + ico(P[i2], 15) + cnt(v2) + '</span></div></div>';
+}
   function three(x) {
     if (x && typeof x === "object") return { me: num(x.me), them: num(x.them), missed: num(x.missed) };
     return { me: 0, them: 0, missed: 0 };
@@ -379,8 +402,9 @@
     h += '<div class="sec" style="margin-top:4px">Messages</div><div class="g2">';
     h += card("c-g", "Sent", d.sent, pc(d.sent, total));
     h += card("c-b", "Received", d.received, pc(d.received, total));
-    h += card("c-p", "Images", d.images, pc(d.images, total));
-    h += card("c-a", "Links", d.links, pc(d.links, total));
+    var vids = num(d.videos), rc = d.reactions || {};
+h += dual("c-p", "Images and videos", true, pc(num(d.images) + vids, total), "img", num(d.images), "vid", vids);
+h += dual("c-a", "Reactions", false, null, "ur", num(rc.me), "dl", num(rc.them));
     h += "</div>";
     if (total === 0) h += '<div class="empty">No messages in this period</div>';
 
