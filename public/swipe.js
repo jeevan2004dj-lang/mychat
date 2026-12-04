@@ -10,7 +10,7 @@
   if (here < 0) return;
 
   // no swipe when the finger starts on these
-  var SKIP = "input, textarea, select, iframe, video, .fab, .searchfab, " +
+    var SKIP = "input, textarea, select, iframe, video, .fab, .searchfab, #ov, .ckw, " +
     "#shorts, #player, .cp-panel, .avview, #impPop, .st-comp, .sv, .st-sheet-ov";
 
   // slide the new page in
