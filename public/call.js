@@ -626,8 +626,9 @@
     try { if (ui) { ui.rv.srcObject = null; ui.lv.srcObject = null; } } catch (e) {}
   }
 
-  function closeUI() {
+   function closeUI() {
     if (ui) { ui.root.remove(); ui = null; }
+    try { if (window.MCCall) window.MCCall.callEnded(); } catch (e) {}
     if (pushed) {
       pushed = false;
       ignorePop = true;
