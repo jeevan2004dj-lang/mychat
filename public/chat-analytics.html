@@ -313,10 +313,10 @@ function dual(cls, label, arrow, pct, i1, v1, i2, v2) {
     '<div class="r3"><span class="it">' + ico(P[i1], 15) + cnt(v1) + '</span><span class="ln"></span>' +
     '<span class="it r">' + ico(P[i2], 15) + cnt(v2) + '</span></div></div>';
 }
-    function mediaCard(rv, n) {
+        function mediaCard(rv, n, n2) {
     return '<div class="k dual c-p" id="mcard" style="cursor:pointer"><div class="l"><span>Images and videos</span>' +
       '<span class="ab' + (rv ? ' rv' : '') + '">' + ico(P.up, 12) + '</span></div>' +
-      '<div class="r3"><span class="it">' + ico(P.img, 15) + ico(P.vid, 15) + cnt(n) + '</span></div></div>';
+           '<div class="r3"><span class="it">' + ico(P.img, 15) + cnt(n) + '</span><span class="it r">' + ico(P.vid, 15) + cnt(n2) + '</span></div></div>';
   }
   function three(x) {
     if (x && typeof x === "object") return { me: num(x.me), them: num(x.them), missed: num(x.missed) };
@@ -410,7 +410,8 @@ function dual(cls, label, arrow, pct, i1, v1, i2, v2) {
     h += card("c-g", "Sent", d.sent, pc(d.sent, total));
     h += card("c-b", "Received", d.received, pc(d.received, total));
       var md = d.media || {}, rc = d.reactions || {};
-    h += mediaCard(mediaRecv, num(mediaRecv ? md.them : md.me));
+       var mi = md.img || {}, mv = md.vid || {};
+    h += mediaCard(mediaRecv, num(mediaRecv ? mi.them : mi.me), num(mediaRecv ? mv.them : mv.me));
     h += dual("c-a", "Reactions", false, null, "ur", num(rc.given), "dl", num(rc.received));
     h += "</div>";
     if (total === 0) h += '<div class="empty">No messages in this period</div>';
@@ -474,7 +475,8 @@ function dual(cls, label, arrow, pct, i1, v1, i2, v2) {
         mediaRecv = !mediaRecv;
         var md2 = data.media || {};
         var tmp = document.createElement("div");
-        tmp.innerHTML = mediaCard(mediaRecv, num(mediaRecv ? md2.them : md2.me));
+              var mi2 = md2.img || {}, mv2 = md2.vid || {};
+        tmp.innerHTML = mediaCard(mediaRecv, num(mediaRecv ? mi2.them : mi2.me), num(mediaRecv ? mv2.them : mv2.me));
         var nc = tmp.firstChild;
         c.parentNode.replaceChild(nc, c);
         var cs = nc.querySelectorAll(".cu");
