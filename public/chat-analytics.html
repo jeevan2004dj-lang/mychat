@@ -52,6 +52,7 @@
   .k.dual .l { display:flex; align-items:center; justify-content:space-between; gap:4px; font-size:11px; white-space:nowrap; }
 .k.dual .ab { width:18px; height:18px; flex:none; border-radius:5px; background:#E3E3E3; color:#555; display:inline-flex; align-items:center; justify-content:center; }
 .k.dual .ab svg { transform:rotate(30deg); }
+.k.dual .ab.rv svg { transform:rotate(210deg); }
 .k.dual .pl { font-size:10px; padding:0 5px; line-height:15px; border-width:1.5px; }
 .k.dual .r3 { display:flex; align-items:center; margin-top:3px; line-height:1.3; }
 .k.dual .it { flex:1; display:flex; align-items:center; gap:5px; font-size:15px; font-weight:600; }
@@ -207,7 +208,8 @@
   var range = "7d";
   var cFrom = "", cTo = "";
   var data = null;
-  var lastBW = 0;
+   var lastBW = 0;
+  var mediaRecv = false;
 
   function todayStr() {
     var d = new Date(Date.now() + 330 * 60000);
@@ -271,9 +273,9 @@
 
   function card(cls, label, n, pct) {
     var e = fmt(n) !== exact(n);
-    return '<div class="k ' + cls + '"><div class="l">' + label + '</div>' +
-      '<div class="r2"><span class="n"><span class="cu" data-k="f" data-t="' + n + '">0</span></span>' +
+      return '<div class="k dual ' + cls + '"><div class="l"><span>' + label + '</span>' +
       '<span class="pl"><span class="cu" data-k="p" data-t="' + pct + '">0</span>%</span></div>' +
+      '<div class="r3"><span class="it">' + cnt(n) + '</span></div>' +
       (e ? '<div class="x"><span class="cu" data-k="e" data-t="' + n + '">0</span></div>' : "") +
       "</div>";
   }
@@ -311,6 +313,11 @@ function dual(cls, label, arrow, pct, i1, v1, i2, v2) {
     '<div class="r3"><span class="it">' + ico(P[i1], 15) + cnt(v1) + '</span><span class="ln"></span>' +
     '<span class="it r">' + ico(P[i2], 15) + cnt(v2) + '</span></div></div>';
 }
+    function mediaCard(rv, n) {
+    return '<div class="k dual c-p" id="mcard" style="cursor:pointer"><div class="l"><span>Images and videos</span>' +
+      '<span class="ab' + (rv ? ' rv' : '') + '">' + ico(P.up, 12) + '</span></div>' +
+      '<div class="r3"><span class="it">' + ico(P.img, 15) + ico(P.vid, 15) + cnt(n) + '</span></div></div>';
+  }
   function three(x) {
     if (x && typeof x === "object") return { me: num(x.me), them: num(x.them), missed: num(x.missed) };
     return { me: 0, them: 0, missed: 0 };
@@ -402,9 +409,9 @@ function dual(cls, label, arrow, pct, i1, v1, i2, v2) {
     h += '<div class="sec" style="margin-top:4px">Messages</div><div class="g2">';
     h += card("c-g", "Sent", d.sent, pc(d.sent, total));
     h += card("c-b", "Received", d.received, pc(d.received, total));
-    var vids = num(d.videos), rc = d.reactions || {};
-h += dual("c-p", "Images and videos", true, pc(num(d.images) + vids, total), "img", num(d.images), "vid", vids);
-h += dual("c-a", "Reactions", false, null, "ur", num(rc.me), "dl", num(rc.them));
+      var md = d.media || {}, rc = d.reactions || {};
+    h += mediaCard(mediaRecv, num(mediaRecv ? md.them : md.me));
+    h += dual("c-a", "Reactions", false, null, "ur", num(rc.given), "dl", num(rc.received));
     h += "</div>";
     if (total === 0) h += '<div class="empty">No messages in this period</div>';
 
@@ -459,7 +466,9 @@ h += dual("c-a", "Reactions", false, null, "ur", num(rc.me), "dl", num(rc.them))
     h += rowcard("c-b", "Avg length (them)", "characters", d.avglen.them === null ? "-" : String(Math.round(d.avglen.them)));
     h += "</div>";
 
-    $("body").innerHTML = h;
+       $("body").innerHTML = h;
+    var mcd = $("mcard");
+    if (mcd) mcd.onclick = function () { mediaRecv = !mediaRecv; render(); };
 
     var cus = document.querySelectorAll(".cu");
     for (var i = 0; i < cus.length; i++) anim(cus[i], Number(cus[i].dataset.t), cus[i].dataset.k);
