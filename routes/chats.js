@@ -1424,7 +1424,7 @@ router.get("/:id/media", async (req, res) => {
     }
     const params = [chatId, cleared, me];
     let sql =
-      "SELECT m.id, m.sender_id, m.text, m.created_at, m.image_url, m.media_url, m.media_type, m.media_name " +
+          "SELECT m.id, m.sender_id, m.text, m.created_at, m.image_url, m.media_url, m.media_type, m.media_name, m.file_removed " +
       "FROM messages m WHERE m.chat_id = ? AND m.deleted = 0 AND m.id > ? " +
       "AND NOT EXISTS (SELECT 1 FROM message_hidden h WHERE h.message_id = m.id AND h.user_id = ?)" + typeCond;
     const before = Number(req.query.before) || 0;
@@ -1456,7 +1456,7 @@ router.get("/:id/export", async (req, res) => {
     if (!chat) return res.status(404).json({ error: "Chat not found" });
     const cleared = await clearedOf(chatId, me);
     const [rows] = await db.query(
-      "SELECT m.id, m.text, m.created_at, m.image_url, m.media_url, m.lat, m.lng, m.poll_id, u.username " +
+          "SELECT m.id, m.text, m.created_at, m.image_url, m.media_url, m.file_removed, m.lat, m.lng, m.poll_id, u.username " +
       "FROM messages m JOIN users u ON u.id = m.sender_id " +
       "WHERE m.chat_id = ? AND m.id > ? AND m.deleted = 0 " +
       "AND NOT EXISTS (SELECT 1 FROM message_hidden h WHERE h.message_id = m.id AND h.user_id = ?) " +
@@ -1467,8 +1467,8 @@ router.get("/:id/export", async (req, res) => {
     const lines = [];
     rows.forEach(function (r) {
       const parts = [];
-      if (r.image_url) parts.push("<Media: " + r.image_url + ">");
-      if (r.media_url) parts.push("<Media: " + r.media_url + ">");
+          if (r.image_url && !r.file_removed) parts.push("<Media: " + r.image_url + ">");
+      if (r.media_url && !r.file_removed) parts.push("<Media: " + r.media_url + ">");
       if (r.lat !== null && r.lat !== undefined) parts.push("https://www.google.com/maps?q=" + r.lat + "," + r.lng);
       if (r.poll_id) parts.push("📊 " + String(r.text || ""));
       else if (r.text) parts.push(String(r.text));
@@ -1561,6 +1561,8 @@ router.get("/:id/analytics", async (req, res) => {
       "AND m.created_at < DATE_SUB(?, INTERVAL " + shift + " MINUTE) " +
       "AND NOT EXISTS (SELECT 1 FROM message_hidden h WHERE h.message_id = m.id AND h.user_id = ?)";
     const baseP = [chatId, cleared, startStr, endStr, me];
+    const BASE2 = BASE.slice(0, BASE.indexOf(" AND NOT EXISTS"));
+    const baseP2 = baseP.slice(0, 4);
     const CALL =
       "(m.text IN ('Missed voice call', 'Missed video call', 'Declined call') " +
       "OR m.text LIKE '🎥 Video call %' OR m.text LIKE '📞 Voice call %')";
@@ -1621,7 +1623,22 @@ router.get("/:id/analytics", async (req, res) => {
       baseP
     );
 
-    const out = await Promise.all([q1, q2, q3, q4]);
+       const MEDIA = "(m.image_url IS NOT NULL OR (m.media_type = 'video' AND m.media_url IS NOT NULL))";
+    const q5 = db.query(
+      "SELECT SUM(CASE WHEN m.sender_id = ? AND " + MEDIA + " THEN 1 ELSE 0 END) AS msent, " +
+      "SUM(CASE WHEN m.sender_id <> ? AND " + MEDIA + " THEN 1 ELSE 0 END) AS mrecv " +
+      "FROM messages m WHERE " + BASE2,
+      [me, me].concat(baseP2)
+    );
+    const q6 = db.query(
+      "SELECT SUM(CASE WHEN r.user_id = ? THEN 1 ELSE 0 END) AS given, " +
+      "SUM(CASE WHEN r.user_id <> ? AND m.sender_id = ? THEN 1 ELSE 0 END) AS got " +
+      "FROM message_reactions r JOIN messages m ON m.id = r.message_id WHERE " + BASE2,
+      [me, me, me].concat(baseP2)
+    );
+    const out = await Promise.all([q1, q2, q3, q4, q5, q6]);
+    const mm = out[4][0][0] || {};
+    const rx = out[5][0][0] || {};
     const c = out[0][0][0] || {};
     const dayRows = out[1][0];
     const w = out[2][0][0] || {};
@@ -1664,7 +1681,9 @@ router.get("/:id/analytics", async (req, res) => {
     res.json({
       sent: Number(c.sent) || 0,
       received: Number(c.received) || 0,
-      images: Number(c.images) || 0,
+           images: Number(c.images) || 0,
+      media: { me: Number(mm.msent) || 0, them: Number(mm.mrecv) || 0 },
+      reactions: { given: Number(rx.given) || 0, received: Number(rx.got) || 0 },
       links: Number(c.links) || 0,
            voice: { me: Number(c.vme) || 0, them: Number(c.vthem) || 0 },
       daily: daily,
