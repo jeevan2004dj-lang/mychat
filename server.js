@@ -2689,7 +2689,7 @@ io.on("connection", function (socket) {
         if (okIds.length === 0) return ack && ack({ error: "Not allowed" });
 
         await db.query(
-          "UPDATE messages SET deleted = 1, text = '', image_url = NULL, media_url = NULL, lat = NULL, lng = NULL, loc_label = NULL, poll_id = NULL WHERE chat_id = ? AND id IN (?)",
+                    "UPDATE messages SET deleted = 1, text = '', image_url = NULL, media_url = NULL, media_type = NULL, media_name = NULL, lat = NULL, lng = NULL, loc_label = NULL, poll_id = NULL WHERE chat_id = ? AND id IN (?)",
           [chatId, okIds]
         );
         await db.query("DELETE FROM message_reactions WHERE message_id IN (?)", [okIds]);
