@@ -554,7 +554,8 @@
     injectCss();
     var c = call;
     var r = el("div");
-    r.id = "mcCall";
+      r.id = "mcCall";
+    hideWait();
     r.innerHTML =
       '<video id="mcRV" autoplay playsinline></video>' +
       '<div class="mc-top"><div class="mc-name"></div><div class="mc-st"></div><div class="mc-note"></div></div>' +
@@ -696,10 +697,25 @@
     } catch (e) {}
   });
 
+  /* ---------- Connecting screen (after Accept from notification) ---------- */
+  function showWait() {
+    if (document.getElementById("mcWait") || !document.body) return;
+    var w = el("div", "", "Connecting call...");
+    w.id = "mcWait";
+    w.style.cssText = "position:fixed;inset:0;z-index:2147483500;background:#0f1a15;color:#fff;display:flex;align-items:center;justify-content:center;font:600 22px system-ui,sans-serif";
+    document.body.appendChild(w);
+    setTimeout(hideWait, 15000);
+  }
+  function hideWait() {
+    var w = document.getElementById("mcWait");
+    if (w) w.remove();
+  }
+
   /* ---------- Start up ---------- */
   function init(o) {
     socket = o && o.socket;
-    try { autoId = Number(new URLSearchParams(window.location.search).get("acceptcall")) || 0; } catch (e) {}
+      try { autoId = Number(new URLSearchParams(window.location.search).get("acceptcall")) || 0; } catch (e) {}
+    if (autoId && !EMBED) showWait();
     // On a wide screen the chat is inside the home page. The home page handles the calls.
     if (EMBED || !socket || socket.__mcCall) return;
     socket.__mcCall = true;
