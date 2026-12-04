@@ -1144,7 +1144,7 @@ async function callRing(c) {
     callId: d.callId, chatId: d.chatId, fromId: d.fromId,
     fromName: d.fromName, fromAvatar: d.fromAvatar, video: d.video
   });
-  if (!callVisible(c.calleeId)) {
+  if (true) {
     pushRoutes.notifyCall(c.calleeId, {
       kind: "call",
       title: d.locked ? "MyChat call" : d.fromName,
@@ -3919,6 +3919,11 @@ ensurePrivacyColumns().then(ensureHideTables).then(ensureNotifColumn).then(ensur
     setTimeout(cleanupGroupFiles, 150000);
     setInterval(tasksRoutes.runReminders, 15 * 1000);
       setInterval(safetripRoutes.runTimer, 15 * 1000);
-    setInterval(statusRoutes.cleanup, 5 * 60 * 1000); // STATUS
+     setInterval(statusRoutes.cleanup, 5 * 60 * 1000); // STATUS
+    if (process.env.RENDER_EXTERNAL_URL) {
+      setInterval(function () {
+        fetch(process.env.RENDER_EXTERNAL_URL + "/api/health").catch(function () {});
+      }, 4 * 60 * 1000);
+    }
   });
 });
