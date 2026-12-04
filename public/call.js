@@ -707,8 +707,9 @@
     setTimeout(hideWait, 15000);
   }
   function hideWait() {
-    var w = document.getElementById("mcWait");
+     var w = document.getElementById("mcWait");
     if (w) w.remove();
+    try { if (window.MCCall && window.MCCall.callReady) window.MCCall.callReady(); } catch (e) {}
   }
 
   /* ---------- Start up ---------- */
