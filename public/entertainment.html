@@ -237,6 +237,7 @@ if (!localStorage.getItem("mychat_token")) window.location.href = "login.html";
   <button class="en-up" id="upBtn" type="button" aria-label="Go to top" onclick="document.getElementById('list').scrollTo({ top: 0, behavior: 'smooth' })"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg></button>
   <nav class="en-gbar">
     <button type="button" onclick="window.location.href='index.html'"><b>&#128172;</b>Chats<span class="en-cbdg" id="enCbdg"></span></button>
+<button type="button" onclick="window.location.href='status.html'"><b>&#11093;</b>Status</button>
 <button type="button" class="on"><b>&#127916;</b>Entertainment</button>
 <button type="button" onclick="window.location.href='tasks.html'"><b>&#9989;</b>Tasks<span class="en-tdot" id="enTdot"></span></button>
   </nav>
@@ -861,5 +862,6 @@ if (lastPlay && lastPlay.list && lastPlay.list.length && lastPlay.idx >= 0) {
 })();
 </script>
 <script src="chatpanel.js?v=21"></script>
+<script src="swipe.js"></script>
 </body>
 </html>
