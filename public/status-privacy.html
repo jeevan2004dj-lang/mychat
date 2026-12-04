@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Status privacy - MyChat</title>
+<link rel="manifest" href="/manifest.json">
+<script src="lock.js"></script>
+<link rel="stylesheet" href="style.css">
+<script src="appearance.js"></script>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: var(--inb, #fff); }
+  .sp-app {
+    position: fixed; top: 0; bottom: 0; left: 50%; transform: translateX(-50%);
+    width: 100%; max-width: 640px; display: flex; flex-direction: column;
+    background: var(--inb, #fff); color: var(--txt, #1c2a21); font-family: inherit;
+  }
+  .sp-top {
+    flex: none; display: flex; align-items: center; gap: 6px; height: 56px; box-sizing: border-box;
+    padding: 0 6px; border-bottom: 1px solid var(--bd, #e3e8e5);
+  }
+  .sp-btn {
+    border: 0; background: none; color: inherit; padding: 8px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; text-decoration: none;
+  }
+  .sp-btn svg { display: block; }
+  .sp-title { flex: 1; font-size: 19px; font-weight: 600; }
+  .sp-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 110px; }
+  .sp-head { padding: 16px 16px 6px; font-size: 13px; font-weight: 600; color: var(--sub, #6b7a72); }
+  .sp-opt { display: flex; align-items: center; gap: 14px; padding: 12px 16px; cursor: pointer; }
+  .sp-opt:active { background: rgba(128, 128, 128, 0.15); }
+  .sp-radio {
+    flex: none; width: 22px; height: 22px; border-radius: 50%; box-sizing: border-box;
+    border: 2px solid var(--sub, #6b7a72); display: flex; align-items: center; justify-content: center;
+  }
+  .sp-opt.on .sp-radio { border-color: var(--accent, #4caf7a); }
+  .sp-opt.on .sp-radio::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--accent, #4caf7a); }
+  .sp-opt-t { font-size: 16px; font-weight: 600; }
+  .sp-opt-s { font-size: 13px; color: var(--sub, #6b7a72); margin-top: 2px; }
+  .sp-opt-info { flex: 1; min-width: 0; }
+
+  .sp-pick { border-top: 1px solid var(--bd, #e3e8e5); margin-top: 8px; }
+  .sp-search {
+    display: block; width: calc(100% - 32px); box-sizing: border-box; margin: 12px 16px 4px; padding: 10px 14px;
+    border: 1px solid var(--bd, #e3e8e5); border-radius: 22px; font-size: 14px; outline: none;
+    background: var(--inb, #fff); color: var(--txt, #1c2a21); font-family: inherit;
+  }
+  .sp-search:focus { border-color: var(--accent, #4caf7a); }
+  .sp-count { padding: 8px 16px 4px; font-size: 13px; color: var(--sub, #6b7a72); }
+  .sp-row { display: flex; align-items: center; gap: 14px; padding: 9px 16px; cursor: pointer; }
+  .sp-row:active { background: rgba(128, 128, 128, 0.15); }
+  .sp-name { flex: 1; min-width: 0; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sp-box {
+    flex: none; width: 22px; height: 22px; border-radius: 6px; box-sizing: border-box;
+    border: 2px solid var(--sub, #6b7a72); display: flex; align-items: center; justify-content: center; color: #fff;
+  }
+  .sp-row.on .sp-box { background: var(--accent, #4caf7a); border-color: var(--accent, #4caf7a); }
+  .sp-box svg { display: none; }
+  .sp-row.on .sp-box svg { display: block; }
+  .sp-av {
+    flex: none; width: 42px; height: 42px; border-radius: 50%; background: var(--accent, #4caf7a) center/cover no-repeat;
+    color: #fff; font-weight: 600; font-size: 14px; display: flex; align-items: center; justify-content: center;
+  }
+  .sp-note { padding: 24px; text-align: center; color: var(--sub, #6b7a72); font-size: 14px; line-height: 1.5; }
+
+  .sp-foot {
+    position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 16px calc(14px + env(safe-area-inset-bottom, 0px));
+    background: var(--inb, #fff); border-top: 1px solid var(--bd, #e3e8e5);
+  }
+  .sp-err { min-height: 18px; text-align: center; font-size: 13px; color: #d23b3b; margin-bottom: 6px; }
+  .sp-save {
+    display: block; width: 100%; padding: 13px; border: 0; border-radius: 24px; background: var(--accent, #4caf7a);
+    color: #fff; font-size: 16px; font-weight: 600; font-family: inherit; cursor: pointer;
+  }
+  .sp-save:disabled { opacity: 0.5; }
+  .sp-toast {
+    position: absolute; left: 50%; bottom: 100px; transform: translateX(-50%); z-index: 400; display: none;
+    background: rgba(30, 40, 35, 0.92); color: #fff; font-size: 13px; padding: 8px 14px; border-radius: 16px;
+    max-width: 90%; text-align: center;
+  }
+</style>
+</head>
+<body>
+<div class="sp-app" id="app">
+  <header class="sp-top">
+    <a class="sp-btn" id="backBtn" href="status.html" aria-label="Back"></a>
+    <div class="sp-title">Status privacy</div>
+  </header>
+
+  <main class="sp-body" id="body">
+    <div class="sp-head">Who can see my status updates</div>
+    <div id="opts"></div>
+    <div class="sp-pick" id="pick" style="display:none"></div>
+  </main>
+
+  <div class="sp-foot">
+    <div class="sp-err" id="err"></div>
+    <button class="sp-save" id="saveBtn" type="button">Save</button>
+  </div>
+  <div class="sp-toast" id="toast"></div>
+</div>
+
+<script>
+(function () {
+var token = localStorage.getItem("mychat_token");
+if (!token) { window.location.href = "login.html"; return; }
+
+function $(id) { return document.getElementById(id); }
+function mk(tag, cls) { var e = document.createElement(tag); if (cls) e.className = cls; return e; }
+
+var state = { mode: "contacts", except: [], only: [] };
+var contacts = [];
+var query = "";
+var loaded = false;
+var toastTimer = null;
+
+var BACK = '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>';
+var TICK = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+$("backBtn").innerHTML = BACK;
+
+function logout() {
+  localStorage.removeItem("mychat_token");
+  localStorage.removeItem("mychat_user");
+  window.location.href = "login.html";
+}
+function toast(t) {
+  var el = $("toast");
+  el.textContent = t;
+  el.style.display = "block";
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { el.style.display = "none"; }, 2200);
+}
+function api(method, path, body) {
+  return fetch("/api/status" + path, {
+    method: method,
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+    body: body ? JSON.stringify(body) : undefined
+  }).then(function (r) {
+    if (r.status === 401) { logout(); return { ok: false, data: {} }; }
+    return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, data: d }; });
+  });
+}
+function initials(name) {
+  if (window.MyChatInitials) return window.MyChatInitials(name);
+  return String(name || "").slice(0, 2).toUpperCase();
+}
+
+var MODES = [
+  { id: "contacts", t: "My contacts", s: "Everyone you have a chat with" },
+  { id: "except", t: "My contacts except...", s: "Hide your status from some people" },
+  { id: "only", t: "Only share with...", s: "Only the people you pick can see it" }
+];
+
+function drawOpts() {
+  var box = $("opts");
+  box.innerHTML = "";
+  MODES.forEach(function (m) {
+    var r = mk("div", "sp-opt" + (state.mode === m.id ? " on" : ""));
+    r.appendChild(mk("div", "sp-radio"));
+    var info = mk("div", "sp-opt-info");
+    var t = mk("div", "sp-opt-t"); t.textContent = m.t;
+    var s = mk("div", "sp-opt-s");
+    var n = m.id === "except" ? state.except.length : m.id === "only" ? state.only.length : 0;
+    s.textContent = m.id === "except" && n ? n + (n === 1 ? " person hidden" : " people hidden")
+      : m.id === "only" && n ? n + (n === 1 ? " person selected" : " people selected")
+      : m.s;
+    info.appendChild(t);
+    info.appendChild(s);
+    r.appendChild(info);
+    r.onclick = function () {
+      state.mode = m.id;
+      $("err").textContent = "";
+      drawOpts();
+      drawPick();
+    };
+    box.appendChild(r);
+  });
+}
+
+function drawPick() {
+  var box = $("pick");
+  if (state.mode === "contacts") { box.style.display = "none"; box.innerHTML = ""; return; }
+  box.style.display = "block";
+  var keepSearch = document.activeElement && document.activeElement.id === "spSearch";
+  box.innerHTML = "";
+
+  var list = state.mode === "except" ? state.except : state.only;
+
+  var inp = mk("input", "sp-search");
+  inp.id = "spSearch";
+  inp.type = "text";
+  inp.placeholder = "Search contacts";
+  inp.autocomplete = "off";
+  inp.value = query;
+  inp.oninput = function () { query = inp.value; drawRows(); };
+  box.appendChild(inp);
+
+  var cnt = mk("div", "sp-count");
+  cnt.id = "spCount";
+  box.appendChild(cnt);
+
+  var rows = mk("div");
+  rows.id = "spRows";
+  box.appendChild(rows);
+
+  drawRows();
+  if (keepSearch) inp.focus();
+
+  function drawRows() {
+    var q = query.trim().toLowerCase();
+    var rowsEl = $("spRows");
+    rowsEl.innerHTML = "";
+    var cur = state.mode === "except" ? state.except : state.only;
+    $("spCount").textContent = state.mode === "except"
+      ? "Hide status from (" + cur.length + " selected)"
+      : "Share with (" + cur.length + " selected)";
+
+    if (!contacts.length) {
+      var n = mk("div", "sp-note");
+      n.textContent = "You have no chat contacts yet. Start a chat with someone first.";
+      rowsEl.appendChild(n);
+      return;
+    }
+    var shown = contacts.filter(function (c) { return !q || c.username.toLowerCase().indexOf(q) >= 0; });
+    if (!shown.length) {
+      var n2 = mk("div", "sp-note");
+      n2.textContent = "No contacts found.";
+      rowsEl.appendChild(n2);
+      return;
+    }
+    shown.forEach(function (c) {
+      var on = cur.indexOf(c.id) >= 0;
+      var r = mk("div", "sp-row" + (on ? " on" : ""));
+      var av = mk("div", "sp-av");
+      if (c.avatar_url) av.style.backgroundImage = 'url("' + c.avatar_url.replace("/upload/", "/upload/w_100,h_100,c_fill/") + '")';
+      else av.textContent = initials(c.username);
+      var nm = mk("div", "sp-name"); nm.textContent = c.username;
+      var bx = mk("div", "sp-box"); bx.innerHTML = TICK;
+      r.appendChild(av); r.appendChild(nm); r.appendChild(bx);
+      r.onclick = function () {
+        var arr = state.mode === "except" ? state.except : state.only;
+        var i = arr.indexOf(c.id);
+        if (i >= 0) arr.splice(i, 1); else arr.push(c.id);
+        $("err").textContent = "";
+        r.classList.toggle("on", i < 0);
+        $("spCount").textContent = state.mode === "except"
+          ? "Hide status from (" + arr.length + " selected)"
+          : "Share with (" + arr.length + " selected)";
+        drawOpts();
+      };
+      rowsEl.appendChild(r);
+    });
+  }
+}
+
+$("saveBtn").onclick = function () {
+  var btn = this;
+  if (!loaded) return;
+  if (state.mode === "only" && state.only.length === 0) {
+    $("err").textContent = "Pick at least one person";
+    return;
+  }
+  btn.disabled = true;
+  $("err").textContent = "";
+  api("POST", "/privacy", { mode: state.mode, except: state.except, only: state.only }).then(function (r) {
+    btn.disabled = false;
+    if (!r.ok) { $("err").textContent = r.data.error || "Could not save"; return; }
+    toast("Saved");
+    setTimeout(function () { window.location.href = "status.html"; }, 600);
+  }).catch(function () {
+    btn.disabled = false;
+    $("err").textContent = "Cannot reach the server";
+  });
+};
+
+function load() {
+  Promise.all([api("GET", "/privacy"), api("GET", "/contacts")]).then(function (res) {
+    var p = res[0], c = res[1];
+    if (!p.ok || !c.ok) {
+      $("err").textContent = (p.data && p.data.error) || (c.data && c.data.error) || "Could not load";
+      return;
+    }
+    state.mode = ["contacts", "except", "only"].indexOf(p.data.mode) >= 0 ? p.data.mode : "contacts";
+    state.except = p.data.except || [];
+    state.only = p.data.only || [];
+    contacts = c.data.contacts || [];
+    loaded = true;
+    drawOpts();
+    drawPick();
+  }).catch(function () {
+    $("err").textContent = "Cannot reach the server";
+  });
+}
+
+drawOpts();
+load();
+})();
+</script>
+</body>
+</html>
