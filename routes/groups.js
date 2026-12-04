@@ -465,6 +465,7 @@ async function wipeGroup(gid) {
   await q("DELETE v FROM poll_votes v JOIN polls p ON p.id = v.poll_id WHERE p.scope = 'group' AND p.target_id = ?");
   await q("DELETE o FROM poll_options o JOIN polls p ON p.id = o.poll_id WHERE p.scope = 'group' AND p.target_id = ?");
   await q("DELETE FROM polls WHERE scope = 'group' AND target_id = ?");
+   await q("DELETE f FROM group_file_saves f JOIN group_messages gm ON gm.id = f.message_id WHERE gm.group_id = ?");
   await q("DELETE FROM group_pins WHERE group_id = ?");
   await q("DELETE FROM group_join_requests WHERE group_id = ?");
   await q("DELETE FROM group_receipts WHERE group_id = ?");
@@ -604,7 +605,8 @@ function mapMessage(r, pollMap, rxMap) {
     media_url: r.media_url || null,
     media_type: r.media_type || null,
         media_name: r.media_name || null,
-    client_id: r.client_id || null,
+       client_id: r.client_id || null,
+    file_removed: Number(r.file_removed) || 0,
     lat: r.lat === null || r.lat === undefined ? null : Number(r.lat),
     lng: r.lng === null || r.lng === undefined ? null : Number(r.lng),
     loc_label: r.loc_label || "",
@@ -1008,7 +1010,7 @@ router.get("/:id/messages", async function (req, res) {
       "SELECT * FROM (" +
       "SELECT gm.id, gm.group_id, gm.sender_id, u.username AS sender_name, gm.text, gm.created_at, " +
       "gm.edited, gm.deleted, gm.is_system, gm.forwarded, gm.reply_to, gm.image_url, gm.media_url, gm.media_type, gm.media_name, " +
-          "gm.lat, gm.lng, gm.loc_label, gm.poll_id, gm.client_id, " +
+          "gm.lat, gm.lng, gm.loc_label, gm.poll_id, gm.client_id, gm.file_removed, " +
       "IF(r.lat IS NOT NULL, '📍 Location', IF(r.poll_id IS NOT NULL, CONCAT('📊 ', LEFT(r.text, 150)), " +
       "IF(r.text = '' AND r.image_url IS NOT NULL, '📷 Photo', IF(r.text = '' AND r.media_url IS NOT NULL, '📎 File', LEFT(r.text, 200))))) AS reply_text, " +
       "r.sender_id AS reply_sender, ru.username AS reply_sender_name, r.deleted AS reply_deleted " +
@@ -1320,7 +1322,7 @@ router.get("/:id/starred", async function (req, res) {
     const [rows] = await db.query(
       "SELECT gm.id, gm.group_id, gm.sender_id, u.username AS sender_name, gm.text, gm.created_at, " +
       "gm.edited, gm.deleted, gm.is_system, gm.forwarded, gm.reply_to, gm.image_url, gm.media_url, gm.media_type, gm.media_name, " +
-      "gm.lat, gm.lng, gm.loc_label, gm.poll_id " +
+     "gm.lat, gm.lng, gm.loc_label, gm.poll_id, gm.file_removed " +
       "FROM group_stars s JOIN group_messages gm ON gm.id = s.message_id " +
       "LEFT JOIN users u ON u.id = gm.sender_id " +
       "WHERE s.user_id = ? AND gm.group_id = ? AND gm.deleted = 0 AND gm.id > ?" + notHidden("gm") +
@@ -1429,7 +1431,7 @@ router.get("/:id/media", async function (req, res) {
     const params = [gid, vi.low, me];
     let sql =
       "SELECT gm.id, gm.sender_id, u.username AS sender_name, gm.text, gm.created_at, " +
-      "gm.image_url, gm.media_url, gm.media_type, gm.media_name " +
+     "gm.image_url, gm.media_url, gm.media_type, gm.media_name, gm.file_removed " +
       "FROM group_messages gm LEFT JOIN users u ON u.id = gm.sender_id " +
       "WHERE gm.group_id = ? AND gm.deleted = 0 AND gm.is_system = 0 AND gm.id > ?" + notHidden("gm") + typeCond;
     const before = Number(req.query.before) || 0;
@@ -1450,8 +1452,9 @@ router.get("/:id/media", async function (req, res) {
         image_url: r.image_url || null,
         media_url: r.media_url || null,
         media_type: r.media_type || null,
-        media_name: r.media_name || null
-      };
+               media_name: r.media_name || null,
+        file_removed: Number(r.file_removed) || 0
+           };
     });
     res.json({ items: items, has_more: more });
   } catch (e) {
