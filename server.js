@@ -23,6 +23,8 @@ const safetripRoutes = require("./routes/safetrip"); // SAFETRIP
 app.use("/api/safetrip", safetripRoutes); // SAFETRIP
 app.use("/api/youtube", require("./routes/youtube"));
 app.use("/api/backup", require("./routes/backup"));
+const statusRoutes = require("./routes/status"); // STATUS
+app.use("/api/status", statusRoutes); // STATUS
 /* ---------- PIN lock (saved hashed on the server) ---------- */
 const nodeCrypto = require("crypto");
 let pinTableReady = false;
@@ -236,6 +238,7 @@ app.set("io", io);
 tasksRoutes.setIo(io);
 groupsRoutes.setIo(io); // GROUPS
 safetripRoutes.setIo(io); // SAFETRIP
+statusRoutes.init(io, dropFiles); // STATUS
 
 // userId -> number of open connections (phone + laptop = 2)
 const online = {};
@@ -3213,7 +3216,8 @@ async function fileInUse(url, selfId, cut, selfGid) {
            ["SELECT 1 FROM group_messages WHERE (image_url = ? OR media_url = ?) AND deleted = 0 AND file_removed = 0 AND id <> ? " +
         (cut ? "AND NOT ((files_saved_at IS NOT NULL AND files_saved_at <= ?) OR (file_sent_at IS NOT NULL AND file_sent_at <= ?)) " : "") + "LIMIT 1",
         cut ? [url, url, Number(selfGid) || 0, cut.saved, cut.old] : [url, url, Number(selfGid) || 0]],
-      ["SELECT 1 FROM scheduled_messages WHERE media_url = ? AND status = 'pending' LIMIT 1", [url]],
+           ["SELECT 1 FROM scheduled_messages WHERE media_url = ? AND status = 'pending' LIMIT 1", [url]],
+      ["SELECT 1 FROM status_posts WHERE media_url = ? LIMIT 1", [url]],
       ["SELECT 1 FROM users WHERE avatar_url = ? LIMIT 1", [url]],
       ["SELECT 1 FROM chat_groups WHERE avatar_url = ? LIMIT 1", [url]],
       ["SELECT 1 FROM users WHERE appearance LIKE ? LIMIT 1", [like]],
@@ -3902,7 +3906,7 @@ async function markPendingGroupDelivered(uid) {
 }
 
 const PORT = process.env.PORT || 3000;
-ensurePrivacyColumns().then(ensureHideTables).then(ensureNotifColumn).then(ensureFeatureTables).then(tasksRoutes.ensureTables).then(ensureGroupTables).then(ensureChatExtras).then(safetripRoutes.ensureTables).then(function () {
+ensurePrivacyColumns().then(ensureHideTables).then(ensureNotifColumn).then(ensureFeatureTables).then(tasksRoutes.ensureTables).then(ensureGroupTables).then(ensureChatExtras).then(safetripRoutes.ensureTables).then(statusRoutes.ensureTables).then(function () {
   server.listen(PORT, () => {
     console.log("MyChat running on http://localhost:" + PORT);
     setInterval(deliverDueScheduled, 15 * 1000);
@@ -3914,6 +3918,7 @@ ensurePrivacyColumns().then(ensureHideTables).then(ensureNotifColumn).then(ensur
     setInterval(cleanupGroupFiles, 60 * 60 * 1000);
     setTimeout(cleanupGroupFiles, 150000);
     setInterval(tasksRoutes.runReminders, 15 * 1000);
-    setInterval(safetripRoutes.runTimer, 15 * 1000);
+      setInterval(safetripRoutes.runTimer, 15 * 1000);
+    setInterval(statusRoutes.cleanup, 5 * 60 * 1000); // STATUS
   });
 });
