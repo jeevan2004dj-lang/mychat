@@ -1625,10 +1625,12 @@ router.get("/:id/analytics", async (req, res) => {
 
        const MEDIA = "(m.image_url IS NOT NULL OR (m.media_type = 'video' AND m.media_url IS NOT NULL))";
     const q5 = db.query(
-      "SELECT SUM(CASE WHEN m.sender_id = ? AND " + MEDIA + " THEN 1 ELSE 0 END) AS msent, " +
-      "SUM(CASE WHEN m.sender_id <> ? AND " + MEDIA + " THEN 1 ELSE 0 END) AS mrecv " +
+           "SELECT SUM(CASE WHEN m.sender_id = ? AND m.image_url IS NOT NULL THEN 1 ELSE 0 END) AS isent, " +
+      "SUM(CASE WHEN m.sender_id <> ? AND m.image_url IS NOT NULL THEN 1 ELSE 0 END) AS irecv, " +
+      "SUM(CASE WHEN m.sender_id = ? AND m.media_type = 'video' AND m.media_url IS NOT NULL THEN 1 ELSE 0 END) AS vsent, " +
+      "SUM(CASE WHEN m.sender_id <> ? AND m.media_type = 'video' AND m.media_url IS NOT NULL THEN 1 ELSE 0 END) AS vrecv " +
       "FROM messages m WHERE " + BASE2,
-      [me, me].concat(baseP2)
+      [me, me, me, me].concat(baseP2)
     );
     const q6 = db.query(
       "SELECT SUM(CASE WHEN r.user_id = ? THEN 1 ELSE 0 END) AS given, " +
@@ -1682,7 +1684,10 @@ router.get("/:id/analytics", async (req, res) => {
       sent: Number(c.sent) || 0,
       received: Number(c.received) || 0,
            images: Number(c.images) || 0,
-      media: { me: Number(mm.msent) || 0, them: Number(mm.mrecv) || 0 },
+            media: {
+        img: { me: Number(mm.isent) || 0, them: Number(mm.irecv) || 0 },
+        vid: { me: Number(mm.vsent) || 0, them: Number(mm.vrecv) || 0 }
+      },
       reactions: { given: Number(rx.given) || 0, received: Number(rx.got) || 0 },
       links: Number(c.links) || 0,
            voice: { me: Number(c.vme) || 0, them: Number(c.vthem) || 0 },
