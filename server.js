@@ -1386,6 +1386,22 @@ io.on("connection", function (socket) {
     }
   });
   // This screen opened (or closed) a chat
+   // GROUPS: this device saved a group file
+  socket.on("group_file_saved", async function (data) {
+    try {
+      const gId = Number(data && data.groupId);
+      const mid = Number(data && data.messageId);
+      if (!gId || !mid || !socket.deviceId) return;
+      const done = await markGroupSaved(Number(me), socket.deviceId, gId, mid);
+      if (!done) {
+        setTimeout(function () {
+          markGroupSaved(Number(me), socket.deviceId, gId, mid).catch(function (e) { console.error(e); });
+        }, 3000);
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  });
   socket.on("chat_open", function (data) {
     const id = Number(data && data.chatId);
     socket.openChat = id > 0 ? id : null;
@@ -1749,7 +1765,8 @@ io.on("connection", function (socket) {
 
       // GROUPS EDIT 3: push notification (muted groups and the group he is looking at are skipped)
       notifyNewGroup(msg, ids);
-      gReceipts(groupId, result.insertId, ids);
+     gReceipts(groupId, result.insertId, ids);
+      registerGroupFileNeeds(result.insertId, ids, !!(image || mediaUrl)).catch(function (e) { console.error(e); });
     } catch (e) {
       console.error(e);
       if (ack) ack({ error: "Server error" });
@@ -2100,14 +2117,21 @@ io.on("connection", function (socket) {
             [groupId, me, dids]
           );
         }
-        const okIds = rows.map(function (r) { return Number(r.id); });
+       const okIds = rows.map(function (r) { return Number(r.id); });
+        const [gfl] = await db.query("SELECT image_url, media_url FROM group_messages WHERE id IN (?) AND file_removed = 0", [okIds.length ? okIds : [0]]);
+        const gFileUrls = [];
+        gfl.forEach(function (r) {
+          [r.image_url, r.media_url].forEach(function (u) { if (u && gFileUrls.indexOf(u) < 0) gFileUrls.push(u); });
+        });
         if (okIds.length === 0) return ack && ack({ error: "Not allowed" });
 
         await db.query(
           "UPDATE group_messages SET deleted = 1, text = '', image_url = NULL, media_url = NULL, media_type = NULL, media_name = NULL, lat = NULL, lng = NULL, loc_label = NULL, poll_id = NULL WHERE group_id = ? AND id IN (?)",
           [groupId, okIds]
         );
-        await db.query("DELETE FROM group_message_reactions WHERE message_id IN (?)", [okIds]);
+             await db.query("DELETE FROM group_message_reactions WHERE message_id IN (?)", [okIds]);
+        await db.query("DELETE FROM group_file_saves WHERE message_id IN (?)", [okIds]);
+        dropFiles(gFileUrls).catch(function (e) { console.error(e); });
         await db.query("DELETE FROM group_stars WHERE message_id IN (?)", [okIds]);
         const [dp] = await db.query("DELETE FROM group_pins WHERE group_id = ? AND message_id IN (?)", [groupId, okIds]);
         const payload = { group_id: groupId, ids: okIds, for_all: true };
@@ -3174,7 +3198,7 @@ async function cloudDelete(url) {
 }
 
 // Is this file still needed by something else? (on any error: yes, keep it)
-async function fileInUse(url, selfId, cut) {
+async function fileInUse(url, selfId, cut, selfGid) {
   try {
     let sql = "SELECT 1 FROM messages WHERE (image_url = ? OR media_url = ?) AND deleted = 0 AND file_removed = 0 AND id <> ?";
     const p = [url, url, Number(selfId) || 0];
@@ -3186,7 +3210,9 @@ async function fileInUse(url, selfId, cut) {
     if (a.length) return true;
     const like = "%" + url + "%";
     const checks = [
-      ["SELECT 1 FROM group_messages WHERE (image_url = ? OR media_url = ?) AND deleted = 0 LIMIT 1", [url, url]],
+           ["SELECT 1 FROM group_messages WHERE (image_url = ? OR media_url = ?) AND deleted = 0 AND file_removed = 0 AND id <> ? " +
+        (cut ? "AND NOT ((files_saved_at IS NOT NULL AND files_saved_at <= ?) OR (file_sent_at IS NOT NULL AND file_sent_at <= ?)) " : "") + "LIMIT 1",
+        cut ? [url, url, Number(selfGid) || 0, cut.saved, cut.old] : [url, url, Number(selfGid) || 0]],
       ["SELECT 1 FROM scheduled_messages WHERE media_url = ? AND status = 'pending' LIMIT 1", [url]],
       ["SELECT 1 FROM users WHERE avatar_url = ? LIMIT 1", [url]],
       ["SELECT 1 FROM chat_groups WHERE avatar_url = ? LIMIT 1", [url]],
@@ -3206,6 +3232,7 @@ async function fileInUse(url, selfId, cut) {
 
 // File is gone from Cloudinary: mark the messages and tell the phones
 async function markRemoved(url) {
+  await markGroupRemoved(url).catch(function (e) { console.error(e); });
   const [rs] = await db.query("SELECT id, chat_id FROM messages WHERE (image_url = ? OR media_url = ?) AND file_removed = 0", [url, url]);
   if (!rs.length) return;
   const ids = rs.map(function (r) { return Number(r.id); });
@@ -3246,6 +3273,101 @@ async function registerFileNeeds(messageId, senderId, otherId, hasFile) {
   } catch (e) {
     console.error("File register failed", e);
   }
+}
+
+// GROUPS: a group message with a file was sent: remember which devices must save it
+async function registerGroupFileNeeds(messageId, memberIdList, hasFile) {
+  if (!hasFile) return;
+  try {
+    await db.query("UPDATE group_messages SET file_sent_at = ? WHERE id = ?", [Date.now(), messageId]);
+    await db.query(
+      "INSERT IGNORE INTO group_file_saves (message_id, user_id, device_id, saved) " +
+      "SELECT ?, user_id, device_id, 0 FROM user_devices WHERE user_id IN (?)",
+      [messageId, memberIdList.map(Number)]
+    );
+  } catch (e) {
+    console.error("Group file register failed", e);
+  }
+}
+
+// GROUPS: all current members saved it? (members who left are not counted)
+async function checkAllSavedGroup(mid, gid) {
+  const [x] = await db.query(
+    "SELECT COUNT(*) AS n, SUM(fs.saved = 0) AS open_n, COUNT(DISTINCT fs.user_id) AS u " +
+    "FROM group_file_saves fs JOIN group_members gm ON gm.group_id = ? AND gm.user_id = fs.user_id " +
+    "WHERE fs.message_id = ?",
+    [gid, mid]
+  );
+  const [nd] = await db.query("SELECT COUNT(*) AS n FROM group_members WHERE group_id = ? AND visible_from <= ?", [gid, mid]);
+  if (Number(x[0].n) > 0 && Number(x[0].open_n) === 0 && Number(x[0].u) >= Number(nd[0].n)) {
+    await db.query("UPDATE group_messages SET files_saved_at = ? WHERE id = ? AND files_saved_at IS NULL", [Date.now(), mid]);
+  }
+}
+
+// GROUPS: this device saved a file. Returns false when the row is not there yet.
+async function markGroupSaved(uid, deviceId, gid, mid) {
+  const [mm] = await db.query("SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?", [gid, uid]);
+  if (!mm.length) return true;
+  const [r] = await db.query(
+    "UPDATE group_file_saves fs JOIN group_messages m ON m.id = fs.message_id SET fs.saved = 1 " +
+    "WHERE fs.message_id = ? AND fs.user_id = ? AND fs.device_id = ? AND m.group_id = ?",
+    [mid, uid, deviceId, gid]
+  );
+  if (!r.affectedRows) return false;
+  await checkAllSavedGroup(mid, gid);
+  return true;
+}
+
+// GROUPS: file is gone from Cloudinary: mark the messages and tell the members
+async function markGroupRemoved(url) {
+  const [rs] = await db.query("SELECT id, group_id FROM group_messages WHERE (image_url = ? OR media_url = ?) AND file_removed = 0", [url, url]);
+  if (!rs.length) return;
+  const ids = rs.map(function (r) { return Number(r.id); });
+  await db.query("UPDATE group_messages SET file_removed = 1 WHERE id IN (?)", [ids]);
+  await db.query("DELETE FROM group_file_saves WHERE message_id IN (?)", [ids]);
+  const by = {};
+  rs.forEach(function (r) { (by[r.group_id] = by[r.group_id] || []).push(Number(r.id)); });
+  const keys = Object.keys(by);
+  for (let i = 0; i < keys.length; i++) {
+    const [mem] = await db.query("SELECT user_id FROM group_members WHERE group_id = ?", [Number(keys[i])]);
+    const pl = { group_id: Number(keys[i]), ids: by[keys[i]] };
+    mem.forEach(function (m) { io.to("user:" + m.user_id).emit("group_files_removed", pl); });
+  }
+}
+
+// GROUPS: every hour, 48 hours after all saved, or 30 days after sending
+let groupCleanBusy = false;
+async function cleanupGroupFiles() {
+  if (groupCleanBusy) return;
+  groupCleanBusy = true;
+  try {
+    // check again (a member may have left since the last save)
+    const [pend] = await db.query(
+      "SELECT id, group_id FROM group_messages WHERE file_removed = 0 AND deleted = 0 AND file_sent_at IS NOT NULL " +
+      "AND files_saved_at IS NULL AND (image_url IS NOT NULL OR media_url IS NOT NULL) ORDER BY id LIMIT 200"
+    );
+    for (let p = 0; p < pend.length; p++) {
+      await checkAllSavedGroup(Number(pend[p].id), Number(pend[p].group_id));
+    }
+    const now = Date.now();
+    const cut = { saved: now - 48 * 3600000, old: now - 30 * 86400000 };
+    const [rows] = await db.query(
+      "SELECT id, image_url, media_url FROM group_messages WHERE file_removed = 0 AND deleted = 0 AND file_sent_at IS NOT NULL " +
+      "AND (image_url IS NOT NULL OR media_url IS NOT NULL) " +
+      "AND ((files_saved_at IS NOT NULL AND files_saved_at <= ?) OR file_sent_at <= ?) ORDER BY id LIMIT 100",
+      [cut.saved, cut.old]
+    );
+    for (let i = 0; i < rows.length; i++) {
+      const urls = [rows[i].image_url, rows[i].media_url].filter(Boolean);
+      for (let k = 0; k < urls.length; k++) {
+        if (await fileInUse(urls[k], 0, cut, rows[i].id)) continue;
+        if (await cloudDelete(urls[k])) await markRemoved(urls[k]);
+      }
+    }
+  } catch (e) {
+    console.error("Group file cleanup failed", e);
+  }
+  groupCleanBusy = false;
 }
 
 async function checkAllSaved(mid, chat) {
@@ -3710,7 +3832,11 @@ async function ensureChatExtras() {
     await addColTo("messages", "file_sent_at", "BIGINT NULL");
     await db.query("CREATE TABLE IF NOT EXISTS user_devices (user_id INT NOT NULL, device_id VARCHAR(64) NOT NULL, first_seen BIGINT NOT NULL, PRIMARY KEY (user_id, device_id))");
     await db.query("CREATE TABLE IF NOT EXISTS file_saves (message_id INT NOT NULL, user_id INT NOT NULL, device_id VARCHAR(64) NOT NULL, saved TINYINT NOT NULL DEFAULT 0, PRIMARY KEY (message_id, user_id, device_id), INDEX (message_id))");
-    await addColTo("messages", "lng", "DOUBLE NULL");
+      await addColTo("messages", "lng", "DOUBLE NULL");
+    await addColTo("group_messages", "file_removed", "TINYINT NOT NULL DEFAULT 0");
+    await addColTo("group_messages", "files_saved_at", "BIGINT NULL");
+    await addColTo("group_messages", "file_sent_at", "BIGINT NULL");
+    await db.query("CREATE TABLE IF NOT EXISTS group_file_saves (message_id INT NOT NULL, user_id INT NOT NULL, device_id VARCHAR(64) NOT NULL, saved TINYINT NOT NULL DEFAULT 0, PRIMARY KEY (message_id, user_id, device_id), INDEX (message_id))");
     await addColTo("messages", "loc_label", "VARCHAR(200) NULL");
     await addColTo("scheduled_messages", "repeat_type", "VARCHAR(10) NOT NULL DEFAULT 'once'");
     await addColTo("scheduled_messages", "repeat_days", "VARCHAR(20) NULL");
@@ -3784,7 +3910,9 @@ ensurePrivacyColumns().then(ensureHideTables).then(ensureNotifColumn).then(ensur
     setInterval(deliverDuePollReminders, 15 * 1000);
     setInterval(checkBusy, 15 * 1000);
     setInterval(cleanupFiles, 60 * 60 * 1000);
-    setTimeout(cleanupFiles, 120000);
+        setTimeout(cleanupFiles, 120000);
+    setInterval(cleanupGroupFiles, 60 * 60 * 1000);
+    setTimeout(cleanupGroupFiles, 150000);
     setInterval(tasksRoutes.runReminders, 15 * 1000);
     setInterval(safetripRoutes.runTimer, 15 * 1000);
   });
