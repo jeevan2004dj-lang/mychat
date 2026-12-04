@@ -467,8 +467,22 @@ function dual(cls, label, arrow, pct, i1, v1, i2, v2) {
     h += "</div>";
 
        $("body").innerHTML = h;
-    var mcd = $("mcard");
-    if (mcd) mcd.onclick = function () { mediaRecv = !mediaRecv; render(); };
+        var mcd = $("mcard");
+    function bindMedia(c) {
+      if (!c) return;
+      c.onclick = function () {
+        mediaRecv = !mediaRecv;
+        var md2 = data.media || {};
+        var tmp = document.createElement("div");
+        tmp.innerHTML = mediaCard(mediaRecv, num(mediaRecv ? md2.them : md2.me));
+        var nc = tmp.firstChild;
+        c.parentNode.replaceChild(nc, c);
+        var cs = nc.querySelectorAll(".cu");
+        for (var z = 0; z < cs.length; z++) anim(cs[z], Number(cs[z].dataset.t), cs[z].dataset.k);
+        bindMedia(nc);
+      };
+    }
+    bindMedia(mcd);
 
     var cus = document.querySelectorAll(".cu");
     for (var i = 0; i < cus.length; i++) anim(cus[i], Number(cus[i].dataset.t), cus[i].dataset.k);
