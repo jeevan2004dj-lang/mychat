@@ -132,7 +132,21 @@
     <button class="st-fab small" id="fabText" type="button" aria-label="Text status"></button>
     <button class="st-fab big" id="fabCam" type="button" aria-label="Photo or video status"></button>
   </div>
-  <div class="st-toast" id="toast"></div>
+<div class="st-toast" id="toast"></div>
+  <style>
+    .st-fabs { bottom: calc(78px + env(safe-area-inset-bottom, 0px)); }
+    .st-gbar { flex: none; display: flex; border-top: 1px solid var(--bd, #e3e8e5); background: var(--bar, #eef3f0); padding-bottom: env(safe-area-inset-bottom, 0px); }
+    .st-gbar button { flex: 1; min-height: 52px; padding: 6px 0; border: 0; background: none; color: var(--sub, #6b7a72); font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .st-gbar button b { display: block; width: 60px; height: 30px; line-height: 28px; margin: 0 auto 2px; box-sizing: border-box; font-size: 18px; border-radius: 15px; border: 1px solid transparent; }
+    .st-gbar button.on { color: var(--txt, #1c2a21); }
+    .st-gbar button.on b { background: #c7dcff; border-color: #f97316; }
+  </style>
+  <nav class="st-gbar">
+    <button type="button" onclick="window.location.href='index.html'"><b>&#128172;</b>Chats</button>
+    <button type="button" class="on"><b>&#11093;</b>Status</button>
+    <button type="button" onclick="window.location.href='entertainment.html'"><b>&#127916;</b>Entertainment</button>
+    <button type="button" onclick="window.location.href='tasks.html'"><b>&#9989;</b>Tasks</button>
+  </nav>
   <input type="file" id="fileIn" accept="image/*,video/*" hidden>
 </div>
 
@@ -724,5 +738,6 @@ setInterval(function () { if (!viewer && document.visibilityState === "visible")
 loadFeed();
 })();
 </script>
+<script src="swipe.js"></script>
 </body>
 </html>
