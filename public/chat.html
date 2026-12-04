@@ -850,6 +850,7 @@ if (window.twemoji) {
 }
 </script>
 <script src="/socket.io/socket.io.js"></script>
+<script src="filestore.js"></script>
 <script src="offline.js"></script>
 <script src="media.js"></script>
   <script src="call.js"></script>
@@ -2326,7 +2327,7 @@ var ak = m.client_id || m.id;
   } else if (m.image_url && !m.deleted) {
     var im = document.createElement("img");
     im.className = "mimg";
-    im.src = m.image_url.replace("/upload/", "/upload/w_600,q_auto/");
+       loadLocal(m, im);
        im.onload = function () {
       if (stick && !userMoving) msgs.scrollTop = msgs.scrollHeight;
     };
@@ -3467,7 +3468,7 @@ function updateFwdBtn() {
 
 $("selFwd").onclick = async function () {
   // polls cannot be forwarded
-  fwdIds = selectedIds().filter(function (id) { return byId[id] && !byId[id].deleted && !byId[id].poll; });
+   fwdIds = selectedIds().filter(function (id) { return byId[id] && !byId[id].deleted && !byId[id].poll && !byId[id].file_removed; });
   if (fwdIds.length === 0) { toast("Polls cannot be forwarded"); return; }
   fwdSel = {};
   updateFwdBtn();
@@ -4751,8 +4752,26 @@ function deviceId() {
 function markSaved(id) {
   if (socket && id > 0) socket.emit("file_saved", { chatId: chatId, messageId: id });
 }
+var pendSaved = {};
 function markSavedUrl(url) {
+  if (!socket || !socket.connected) { pendSaved[url] = 1; return; }
   messages.forEach(function (x) { if (x.image_url === url || x.media_url === url) markSaved(x.id); });
+}
+if (window.MyChatFiles) MyChatFiles.onSaved(function (d) { markSavedUrl(d.url); });
+function isCloud(u) { return String(u || "").indexOf("https://res.cloudinary.com/") === 0; }
+function loadLocal(m, im) {
+  var F = window.MyChatFiles;
+  var small = m.image_url.replace("/upload/", "/upload/w_600,q_auto/");
+  if (!F || !isCloud(m.image_url)) { im.src = isCloud(m.image_url) ? small : m.image_url; return; }
+  F.get(m.image_url).then(function (u) {
+    if (u) { im.src = u; return null; }
+    im.src = small;
+    return F.fetchAndSave(m.image_url, "image", m.media_name || "photo");
+  }).then(function (r) {
+    if (!r) return;
+    if (r.ok && r.url) im.src = r.url;
+    else if (r.error === "gone") { m.file_removed = true; redrawRow(m); }
+  }).catch(function () {});
 }
 function connectSocket() {
   if (typeof io === "undefined") return;
@@ -4774,7 +4793,8 @@ function connectSocket() {
        if (hadConnect || fromCache) refreshNewest();
     fromCache = false;
     hadConnect = true;
-    socket.emit("chat_open", { chatId: chatId });
+       socket.emit("chat_open", { chatId: chatId });
+    Object.keys(pendSaved).forEach(function (u) { delete pendSaved[u]; markSavedUrl(u); });
         loadLive();
     socket.emit("app_visible", { visible: document.visibilityState === "visible" });
     socket.emit("get_presence", { userId: otherId }, showPresence);
@@ -5343,6 +5363,11 @@ function ivDraw() {
   if (!m) { $("imgClose").onclick(); return; }
   if ($("imgBig").resetZoom) $("imgBig").resetZoom();
   $("imgBig").src = m.image_url;
+  if (window.MyChatFiles && isCloud(m.image_url)) {
+    MyChatFiles.get(m.image_url).then(function (u) {
+      if (u && ivList[ivPos] === m) $("imgBig").src = u;
+    }).catch(function () {});
+  }
   $("ivName").textContent = senderName(m.sender_id);
   $("ivTime").textContent = dayLabel(new Date(m.created_at)) + ", " + fmtTime(m.created_at);
   $("ivCount").textContent = (ivPos + 1) + " of " + ivList.length;
@@ -5353,7 +5378,10 @@ function ivDraw() {
   ivList.forEach(function (x, i) {
     var t = document.createElement("div");
     t.className = "iv-th" + (i === ivPos ? " on" : "");
-    t.style.backgroundImage = 'url("' + x.image_url.replace("/upload/", "/upload/w_150,h_150,c_fill/") + '")';
+       t.style.backgroundImage = 'url("' + x.image_url.replace("/upload/", "/upload/w_150,h_150,c_fill/") + '")';
+    if (window.MyChatFiles && isCloud(x.image_url)) {
+      MyChatFiles.get(x.image_url).then(function (u) { if (u) t.style.backgroundImage = 'url("' + u + '")'; }).catch(function () {});
+    }
     t.onclick = function () { ivPos = i; ivDraw(); };
     strip.appendChild(t);
   });
