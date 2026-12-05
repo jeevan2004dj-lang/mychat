@@ -510,7 +510,7 @@
   .pf-card .pf-st { color: var(--pc-sub); }
   .pf-card .pf-av { position: relative; margin-top: 30px; margin-bottom: 20px; }
   .pf-cover { position: relative; height: 170px; margin: 0 -12px; background: center/cover no-repeat; }
-  .pf-cover::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 65%; background: linear-gradient(to bottom, transparent, var(--pc-bg)); }
+  .pf-cover::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 45%; background: linear-gradient(to bottom, transparent, var(--pc-bg)); }
   .pf-card .pf-cover + .pf-av { margin-top: -55px; }
   .pf-ring { position: absolute; transform: translate(-50%, -50%); max-width: none; height: auto; pointer-events: none; }
   .pf-about { font-size: 15px; color: var(--pc-sub); margin-top: 8px; overflow-wrap: anywhere; }
@@ -5574,6 +5574,28 @@ function closeAv() {
 }
 $("av").style.cursor = "pointer";
 $("nm").style.cursor = "pointer";
+// friend's profile: fetched early and remembered, so Contact info opens fast
+var LOOK_KEY = "mychat_look_" + localStorage.getItem("mychat_user") + "_" + chatId;
+var lookSaved = null;
+try { lookSaved = JSON.parse(localStorage.getItem(LOOK_KEY)); } catch (e) {}
+function warmPics(p) {
+  if (!p) return;
+  if (p.cover === "custom") new Image().src = p.cover_url.replace("/upload/", "/upload/w_800,h_300,c_fill/");
+  else if (p.cover !== "none") new Image().src = "profile/cover-" + p.cover + ".png";
+  if (p.frame !== "none") new Image().src = "profile/frame-" + p.frame + ".png";
+}
+function loadLook() {
+  return api("GET", "/" + chatId + "/profile").then(function (r) {
+    if (!r.ok) return null;
+    lookSaved = { profile: r.data.profile };
+    try { localStorage.setItem(LOOK_KEY, JSON.stringify(lookSaved)); } catch (e) {}
+    warmPics(r.data.profile);
+    return r.data;
+  }).catch(function () { return null; });
+}
+if (lookSaved) warmPics(lookSaved.profile);
+loadLook();
+
 function openProfile() {
   var scr = document.createElement("div");
   scr.className = "pm-screen";
@@ -5621,17 +5643,22 @@ ttl.textContent = "Contact info";
   hero.appendChild(sts);
   body.appendChild(hero);
 
-  // their profile look (loaded fresh every time)
-  api("GET", "/" + chatId + "/profile").then(function (r) {
-    if (!r.ok) return;
-    var p = r.data.profile;
-    var photo = r.data.avatar_url;
+  // show the remembered profile at once, then check for changes
+  var shown = "";
+  function showLook(d) {
+    var now = JSON.stringify(d);
+    if (now === shown) return;
+    shown = now;
+    hero.querySelectorAll(".pf-x").forEach(function (e) { e.remove(); });
+    hero.classList.remove("pf-card", "th-light", "th-pastel", "th-dark", "th-green");
+    var p = d.profile;
+    var photo = d.avatar_url;
     av.textContent = photo ? "" : String(otherName || "").slice(0, 2).toUpperCase();
     av.style.backgroundImage = photo ? 'url("' + photo.replace("/upload/", "/upload/w_400,h_400,c_fill,g_face/") + '")' : "";
     if (!p) return;
     function add(tag, cls, text) {
-      var e = document.createElement(tag);
-      e.className = cls;
+           var e = document.createElement(tag);
+      e.className = cls + " pf-x";
       if (text) e.textContent = text;
       hero.appendChild(e);
       return e;
@@ -5688,9 +5715,11 @@ ttl.textContent = "Contact info";
       };
       box.appendChild(btn);
       box.appendChild(title);
-      box.appendChild(au);
+       box.appendChild(au);
     }
-  });
+  }
+  if (lookSaved) showLook({ avatar_url: otherAvatar, profile: lookSaved.profile });
+  loadLook().then(function (d) { if (d) showLook(d); });
 
   // quick buttons
   var acts = document.createElement("div");
