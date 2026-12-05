@@ -442,7 +442,7 @@ router.get("/:id/views", async function (req, res) {
     if (Number(s[0].user_id) !== me) return res.status(403).json({ error: "Not allowed" });
 
     const [rows] = await db.query(
-      "SELECT u.id, u.username, u.avatar_url, u.priv_photo, v.viewed_ms, (SELECT COUNT(*) FROM status_likes l WHERE l.status_id = v.status_id AND l.user_id = v.viewer_id) AS liked " +
+      "SELECT u.id, u.username, u.avatar_url, u.priv_photo, v.viewed_ms, (SELECT MAX(l.liked_ms) FROM status_likes l WHERE l.status_id = v.status_id AND l.user_id = v.viewer_id) AS liked_ms " +
       "FROM status_views v JOIN users u ON u.id = v.viewer_id " +
       "WHERE v.status_id = ? ORDER BY v.viewed_ms DESC",
       [id]
@@ -454,7 +454,8 @@ router.get("/:id/views", async function (req, res) {
           username: r.username,
           avatar_url: photoOf(r, me),
            viewed_ms: Number(r.viewed_ms),
-          liked: Number(r.liked) > 0
+                  liked: Number(r.liked_ms) > 0,
+          liked_ms: Number(r.liked_ms) || 0
         };
       })
     });
@@ -481,7 +482,10 @@ router.post("/:id/like", async function (req, res) {
         "INSERT IGNORE INTO status_likes (status_id, user_id, liked_ms) VALUES (?, ?, ?)",
         [id, me, Date.now()]
       );
-      if (ins.affectedRows) tell([owner], "status_liked", { status_id: id, user_id: me });
+         if (ins.affectedRows) {
+        await db.query("INSERT IGNORE INTO status_views (status_id, viewer_id, viewed_ms) VALUES (?, ?, ?)", [id, me, Date.now()]);
+        tell([owner], "status_liked", { status_id: id, user_id: me });
+      }
     } else {
       await db.query("DELETE FROM status_likes WHERE status_id = ? AND user_id = ?", [id, me]);
     }
@@ -499,7 +503,7 @@ router.post("/:id/reply", async function (req, res) {
     const id = toId(req.params.id);
     const text = String((req.body && req.body.text) || "").trim().slice(0, 1000);
     if (!id || !text) return res.status(400).json({ error: "Type a reply" });
-    const [s] = await db.query("SELECT id, user_id, kind, text, expires_ms FROM status_posts WHERE id = ?", [id]);
+    const [s] = await db.query("SELECT id, user_id, kind, text, media_url, bg, expires_ms FROM status_posts WHERE id = ?", [id]);
     if (!s.length || Number(s[0].expires_ms) <= Date.now()) return res.status(404).json({ error: "Status not found" });
     const owner = Number(s[0].user_id);
     if (owner === me) return res.status(400).json({ error: "Invalid request" });
@@ -511,9 +515,11 @@ router.post("/:id/reply", async function (req, res) {
     if (!c.length) return res.status(403).json({ error: "Not allowed" });
     const send = req.app.get("sendReply");
     if (!send) return res.status(500).json({ error: "Server error" });
-    let pv = String(s[0].text || "").trim().slice(0, 40);
-    if (!pv) pv = s[0].kind === "video" ? "Video" : "Photo";
-    const r = await send(me, Number(c[0].id), "\u21A9\uFE0F Status reply (" + pv + "):\n" + text);
+       const kind = String(s[0].kind);
+    const pv = String(s[0].text || "").replace(/[\[\]|\r\n]+/g, " ").trim().slice(0, 60);
+    const thumb = kind === "text" ? String(s[0].bg || "#2f7de1") : String(s[0].media_url || "");
+    const full = text + "\n[[status:" + kind + "|" + thumb + "|" + pv + "]]";
+    const r = await send(me, Number(c[0].id), full, "\u21A9\uFE0F Status reply: " + text);
     if (r.error) return res.status(r.status || 400).json({ error: r.error });
     res.json({ ok: true });
   } catch (e) {
