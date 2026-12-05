@@ -36,8 +36,7 @@
     ".cp-rn{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}" +
     ".cp-tag{flex:none;font-size:10px;padding:1px 6px;border-radius:8px;background:rgba(255,255,255,.18);color:#dff3e4}" +
     ".cp-rs{font-size:11px;color:#b4b2a9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
-           ".cp-note{padding:18px;font-size:13px;color:#b4b2a9;text-align:center}" +
-    ".cp-toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:9500;background:#222;color:#fff;font-size:13px;padding:9px 16px;border-radius:20px;display:none;max-width:80%;text-align:center}" +
+            ".cp-note{padding:18px;font-size:13px;color:#b4b2a9;text-align:center}" +
        ".cp-vl{position:fixed;z-index:9002;display:none;pointer-events:none}" +
     ".cp-vs{position:absolute;left:0;right:0;bottom:0;height:56px;display:flex;align-items:center;justify-content:space-around;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .2s}" +
     ".cp-vl.on .cp-vs{opacity:1;pointer-events:auto}" +
@@ -157,37 +156,7 @@
   qInp.placeholder = "Search chats and groups";
   qInp.autocomplete = "off";
   qInp.setAttribute("enterkeyhint", "search");
-var items = [], loaded = false, searching = false, query = "";
-  var shareLink = "", shareCb = null;
-  var toastEl = el("div", "cp-toast");
-  var toastT = null;
-  document.body.appendChild(toastEl);
-  function toast(t) {
-    toastEl.textContent = t;
-    toastEl.style.display = "block";
-    clearTimeout(toastT);
-    toastT = setTimeout(function () { toastEl.style.display = "none"; }, 2200);
-  }
-  function sendShare(c) {
-    var sk = window.entSock;
-    var link = shareLink;
-    var done = false;
-    var cid = "ent" + Date.now() + Math.floor(Math.random() * 1000);
-    closeAll();
-    if (!sk) { toast("Could not send. Try again"); return; }
-    var tm = setTimeout(function () {
-      if (!done) { done = true; toast("Could not send. Try again"); }
-    }, 10000);
-    function ack(r) {
-      if (done) return;
-      done = true;
-      clearTimeout(tm);
-      if (r && r.error) toast(String(r.error));
-      else toast("Sent to " + (c.name || "chat"));
-    }
-    if (c.kind === "group") sk.emit("group_send", { groupId: c.id, text: link, client_id: cid }, ack);
-    else sk.emit("send_message", { chatId: c.id, text: link, client_id: cid }, ack);
-  }
+  var items = [], loaded = false, searching = false, query = "";
 
   document.body.appendChild(panel);
   document.body.appendChild(sheet);
@@ -281,7 +250,7 @@ var items = [], loaded = false, searching = false, query = "";
       sh.appendChild(iconBtn(I_BACK, "Back", endSearch));
       sh.appendChild(qInp);
     } else {
-      sh.appendChild(el("span", "", shareLink ? "Share to" : "Chats and groups"));
+      sh.appendChild(el("span", "", "Chats and groups"));
       sh.appendChild(el("small", "", "A to Z"));
       var sp = el("span");
       sp.style.flex = "1";
@@ -318,7 +287,7 @@ var items = [], loaded = false, searching = false, query = "";
       tx.appendChild(top);
       if (c.sub) tx.appendChild(el("div", "cp-rs", c.sub));
       row.appendChild(av); row.appendChild(tx);
-    row.onclick = function () { if (shareLink) sendShare(c); else openChat(c); };
+      row.onclick = function () { openChat(c); };
       list.appendChild(row);
     });
     list.scrollTop = 0;
@@ -395,11 +364,7 @@ var items = [], loaded = false, searching = false, query = "";
     layout();
   }
 
-   function closeAll() {
-    var scb = shareCb;
-    shareCb = null;
-    shareLink = "";
-    if (scb) { try { scb(); } catch (e) {} }
+    function closeAll() {
     view = "none";
     inpFocus = false;
     searching = false;
@@ -420,13 +385,7 @@ var items = [], loaded = false, searching = false, query = "";
     phone: function () { return isPhone(); },
     close: closeAll,
     back: goBack,
-  live: function () { return liveSent; },
-    toast: toast,
-    share: function (link, cb) {
-      shareLink = link;
-      shareCb = cb || null;
-      openPicker();
-    }
+    live: function () { return liveSent; }
   };
 
   /* ---------- chat button: place, drag, tap ---------- */
