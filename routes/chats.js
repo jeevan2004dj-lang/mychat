@@ -880,6 +880,26 @@ router.post("/me/profile", async (req, res) => {
   }
 });
 
+// The other person's profile (only for a chat I am in)
+router.get("/:id/profile", async (req, res) => {
+  try {
+    const me = req.user.id;
+    const chat = await memberChat(me, Number(req.params.id));
+    if (!chat) return res.status(404).json({ error: "Chat not found" });
+    const otherId = chat.user1_id === me ? chat.user2_id : chat.user1_id;
+    const [r] = await db.query("SELECT avatar_url, priv_photo, profile_cfg FROM users WHERE id = ?", [otherId]);
+    if (!r.length) return res.status(404).json({ error: "User not found" });
+    const photoOn = Number(r[0].priv_photo) === 1 || otherId === me;
+    res.json({
+      avatar_url: photoOn ? r[0].avatar_url || null : null,
+      profile: r[0].profile_cfg ? readProfile(r[0].profile_cfg) : null
+    });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
 // ---------- Privacy settings (blue ticks, last seen, typing, profile photo) ----------
 // The page uses short names: receipts, lastseen, typing, photo.
 // The database columns are priv_receipts, priv_lastseen, priv_typing, priv_photo.
