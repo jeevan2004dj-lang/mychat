@@ -134,6 +134,29 @@
   .pp-card .st-none { display: none; }
   .pp-stb.st-none { background: var(--inb); color: var(--txt); } .pp-stb.st-none i { background: #9aa5a0; }
   .pp-stb.st-none:not(.on) { border-color: var(--bd); }
+  .pv-tabs { display: flex; gap: 8px; overflow-x: auto; margin: 14px 14px 0; padding-bottom: 4px; }
+  .pv-tab { flex: none; padding: 9px 16px; border-radius: 20px; border: 1.5px solid var(--bd); background: var(--inb); color: var(--txt); font-size: 15px; font-weight: 600; cursor: pointer; font-family: inherit; }
+  .pv-tab.on { background: #dff3e4; border-color: var(--accent); color: #1f6b3f; }
+  .pv-opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 16px 0; border-bottom: 1px solid var(--bd); font-size: 17px; cursor: pointer; }
+  .pv-opt:last-child { border-bottom: none; }
+  .pv-rd { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #b5c4ba; flex: none; }
+  .pv-opt.on .pv-rd { border-color: var(--accent); background: radial-gradient(var(--accent) 45%, transparent 50%); }
+  .pv-sub { display: block; font-size: 13px; color: var(--sub); margin-top: 2px; }
+  .pv-ov { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center; padding: 14px; z-index: 60; }
+  .pv-md { background: #fff; color: var(--txt); border: 1.5px solid #c9d6cd; border-radius: 18px; width: 100%; max-width: 480px; height: min(560px, 88vh); display: flex; flex-direction: column; overflow: hidden; }
+  .pv-mh { padding: 16px 18px 8px; font-size: 18px; font-weight: 700; }
+  .pv-sb { display: flex; align-items: center; gap: 8px; margin: 0 14px 8px; padding: 0 12px; border: 1.5px solid #c9d6cd; border-radius: 22px; background: #f4f8f5; }
+  .pv-sb input { border: 0; background: transparent; flex: 1; height: 42px; outline: none; font-size: 16px; font-family: inherit; color: var(--txt); }
+  .pv-ls { flex: 1; overflow-y: auto; margin: 0 14px; border-top: 1px solid var(--bd); }
+  .pv-ct { display: flex; align-items: center; gap: 12px; padding: 11px 2px; border-bottom: 1px solid var(--bd); cursor: pointer; font-size: 16px; }
+  .pv-av { width: 38px; height: 38px; border-radius: 50%; background: #dff3e4 center/cover no-repeat; color: #1f6b3f; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; flex: none; }
+  .pv-ck { margin-left: auto; width: 24px; height: 24px; border-radius: 7px; border: 2px solid #b5c4ba; display: flex; align-items: center; justify-content: center; font-size: 15px; color: transparent; flex: none; }
+  .pv-ct.on .pv-ck { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .pv-mf { border-top: 1.5px solid #c9d6cd; padding: 10px 14px 14px; }
+  .pv-cn { font-size: 14px; color: var(--sub); text-align: center; margin-bottom: 8px; }
+  .pv-bt { display: flex; gap: 10px; }
+  .pv-bt button { flex: 1; padding: 12px; border-radius: 24px; font-size: 16px; font-weight: 700; cursor: pointer; font-family: inherit; border: 1.5px solid #c9d6cd; background: #fff; color: var(--txt); }
+  .pv-bt .ok { background: var(--accent); border-color: var(--accent); color: #fff; }
 </style>
 </head>
 <body>
@@ -538,6 +561,10 @@ function viewEdit() {
   ai.oninput = function () { ed.about = ai.value; };
   app.appendChild(ai);
 
+  var pvb = mk("button", "pp-big pp-soft", "Who can see my profile");
+  pvb.type = "button";
+  pvb.onclick = function () { S.draftPriv = privCopy(S.cfg.priv); S.pvTab = "all"; S.view = "priv"; render(); };
+  app.appendChild(pvb);
   var msg = mk("div", "pp-msg");
   app.appendChild(msg);
 
@@ -741,6 +768,159 @@ function viewCz() {
   app.appendChild(row);
 }
 
+/* ---------- privacy ---------- */
+var PV_ITEMS = [["all", "All"], ["about", "About"], ["status", "Status"], ["song", "Song"], ["cover", "Cover and frame"]];
+var PV_MODES = [["all", "Everyone"], ["chats", "My chats only"], ["none", "Nobody"], ["some", "Specific contacts only"]];
+var PV_KEYS = ["about", "status", "song", "cover"];
+function privCopy(p) {
+  var o = {};
+  PV_KEYS.forEach(function (k) {
+    var x = (p && p[k]) || {};
+    o[k] = { m: x.m || "all", ids: (x.ids || []).slice() };
+  });
+  return o;
+}
+function commonMode(P) {
+  var m = P[PV_KEYS[0]].m;
+  for (var i = 1; i < PV_KEYS.length; i++) if (P[PV_KEYS[i]].m !== m) return "";
+  return m;
+}
+var CONTACTS = null;
+async function loadContacts() {
+  if (CONTACTS) return CONTACTS;
+  var d = await api("GET", "/api/chats");
+  CONTACTS = (d.chats || []).filter(function (c) {
+    return String(c.other_name).indexOf("You (") !== 0;
+  }).map(function (c) {
+    return { id: Number(c.other_id), name: String(c.other_name), avatar: c.other_avatar || "" };
+  });
+  return CONTACTS;
+}
+function openPicker(keys, done) {
+  var first = S.draftPriv[keys[0]];
+  var cur = first.m === "some" ? first.ids.slice() : [];
+  var ov = mk("div", "pv-ov");
+  var md = mk("div", "pv-md");
+  ov.appendChild(md);
+  md.appendChild(mk("div", "pv-mh", "Choose contacts"));
+  var sb = mk("div", "pv-sb");
+  sb.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3f7a57" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>';
+  var q = mk("input");
+  q.type = "text";
+  q.placeholder = "Search contacts";
+  sb.appendChild(q);
+  md.appendChild(sb);
+  var ls = mk("div", "pv-ls");
+  md.appendChild(ls);
+  var mf = mk("div", "pv-mf");
+  var cn = mk("div", "pv-cn");
+  var bt = mk("div", "pv-bt");
+  var cx = mk("button", "", "Cancel");
+  cx.type = "button";
+  var ok = mk("button", "ok", "Save");
+  ok.type = "button";
+  bt.appendChild(cx);
+  bt.appendChild(ok);
+  mf.appendChild(cn);
+  mf.appendChild(bt);
+  md.appendChild(mf);
+  function draw(list) {
+    var f = q.value.trim().toLowerCase();
+    ls.innerHTML = "";
+    var shown = list.filter(function (c) { return c.name.toLowerCase().indexOf(f) >= 0; });
+    if (!shown.length) ls.appendChild(mk("div", "pp-hint", list.length ? "No match" : "No contacts yet"));
+    shown.forEach(function (c) {
+      var r = mk("div", "pv-ct" + (cur.indexOf(c.id) >= 0 ? " on" : ""));
+      var av = mk("div", "pv-av", initials(c.name));
+      if (c.avatar) {
+        av.style.backgroundImage = 'url("' + c.avatar.replace("/upload/", "/upload/w_100,h_100,c_fill,g_face/") + '")';
+        av.style.color = "transparent";
+      }
+      r.appendChild(av);
+      r.appendChild(mk("span", "", c.name));
+      r.appendChild(mk("span", "pv-ck", "\u2713"));
+      r.onclick = function () {
+        var x = cur.indexOf(c.id);
+        if (x >= 0) cur.splice(x, 1); else cur.push(c.id);
+        r.classList.toggle("on", x < 0);
+        cn.textContent = cur.length + " selected";
+      };
+      ls.appendChild(r);
+    });
+    cn.textContent = cur.length + " selected";
+  }
+  ls.appendChild(mk("div", "pp-hint", "Loading..."));
+  loadContacts().then(function (list) {
+    draw(list);
+    q.oninput = function () { draw(list); };
+  }).catch(function () {
+    ls.innerHTML = "";
+    ls.appendChild(mk("div", "pp-hint", "Could not load contacts"));
+  });
+  function shut() { if (ov.parentNode) ov.parentNode.removeChild(ov); }
+  cx.onclick = shut;
+  ov.onclick = function (e) { if (e.target === ov) shut(); };
+  ok.onclick = function () {
+    if (!cur.length) { cn.textContent = "Pick at least one contact"; return; }
+    keys.forEach(function (k) { S.draftPriv[k] = { m: "some", ids: cur.slice() }; });
+    shut();
+    done();
+  };
+  document.body.appendChild(ov);
+}
+function viewPriv() {
+  var P = S.draftPriv;
+  var tab = S.pvTab || "all";
+  app.appendChild(header("Who can see my profile", function () { S.view = "edit"; render(); }));
+  var tabs = mk("div", "pv-tabs");
+  PV_ITEMS.forEach(function (it) {
+    var b = mk("button", "pv-tab" + (tab === it[0] ? " on" : ""), it[1]);
+    b.type = "button";
+    b.onclick = function () { S.pvTab = it[0]; render(true); };
+    tabs.appendChild(b);
+  });
+  app.appendChild(tabs);
+  app.appendChild(mk("div", "pp-stl", tab === "all"
+    ? "Applies to About, Status, Song, and Cover and frame"
+    : "Who can see your " + labelOf(PV_ITEMS, tab).toLowerCase()));
+  var keys = tab === "all" ? PV_KEYS : [tab];
+  var cur = tab === "all" ? commonMode(P) : P[tab].m;
+  var l = mk("div", "pp-list");
+  PV_MODES.forEach(function (m) {
+    var r = mk("div", "pv-opt" + (cur === m[0] ? " on" : ""));
+    var t = mk("span", "", m[1]);
+    if (m[0] === "some" && cur === "some") t.appendChild(mk("span", "pv-sub", P[keys[0]].ids.length + " selected"));
+    r.appendChild(t);
+    r.appendChild(mk("span", "pv-rd"));
+    r.onclick = function () {
+      if (m[0] === "some") { openPicker(keys, function () { render(true); }); return; }
+      keys.forEach(function (k) { P[k] = { m: m[0], ids: [] }; });
+      render(true);
+    };
+    l.appendChild(r);
+  });
+  app.appendChild(l);
+  app.appendChild(mk("div", "pp-hint", "Everyone and My chats only work the same for now, because only people you chat with can open your profile."));
+  var sv = mk("button", "pp-big", "Save");
+  sv.type = "button";
+  sv.onclick = async function () {
+    if (sv.busy) return;
+    sv.busy = true;
+    sv.classList.add("off");
+    try {
+      await saveProfile(Object.assign({}, S.cfg, { priv: P }));
+      S.view = "edit";
+      render();
+      toast("Saved");
+    } catch (e) {
+      toast(e.message || "Could not save");
+      sv.busy = false;
+      sv.classList.remove("off");
+    }
+  };
+  app.appendChild(sv);
+}
+
 /* ---------- draw ---------- */
 function render(keep) {
   var y = window.scrollY || 0;
@@ -757,7 +937,8 @@ function render(keep) {
     }
     return;
   }
-  if (S.view === "edit") viewEdit();
+   if (S.view === "priv") viewPriv();
+  else if (S.view === "edit") viewEdit();
   else if (S.view === "cz") viewCz();
   else viewMain();
   window.scrollTo(0, keep ? y : 0);
@@ -765,7 +946,7 @@ function render(keep) {
 
 window.__mcBack = function () {
   if (S.view !== "main") {
-    if (S.view === "cz" && S.step > 0) S.step--; else S.view = "main";
+    if (S.view === "cz" && S.step > 0) S.step--; else if (S.view === "priv") S.view = "edit"; else S.view = "main";
     render();
     return "handled";
   }
