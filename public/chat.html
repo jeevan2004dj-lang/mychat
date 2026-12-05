@@ -502,6 +502,21 @@
   .pf-row { display: flex; align-items: center; gap: 10px; padding: 14px 8px; font-size: 15px; color: var(--txt); border: 0; border-bottom: 1px solid var(--bd); background: none; width: 100%; text-align: left; cursor: pointer; font-family: inherit; }
   .pf-row .pr { margin-left: auto; font-size: 13px; color: var(--sub); }
   .pf-row.red { color: #d23b3b; }
+  .pf-card { --pc-bg: #ffffff; --pc-txt: #1c2a21; --pc-sub: #3f7a57; background: var(--pc-bg); border-radius: 18px; overflow: hidden; padding: 0 12px 16px; margin-top: 8px; box-shadow: 0 2px 10px rgba(0,0,0,.12); }
+  .pf-card.th-pastel { --pc-bg: #ffe8f1; --pc-txt: #3a2230; --pc-sub: #a24a74; }
+  .pf-card.th-dark { --pc-bg: #1e293b; --pc-txt: #f1f5f9; --pc-sub: #9fb3c8; }
+  .pf-card.th-green { --pc-bg: #dff3e4; --pc-txt: #1c2a21; --pc-sub: #2f6b49; }
+  .pf-card .pf-nm { color: var(--pc-txt); }
+  .pf-card .pf-st { color: var(--pc-sub); }
+  .pf-card .pf-av { position: relative; margin-top: 30px; margin-bottom: 20px; }
+  .pf-cover { height: 120px; margin: 0 -12px; background: center/cover no-repeat; }
+  .pf-card .pf-cover + .pf-av { margin-top: -55px; }
+  .pf-ring { position: absolute; transform: translate(-50%, -50%); max-width: none; height: auto; pointer-events: none; }
+  .pf-about { font-size: 15px; color: var(--pc-sub); margin-top: 8px; overflow-wrap: anywhere; }
+  .pf-chip { display: inline-block; margin-top: 10px; padding: 6px 16px; border-radius: 18px; font-size: 14px; font-weight: 600; }
+  .pf-song { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 8px 10px; border-radius: 14px; background: rgba(128,128,128,.16); color: var(--pc-txt); text-align: left; }
+  .pf-song button { flex: none; width: 40px; height: 40px; border: 0; border-radius: 50%; background: var(--accent); color: #fff; font-size: 16px; cursor: pointer; }
+  .pf-song span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; }
     /* Location cards (light colours) */
   .lcard { min-width: 240px; max-width: 100%; background: #fff; color: #1e293b; border: 2px solid #bfdbfe; border-radius: 14px; padding: 12px; }
   .lcard.live { background: #f0fdf4; border-color: #bbf7d0; }
@@ -5604,6 +5619,77 @@ ttl.textContent = "Contact info";
   hero.appendChild(sts);
   body.appendChild(hero);
 
+  // their profile look (loaded fresh every time)
+  api("GET", "/" + chatId + "/profile").then(function (r) {
+    if (!r.ok) return;
+    var p = r.data.profile;
+    var photo = r.data.avatar_url;
+    av.textContent = photo ? "" : String(otherName || "").slice(0, 2).toUpperCase();
+    av.style.backgroundImage = photo ? 'url("' + photo.replace("/upload/", "/upload/w_400,h_400,c_fill,g_face/") + '")' : "";
+    if (!p) return;
+    function add(tag, cls, text) {
+      var e = document.createElement(tag);
+      e.className = cls;
+      if (text) e.textContent = text;
+      hero.appendChild(e);
+      return e;
+    }
+    hero.classList.add("pf-card", "th-" + p.theme);
+    var cover = "";
+    if (p.cover === "custom") cover = p.cover_url.replace("/upload/", "/upload/w_800,h_300,c_fill/");
+    else if (p.cover !== "none") cover = "profile/cover-" + p.cover + ".png";
+    if (cover) {
+      var cv = add("div", "pf-cover");
+      cv.style.backgroundImage = 'url("' + cover + '")';
+      hero.insertBefore(cv, av);
+    }
+    // frame picture: [width %, left %, top %]
+    var fit = { neon: [124, 51.7, 48.5], gold: [130, 52, 42.5], flower: [133, 51.8, 50.8], purple: [126, 51.2, 49.5], leaf: [128, 50, 50], star: [128, 50, 50] }[p.frame];
+    if (fit) {
+      var im = document.createElement("img");
+      im.className = "pf-ring";
+      im.alt = "";
+      im.src = "profile/frame-" + p.frame + ".png";
+      im.style.width = fit[0] + "%";
+      im.style.left = fit[1] + "%";
+      im.style.top = fit[2] + "%";
+      av.appendChild(im);
+    }
+    if (p.about) add("div", "pf-about", p.about);
+    var st = {
+      available: ["Available", "#dff3e4", "#1f6b3f"],
+      busy: ["Busy", "#fde3e3", "#9b2226"],
+      studying: ["Studying", "#e0ecff", "#1d4ed8"],
+      sleeping: ["Sleeping", "#ece6ff", "#5b3db5"]
+    }[p.status];
+    if (st) {
+      var chip = add("div", "pf-chip", st[0]);
+      chip.style.background = st[1];
+      chip.style.color = st[2];
+    }
+    if (p.song_url) {
+      var box = add("div", "pf-song");
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = "\u25B6";
+      var title = document.createElement("span");
+      title.textContent = p.song_name || "Song";
+      // the audio sits inside the page, so closing the page stops the song
+      var au = document.createElement("audio");
+      au.src = p.song_url;
+      au.preload = "none";
+      au.onplay = function () { btn.textContent = "\u23F8"; };
+      au.onpause = au.onended = function () { btn.textContent = "\u25B6"; };
+      btn.onclick = function () {
+        if (au.paused) au.play().catch(function () { toast("Cannot play this song"); });
+        else au.pause();
+      };
+      box.appendChild(btn);
+      box.appendChild(title);
+      box.appendChild(au);
+    }
+  });
+
   // quick buttons
   var acts = document.createElement("div");
   acts.className = "pf-acts";
@@ -5619,6 +5705,7 @@ ttl.textContent = "Contact info";
   act($("callBtn").innerHTML, "Audio", function () { close(); startCall(false); });
   act($("vidBtn").innerHTML, "Video", function () { close(); startCall(true); });
   act($("srchBtn").innerHTML, "Search", function () { close(); openSearch(); });
+  act('<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>', "Message", close);
   act($("selEdit").innerHTML, "Name", function () { close(); $("avRename").onclick(); });
   body.appendChild(acts);
 
