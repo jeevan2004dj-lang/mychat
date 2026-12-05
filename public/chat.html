@@ -1416,6 +1416,11 @@ function noteLine(t) {
 function setStatus(text, isTyping) {
   st.textContent = text;
   st.className = "status" + (isTyping ? " typing" : "");
+  var ps = document.querySelector("#profScr .pf-st");
+  if (ps) {
+    ps.textContent = text;
+    ps.style.color = isTyping ? "var(--accent)" : "";
+  }
 }
 
 function showPresence(p) {
