@@ -102,15 +102,15 @@
   .sv-zl { left: 0; width: 30%; }
   .sv-zr { left: 30%; right: 0; }
   .sv-shade { position: absolute; left: 0; right: 0; top: 0; height: 120px; background: linear-gradient(to bottom, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0)); pointer-events: none; }
-  .sv-bars { position: absolute; left: 8px; right: 8px; top: calc(8px + env(safe-area-inset-top, 0px)); display: flex; gap: 4px; z-index: 3; }
+  .sv-bars { position: absolute; left: 8px; right: 8px; top: 4px; display: flex; gap: 4px; z-index: 3; }
   .sv-bar { flex: 1; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.35); overflow: hidden; }
   .sv-bar i { display: block; height: 100%; width: 0; background: #fff; }
-  .sv-head { position: absolute; left: 0; right: 0; top: calc(18px + env(safe-area-inset-top, 0px)); display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; z-index: 3; }
+  .sv-head { position: absolute; left: 0; right: 0; top: 10px; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; z-index: 3; }
   .sv-head .st-btn { color: #fff; }
   .sv-who { flex: 1; min-width: 0; }
   .sv-nm { font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); }
   .sv-tm { font-size: 12px; color: rgba(255, 255, 255, 0.8); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); }
-  .sv-capt { position: absolute; left: 0; right: 0; bottom: 70px; padding: 14px 20px; text-align: center; font-size: 16px; line-height: 1.4; background: linear-gradient(to top, rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0)); z-index: 2; pointer-events: none; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .sv-capt { position: absolute; left: 0; right: 0; bottom: 84px; padding: 14px 20px; text-align: center; font-size: 16px; line-height: 1.4; background: linear-gradient(to top, rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0)); z-index: 2; pointer-events: none; overflow-wrap: anywhere; white-space: pre-wrap; }
   .sv-foot { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; padding: 10px 0 calc(14px + env(safe-area-inset-bottom, 0px)); z-index: 3; }
   .sv-eye { border: 0; background: rgba(0, 0, 0, 0.5); color: #fff; border-radius: 20px; padding: 9px 18px; font-size: 15px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 8px; }
   .sv-loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 14px; color: rgba(255, 255, 255, 0.7); pointer-events: none; }
@@ -118,6 +118,11 @@
   .vw-row { display: flex; align-items: center; gap: 12px; padding: 8px 16px; }
   .vw-nm { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .vw-tm { font-size: 12px; color: var(--sub, #6b7a72); flex: none; }
+  .sv-reply { display: flex; align-items: center; gap: 8px; width: 100%; padding: 0 12px; box-sizing: border-box; }
+  .sv-rin { flex: 1; min-width: 0; box-sizing: border-box; border: 1px solid rgba(255, 255, 255, 0.6); outline: none; border-radius: 24px; padding: 11px 16px; font-size: 16px; font-family: inherit; background: rgba(0, 0, 0, 0.35); color: #fff; }
+  .sv-rin::placeholder { color: rgba(255, 255, 255, 0.75); }
+  .sv-heart { flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(0, 0, 0, 0.35); color: #fff; font-size: 24px; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
+  .sv-heart.on { color: #ff3b5c; }
 </style>
 </head>
 <body>
@@ -266,6 +271,23 @@ function openSheet(parent, title, items) {
   });
   (parent || app).appendChild(ov);
   return { ov: ov, list: list, close: close };
+}
+
+/* ---------- emoji picker ---------- */
+var EMOJIS = ["😀","😂","🤣","😍","🥰","😘","😎","🤩","😢","😭","😡","🥳","😴","🤔","🙏","👍","👏","🙌","💪","👌","✌️","🤝","❤️","🧡","💛","💚","💙","💜","💔","🔥","✨","🎉","🎂","🎁","🌹","🌸","🌞","⭐","🌈","🍕","☕","🌾"];
+function openEmoji(parent, onPick) {
+  var sh = openSheet(parent, "Emoji", []);
+  var gr = mk("div");
+  gr.style.cssText = "display:grid;grid-template-columns:repeat(7,1fr);gap:2px;padding:8px;font-size:28px;text-align:center;";
+  EMOJIS.forEach(function (em) {
+    var b = mk("div");
+    b.textContent = em;
+    b.style.cssText = "padding:6px 0;cursor:pointer;";
+    b.onclick = function () { onPick(em); };
+    gr.appendChild(b);
+  });
+  sh.list.appendChild(gr);
+  return sh;
 }
 
 /* ---------- list ---------- */
@@ -422,26 +444,178 @@ function openMediaComposer(f) {
   ov.style.background = "#000";
   var top = mk("div", "st-comp-top");
   var x = mk("button", "st-btn"); x.type = "button"; x.innerHTML = ico(P.close);
-  top.appendChild(x);
+  var tools = mk("div");
+  tools.style.display = "flex";
+  top.appendChild(x); top.appendChild(tools);
   var mid = mk("div", "st-comp-mid");
   mid.style.padding = "0";
   var box = mk("div", "st-media-box");
-  var media;
-  if (isVideo) { media = mk("video"); media.controls = true; media.playsInline = true; media.muted = true; }
-  else { media = mk("img"); }
-  media.src = url;
-  box.appendChild(media);
+  var wrap = mk("div");
+  wrap.style.cssText = "position:relative;touch-action:none;overflow:hidden;";
+  var media, cv = null;
+  var OW = 1, OH = 1, W = 1;
+  var els = [], strokes = [], acts = [];
+  var pen = false, colorI = 0, stk = null;
+  var PEN = ["#ffffff", "#ff3b30", "#ffcc00", "#34c759", "#0a84ff", "#af52de"];
+
+  function place(o) {
+    o.node.style.left = o.fx * 100 + "%";
+    o.node.style.top = o.fy * 100 + "%";
+    o.node.style.fontSize = Math.round(o.size * W) + "px";
+  }
+  function layout() {
+    if (!isImage || !media.naturalWidth) return;
+    var s = Math.min(box.clientWidth / media.naturalWidth, box.clientHeight / media.naturalHeight);
+    W = Math.max(1, Math.round(media.naturalWidth * s));
+    wrap.style.width = W + "px";
+    wrap.style.height = Math.round(media.naturalHeight * s) + "px";
+    els.forEach(place);
+  }
+
+  if (isVideo) {
+    media = mk("video"); media.controls = true; media.playsInline = true; media.muted = true;
+    media.src = url;
+    box.appendChild(media);
+  } else {
+    media = mk("img");
+    media.style.cssText = "width:100%;height:100%;max-width:none;max-height:none;display:block;";
+    cv = mk("canvas");
+    cv.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;touch-action:none;";
+    media.onload = function () {
+      OW = Math.min(media.naturalWidth, 1080);
+      OH = Math.round(OW * media.naturalHeight / media.naturalWidth);
+      cv.width = OW; cv.height = OH;
+      layout();
+    };
+    media.src = url;
+    wrap.appendChild(media);
+    wrap.appendChild(cv);
+    box.appendChild(wrap);
+  }
   mid.appendChild(box);
+
+  function redraw() {
+    var g = cv.getContext("2d");
+    g.clearRect(0, 0, OW, OH);
+    g.lineCap = "round"; g.lineJoin = "round";
+    strokes.forEach(function (s) {
+      g.strokeStyle = s.c; g.lineWidth = OW * 0.012;
+      g.beginPath();
+      s.p.forEach(function (p, i) {
+        if (i) g.lineTo(p[0] * OW, p[1] * OH); else g.moveTo(p[0] * OW, p[1] * OH);
+      });
+      if (s.p.length === 1) g.lineTo(s.p[0][0] * OW + 0.1, s.p[0][1] * OH);
+      g.stroke();
+    });
+  }
+  function pt(e) {
+    var r = cv.getBoundingClientRect();
+    return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))];
+  }
+  if (cv) {
+    cv.addEventListener("pointerdown", function (e) {
+      if (!pen) return;
+      stk = { c: PEN[colorI], p: [pt(e)] };
+      strokes.push(stk); acts.push("s");
+      try { cv.setPointerCapture(e.pointerId); } catch (e1) {}
+      redraw();
+    });
+    cv.addEventListener("pointermove", function (e) { if (stk) { stk.p.push(pt(e)); redraw(); } });
+    cv.addEventListener("pointerup", function () { stk = null; });
+    cv.addEventListener("pointercancel", function () { stk = null; });
+  }
+
+  function drag(o) {
+    var sx = 0, sy = 0, moved = false, down = false;
+    o.node.addEventListener("pointerdown", function (e) {
+      down = true; moved = false; sx = e.clientX; sy = e.clientY;
+      try { o.node.setPointerCapture(e.pointerId); } catch (e1) {}
+    });
+    o.node.addEventListener("pointermove", function (e) {
+      if (!down) return;
+      if (Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy) > 6) moved = true;
+      if (!moved) return;
+      var r = wrap.getBoundingClientRect();
+      o.fx = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+      o.fy = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+      place(o);
+    });
+    o.node.addEventListener("pointerup", function () {
+      if (down && !moved) {
+        o.size = o.size * 1.4;
+        if (o.size > 0.4) o.size = o.kind === "text" ? 0.05 : 0.1;
+        place(o);
+      }
+      down = false;
+    });
+  }
+  function addEl(kind, txt) {
+    var o = { kind: kind, txt: txt, fx: 0.5, fy: 0.5, size: kind === "text" ? 0.07 : 0.16, color: PEN[colorI] };
+    var n = mk("div");
+    n.textContent = txt;
+    n.style.cssText = "position:absolute;transform:translate(-50%,-50%);white-space:nowrap;line-height:1.1;touch-action:none;user-select:none;" +
+      (kind === "text" ? "font-weight:700;text-shadow:0 1px 4px rgba(0,0,0,.8);color:" + o.color + ";" : "");
+    o.node = n;
+    wrap.appendChild(n);
+    els.push(o); acts.push(o);
+    place(o);
+    drag(o);
+  }
+  function undo() {
+    var a = acts.pop();
+    if (!a) return;
+    if (a === "s") { strokes.pop(); redraw(); }
+    else { a.node.remove(); els.splice(els.indexOf(a), 1); }
+  }
+  function tbtn(html, fn) {
+    var b = mk("button", "st-btn");
+    b.type = "button"; b.innerHTML = html;
+    b.style.fontSize = "20px"; b.style.fontWeight = "700";
+    b.onclick = fn;
+    tools.appendChild(b);
+    return b;
+  }
+  if (isImage) {
+    tbtn("\uD83D\uDE0A", function () {
+      var sh = openEmoji(ov, function (em) { addEl("emoji", em); sh.close(); });
+    });
+    tbtn("Aa", function () {
+      var t = prompt("Type text");
+      if (t && t.trim()) addEl("text", t.trim().slice(0, 60));
+    });
+    var pb = tbtn(ico(P.pen, 22), function () {
+      pen = !pen;
+      cv.style.pointerEvents = pen ? "auto" : "none";
+      pb.style.background = pen ? "rgba(255,255,255,0.3)" : "none";
+    });
+    var cb = tbtn("\u25CF", function () {
+      colorI = (colorI + 1) % PEN.length;
+      cb.style.color = PEN[colorI];
+    });
+    cb.style.color = PEN[0];
+    tbtn("\u21B6", undo);
+  }
+
   var err = mk("div", "st-comp-err");
   var bot = mk("div", "st-comp-bot");
+  var emo = mk("button", "st-btn"); emo.type = "button"; emo.textContent = "\uD83D\uDE0A"; emo.style.fontSize = "24px";
   var cap = mk("input", "st-cap");
   cap.type = "text"; cap.placeholder = "Add a caption"; cap.maxLength = 300;
+  emo.onclick = function () {
+    openEmoji(ov, function (em) { cap.value = (cap.value + em).slice(0, 300); });
+  };
   var send = mk("button", "st-send"); send.type = "button"; send.innerHTML = ico(P.send, 22);
-  bot.appendChild(cap); bot.appendChild(send);
+  bot.appendChild(emo); bot.appendChild(cap); bot.appendChild(send);
   ov.appendChild(top); ov.appendChild(mid); ov.appendChild(err); ov.appendChild(bot);
   app.appendChild(ov);
+  window.addEventListener("resize", layout);
+  layout();
 
-  function close() { try { URL.revokeObjectURL(url); } catch (e) {} ov.remove(); }
+  function close() {
+    window.removeEventListener("resize", layout);
+    try { URL.revokeObjectURL(url); } catch (e) {}
+    ov.remove();
+  }
   x.onclick = close;
   if (isVideo) {
     media.onloadedmetadata = function () {
@@ -451,10 +625,31 @@ function openMediaComposer(f) {
       }
     };
   }
+  function getFile() {
+    return new Promise(function (resolve) {
+      if (!isImage || !acts.length) { resolve(f); return; }
+      var c = document.createElement("canvas");
+      c.width = OW; c.height = OH;
+      var g = c.getContext("2d");
+      g.drawImage(media, 0, 0, OW, OH);
+      g.drawImage(cv, 0, 0);
+      g.textAlign = "center"; g.textBaseline = "middle";
+      els.forEach(function (o) {
+        var px = Math.round(o.size * OW);
+        g.font = (o.kind === "text" ? "700 " : "") + px + "px sans-serif";
+        if (o.kind === "text") { g.shadowColor = "rgba(0,0,0,0.8)"; g.shadowBlur = px * 0.15; g.fillStyle = o.color; }
+        else { g.shadowColor = "transparent"; g.shadowBlur = 0; }
+        g.fillText(o.txt, o.fx * OW, o.fy * OH);
+      });
+      c.toBlob(function (b) { resolve(b || f); }, "image/jpeg", 0.9);
+    });
+  }
   send.onclick = function () {
     send.disabled = true;
     err.textContent = "Posting...";
-    uploadToCloud(f, isVideo).then(function (cloudUrl) {
+    getFile().then(function (file) {
+      return uploadToCloud(file, isVideo);
+    }).then(function (cloudUrl) {
       send.disabled = false;
       sendStatus({ kind: isVideo ? "video" : "image", text: cap.value.trim(), mediaUrl: cloudUrl }, send, err, close);
     }).catch(function () {
@@ -463,7 +658,6 @@ function openMediaComposer(f) {
     });
   };
 }
-
 /* ---------- viewer ---------- */
 function cur() { return viewer ? viewer.g.items[viewer.idx] : null; }
 
@@ -498,9 +692,18 @@ function openViewer(g) {
   head.appendChild(x);
 
   var eye = null;
+  var heart = null, rin = null, rsend = null;
   if (g.mine) {
     eye = mk("button", "sv-eye"); eye.type = "button";
     foot.appendChild(eye);
+  } else {
+    var rb = mk("div", "sv-reply");
+    rin = mk("input", "sv-rin");
+    rin.type = "text"; rin.placeholder = "Reply..."; rin.maxLength = 500;
+    rsend = mk("button", "sv-heart"); rsend.type = "button"; rsend.innerHTML = ico(P.send, 20);
+    heart = mk("button", "sv-heart"); heart.type = "button"; heart.textContent = "\u2661";
+    rb.appendChild(rin); rb.appendChild(rsend); rb.appendChild(heart);
+    foot.appendChild(rb);
   }
 
   viewer = {
@@ -510,6 +713,15 @@ function openViewer(g) {
   app.appendChild(ov);
 
   x.onclick = closeViewer;
+  if (heart) {
+    viewer.heart = heart;
+    viewer.rin = rin;
+    heart.onclick = toggleLike;
+    rsend.onclick = sendReply;
+    rin.onkeydown = function (e) { if (e.key === "Enter") sendReply(); };
+    rin.onfocus = function () { if (viewer) { viewer.sheet = true; applyPause(); } };
+    rin.onblur = function () { if (viewer) { viewer.sheet = false; applyPause(); } };
+  }
   if (del) del.onclick = deleteCurrent;
   if (eye) eye.onclick = openViews;
 
@@ -568,6 +780,7 @@ function showItem() {
   });
 
   viewer.tm.textContent = ago(it.created_ms);
+  if (viewer.heart) { paintHeart(it); viewer.rin.value = ""; }
   viewer.stage.innerHTML = "";
   viewer.capt.style.display = "none";
 
@@ -657,6 +870,43 @@ function closeViewer() {
   if (needRefresh) { needRefresh = false; loadFeed(); }
 }
 
+function paintHeart(it) {
+  viewer.heart.textContent = it.liked ? "\u2665" : "\u2661";
+  viewer.heart.className = "sv-heart" + (it.liked ? " on" : "");
+}
+function toggleLike() {
+  var it = cur();
+  if (!viewer || !it) return;
+  var want = !it.liked;
+  it.liked = want;
+  paintHeart(it);
+  api("POST", "/" + it.id + "/like", { liked: want }).then(function (r) {
+    if (!r.ok) {
+      it.liked = !want;
+      if (viewer && cur() === it) paintHeart(it);
+      toast(r.data.error || "Could not like");
+    }
+  }).catch(function () {});
+}
+function sendReply() {
+  var it = cur();
+  if (!viewer || !it || !viewer.rin) return;
+  var t = viewer.rin.value.trim();
+  if (!t) return;
+  viewer.rin.disabled = true;
+  api("POST", "/" + it.id + "/reply", { text: t }).then(function (r) {
+    if (!viewer) return;
+    viewer.rin.disabled = false;
+    if (!r.ok) { toast(r.data.error || "Could not send"); return; }
+    viewer.rin.value = "";
+    viewer.rin.blur();
+    toast("Reply sent");
+  }).catch(function () {
+    if (viewer) viewer.rin.disabled = false;
+    toast("Cannot reach the server");
+  });
+}
+
 function openViews() {
   var it = cur();
   if (!viewer || !it) return;
@@ -682,7 +932,7 @@ function openViews() {
     rows.forEach(function (v) {
       var row = mk("div", "vw-row");
       row.appendChild(avatarEl(v, "", 40));
-      var n = mk("div", "vw-nm"); n.textContent = v.username;
+        var n = mk("div", "vw-nm"); n.textContent = v.username + (v.liked ? " \u2764\uFE0F" : "");
       var t = mk("div", "vw-tm"); t.textContent = ago(v.viewed_ms);
       row.appendChild(n); row.appendChild(t);
       sh.list.appendChild(row);
@@ -719,6 +969,7 @@ if (typeof io !== "undefined") {
   var socket = io({ auth: { token: token } });
   socket.on("connect_error", function (e) { if (e && e.message === "Please login again") logout(); });
   socket.on("status_update", function () { refreshSoon(); });
+   socket.on("status_liked", function () { toast("\u2764\uFE0F Someone liked your status"); });
   socket.on("status_viewed", function (d) {
     var hit = null;
     feed.mine.forEach(function (i) { if (i.id === Number(d.status_id)) hit = i; });
