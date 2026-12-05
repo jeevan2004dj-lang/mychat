@@ -1298,10 +1298,10 @@ function stParse(text) {
   });
   return out;
 }
-var SR_RE = /^([\s\S]*?)\n?\[\[status:(text|image|video)\|([^|\]]*)\|([^\]]*)\]\]\s*$/;
+var SR_RE = /^([\s\S]*?)\n?\[\[status:(text|image|video)(?:#(\d+))?\|([^|\]]*)\|([^\]]*)\]\]\s*$/;
 function srParse(text) {
   var mt = SR_RE.exec(String(text || ""));
-  return mt ? { reply: mt[1], kind: mt[2], thumb: mt[3], pv: mt[4] } : null;
+  return mt ? { reply: mt[1], kind: mt[2], id: mt[3] ? Number(mt[3]) : 0, thumb: mt[4], pv: mt[5] } : null;
 }
 function srCard(m) {
   var sr = srParse(m.text);
@@ -1331,7 +1331,27 @@ function srCard(m) {
   }
   q.appendChild(tx);
   q.appendChild(th);
+  q.style.cursor = "pointer";
+  q.onclick = function (ev) {
+    if (selCount() > 0) return;
+    ev.stopPropagation();
+    openStatusFromChat(sr.id);
+  };
   return q;
+}
+function openStatusFromChat(sid) {
+  if (!sid) { toast("Status is no longer available"); return; }
+  fetch("/api/status/" + sid + "/check", { headers: { Authorization: "Bearer " + token } })
+    .then(function (r) { return r.json().catch(function () { return {}; }); })
+    .then(function (d) {
+      if (d && d.ok) {
+        try { window.top.location.href = "status.html?open=" + sid; }
+        catch (e) { window.location.href = "status.html?open=" + sid; }
+      } else {
+        toast("Status is no longer available");
+      }
+    })
+    .catch(function () { toast("Cannot reach the server"); });
 }
 function stPlain(t) {
   t = String(t || "").replace(/\n?\[\[status:[\s\S]*$/, "");
