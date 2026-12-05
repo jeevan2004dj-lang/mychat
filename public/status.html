@@ -113,6 +113,10 @@
   .ed-chip.on { background: #fff; color: #000; }
   .ed-search { margin: 8px 16px; padding: 10px 14px; border: 1px solid var(--bd, #e3e8e5); border-radius: 20px; font-size: 16px; outline: none; background: var(--bar, #eef3f0); color: inherit; font-family: inherit; }
 
+  /* schedule */
+  .st-when { flex: none; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 6px 12px; font-size: 14px; }
+  .st-when input { border: 0; border-radius: 18px; padding: 9px 12px; font-size: 16px; font-family: inherit; background: #fff; color: #000; }
+
   /* viewer */
   .sv { position: absolute; inset: 0; z-index: 250; background: #000; color: #fff; overflow: hidden; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   .sv-stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
@@ -425,28 +429,99 @@ function refreshSoon() {
 
 /* ---------- add a status ---------- */
 function openChooser() {
+  planning = false;
   openSheet(app, "Add status", [
     ["\uD83D\uDCF7  Photo or video", function () { $("fileIn").click(); }],
-    ["\u270F\uFE0F  Text", openTextComposer]
+    ["\u270F\uFE0F  Text", openTextComposer],
+    ["\u23F0  Schedule", openSchedule]
   ]);
 }
-$("fabCam").onclick = function () { $("fileIn").click(); };
-$("fabText").onclick = openTextComposer;
+$("fabCam").onclick = function () { planning = false; $("fileIn").click(); };
+$("fabText").onclick = function () { planning = false; openTextComposer(); };
+
+/* ---------- schedule ---------- */
+var planning = false;
+var WEEK = 7 * 24 * 3600000;
+var TIME_ERR = "Pick a time from 2 minutes to 7 days ahead";
+function openSchedule() {
+  api("GET", "/scheduled").then(function (r) {
+    if (!r.ok) { toast(r.data.error || "Could not load"); return; }
+    var list = r.data.items || [], max = r.data.max || 7;
+    function start(fn) {
+      if (list.length >= max) { toast("Only " + max + " can wait. Delete one first"); return; }
+      planning = true;
+      fn();
+    }
+    openSheet(app, "Schedule status (" + list.length + " / " + max + ")", [
+      ["\uD83D\uDCF7  Photo or video", function () { start(function () { $("fileIn").click(); }); }],
+      ["\u270F\uFE0F  Text", function () { start(openTextComposer); }],
+      ["\uD83D\uDCCB  Scheduled list", function () { openScheduled(list, max); }]
+    ]);
+  }).catch(function () { toast("Cannot reach the server"); });
+}
+function openScheduled(list, max) {
+  var sh = openSheet(app, "Scheduled " + list.length + " / " + max, []);
+  function empty() {
+    var n = mk("div", "st-note"); n.textContent = "Nothing scheduled"; sh.list.appendChild(n);
+  }
+  if (!list.length) empty();
+  list.forEach(function (it) {
+    var row = mk("div", "vw-row");
+    var icon = it.kind === "image" ? "\uD83D\uDCF7 " : it.kind === "video" ? "\uD83C\uDFAC " : "\u270F\uFE0F ";
+    var n = mk("div", "vw-nm");
+    n.textContent = icon + (it.text || (it.kind === "image" ? "Photo" : "Video"));
+    var t = mk("div", "vw-tm");
+    t.textContent = new Date(it.send_ms).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
+    var d = mk("button", "st-btn"); d.type = "button"; d.innerHTML = ico(P.trash, 18);
+    d.onclick = function () {
+      if (!confirm("Delete this scheduled status?")) return;
+      api("DELETE", "/scheduled/" + it.id).then(function (r) {
+        if (!r.ok) { toast(r.data.error || "Could not delete"); return; }
+        list.splice(list.indexOf(it), 1);
+        row.remove();
+        sh.ov.firstChild.firstChild.textContent = "Scheduled " + list.length + " / " + max;
+        if (!list.length) empty();
+      }).catch(function () { toast("Cannot reach the server"); });
+    };
+    row.appendChild(n); row.appendChild(t); row.appendChild(d);
+    sh.list.appendChild(row);
+  });
+}
+function timeRow() {
+  function local(ms) {
+    var d = new Date(ms);
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + "T" + pad(d.getHours()) + ":" + pad(d.getMinutes());
+  }
+  var row = mk("div", "st-when");
+  var s = mk("span"); s.textContent = "\u23F0 Post at";
+  var i = mk("input"); i.type = "datetime-local";
+  i.min = local(Date.now() + 120000);
+  i.max = local(Date.now() + WEEK);
+  i.value = local(Date.now() + 3600000);
+  row.appendChild(s); row.appendChild(i);
+  row.getTime = function () {
+    var t = new Date(i.value).getTime(), now = Date.now();
+    return t > now + 60000 && t <= now + WEEK ? t : 0;
+  };
+  return row;
+}
 $("privBtn").onclick = function () { window.location.href = "status-privacy.html"; };
 
 function sendStatus(body, btn, errEl, done) {
   btn.disabled = true;
   errEl.textContent = "";
-  api("POST", "", body).then(function (r) {
+  api("POST", body.sendAt ? "/scheduled" : "", body).then(function (r) {
     if (!r.ok) { errEl.textContent = r.data.error || "Could not post"; btn.disabled = false; return; }
     done();
-    toast("Status posted");
+    toast(body.sendAt ? "Status scheduled" : "Status posted");
     loadFeed();
   }).catch(function () { errEl.textContent = "Cannot reach the server"; btn.disabled = false; });
 }
 
 function openTextComposer() {
   var bgi = 0;
+  var tr = planning ? timeRow() : null;
+  planning = false;
   var ov = mk("div", "st-comp");
   ov.style.background = COLORS[0];
   var top = mk("div", "st-comp-top");
@@ -471,7 +546,9 @@ function openTextComposer() {
   };
   var send = mk("button", "st-send"); send.type = "button"; send.innerHTML = ico(P.send, 22);
   bot.appendChild(emb); bot.appendChild(send);
-  ov.appendChild(top); ov.appendChild(mid); ov.appendChild(err); ov.appendChild(bot);
+ov.appendChild(top); ov.appendChild(mid); ov.appendChild(err);
+  if (tr) ov.appendChild(tr);
+  ov.appendChild(bot);
   app.appendChild(ov);
   ta.focus();
   function close() { ov.remove(); }
@@ -480,7 +557,9 @@ function openTextComposer() {
   send.onclick = function () {
     var t = ta.value.trim();
     if (!t) { err.textContent = "Type something first"; return; }
-    sendStatus({ kind: "text", text: t, bg: COLORS[bgi] }, send, err, close);
+  var at = tr ? tr.getTime() : 0;
+    if (tr && !at) { err.textContent = TIME_ERR; return; }
+    sendStatus({ kind: "text", text: t, bg: COLORS[bgi], sendAt: at }, send, err, close);
   };
 }
 
@@ -502,7 +581,9 @@ function uploadToCloud(file, isVideo) {
     });
 }function openMediaComposer(f) {
   var isVideo = /^video\//.test(f.type);
-  var isImage = /^image\//.test(f.type);
+var isImage = /^image\//.test(f.type);
+  var tr = planning ? timeRow() : null;
+  planning = false;
   if (!isVideo && !isImage) { toast("Choose a photo or a video"); return; }
   if (isImage && f.size > PHOTO_MAX) { toast("Photo must be under 15 MB"); return; }
   if (isVideo && f.size > VIDEO_MAX) { toast("Video must be under 50 MB"); return; }
@@ -857,7 +938,7 @@ function uploadToCloud(file, isVideo) {
     }
     var panel = mk("div");
     panel.style.cssText = "flex:none;padding-bottom:14px;";
-    var hide = [top, colors, bot];
+    var hide = tr ? [top, colors, bot, tr] : [top, colors, bot];
     function end() {
       cropping = false;
       layer.remove(); panel.remove();
@@ -882,7 +963,8 @@ function uploadToCloud(file, isVideo) {
     panel.appendChild(chips); panel.appendChild(acts);
     top.style.visibility = "hidden";
     colors.style.display = "none";
-    bot.style.display = "none";
+       bot.style.display = "none";
+    if (tr) tr.style.display = "none";
     ov.appendChild(panel);
     wrap.appendChild(layer);
     layout(); paint();
@@ -922,7 +1004,9 @@ function uploadToCloud(file, isVideo) {
   bot.appendChild(emo); bot.appendChild(cap); bot.appendChild(send);
   ov.appendChild(top); ov.appendChild(mid);
   if (isImage) { ov.appendChild(colors); ov.appendChild(sizes); }
-  ov.appendChild(err); ov.appendChild(bot);
+  ov.appendChild(err);
+  if (tr) ov.appendChild(tr);
+  ov.appendChild(bot);
   app.appendChild(ov);
   window.addEventListener("resize", layout);
   layout();
@@ -964,14 +1048,16 @@ function uploadToCloud(file, isVideo) {
     });
   }
   send.onclick = function () {
-    if (cropping) return;
+     if (cropping) return;
+    var at = tr ? tr.getTime() : 0;
+    if (tr && !at) { err.textContent = TIME_ERR; return; }
     send.disabled = true;
-    err.textContent = "Posting...";
+    err.textContent = tr ? "Saving..." : "Posting...";
     getFile().then(function (file) {
       return uploadToCloud(file, isVideo);
     }).then(function (cloudUrl) {
       send.disabled = false;
-      sendStatus({ kind: isVideo ? "video" : "image", text: cap.value.trim(), mediaUrl: cloudUrl }, send, err, close);
+      sendStatus({ kind: isVideo ? "video" : "image", text: cap.value.trim(), mediaUrl: cloudUrl, sendAt: at }, send, err, close);
     }).catch(function () {
       err.textContent = "Upload failed. Check your internet and try again";
       send.disabled = false;
