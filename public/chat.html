@@ -465,7 +465,12 @@
     .mcol .msg.autoreply.haspic .arlabel svg { width: 18px; height: 18px; }
     .mcol .msg.autoreply.haspic .mtext { max-width: 56%; margin-bottom: 14px; }
   }
-  #send { touch-action: none; }
+   #send { touch-action: none; }
+  .inputbar { position: relative; }
+  .recbar { position: absolute; inset: 0; display: none; align-items: center; gap: 10px; padding: 0 8px; background: var(--inb); z-index: 3; font-size: 16px; }
+  .recbar .recdot { width: 10px; height: 10px; border-radius: 50%; background: #d23b3b; animation: recb 1s infinite; }
+  .recbar .recnote { flex: 1; color: var(--sub); font-size: 14px; }
+  @keyframes recb { 50% { opacity: .25; } }
      .inputbar { align-items: flex-end; }
   .inputbar .iconbtn, .inputbar .send { border: 0 !important; box-shadow: none !important; outline: 0 !important; flex: none; }
   .inputbar .iconbtn { background: transparent !important; }
@@ -793,7 +798,13 @@ html.live.shorts .msg .mtext { display: inline; }
     <button class="iconbtn" id="plusBtn" type="button" aria-label="Attach"></button>
     <button class="iconbtn" id="emojiBtn" type="button" aria-label="Emoji"></button>
     <textarea id="inp" rows="1" placeholder="Type a message" autocomplete="off" maxlength="2000"></textarea>
+<button class="iconbtn" id="micBtn" type="button" aria-label="Record voice"></button>
     <button class="send" id="send" type="button" aria-label="Send"></button>
+    <div class="recbar" id="recBar">
+      <button class="iconbtn" id="recDel" type="button" aria-label="Delete recording"></button>
+      <span class="recdot"></span><span id="recTime">0:00</span><span class="recnote">Recording...</span>
+      <button class="send" id="recSend" type="button" aria-label="Send voice"></button>
+    </div>
   </footer>
 
   <div class="plusmenu" id="plusMenu">
@@ -5330,6 +5341,73 @@ function mediaQueue(o) {
   }).then(function () { return true; });
 }
 if (window.MyChatMedia) window.MyChatMedia.setup({ app: app, emit: mediaEmit, queue: mediaQueue, onSave: markSavedUrl });
+/* ---------- Voice message ---------- */
+var rec = { mr: null, chunks: [], stream: null, t0: 0, tm: null, cancel: false };
+$("micBtn").innerHTML = icon('<path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/>');
+$("recDel").innerHTML = icon(P.del);
+$("recSend").innerHTML = smallIcon(P.send, 20);
+function micShow() {
+  $("micBtn").style.display = (inp.value.trim() || editingId) ? "none" : "flex";
+}
+inp.addEventListener("input", micShow);
+setInterval(micShow, 300);
+micShow();
+function recTick() {
+  var s = Math.floor((Date.now() - rec.t0) / 1000);
+  $("recTime").textContent = Math.floor(s / 60) + ":" + (s % 60 < 10 ? "0" : "") + (s % 60);
+  if (s >= 300) recStop(true);
+}
+function recRelease() {
+  clearInterval(rec.tm);
+  if (rec.stream) rec.stream.getTracks().forEach(function (t) { t.stop(); });
+  rec.stream = null;
+  rec.mr = null;
+  $("recBar").style.display = "none";
+}
+async function recStart() {
+  if (rec.mr) return;
+  if (iBlocked) { toast("Unblock to send"); return; }
+  if (!navigator.mediaDevices || !window.MediaRecorder) { toast("Voice recording is not supported here"); return; }
+  try {
+    rec.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch (e) { toast("Allow microphone access"); return; }
+  var types = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"];
+  var mt = "";
+  for (var i = 0; i < types.length; i++) {
+    if (MediaRecorder.isTypeSupported(types[i])) { mt = types[i]; break; }
+  }
+  rec.chunks = [];
+  rec.cancel = false;
+  try {
+    rec.mr = mt ? new MediaRecorder(rec.stream, { mimeType: mt }) : new MediaRecorder(rec.stream);
+  } catch (e2) { recRelease(); toast("Cannot record on this device"); return; }
+  rec.mr.ondataavailable = function (e) { if (e.data && e.data.size) rec.chunks.push(e.data); };
+  rec.mr.onstop = function () {
+    var type = (rec.mr && rec.mr.mimeType) || mt || "audio/webm";
+    var cancel = rec.cancel, chunks = rec.chunks;
+    recRelease();
+    if (cancel || !chunks.length) return;
+    var ex = type.indexOf("mp4") >= 0 ? "m4a" : type.indexOf("ogg") >= 0 ? "ogg" : "webm";
+    var nm = "voice-" + Date.now() + "." + ex;
+    var file = new File([new Blob(chunks, { type: type })], nm, { type: type });
+    mediaQueue({ blob: file, kind: "audio", name: nm, caption: "", trim: null })
+      .catch(function () { toast("Could not send voice message"); });
+  };
+  rec.mr.start();
+  rec.t0 = Date.now();
+  recTick();
+  rec.tm = setInterval(recTick, 500);
+  $("recBar").style.display = "flex";
+}
+function recStop(send) {
+  if (!rec.mr) return;
+  rec.cancel = !send || (Date.now() - rec.t0 < 700);
+  try { rec.mr.stop(); } catch (e) { recRelease(); }
+}
+$("micBtn").onclick = recStart;
+$("recSend").onclick = function () { recStop(true); };
+$("recDel").onclick = function () { recStop(false); };
+
 function openPreview(files) {
   if (!files || !files.length) return;
   if (!window.MyChatMedia) { toast("Media tools did not load. Refresh the page"); return; }
