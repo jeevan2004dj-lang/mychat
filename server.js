@@ -3217,7 +3217,8 @@ async function fileInUse(url, selfId, cut, selfGid) {
         (cut ? "AND NOT ((files_saved_at IS NOT NULL AND files_saved_at <= ?) OR (file_sent_at IS NOT NULL AND file_sent_at <= ?)) " : "") + "LIMIT 1",
         cut ? [url, url, Number(selfGid) || 0, cut.saved, cut.old] : [url, url, Number(selfGid) || 0]],
            ["SELECT 1 FROM scheduled_messages WHERE media_url = ? AND status = 'pending' LIMIT 1", [url]],
-      ["SELECT 1 FROM status_posts WHERE media_url = ? LIMIT 1", [url]],
+     ["SELECT 1 FROM status_posts WHERE media_url = ? LIMIT 1", [url]],
+      ["SELECT 1 FROM status_scheduled WHERE media_url = ? LIMIT 1", [url]],
       ["SELECT 1 FROM users WHERE avatar_url = ? LIMIT 1", [url]],
       ["SELECT 1 FROM chat_groups WHERE avatar_url = ? LIMIT 1", [url]],
       ["SELECT 1 FROM users WHERE appearance LIKE ? LIMIT 1", [like]],
@@ -3920,7 +3921,8 @@ ensurePrivacyColumns().then(ensureHideTables).then(ensureNotifColumn).then(ensur
     setTimeout(cleanupGroupFiles, 150000);
     setInterval(tasksRoutes.runReminders, 15 * 1000);
       setInterval(safetripRoutes.runTimer, 15 * 1000);
-     setInterval(statusRoutes.cleanup, 5 * 60 * 1000); // STATUS
+    setInterval(statusRoutes.cleanup, 5 * 60 * 1000); // STATUS
+     setInterval(statusRoutes.runScheduled, 15 * 1000); // STATUS
     if (process.env.RENDER_EXTERNAL_URL) {
       setInterval(function () {
         fetch(process.env.RENDER_EXTERNAL_URL + "/api/health").catch(function () {});
