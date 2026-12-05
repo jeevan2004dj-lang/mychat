@@ -122,7 +122,12 @@
   .sv-rin { flex: 1; min-width: 0; box-sizing: border-box; border: 1px solid rgba(255, 255, 255, 0.6); outline: none; border-radius: 24px; padding: 11px 16px; font-size: 16px; font-family: inherit; background: rgba(0, 0, 0, 0.35); color: #fff; }
   .sv-rin::placeholder { color: rgba(255, 255, 255, 0.75); }
   .sv-heart { flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(0, 0, 0, 0.35); color: #fff; font-size: 24px; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
-  .sv-heart.on { color: #ff3b5c; }
+.sv-heart.on { color: #ff3b5c; }
+  .sv-pop { position: absolute; left: 50%; top: 42%; width: 120px; height: 120px; margin: -60px 0 0 -60px; color: #ff3b5c; z-index: 5; pointer-events: none; animation: svpop 0.9s ease-out forwards; }
+  .sv-pop svg { width: 120px; height: 120px; }
+  @keyframes svpop { 0% { transform: scale(0.3); opacity: 0; } 25% { transform: scale(1.2); opacity: 1; } 50% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.4) translateY(-40px); opacity: 0; } }
+  .sv-mini { position: absolute; left: 50%; bottom: 90px; margin-left: -11px; color: #ff3b5c; z-index: 5; pointer-events: none; opacity: 0; animation: svfloat 1.2s ease-out forwards; }
+  @keyframes svfloat { 0% { transform: translate(0, 0) scale(0.6); opacity: 0; } 20% { opacity: 1; } 100% { transform: translate(var(--dx), -260px) scale(1.2); opacity: 0; } }
 </style>
 </head>
 <body>
@@ -193,6 +198,7 @@ var P = {
   trash: '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
   palette: '<circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2a10 10 0 1 0 0 20c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.3-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.3A4.9 4.9 0 0 0 22 10.5C22 5.8 17.5 2 12 2z"/>'
 };
+P.heart = '<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>';
 $("backBtn").innerHTML = ico(P.back);
 $("privBtn").innerHTML = ico(P.lock);
 $("fabText").innerHTML = ico(P.pen);
@@ -701,7 +707,7 @@ function openViewer(g) {
     rin = mk("input", "sv-rin");
     rin.type = "text"; rin.placeholder = "Reply..."; rin.maxLength = 500;
     rsend = mk("button", "sv-heart"); rsend.type = "button"; rsend.innerHTML = ico(P.send, 20);
-    heart = mk("button", "sv-heart"); heart.type = "button"; heart.textContent = "\u2661";
+    heart = mk("button", "sv-heart"); heart.type = "button"; heart.innerHTML = ico(P.heart, 24);
     rb.appendChild(rin); rb.appendChild(rsend); rb.appendChild(heart);
     foot.appendChild(rb);
   }
@@ -871,15 +877,15 @@ function closeViewer() {
 }
 
 function paintHeart(it) {
-  viewer.heart.textContent = it.liked ? "\u2665" : "\u2661";
+  viewer.heart.innerHTML = ico(P.heart, 24).replace('fill="none"', it.liked ? 'fill="currentColor"' : 'fill="none"');
   viewer.heart.className = "sv-heart" + (it.liked ? " on" : "");
 }
 function toggleLike() {
   var it = cur();
   if (!viewer || !it) return;
-  var want = !it.liked;
-  it.liked = want;
+  var want = !it.liked;  it.liked = want;
   paintHeart(it);
+  if (want) heartBurst();
   api("POST", "/" + it.id + "/like", { liked: want }).then(function (r) {
     if (!r.ok) {
       it.liked = !want;
@@ -907,6 +913,22 @@ function sendReply() {
   });
 }
 
+function heartBurst() {
+  if (!viewer) return;
+  var big = mk("div", "sv-pop");
+  big.innerHTML = ico(P.heart, 120).replace('fill="none"', 'fill="currentColor"');
+  viewer.ov.appendChild(big);
+  setTimeout(function () { big.remove(); }, 1000);
+  for (var i = 0; i < 6; i++) {
+    var s = mk("div", "sv-mini");
+    s.innerHTML = ico(P.heart, 22).replace('fill="none"', 'fill="currentColor"');
+    s.style.setProperty("--dx", (Math.random() * 160 - 80) + "px");
+    s.style.animationDelay = (i * 80) + "ms";
+    viewer.ov.appendChild(s);
+    (function (e) { setTimeout(function () { e.remove(); }, 1500); })(s);
+  }
+}
+
 function openViews() {
   var it = cur();
   if (!viewer || !it) return;
@@ -916,6 +938,13 @@ function openViews() {
   var origClose = sh.close;
   function closeAll() { origClose(); if (viewer) { viewer.sheet = false; applyPause(); } }
   sh.ov.onclick = function (e) { if (e.target === sh.ov) closeAll(); };
+
+  var sb = mk("input");
+  sb.type = "text";
+  sb.placeholder = "Search";
+  sb.style.cssText = "margin:8px 16px;padding:10px 14px;border:1px solid var(--bd, #e3e8e5);border-radius:20px;font-size:16px;outline:none;background:var(--bar, #eef3f0);color:inherit;font-family:inherit;box-sizing:border-box;width:calc(100% - 32px);";
+  sh.ov.firstChild.insertBefore(sb, sh.list);
+
   var note = mk("div", "st-note");
   note.textContent = "Loading...";
   sh.list.appendChild(note);
@@ -924,19 +953,47 @@ function openViews() {
   close.style.textAlign = "center";
   close.onclick = closeAll;
   sh.ov.firstChild.appendChild(close);
-  api("GET", "/" + it.id + "/views").then(function (r) {
+
+  var rows = [];
+  function draw() {
     sh.list.innerHTML = "";
-    if (!r.ok) { note.textContent = r.data.error || "Could not load"; sh.list.appendChild(note); return; }
-    var rows = r.data.views || [];
-    if (!rows.length) { note.textContent = "No views yet"; sh.list.appendChild(note); return; }
-    rows.forEach(function (v) {
+    var q = sb.value.trim().toLowerCase();
+    var list = rows.filter(function (v) { return !q || String(v.username || "").toLowerCase().indexOf(q) >= 0; });
+    if (!list.length) {
+      note.textContent = q ? "No match" : "No views yet";
+      sh.list.appendChild(note);
+      return;
+    }
+    list.forEach(function (v) {
       var row = mk("div", "vw-row");
       row.appendChild(avatarEl(v, "", 40));
-        var n = mk("div", "vw-nm"); n.textContent = v.username + (v.liked ? " \u2764\uFE0F" : "");
-      var t = mk("div", "vw-tm"); t.textContent = ago(v.viewed_ms);
-      row.appendChild(n); row.appendChild(t);
+      var n = mk("div", "vw-nm"); n.textContent = v.username;
+      var t = mk("div", "vw-tm"); t.textContent = ago(v.liked ? v.liked_ms : v.viewed_ms);
+      row.appendChild(n);
+      row.appendChild(t);
+      if (v.liked) {
+        var h = mk("span");
+        h.style.cssText = "color:#ff3b5c;display:flex;flex:none;";
+        h.innerHTML = ico(P.heart, 18).replace('fill="none"', 'fill="currentColor"');
+        row.appendChild(h);
+      }
       sh.list.appendChild(row);
     });
+  }
+  sb.oninput = draw;
+
+  api("GET", "/" + it.id + "/views").then(function (r) {
+    if (!r.ok) {
+      sh.list.innerHTML = "";
+      note.textContent = r.data.error || "Could not load";
+      sh.list.appendChild(note);
+      return;
+    }
+    rows = (r.data.views || []).slice().sort(function (a, b) {
+      if (!!a.liked !== !!b.liked) return a.liked ? -1 : 1;
+      return a.liked ? b.liked_ms - a.liked_ms : b.viewed_ms - a.viewed_ms;
+    });
+    draw();
   }).catch(function () { note.textContent = "Cannot reach the server"; });
 }
 
