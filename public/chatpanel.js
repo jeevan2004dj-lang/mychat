@@ -46,6 +46,29 @@
     ".cp-rz.l{left:0;top:22px;bottom:0;width:12px;cursor:ew-resize}" +
     ".cp-rz.t{top:0;left:22px;right:0;height:12px;cursor:ns-resize}" +
     ".cp-rz.tl{left:0;top:0;width:22px;height:22px;cursor:nwse-resize;background:linear-gradient(135deg,rgba(0,0,0,.35) 0 35%,transparent 35%)}" +
+    ".cp-pg{position:fixed;left:0;right:0;top:0;height:100%;z-index:9600;display:none;flex-direction:column;background:#262624;color:#fff}" +
+    ".cp-pg .cp-sh,.cp-pg .cp-chips,.cp-pg .cp-pl,.cp-foot{width:100%;max-width:600px;margin:0 auto;box-sizing:border-box}" +
+    ".cp-pg .cp-sh{flex:none;height:50px;padding:0 8px}" +
+    ".cp-chips{flex:none;height:46px;display:flex;align-items:center;gap:6px;overflow-x:auto;padding:0 12px;border-bottom:1px solid rgba(255,255,255,.15)}" +
+    ".cp-none{font-size:12px;color:#b4b2a9;white-space:nowrap}" +
+    ".cp-chip{flex:none;display:flex;align-items:center;gap:6px;height:32px;padding:0 10px 0 4px;border:0;border-radius:16px;background:rgba(255,255,255,.14);color:#fff;font-size:12px;font-family:inherit;cursor:pointer}" +
+    ".cp-chip .cp-av{width:24px;height:24px;font-size:10px}.cp-chip i{font-style:normal;font-size:11px}" +
+    ".cp-pl{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}" +
+    ".cp-row.sel{background:rgba(255,255,255,.07)}" +
+    ".cp-ck{width:22px;height:22px;flex:none;border-radius:50%;box-sizing:border-box;border:2px solid rgba(255,255,255,.4);display:flex;align-items:center;justify-content:center}" +
+    ".cp-row.sel .cp-ck{background:#1D9E75;border-color:#1D9E75}.cp-ck svg{width:14px;height:14px}" +
+    ".cp-foot{flex:none;padding:10px 12px;border-top:1px solid rgba(255,255,255,.15)}" +
+    ".cp-send{width:100%;height:42px;border:0;border-radius:21px;background:rgba(255,255,255,.14);color:#b4b2a9;font-size:15px;font-family:inherit;cursor:pointer}" +
+    ".cp-send.on{background:#1D9E75;color:#fff}" +
+    ".cp-pop{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9700;display:none;width:220px;background:#3a3a38;color:#fff;border-radius:12px;padding:16px;text-align:center;font-size:14px;line-height:1.5;box-shadow:0 6px 24px rgba(0,0,0,.5)}" +
+    ".cp-warn{position:fixed;left:0;right:0;top:0;height:100%;z-index:9700;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55);color:#fff}" +
+    ".cp-wbox{width:250px;background:#3a3a38;border-radius:12px;padding:16px;font-size:16px}.cp-wbox p{margin:6px 0 14px;font-size:13px;color:#d3d1c7}" +
+    ".cp-wrow{display:flex;gap:8px;justify-content:flex-end}" +
+    ".cp-wrow button{padding:8px 16px;border:1px solid rgba(255,255,255,.4);border-radius:18px;background:none;color:#fff;font-size:13px;font-family:inherit;cursor:pointer}" +
+    ".cp-wrow button.go{background:#1D9E75;border-color:#1D9E75}" +
+    ".cp-vsh{position:fixed;z-index:9003;display:none;gap:10px}" +
+    ".cp-vsh button{width:44px;height:44px;border:0;border-radius:50%;padding:0;background:rgba(0,0,0,.65);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}" +
+    ".cp-toast{position:fixed;left:50%;top:35%;transform:translateX(-50%);z-index:9800;display:none;background:#222;color:#fff;border:1px solid rgba(255,255,255,.25);font-size:13px;padding:9px 16px;border-radius:20px;white-space:nowrap}" +
         "@media (max-width:700px){" +
     ".cp-rz{display:none}" +
     ".cp-panel{left:0;right:0;width:100%;max-height:none;border:0;border-radius:0;box-shadow:none;background:transparent}" +
@@ -185,6 +208,7 @@
   function vshow() {
     vl.classList.add("on");
     drawPP();
+    shShow();
     clearTimeout(vtm);
     vtm = setTimeout(vhide, 3000);
   }
@@ -326,6 +350,7 @@
       items = out;
       loaded = true;
       drawList();
+      if (sh_) drawPgList();
     });
   }
 
@@ -365,6 +390,7 @@
   }
 
     function closeAll() {
+    shHide();
     view = "none";
     inpFocus = false;
     searching = false;
@@ -381,7 +407,335 @@
   back.onclick = goBack;
   xb.onclick = closeAll;
 
+  /* ---------- Share and Copy link ---------- */
+  var I_SHARE = '<path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/>';
+  var I_COPY = '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>';
+  var I_CHECK = '<polyline points="20 6 9 17 4 12"/>';
+
+  var toastEl = el("div", "cp-toast"), toastT = null;
+  function toast(t) {
+    toastEl.textContent = t;
+    toastEl.style.display = "block";
+    clearTimeout(toastT);
+    toastT = setTimeout(function () { toastEl.style.display = "none"; }, 2500);
+  }
+
+  /* the video that is playing now */
+  function current() {
+    try {
+      if (mode === "short" && window.cur && window.cur.slide) {
+        return { link: "https://www.youtube.com/shorts/" + window.cur.slide.getAttribute("data-id"), player: window.cur.player };
+      }
+      var v = mode === "long" && window.playList && window.playList[window.playIdx];
+      if (v) return { link: "https://www.youtube.com/watch?v=" + v.id, player: window.homePlayer };
+    } catch (e) {}
+    return null;
+  }
+
+  function copyLink() {
+    var c = current();
+    if (!c) return;
+    function old() {
+      var was = document.activeElement, ok = false;
+      try {
+        var ta = document.createElement("textarea");
+        ta.value = c.link;
+        ta.readOnly = true;
+        ta.style.cssText = "position:fixed;left:-999px;top:0";
+        document.body.appendChild(ta);
+        ta.select();
+        ok = document.execCommand("copy");
+        document.body.removeChild(ta);
+        if (was && was.focus) was.focus();
+      } catch (e) {}
+      toast(ok ? "Link copied" : "Could not copy");
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(c.link).then(function () { toast("Link copied"); }, old);
+    } else old();
+  }
+
+  var pg = el("div", "cp-pg");
+  var pgHead = el("div", "cp-sh");
+  var pgChips = el("div", "cp-chips");
+  var pgList = el("div", "cp-pl");
+  var pgFoot = el("div", "cp-foot");
+  var pgSend = el("button", "cp-send");
+  pgSend.type = "button";
+  pgFoot.appendChild(pgSend);
+  var pgQ = el("input", "cp-q");
+  pgQ.type = "search";
+  pgQ.placeholder = "Search chats and groups";
+  pgQ.autocomplete = "off";
+  pg.appendChild(pgHead); pg.appendChild(pgChips); pg.appendChild(pgList); pg.appendChild(pgFoot);
+
+  var pop = el("div", "cp-pop", "Select one or more people to share"), popT = null;
+  var warn = el("div", "cp-warn");
+  var wbox = el("div", "cp-wbox");
+  var wrow = el("div", "cp-wrow");
+  var wStay = el("button", "", "Stay");
+  var wGo = el("button", "go", "Go back");
+  wStay.type = wGo.type = "button";
+  wrow.appendChild(wStay); wrow.appendChild(wGo);
+  wbox.appendChild(el("b", "", "Go back?"));
+  wbox.appendChild(el("p", "", "Nothing is sent yet."));
+  wbox.appendChild(wrow);
+  warn.appendChild(wbox);
+
+  var sh_ = null;      // open share page: { link, player, resume, kb }
+  var sel = {};        // selected chats and groups
+  var pgSearch = false;
+  var skipPop = 0;
+
+  function keyOf(c) { return c.kind + ":" + c.id; }
+  function selected() { return Object.keys(sel).map(function (k) { return sel[k]; }); }
+  function byName(x, y) {
+    return String(x.name || "").localeCompare(String(y.name || ""), undefined, { sensitivity: "base" });
+  }
+  function avatar(c) {
+    var av = el("div", "cp-av");
+    if (c.avatar) {
+      av.style.backgroundImage = 'url("' + String(c.avatar).replace("/upload/", "/upload/w_100,h_100,c_fill" + (c.kind === "group" ? "" : ",g_face") + "/").replace(/"/g, "") + '")';
+    } else av.textContent = String(c.name || "?").slice(0, 1).toUpperCase();
+    return av;
+  }
+  function toggle(c) {
+    var k = keyOf(c);
+    if (sel[k]) delete sel[k]; else sel[k] = c;
+    var top = pgList.scrollTop;
+    drawPgList();
+    pgList.scrollTop = top;
+    drawChips();
+  }
+  function drawChips() {
+    var a = selected();
+    pgChips.innerHTML = "";
+    if (!a.length) pgChips.appendChild(el("span", "cp-none", "Nothing selected yet"));
+    a.forEach(function (c) {
+      var chip = el("button", "cp-chip");
+      chip.type = "button";
+      chip.setAttribute("aria-label", "Remove " + c.name);
+      chip.appendChild(avatar(c));
+      chip.appendChild(el("span", "", c.name));
+      chip.appendChild(el("i", "", "✕"));
+      chip.onclick = function () { toggle(c); };
+      pgChips.appendChild(chip);
+    });
+    pgSend.textContent = a.length ? "Send to " + a.length : "Send";
+    pgSend.classList.toggle("on", a.length > 0);
+  }
+  function drawPgList() {
+    pgList.innerHTML = "";
+    if (!loaded) { pgList.appendChild(el("div", "cp-note", "Loading...")); return; }
+    var q = pgSearch ? pgQ.value.trim().toLowerCase() : "";
+    var a = items.filter(function (c) { return !q || String(c.name || "").toLowerCase().indexOf(q) >= 0; }).sort(byName);
+    if (!a.length) { pgList.appendChild(el("div", "cp-note", "Nothing found")); return; }
+    a.forEach(function (c) {
+      var on = !!sel[keyOf(c)];
+      var row = el("div", "cp-row" + (on ? " sel" : ""));
+      var tx = el("div", "cp-rt");
+      var top = el("div", "cp-top");
+      top.appendChild(el("span", "cp-rn", c.name));
+      if (c.kind === "group") top.appendChild(el("span", "cp-tag", "Group"));
+      tx.appendChild(top);
+      if (c.sub) tx.appendChild(el("div", "cp-rs", c.sub));
+      var ck = el("div", "cp-ck");
+      if (on) ck.innerHTML = svg(I_CHECK);
+      row.appendChild(avatar(c)); row.appendChild(tx); row.appendChild(ck);
+      row.onclick = function () { toggle(c); };
+      pgList.appendChild(row);
+    });
+  }
+  function drawPgHead() {
+    pgHead.innerHTML = "";
+    pgHead.appendChild(iconBtn(I_BACK, "Back", askBack));
+    if (pgSearch) {
+      pgHead.appendChild(pgQ);
+    } else {
+      var t = el("span", "", "Share to");
+      t.style.flex = "1";
+      pgHead.appendChild(t);
+      pgHead.appendChild(iconBtn(I_SEARCH, "Search", function () {
+        pgSearch = true;
+        pgQ.value = "";
+        drawPgHead();
+        pgQ.focus();
+      }));
+    }
+  }
+  pgQ.oninput = drawPgList;
+  pgQ.onkeydown = function (e) { if (e.key === "Enter") pgQ.blur(); };
+
+  function fitPage() {
+    if (!sh_) return;
+    var vv = window.visualViewport;
+    var top = vv ? vv.offsetTop : 0, h = vv ? vv.height : window.innerHeight;
+    [pg, warn].forEach(function (n) { n.style.top = top + "px"; n.style.height = h + "px"; });
+    pop.style.top = (top + h / 2) + "px";
+  }
+
+  function chatInput() {
+    try { return view === "chat" ? frame.contentDocument.getElementById("inp") : null; } catch (e) { return null; }
+  }
+
+  function openShare() {
+    var c = current();
+    if (!c || sh_) return;
+    var playing = false;
+    try { var s = c.player.getPlayerState(); playing = s === 1 || s === 3; } catch (e) {}
+    var inp = chatInput();
+    var kb = !!inp && (kbSent || inpFocus);
+    sh_ = { link: c.link, player: c.player, resume: playing, kb: kb };
+    try { if (playing) c.player.pauseVideo(); } catch (e) {}
+    try { if (inp) inp.blur(); } catch (e) {}
+    shHide();
+    sel = {};
+    pgSearch = false;
+    pgQ.value = "";
+    drawPgHead(); drawChips(); drawPgList();
+    pg.style.display = "flex";
+    fitPage();
+    loadChats();
+    try { history.pushState({ cpShare: 1 }, ""); } catch (e) {}
+  }
+
+  /* back to the same screen. fromPop: the phone Back button already moved history */
+  function closeShare(fromPop) {
+    var s = sh_;
+    if (!s) return;
+    sh_ = null;
+    try { pgQ.blur(); } catch (e) {}
+    pg.style.display = "none";
+    warn.style.display = "none";
+    pop.style.display = "none";
+    if (s.kb) {
+      var inp = chatInput();
+      if (inp) { try { frame.contentWindow.focus(); inp.focus(); } catch (e) {} }
+    }
+    if (s.resume) { try { s.player.playVideo(); } catch (e) {} }
+    if (!fromPop) { skipPop++; history.back(); }
+    layout();
+  }
+  function askBack() {
+    if (selected().length) { fitPage(); warn.style.display = "flex"; }
+    else closeShare();
+  }
+  wStay.onclick = function () { warn.style.display = "none"; };
+  wGo.onclick = function () { closeShare(); };
+
+  /* phone or browser Back: close the share page first, not the video */
+  /* returns true when the Back step belonged to the share page */
+  function popped() {
+    if (skipPop > 0) { skipPop--; return true; }
+    if (!sh_) return false;
+    if (selected().length && warn.style.display !== "flex") {
+      try { history.pushState({ cpShare: 1 }, ""); } catch (x) {}
+      askBack();
+    } else closeShare(true);
+    return true;
+  }
+  var oldBack = window.__mcBack;
+  window.__mcBack = function () {
+    if (sh_) {
+      if (selected().length && warn.style.display !== "flex") askBack();
+      else closeShare();
+      return "handled";
+    }
+    return oldBack ? oldBack() : "exit";
+  };
+
+  function sendOne(sock, c, link, n) {
+    return new Promise(function (resolve) {
+      var done = false;
+      var tm = setTimeout(function () { if (!done) { done = true; resolve(false); } }, 12000);
+      var cid = "ent" + Date.now() + "-" + n + "-" + Math.floor(Math.random() * 1000000);
+      function ack(r) {
+        if (done) return;
+        done = true;
+        clearTimeout(tm);
+        resolve(!(r && r.error));
+      }
+      if (c.kind === "group") sock.emit("group_send", { groupId: c.id, text: link, client_id: cid }, ack);
+      else sock.emit("send_message", { chatId: c.id, text: link, client_id: cid }, ack);
+    });
+  }
+  pgSend.onclick = function () {
+    var a = selected();
+    if (!a.length) {
+      fitPage();
+      pop.style.display = "block";
+      clearTimeout(popT);
+      popT = setTimeout(function () { pop.style.display = "none"; }, 1800);
+      return;
+    }
+    var sock = window.entSock;
+    if (!sock || !sock.connected) { toast("Not connected. Try again"); return; }
+    var link = sh_.link;
+    var jobs = a.map(function (c, i) { return sendOne(sock, c, link, i); });
+    closeShare();
+    toast("Sending...");
+    Promise.all(jobs).then(function (r) {
+      var ok = r.filter(Boolean).length, bad = r.length - ok;
+      if (!ok) toast("Could not send. Try again");
+      else toast("Sent to " + ok + (ok === 1 ? " chat" : " chats") + (bad ? ", " + bad + " failed" : ""));
+    });
+  };
+  /* tapping inside the share page keeps the search keyboard until the page closes */
+  pgSend.addEventListener("mousedown", function (e) { e.preventDefault(); });
+
+  /* round Share and Copy icons shown on top of the video while chat is open */
+  var shBox = el("div", "cp-vsh"), shT = null;
+  shBox.appendChild(iconBtn(I_SHARE, "Share", openShare));
+  shBox.appendChild(iconBtn(I_COPY, "Copy link", function () { copyLink(); shShow(); }));
+  ["pointerdown", "mousedown"].forEach(function (n) {
+    shBox.addEventListener(n, function (e) { e.preventDefault(); e.stopPropagation(); });
+  });
+  function shHide() { shBox.style.display = "none"; clearTimeout(shT); }
+  function shShow() {
+    if (sh_ || view !== "chat" || !mode) return;
+    var vv = window.visualViewport;
+    var top = vv ? vv.offsetTop : 0, h = vv ? vv.height : window.innerHeight;
+    var b = document.getElementById("playerBox");
+    if (mode === "long" && b) {
+      var r = b.getBoundingClientRect();
+      shBox.style.flexDirection = "row";
+      shBox.style.top = (r.top + 8) + "px";
+      shBox.style.right = Math.max(8, window.innerWidth - r.right + 8) + "px";
+    } else {
+      shBox.style.flexDirection = "column";
+      shBox.style.top = Math.round(top + h * 0.2) + "px";
+      shBox.style.right = "14px";
+    }
+    shBox.style.display = "flex";
+    clearTimeout(shT);
+    shT = setTimeout(shHide, 3000);
+  }
+  /* Short with chat open, keyboard closed */
+  document.addEventListener("click", function (e) {
+    if (mode === "short" && view === "chat" && e.target.classList && e.target.classList.contains("tap")) shShow();
+  });
+  /* long video with chat open: a tap inside the YouTube frame moves focus into it */
+  setInterval(function () {
+    if (view !== "chat" || mode !== "long" || sh_) return;
+    var a = document.activeElement, b = document.getElementById("playerBox");
+    if (a && a.tagName === "IFRAME" && b && b.contains(a)) {
+      try { a.blur(); } catch (e) {}
+      shShow();
+    }
+  }, 300);
+
+  [pg, pop, warn, shBox, toastEl].forEach(function (n) { document.body.appendChild(n); });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", fitPage);
+    window.visualViewport.addEventListener("scroll", fitPage);
+  }
+  window.addEventListener("resize", fitPage);
+
   window.MyChatPanel = {
+    share: openShare,
+    copy: copyLink,
+    videoTap: shShow,
+    popped: popped,
     phone: function () { return isPhone(); },
     close: closeAll,
     back: goBack,
@@ -496,6 +850,7 @@ var sbT = null;
   function showShortBtns() {
     var root = document.documentElement;
     root.classList.add("cp-sbtn");
+    shShow();
     clearTimeout(sbT);
     sbT = setTimeout(function () { root.classList.remove("cp-sbtn"); }, 4000);
   }
