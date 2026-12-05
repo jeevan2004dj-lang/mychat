@@ -761,6 +761,7 @@ function openViewer(g) {
     viewer.heart = heart;
     viewer.rin = rin;
     heart.onclick = toggleLike;
+    heart.onmousedown = rsend.onmousedown = function (e) { e.preventDefault(); };
     rsend.onclick = sendReply;
     rin.onkeydown = function (e) { if (e.key === "Enter") sendReply(); };
     rin.onfocus = function () { if (viewer) { viewer.sheet = true; applyPause(); } };
