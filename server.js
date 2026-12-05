@@ -786,7 +786,7 @@ function afterNew(msg, chat) {
 }
 
 // Reply typed on a notification: sends a normal text message
-async function sendReply(me, chatId, text) {
+async function sendReply(me, chatId, text, notifyText) {
   me = Number(me);
   chatId = Number(chatId);
   text = String(text || "").trim();
@@ -832,7 +832,7 @@ async function sendReply(me, chatId, text) {
   io.to("user:" + me).emit("new_message", msg);
   if (blockers.length === 0) {
     io.to("user:" + otherOf(chat, me)).emit("new_message", msg);
-    afterNew(msg, chat);
+     afterNew(notifyText ? Object.assign({}, msg, { text: notifyText }) : msg, chat);
   }
   return { ok: true };
 }
