@@ -1018,6 +1018,16 @@ function chatBadge() {
   }
 }
 
+/* Status reply: hide the hidden code in the preview */
+function cleanLast(t) {
+  t = String(t || "");
+  var m = /\[\[status:(\w+)[\s\S]*?(\]\]|$)/.exec(t);
+  if (!m) return t;
+  var icon = m[1] === "image" ? "\uD83D\uDCF7" : (m[1] === "video" ? "\uD83C\uDFAC" : "\u270F\uFE0F");
+  var msg = t.replace(m[0], "").trim();
+  return icon + " Status reply" + (msg ? ": " + msg : "");
+}
+
 /* ---------- Draw the list ---------- */
 function validUsername(q) {
   return /^[A-Za-z0-9_ ]+$/.test(q);
@@ -1175,7 +1185,7 @@ function render() {
            if (c.last_text && Number(c.last_sender) === myId && Number(c.other_id) !== Number(myId)) {
         ls.appendChild(makeTick(Number(c.last_read) === 1, Number(c.last_delivered) === 1));
       }
-      ls.appendChild(document.createTextNode(c.last_text || "Say hello"));
+       ls.appendChild(document.createTextNode(cleanLast(c.last_text) || "Say hello"));
     }
     mid.appendChild(nm);
     mid.appendChild(ls);
