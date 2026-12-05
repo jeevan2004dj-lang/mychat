@@ -45,6 +45,7 @@ router.ensureTables = async function () {
       "PRIMARY KEY (user_id, other_id, kind), INDEX (other_id))"
     );
     await db.query("CREATE TABLE IF NOT EXISTS status_likes (status_id INT NOT NULL, user_id INT NOT NULL, liked_ms BIGINT NOT NULL, PRIMARY KEY (status_id, user_id), INDEX (user_id))");
+    await db.query("CREATE TABLE IF NOT EXISTS status_scheduled (id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, kind VARCHAR(8) NOT NULL, text TEXT NULL, media_url VARCHAR(500) NULL, bg VARCHAR(10) NULL, send_ms BIGINT NOT NULL, claimed_ms BIGINT NOT NULL DEFAULT 0, INDEX (user_id), INDEX (send_ms))");
   } catch (e) {
     console.error("Could not set up status tables", e);
   }
@@ -605,6 +606,110 @@ router.cleanup = async function () {
     console.error("Status cleanup failed", e);
   }
   cleanBusy = false;
+};
+
+/* ---------- scheduled status ---------- */
+const MAX_SCHEDULED = 7;
+
+router.get("/scheduled", async function (req, res) {
+  try {
+    const [rows] = await db.query(
+      "SELECT id, kind, text, media_url, bg, send_ms FROM status_scheduled WHERE user_id = ? ORDER BY send_ms ASC",
+      [Number(req.user.id)]
+    );
+    res.json({ max: MAX_SCHEDULED, items: rows.map(function (r) {
+      return { id: Number(r.id), kind: r.kind, text: r.text || "", send_ms: Number(r.send_ms) };
+    }) });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.post("/scheduled", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const b = req.body || {};
+    const kind = ["text", "image", "video"].indexOf(b.kind) >= 0 ? b.kind : "";
+    if (!kind) return res.status(400).json({ error: "Invalid status" });
+    const text = String(b.text || "").trim().slice(0, 700);
+    let mediaUrl = null;
+    let bg = null;
+    if (kind === "text") {
+      if (!text) return res.status(400).json({ error: "Type something first" });
+      bg = /^#[0-9a-fA-F]{6}$/.test(String(b.bg || "")) ? String(b.bg) : "#2f7de1";
+    } else {
+      mediaUrl = String(b.mediaUrl || "").trim();
+      const part = kind === "image" ? "/image/upload/" : "/video/upload/";
+      if (mediaUrl.indexOf(CL) !== 0 || mediaUrl.length > 500 || mediaUrl.indexOf(part) < 0) {
+        return res.status(400).json({ error: "Invalid file" });
+      }
+    }
+    const now = Date.now();
+    const at = Math.floor(Number(b.sendAt));
+    if (!(at > now - 10 * 60000 && at <= now + 7 * DAY_MS + 60000)) {
+      return res.status(400).json({ error: "Pick a time within the next 7 days" });
+    }
+    const [cnt] = await db.query("SELECT COUNT(*) AS n FROM status_scheduled WHERE user_id = ?", [me]);
+    if (Number(cnt[0].n) >= MAX_SCHEDULED) {
+      return res.status(400).json({ error: "Only " + MAX_SCHEDULED + " statuses can wait at a time" });
+    }
+    await db.query(
+      "INSERT INTO status_scheduled (user_id, kind, text, media_url, bg, send_ms) VALUES (?, ?, ?, ?, ?, ?)",
+      [me, kind, text, mediaUrl, bg, at]
+    );
+    res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.delete("/scheduled/:id", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const id = toId(req.params.id);
+    const [s] = await db.query("SELECT media_url FROM status_scheduled WHERE id = ? AND user_id = ?", [id, me]);
+    if (!s.length) return res.json({ ok: true });
+    const [del] = await db.query("DELETE FROM status_scheduled WHERE id = ? AND user_id = ? AND claimed_ms < ?", [id, me, Date.now() - 60000]);
+    if (!del.affectedRows) return res.status(409).json({ error: "It is posting now" });
+    if (s[0].media_url && dropFiles) dropFiles([s[0].media_url]).catch(function (e) { console.error(e); });
+    res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// server.js calls this every 15 seconds: post the statuses whose time has come
+let schedBusy = false;
+router.runScheduled = async function () {
+  if (schedBusy) return;
+  schedBusy = true;
+  try {
+    const [rows] = await db.query(
+      "SELECT id, user_id, kind, text, media_url, bg FROM status_scheduled WHERE send_ms <= ? AND claimed_ms < ? ORDER BY send_ms ASC LIMIT 50",
+      [Date.now(), Date.now() - 60000]
+    );
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      const now = Date.now();
+      const [cnt] = await db.query("SELECT COUNT(*) AS n FROM status_posts WHERE user_id = ? AND expires_ms > ?", [r.user_id, now]);
+      if (Number(cnt[0].n) >= MAX_ACTIVE) continue;
+      // lock the row first, so it cannot post two times
+      const [lock] = await db.query("UPDATE status_scheduled SET claimed_ms = ? WHERE id = ? AND claimed_ms < ?", [now, r.id, now - 60000]);
+      if (!lock.affectedRows) continue;
+      await db.query(
+        "INSERT INTO status_posts (user_id, kind, text, media_url, bg, created_ms, expires_ms) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        [r.user_id, r.kind, r.text, r.media_url, r.bg, now, now + DAY_MS]
+      );
+      await db.query("DELETE FROM status_scheduled WHERE id = ?", [r.id]);
+      await tellOwnerCircle(Number(r.user_id));
+    }
+  } catch (e) {
+    console.error("Scheduled status failed", e);
+  }
+  schedBusy = false;
 };
 
 module.exports = router;
