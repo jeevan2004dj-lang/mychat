@@ -44,6 +44,7 @@ router.ensureTables = async function () {
       "user_id INT NOT NULL, other_id INT NOT NULL, kind VARCHAR(10) NOT NULL, " +
       "PRIMARY KEY (user_id, other_id, kind), INDEX (other_id))"
     );
+    await db.query("CREATE TABLE IF NOT EXISTS status_likes (status_id INT NOT NULL, user_id INT NOT NULL, liked_ms BIGINT NOT NULL, PRIMARY KEY (status_id, user_id), INDEX (user_id))");
   } catch (e) {
     console.error("Could not set up status tables", e);
   }
@@ -239,8 +240,14 @@ router.get("/feed", async function (req, res) {
             "SELECT status_id FROM status_views WHERE viewer_id = ? AND status_id IN (?)",
             [me, visible.map(function (p) { return Number(p.id); })]
           );
-          const viewed = {};
+                  const viewed = {};
           vw.forEach(function (r) { viewed[Number(r.status_id)] = true; });
+          const [lk] = await db.query(
+            "SELECT status_id FROM status_likes WHERE user_id = ? AND status_id IN (?)",
+            [me, visible.map(function (p) { return Number(p.id); })]
+          );
+          const likedMap = {};
+          lk.forEach(function (r) { likedMap[Number(r.status_id)] = true; });
 
           const vOwners = [];
           visible.forEach(function (p) { if (vOwners.indexOf(Number(p.user_id)) < 0) vOwners.push(Number(p.user_id)); });
@@ -263,7 +270,8 @@ router.get("/feed", async function (req, res) {
               contacts.push(by[o]);
             }
             const it = item(p, 0);
-            it.viewed = !!viewed[it.id];
+                   it.viewed = !!viewed[it.id];
+            it.liked = !!likedMap[it.id];
             by[o].items.push(it);
             by[o].latest_ms = Math.max(by[o].latest_ms, it.created_ms);
           });
@@ -434,7 +442,7 @@ router.get("/:id/views", async function (req, res) {
     if (Number(s[0].user_id) !== me) return res.status(403).json({ error: "Not allowed" });
 
     const [rows] = await db.query(
-      "SELECT u.id, u.username, u.avatar_url, u.priv_photo, v.viewed_ms " +
+      "SELECT u.id, u.username, u.avatar_url, u.priv_photo, v.viewed_ms, (SELECT COUNT(*) FROM status_likes l WHERE l.status_id = v.status_id AND l.user_id = v.viewer_id) AS liked " +
       "FROM status_views v JOIN users u ON u.id = v.viewer_id " +
       "WHERE v.status_id = ? ORDER BY v.viewed_ms DESC",
       [id]
@@ -445,10 +453,69 @@ router.get("/:id/views", async function (req, res) {
           user_id: Number(r.id),
           username: r.username,
           avatar_url: photoOf(r, me),
-          viewed_ms: Number(r.viewed_ms)
+           viewed_ms: Number(r.viewed_ms),
+          liked: Number(r.liked) > 0
         };
       })
     });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+/* ---------- like or unlike a status ---------- */
+router.post("/:id/like", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const id = toId(req.params.id);
+    if (!id) return res.status(400).json({ error: "Invalid request" });
+    const [s] = await db.query("SELECT id, user_id, expires_ms FROM status_posts WHERE id = ?", [id]);
+    if (!s.length || Number(s[0].expires_ms) <= Date.now()) return res.status(404).json({ error: "Status not found" });
+    const owner = Number(s[0].user_id);
+    if (owner === me) return res.status(400).json({ error: "You cannot like your own status" });
+    if (!(await canSee(owner, me))) return res.status(403).json({ error: "Not allowed" });
+    const want = !!(req.body && req.body.liked);
+    if (want) {
+      const [ins] = await db.query(
+        "INSERT IGNORE INTO status_likes (status_id, user_id, liked_ms) VALUES (?, ?, ?)",
+        [id, me, Date.now()]
+      );
+      if (ins.affectedRows) tell([owner], "status_liked", { status_id: id, user_id: me });
+    } else {
+      await db.query("DELETE FROM status_likes WHERE status_id = ? AND user_id = ?", [id, me]);
+    }
+    res.json({ ok: true, liked: want });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+/* ---------- reply to a status (goes to our chat) ---------- */
+router.post("/:id/reply", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const id = toId(req.params.id);
+    const text = String((req.body && req.body.text) || "").trim().slice(0, 1000);
+    if (!id || !text) return res.status(400).json({ error: "Type a reply" });
+    const [s] = await db.query("SELECT id, user_id, kind, text, expires_ms FROM status_posts WHERE id = ?", [id]);
+    if (!s.length || Number(s[0].expires_ms) <= Date.now()) return res.status(404).json({ error: "Status not found" });
+    const owner = Number(s[0].user_id);
+    if (owner === me) return res.status(400).json({ error: "Invalid request" });
+    if (!(await canSee(owner, me))) return res.status(403).json({ error: "Not allowed" });
+    const [c] = await db.query(
+      "SELECT id FROM chats WHERE (user1_id = ? AND user2_id = ?) OR (user1_id = ? AND user2_id = ?) LIMIT 1",
+      [owner, me, me, owner]
+    );
+    if (!c.length) return res.status(403).json({ error: "Not allowed" });
+    const send = req.app.get("sendReply");
+    if (!send) return res.status(500).json({ error: "Server error" });
+    let pv = String(s[0].text || "").trim().slice(0, 40);
+    if (!pv) pv = s[0].kind === "video" ? "Video" : "Photo";
+    const r = await send(me, Number(c[0].id), "\u21A9\uFE0F Status reply (" + pv + "):\n" + text);
+    if (r.error) return res.status(r.status || 400).json({ error: r.error });
+    res.json({ ok: true });
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: "Server error" });
@@ -465,7 +532,8 @@ router.delete("/:id", async function (req, res) {
     if (!s.length) return res.json({ ok: true });
     if (Number(s[0].user_id) !== me) return res.status(403).json({ error: "Not allowed" });
 
-    await db.query("DELETE FROM status_views WHERE status_id = ?", [id]);
+      await db.query("DELETE FROM status_views WHERE status_id = ?", [id]);
+    await db.query("DELETE FROM status_likes WHERE status_id = ?", [id]);
     await db.query("DELETE FROM status_posts WHERE id = ?", [id]);
     if (s[0].media_url && dropFiles) dropFiles([s[0].media_url]).catch(function (e) { console.error(e); });
     tellOwnerCircle(me);
@@ -488,7 +556,8 @@ router.cleanup = async function () {
     );
     if (rows.length) {
       const ids = rows.map(function (r) { return Number(r.id); });
-      await db.query("DELETE FROM status_views WHERE status_id IN (?)", [ids]);
+       await db.query("DELETE FROM status_views WHERE status_id IN (?)", [ids]);
+      await db.query("DELETE FROM status_likes WHERE status_id IN (?)", [ids]);
       await db.query("DELETE FROM status_posts WHERE id IN (?)", [ids]);
       const urls = [];
       rows.forEach(function (r) { if (r.media_url && urls.indexOf(r.media_url) < 0) urls.push(r.media_url); });
