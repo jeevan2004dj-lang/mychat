@@ -3532,12 +3532,17 @@ function renderMenu() {
   av.textContent = String(myName || "").slice(0, 2).toUpperCase();
   var who = mk("div", "grow");
   who.appendChild(mk("div", "tt", myName || "You"));
-  var chg = mk("div", "ss", "Change profile photo");
+  var chg = mk("div", "ss", "View and edit my profile");
   chg.style.color = "#1f8a4c";
   who.appendChild(chg);
   pc.appendChild(av);
   pc.appendChild(who);
-  pc.onclick = function () { $("photoFile").click(); };
+  pc.onclick = function () {
+    try {
+      if (window.parent !== window && window.parent.openProfileRight) { window.parent.openProfileRight(); return; }
+    } catch (e) {}
+    window.location.href = "myprofile.html";
+  };
   m.appendChild(pc);
   m.appendChild(card([row({ icon: "user", title: "Change name", sub: "The name others see", chev: true, onclick: changeName })]));
 
