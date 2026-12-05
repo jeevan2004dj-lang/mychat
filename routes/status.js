@@ -515,12 +515,29 @@ router.post("/:id/reply", async function (req, res) {
     if (!c.length) return res.status(403).json({ error: "Not allowed" });
     const send = req.app.get("sendReply");
     if (!send) return res.status(500).json({ error: "Server error" });
-       const kind = String(s[0].kind);
+          const kind = String(s[0].kind);
     const pv = String(s[0].text || "").replace(/[\[\]|\r\n]+/g, " ").trim().slice(0, 60);
     const thumb = kind === "text" ? String(s[0].bg || "#2f7de1") : String(s[0].media_url || "");
-    const full = text + "\n[[status:" + kind + "|" + thumb + "|" + pv + "]]";
+    const full = text + "\n[[status:" + kind + "#" + id + "|" + thumb + "|" + pv + "]]";
     const r = await send(me, Number(c[0].id), full, "\u21A9\uFE0F Status reply: " + text);
     if (r.error) return res.status(r.status || 400).json({ error: r.error });
+    res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+/* ---------- is this status still available? ---------- */
+router.get("/:id/check", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const id = toId(req.params.id);
+    if (!id) return res.json({ ok: false });
+    const [s] = await db.query("SELECT user_id, expires_ms FROM status_posts WHERE id = ?", [id]);
+    if (!s.length || Number(s[0].expires_ms) <= Date.now()) return res.json({ ok: false });
+    const owner = Number(s[0].user_id);
+    if (owner !== me && !(await canSee(owner, me))) return res.json({ ok: false });
     res.json({ ok: true });
   } catch (e) {
     console.error(e);
