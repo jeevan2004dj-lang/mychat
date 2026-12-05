@@ -1,478 +1,928 @@
-// App shell cache (works offline). Not related to push.
-var SHELL = "mychat-shell-v2";
-var SHELL_FILES = [
-  "/", "/index.html", "/chat.html", "/group.html", "/login.html",
-  "/settings.html", "/newgroup.html", "/tasks.html", "/entertainment.html", "/locked.html",
-  "/style.css", "/offline.js", "/media.js", "/lock.js", "/panic.js",
-  "/appearance.js", "/badge.js", "/backup.js", "/call.js", "/alert.js",
-  "/miniplayer.js", "/safetrip.html", "/socket.io/socket.io.js", "/manifest.json",
-  "/icon-192.png", "/icon-512.png", "/badge-96.png"
-];
-// Show a notification with the icon that matches the chosen app icon
-function notify(title, opts) {
-  return caches.open("mychat-cfg")
-    .then(function (c) { return c.match("/icon"); })
-    .then(function (r) { return r ? r.text() : ""; })
-    .catch(function () { return ""; })
-    .then(function (v) {
-      opts.icon = v === "calc" ? "/calc-192.png" : v === "weather" ? "/weather-192.png" : "/icon-192.png";
-      return self.registration.showNotification(title, opts);
-    });
+/* MyChat media module (shared by chat.html and group.html)
+   - Pre-send preview (caption, many items, remove)
+   - Image tools: crop, rotate, draw, text, undo
+   - Video trim (start and end, applied by Cloudinary)
+   - In-app video player and file viewer (View / Download)
+   Setup in each page:
+     MyChatMedia.setup({ app: document.getElementById("app"), emit: function (extra) { return Promise<boolean>; } });
+   Then: MyChatMedia.preview(files) and MyChatMedia.bubble(b, m, selCountFn)
+*/
+(function () {
+"use strict";
+
+var CLOUD = "t2npjdqf";
+var PRESET = "mychat_upload";
+var MAX_IMG = 5 * 1024 * 1024;
+var MAX_OTHER = 25 * 1024 * 1024;
+var MAX_ITEMS = 20;
+var MAX_SIDE = 1600;
+var CROPPER_JS = "https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js";
+var CROPPER_CSS = "https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css";
+var VIEWABLE = { pdf: 1, doc: 1, docx: 1, xls: 1, xlsx: 1, ppt: 1, pptx: 1 };
+var COLORS = ["#ffffff", "#ff3b30", "#ffcc00", "#34c759", "#0a84ff", "#000000"];
+
+var cfg = { app: null, emit: null, queue: null, onSave: null };
+var S = null;
+var cssDone = false;
+
+/* ---------- small helpers ---------- */
+function el(tag, cls, html) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (html != null) e.innerHTML = html;
+  return e;
+}
+function ic(p, n, fill) {
+  n = n || 22;
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="' + n + '" height="' + n + '" viewBox="0 0 24 24" fill="' + (fill ? "currentColor" : "none") + '" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + p + "</svg>";
+}
+var I = {
+  x: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+  crop: '<path d="M6.13 1L6 16a2 2 0 0 0 2 2h15"/><path d="M1 6.13L16 6a2 2 0 0 1 2 2v15"/>',
+  rot: '<polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>',
+  pen: '<path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>',
+  txt: '<polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/>',
+  undo: '<polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/>',
+  del: '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/>',
+  send: '<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>',
+  play: '<polygon points="6 3 20 12 6 21 6 3"/>',
+  down: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+  back: '<line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>',
+  file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>',
+  music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>'
+};
+function fmtSize(b) {
+  if (b < 1024) return b + " B";
+  if (b < 1048576) return Math.round(b / 1024) + " KB";
+  return (b / 1048576).toFixed(1) + " MB";
+}
+function fmtTime(s) {
+  s = Math.max(0, Math.round(s));
+  var m = Math.floor(s / 60);
+  var r = s % 60;
+  return m + ":" + (r < 10 ? "0" + r : r);
+}
+function ext(name, url) {
+  var m = /\.([a-z0-9]{1,5})$/i.exec(String(name || ""));
+  if (!m) m = /\.([a-z0-9]{1,5})(?:\?|$)/i.exec(String(url || ""));
+  return m ? m[1].toLowerCase() : "";
+}
+function kindOf(f) {
+  var t = String(f.type || "");
+  if (/^image\//.test(t)) return "image";
+  if (/^video\//.test(t)) return "video";
+  if (/^audio\//.test(t)) return "audio";
+  var n = String(f.name || "").toLowerCase();
+  if (/\.(m4a|mp3|wav|ogg|oga|aac|amr|opus|flac)$/.test(n)) return "audio";
+  if (/\.(mp4|mov|webm|3gp|mkv)$/.test(n)) return "video";
+  if (/\.(jpe?g|png|webp|gif)$/.test(n)) return "image";
+  return "file";
 }
 
-self.addEventListener("install", function (event) {
-  self.skipWaiting();
-  event.waitUntil(
-    caches.open(SHELL).then(function (c) {
-      return Promise.all(SHELL_FILES.map(function (u) {
-        return c.add(u).catch(function () {});
-      }));
-    }).catch(function () {})
-  );
-});
+var toastEl = null, toastT = null;
+function say(t) {
+  if (!cfg.app) return;
+  if (!toastEl) { toastEl = el("div", "mm-toast"); cfg.app.appendChild(toastEl); }
+  toastEl.textContent = t;
+  toastEl.style.display = "block";
+  clearTimeout(toastT);
+  toastT = setTimeout(function () { toastEl.style.display = "none"; }, 2400);
+}
 
-self.addEventListener("activate", function (event) {
-  event.waitUntil(
-    caches.keys().then(function (keys) {
-      return Promise.all(keys.map(function (k) {
-        if (k.indexOf("mychat-shell-") === 0 && k !== SHELL) return caches.delete(k);
-      }));
-    }).catch(function () {}).then(function () { return self.clients.claim(); })
-  );
-});
+/* ---------- CSS ---------- */
+function addCss() {
+  if (cssDone) return;
+  cssDone = true;
+  var css = [
+    ".mm-pv,.mm-pl,.mm-fv{position:absolute;inset:0;display:none;flex-direction:column;background:#111;color:#fff;z-index:65}",
+    ".mm-bar{flex:none;display:flex;align-items:center;gap:2px;padding:6px;min-height:52px;box-sizing:border-box}",
+    ".mm-t{flex:1;min-width:0;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px}",
+    ".mm-ib{border:0;background:none;color:#fff;padding:9px;cursor:pointer;display:flex;border-radius:50%;flex:none}",
+    ".mm-ib.on{background:rgba(255,255,255,0.28)}",
+    ".mm-ib:disabled{opacity:.35;cursor:default}",
+    ".mm-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;padding:0 8px}",
+    ".mm-stage canvas{max-width:100%;max-height:100%;display:block}",
+    ".mm-stage.draw canvas{touch-action:none}",
+    ".mm-stage video{max-width:100%;max-height:100%;display:block}",
+    ".mm-crop{position:absolute;inset:0}",
+    ".mm-crop img{display:block;max-width:100%}",
+    ".mm-row{flex:none;display:flex;align-items:center;justify-content:center;gap:12px;padding:8px}",
+    ".mm-dot{width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,0.45);padding:0;cursor:pointer}",
+    ".mm-dot.on{border-color:#fff;transform:scale(1.2)}",
+    ".mm-btn{border:0;border-radius:20px;padding:10px 22px;font-size:14px;font-weight:600;cursor:pointer;background:rgba(255,255,255,0.2);color:#fff}",
+    ".mm-btn.main{background:var(--accent,#4caf7a);color:#fff}",
+    ".mm-strip{flex:none;display:none;gap:6px;padding:6px 10px;overflow-x:auto}",
+    ".mm-th{flex:none;width:46px;height:46px;border-radius:6px;background:#333 center/cover no-repeat;border:2px solid transparent;display:flex;align-items:center;justify-content:center;color:#fff;cursor:pointer;box-sizing:border-box}",
+    ".mm-th.on{border-color:#fff}",
+    ".mm-send{flex:none;display:flex;align-items:center;gap:8px;padding:8px 10px;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}",
+    ".mm-cap{flex:1;min-width:0;border:0;outline:0;border-radius:20px;background:#2a2a2a;color:#fff;font-size:16px;padding:10px 14px;font-family:inherit}",
+    ".mm-go{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:var(--accent,#4caf7a);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}",
+    ".mm-trim{flex:none;display:none;padding:8px 18px 4px}",
+    ".mm-tl{display:flex;justify-content:space-between;font-size:12px;color:#ccc;margin-bottom:8px}",
+    ".mm-track{position:relative;height:40px;background:#333;border-radius:6px;touch-action:none}",
+    ".mm-sel{position:absolute;top:0;bottom:0;border:2px solid #fff;border-radius:6px;background:rgba(255,255,255,0.15);pointer-events:none;box-sizing:border-box}",
+    ".mm-h{position:absolute;top:-4px;bottom:-4px;width:20px;margin-left:-10px;background:#fff;border-radius:6px;cursor:ew-resize;touch-action:none}",
+    ".mm-card{display:flex;flex-direction:column;align-items:center;gap:10px;color:#fff;padding:20px;text-align:center}",
+    ".mm-card b{font-size:15px;font-weight:600;word-break:break-all}",
+    ".mm-card span{font-size:12px;color:#bbb}",
+    ".mm-pl video{flex:1;min-height:0;width:100%;background:#000}",
+    ".mm-fv iframe{flex:1;min-height:0;width:100%;border:0;background:#fff}",
+    ".mm-note{flex:none;font-size:12px;color:#bbb;text-align:center;padding:6px}",
+    ".mm-ov{position:absolute;inset:0;background:rgba(0,0,0,0.5);display:none;align-items:center;justify-content:center;z-index:66;padding:16px}",
+    ".mm-box{background:var(--inb,#fff);color:var(--txt,#111);border-radius:14px;width:100%;max-width:340px;padding:18px 14px 12px;display:flex;flex-direction:column;align-items:center;gap:10px;box-sizing:border-box}",
+    ".mm-big{width:64px;height:72px;border-radius:12px;background:var(--accent,#4caf7a);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px}",
+    ".mm-fn{font-size:15px;font-weight:600;word-break:break-all;text-align:center}",
+    ".mm-sub{font-size:12px;color:var(--sub,#667)}",
+    ".mm-box .mm-btn{width:100%;background:var(--bar,#e8efe9);color:var(--txt,#111)}",
+    ".mm-box .mm-btn.main{background:var(--accent,#4caf7a);color:#fff}",
+    ".mm-toast{position:absolute;left:50%;bottom:90px;transform:translateX(-50%);background:rgba(30,40,35,0.94);color:#fff;font-size:13px;padding:8px 14px;border-radius:16px;z-index:200;display:none;max-width:90%;text-align:center}",
+    ".mm-vt{position:relative;display:inline-block;max-width:100%;margin-bottom:3px;cursor:pointer;line-height:0}",
+    ".mm-vt video{display:block;width:240px;max-width:100%;max-height:300px;border-radius:8px;background:#000;pointer-events:none}",
+    ".mm-vp{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;background:rgba(0,0,0,0.55);color:#fff;display:flex;align-items:center;justify-content:center;line-height:1}",
+    ".mm-fc{display:flex;align-items:center;gap:10px;min-width:190px;max-width:100%;box-sizing:border-box;padding:8px 10px;margin-bottom:3px;border-radius:8px;background:rgba(128,128,128,0.15);cursor:pointer;line-height:1.3}",
+    ".mm-fi{flex:none;width:38px;height:44px;border-radius:6px;background:var(--accent,#4caf7a);color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}",
+    ".mm-fm{min-width:0}",
+    ".mm-fm b{display:block;font-size:14px;font-weight:600;word-break:break-all}",
+    ".mm-fm span{font-size:12px;color:var(--sub,#667)}"
+  ].join("\n");
+  var st = document.createElement("style");
+  st.textContent = css;
+  document.head.appendChild(st);
+}
 
-// Normal message: one notification per chat or group, new lines are added to it
-function showMessage(data) {
-  var tag = data.tag || "msg";
-  return self.registration.getNotifications({ tag: tag }).then(function (list) {
-       var lines = [];
-    var n = 0;
-    if (list.length && list[0].data && list[0].data.lines) lines = list[0].data.lines.slice();
-    if (list.length && list[0].data && list[0].data.n) n = Number(list[0].data.n) || 0;
-    n++;
-    if (data.body) lines.push(String(data.body));
-    if (lines.length > 5) lines = lines.slice(-5);
+/* ---------- Cloudinary upload ---------- */
+async function upload(blob, kind, name) {
+  try {
+    var fd = new FormData();
+    fd.append("file", blob, name);
+    fd.append("upload_preset", PRESET);
+    var res = await fetch("https://api.cloudinary.com/v1_1/" + CLOUD + "/" + (kind === "image" ? "image" : (kind === "file" ? "raw" : "video")) + "/upload", { method: "POST", body: fd });
+    var d = await res.json();
+    return (res.ok && d.secure_url) ? d.secure_url : null;
+  } catch (e) {
+    return null;
+  }
+}
+function download(url, name) {
+  if (cfg.onSave) { try { cfg.onSave(url); } catch (e) {} }
+  var a = document.createElement("a");
+  a.href = String(url).replace("/upload/", "/upload/fl_attachment/");
+  a.download = name || "file";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  say("Downloading");
+}
 
-    var opts = {
-      body: lines.join("\n"),
-      icon: "/icon-192.png",
-      badge: "/badge-96.png",
-      tag: tag,
-      renotify: true,
-      vibrate: [200, 100, 200],
-      data: { chatId: data.chatId || 0, groupId: data.groupId || 0, lines: lines, n: n }
+/* ---------- Preview screen: DOM ---------- */
+var root, bar, title, bClose, bCrop, bRot, bPen, bTxt, bUndo, bDel;
+var stage, colRow, cropRow, trim, tlS, tlL, tlE, track, selBox, h1, h2, strip, sendRow, capInp, goBtn;
+
+function mkBtn(icon, label, fn) {
+  var b = el("button", "mm-ib", ic(icon, 22));
+  b.type = "button";
+  b.setAttribute("aria-label", label);
+  b.onclick = fn;
+  return b;
+}
+
+function ensureDom() {
+  if (root) return;
+  addCss();
+  root = el("div", "mm-pv");
+
+  bar = el("div", "mm-bar");
+  bClose = mkBtn(I.x, "Close", function () { closePreview(); });
+  title = el("div", "mm-t");
+  bCrop = mkBtn(I.crop, "Crop", startCrop);
+  bRot = mkBtn(I.rot, "Rotate", rotate);
+  bPen = mkBtn(I.pen, "Draw", function () { setMode(S.mode === "draw" ? "view" : "draw"); });
+  bTxt = mkBtn(I.txt, "Add text", function () { setMode(S.mode === "text" ? "view" : "text"); });
+  bUndo = mkBtn(I.undo, "Undo", undo);
+  bDel = mkBtn(I.del, "Remove", removeCur);
+  [bClose, title, bCrop, bRot, bPen, bTxt, bUndo, bDel].forEach(function (x) { bar.appendChild(x); });
+  root.appendChild(bar);
+
+  stage = el("div", "mm-stage");
+  root.appendChild(stage);
+
+  colRow = el("div", "mm-row");
+  colRow.style.display = "none";
+  COLORS.forEach(function (c) {
+    var d = el("button", "mm-dot");
+    d.type = "button";
+    d.style.background = c;
+    d.setAttribute("data-c", c);
+    d.onclick = function () { S.color = c; paintTop(); };
+    colRow.appendChild(d);
+  });
+  root.appendChild(colRow);
+
+  cropRow = el("div", "mm-row");
+  cropRow.style.display = "none";
+  var cCancel = el("button", "mm-btn", "Cancel");
+  cCancel.type = "button";
+  cCancel.onclick = function () { exitCrop(false); };
+  var cDone = el("button", "mm-btn main", "Done");
+  cDone.type = "button";
+  cDone.onclick = function () { exitCrop(true); };
+  cropRow.appendChild(cCancel);
+  cropRow.appendChild(cDone);
+  root.appendChild(cropRow);
+
+  trim = el("div", "mm-trim");
+  var tl = el("div", "mm-tl");
+  tlS = el("span");
+  tlL = el("span");
+  tlE = el("span");
+  tl.appendChild(tlS);
+  tl.appendChild(tlL);
+  tl.appendChild(tlE);
+  trim.appendChild(tl);
+  track = el("div", "mm-track");
+  selBox = el("div", "mm-sel");
+  h1 = el("div", "mm-h");
+  h2 = el("div", "mm-h");
+  track.appendChild(selBox);
+  track.appendChild(h1);
+  track.appendChild(h2);
+  trim.appendChild(track);
+  root.appendChild(trim);
+  dragHandle(h1, "s");
+  dragHandle(h2, "e");
+
+  strip = el("div", "mm-strip");
+  root.appendChild(strip);
+
+  sendRow = el("div", "mm-send");
+  capInp = el("input", "mm-cap");
+  capInp.type = "text";
+  capInp.placeholder = "Add a caption";
+  capInp.maxLength = 1000;
+  capInp.oninput = function () { if (S) cur().caption = capInp.value; };
+  goBtn = el("button", "mm-go", ic(I.send, 20));
+  goBtn.type = "button";
+  goBtn.setAttribute("aria-label", "Send");
+  goBtn.onclick = sendAll;
+  sendRow.appendChild(capInp);
+  sendRow.appendChild(goBtn);
+  root.appendChild(sendRow);
+
+  cfg.app.appendChild(root);
+}
+
+function cur() { return S.items[S.cur]; }
+
+/* ---------- Preview: open, build items ---------- */
+function preview(list) {
+  if (!cfg.app) return;
+  ensureDom();
+  var files = Array.prototype.slice.call(list || []);
+  if (!files.length) return;
+  if (files.length > MAX_ITEMS) {
+    say("Only " + MAX_ITEMS + " files at a time");
+    files = files.slice(0, MAX_ITEMS);
+  }
+  var items = [];
+  files.forEach(function (f) {
+    var k = kindOf(f);
+    var max = MAX_OTHER;
+    if (f.size > max) { say((f.name || "File") + " is larger than 25 MB"); return; }
+    items.push({
+      file: f, kind: k, name: f.name || (k === "image" ? "photo.jpg" : "file"),
+      url: URL.createObjectURL(f), cv: null, hist: [], ops: 0, caption: "",
+      dur: 0, start: 0, end: 0, noEdit: false, thumb: ""
+    });
+  });
+  if (!items.length) return;
+  if (S) closePreview();
+  S = { items: items, cur: 0, mode: "view", color: "#ffffff", cropper: null, cropUrl: "" };
+  items.forEach(prep);
+  root.style.display = "flex";
+  capInp.value = "";
+  paint();
+}
+
+function prep(it) {
+  if (it.kind === "image") {
+    var im = new Image();
+    im.onload = function () {
+      var w = im.naturalWidth, h = im.naturalHeight;
+      var s = Math.min(1, MAX_SIDE / Math.max(w, h));
+      var c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(w * s));
+      c.height = Math.max(1, Math.round(h * s));
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+      it.cv = c;
+      it.thumb = it.url;
+      if (!S) return;
+      if (cur() === it) paint(); else paintStrip();
     };
-    // Reply button is for one-to-one chats only (not groups)
-    if (data.canReply && data.chatId) {
-           opts.actions = [{ action: "reply", type: "text", title: "Reply", placeholder: "Type a reply" }];
-    }
-    var baseTitle = data.title || "New message";
-    return notify(n > 1 ? baseTitle + " (" + n + ")" : baseTitle, opts);
-  });
-}
-
-// Reminder: a normal notification, no Reply button
-function showReminder(data) {
-  return notify(data.title || "Reminder", {
-    body: data.body || "",
-    icon: "/icon-192.png",
-    badge: "/badge-96.png",
-    tag: data.tag || ("reminder-" + Date.now()),
-    renotify: true,
-    vibrate: [200, 100, 200],
-    actions: data.key ? [
-      { action: "task-done", title: "Done" },
-      { action: "task-ok", title: "OK" },
-      { action: "task-snooze", title: "Snooze 1 hr" }
-    ] : [],
-    data: {
-      kind: "reminder",
-      chatId: Number(data.chatId) || 0,
-      groupId: Number(data.groupId) || 0,
-      url: String(data.url || ""),
-      key: String(data.key || "")
-    }
-  });
-}
-
-// Number on the home-screen icon (the server sends it as "count")
-function setBadge(data) {
-  try {
-    if (!data || typeof data.count !== "number") return Promise.resolve();
-    var n = Math.min(Math.floor(data.count), 99);
-    var nav = self.navigator;
-    if (n > 0 && nav.setAppBadge) return nav.setAppBadge(n).catch(function () {});
-    if (n <= 0 && nav.clearAppBadge) return nav.clearAppBadge().catch(function () {});
-  } catch (e) {}
-  return Promise.resolve();
-}
-// Tell the server "I got it". Retries up to 20 times, 5 seconds apart.
-function ackDelivered(msgId, left) {
-  return caches.open("mychat-cfg")
-    .then(function (c) { return c.match("/tok"); })
-    .then(function (r) { return r ? r.text() : ""; })
-    .then(function (tok) {
-      if (!tok) return;
-      return fetch("/api/push/delivered", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
-        body: JSON.stringify({ messageId: msgId })
-      }).then(function (res) {
-        if (!res.ok) throw new Error("failed");
-      });
-    })
-    .catch(function () {
-      if (left <= 0) return;
-      return new Promise(function (r) { setTimeout(r, 5000); })
-        .then(function () { return ackDelivered(msgId, left - 1); });
-    });
-}
-
-// Muted chat: show a notification and close it at once
-function flashClose(tag) {
-  return self.registration.showNotification("MyChat", { tag: tag, silent: true })
-    .then(function () { return self.registration.getNotifications({ tag: tag }); })
-    .then(function (list) { list.forEach(function (n) { n.close(); }); })
-    .catch(function () {});
-}
-self.addEventListener("push", function (event) {
-  var data = {};
-  try {
-    data = event.data ? event.data.json() : {};
-  } catch (e) {}
-
-   event.waitUntil(setBadge(data));
-
-  // Reminder
-    // Safe Trip alert (with lock-screen buttons)
-  if (data.kind === "safetrip") {
-    event.waitUntil(notify(data.title || "Safe Trip", {
-      body: data.body || "",
-      badge: "/badge-96.png",
-      tag: data.tag || "safetrip",
-      renotify: true,
-      requireInteraction: true,
-      vibrate: [500, 300, 500, 300, 500],
-      actions: data.actions ? [
-        { action: "trip-reached", title: "Reached safely" },
-        { action: "trip-more", title: "Need more time" }
-      ] : [],
-      data: { kind: "safetrip", tripId: Number(data.tripId) || 0, url: String(data.url || "") }
-    }));
-    return;
-  }
-  if (data.kind === "reminder") {
-    event.waitUntil(showReminder(data));
-    return;
-  }
-
-  // Incoming call
-  if (data.kind === "call") {
-    var locked = !!data.locked;
-    event.waitUntil(notify(locked ? "MyChat call" : (data.title || "MyChat call"), {
-      body: locked ? "" : (data.body || "Incoming call"),
-      badge: "/badge-96.png",
-      tag: data.tag || "call",
-      renotify: true,
-      requireInteraction: true,
-      vibrate: [500, 300, 500, 300, 500, 300, 500],
-      actions: [
-        { action: "call-accept", title: "Accept" },
-        { action: "call-decline", title: "Decline" }
-      ],
-      data: { kind: "call", callId: Number(data.callId) || 0 }
-    }));
-    return;
-  }
-
-  // Call is over or answered: close the call notification
-  if (data.kind === "call_end") {
-    var ctag = data.tag || "call";
-    event.waitUntil(
-      self.registration.showNotification("Call ended", { tag: ctag, silent: true })
-        .then(function () { return self.registration.getNotifications({ tag: ctag }); })
-        .then(function (list) { list.forEach(function (n) { n.close(); }); })
-        .catch(function () {})
-    );
-    return;
-  }
-  
-  // Normal message
-    if (data.kind === "msg") {
-    var gotIt = data.msgId ? ackDelivered(data.msgId, 20) : Promise.resolve();
-    if (data.muted) {
-      event.waitUntil(Promise.all([gotIt, flashClose("muted-" + (data.tag || "msg"))]));
-      return;
-    }
-    event.waitUntil(Promise.all([showMessage(data), gotIt]));
-    return;
-  }
-
-  // Secret alert (same as before, but each alert has its own tag)
-  var title = data.title || "Update";
-  var body = data.body || "";
-  var times = Number(data.vibrate) || 1;
-  if (times < 1) times = 1;
-  if (times > 3) times = 3;
-
-  // Ring style: each "time" = 3 buzzes, one every 1.2 seconds
-  var count = times * 3;
-  var alertTag = "alert-" + Date.now() + "-" + Math.floor(Math.random() * 100000);
-
-  function ring(n) {
-    return self.registration.showNotification(title, {
-      body: body,
-      vibrate: [2000],
-      tag: alertTag,
-      renotify: true
-    }).then(function () {
-      if (n < count) {
-        return new Promise(function (r) { setTimeout(r, 1200); }).then(function () { return ring(n + 1); });
+    im.onerror = function () {
+      it.noEdit = true;
+      if (S && cur() === it) paint();
+    };
+    im.src = it.url;
+  } else if (it.kind === "video") {
+    var v = document.createElement("video");
+    v.preload = "metadata";
+    v.muted = true;
+    v.onloadedmetadata = function () {
+      if (isFinite(v.duration) && v.duration > 0) {
+        it.dur = v.duration;
+        it.start = 0;
+        it.end = v.duration;
+        if (S && cur() === it) paintTrim();
       }
-    });
+    };
+    v.src = it.url;
   }
-
-  event.waitUntil(ring(1));
-});
-
-// Send the reply typed on a notification
-function sendReply(chatId, text) {
-  return caches.open("mychat-cfg")
-    .then(function (c) { return c.match("/tok"); })
-    .then(function (r) { return r ? r.text() : ""; })
-    .then(function (tok) {
-      if (!tok) throw new Error("no token");
-      return fetch("/api/push/reply", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
-        body: JSON.stringify({ chatId: chatId, text: text })
-      }).then(function (res) {
-        if (!res.ok) throw new Error("failed");
-      });
-    })
-    .catch(function () {
-      return notify("Reply not sent", {
-        body: "Open MyChat and try again.",
-        badge: "/badge-96.png",
-        tag: "reply-failed"
-      });
-    });
 }
 
-// Done / Snooze from the notification
-function taskAction(key, action) {
-  return fetch("/api/tasks/notif-action", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ key: key, action: action })
-  }).then(function (res) {
-    if (!res.ok) throw new Error("failed");
-  }).catch(function () {
-    return notify("Task not updated", {
-      body: "Open MyChat and try again.",
-      badge: "/badge-96.png",
-      tag: "task-failed"
-    });
+/* ---------- Preview: painting ---------- */
+function paint() {
+  if (!S) return;
+  paintTop();
+  paintStage();
+  paintTrim();
+  paintStrip();
+}
+
+function paintTop() {
+  var it = cur();
+  var n = S.items.length;
+  var isImg = it.kind === "image" && !!it.cv && !it.noEdit;
+  var crop = S.mode === "crop";
+  title.textContent = n > 1 ? (S.cur + 1) + " of " + n : (it.kind === "image" ? "Photo" : it.kind === "video" ? "Video" : it.kind === "audio" ? "Audio" : "File");
+  var tools = (isImg && !crop) ? "flex" : "none";
+  bCrop.style.display = tools;
+  bRot.style.display = tools;
+  bPen.style.display = tools;
+  bTxt.style.display = tools;
+  bUndo.style.display = tools;
+  bClose.style.display = crop ? "none" : "flex";
+  bDel.style.display = crop ? "none" : "flex";
+  bPen.classList.toggle("on", S.mode === "draw");
+  bTxt.classList.toggle("on", S.mode === "text");
+  bUndo.disabled = !it.hist.length;
+  colRow.style.display = (S.mode === "draw" || S.mode === "text") ? "flex" : "none";
+  var dots = colRow.children;
+  for (var i = 0; i < dots.length; i++) dots[i].classList.toggle("on", dots[i].getAttribute("data-c") === S.color);
+  cropRow.style.display = crop ? "flex" : "none";
+  sendRow.style.display = crop ? "none" : "flex";
+}
+
+function paintStage() {
+  var it = cur();
+  if (S.cropper) { try { S.cropper.destroy(); } catch (e) {} S.cropper = null; }
+  var old = stage.querySelector("video");
+  if (old) { try { old.pause(); } catch (e2) {} }
+  stage.innerHTML = "";
+  stage.className = "mm-stage" + (S.mode === "draw" ? " draw" : "");
+
+  if (S.mode === "crop" && it.cv && S.cropUrl) {
+    var wrap = el("div", "mm-crop");
+    var img = el("img");
+    img.src = S.cropUrl;
+    wrap.appendChild(img);
+    stage.appendChild(wrap);
+    S.cropper = new window.Cropper(img, { viewMode: 1, autoCropArea: 1, background: false, dragMode: "move", guides: true, checkOrientation: false });
+    return;
+  }
+  if (it.kind === "image") {
+    if (it.cv && !it.noEdit) {
+      stage.appendChild(it.cv);
+      bindDraw(it);
+    } else {
+      var im = el("img");
+      im.src = it.url;
+      im.style.cssText = "max-width:100%;max-height:100%;display:block";
+      stage.appendChild(im);
+    }
+  } else if (it.kind === "video") {
+    var v = el("video");
+    v.src = it.url;
+    v.controls = true;
+    v.preload = "metadata";
+    v.setAttribute("playsinline", "");
+    v.ontimeupdate = function () {
+      if (it.dur && v.currentTime >= it.end - 0.05) { v.pause(); v.currentTime = it.start; }
+    };
+    v.onplay = function () {
+      if (it.dur && (v.currentTime < it.start || v.currentTime >= it.end - 0.1)) v.currentTime = it.start;
+    };
+    stage.appendChild(v);
+  } else {
+    var c = el("div", "mm-card");
+    c.innerHTML = '<div class="mm-big">' + (it.kind === "audio" ? ic(I.music, 28) : (ext(it.name).toUpperCase().slice(0, 4) || ic(I.file, 28))) + "</div><b></b><span></span>";
+    c.querySelector("b").textContent = it.name;
+    c.querySelector("span").textContent = fmtSize(it.file.size);
+    stage.appendChild(c);
+  }
+}
+
+function paintTrim() {
+  if (!S) return;
+  var it = cur();
+  var show = it.kind === "video" && it.dur > 0 && S.mode !== "crop";
+  trim.style.display = show ? "block" : "none";
+  if (!show) return;
+  var p1 = it.start / it.dur * 100;
+  var p2 = it.end / it.dur * 100;
+  selBox.style.left = p1 + "%";
+  selBox.style.width = (p2 - p1) + "%";
+  h1.style.left = p1 + "%";
+  h2.style.left = p2 + "%";
+  tlS.textContent = "Start " + fmtTime(it.start);
+  tlL.textContent = "Length " + fmtTime(it.end - it.start);
+  tlE.textContent = "End " + fmtTime(it.end);
+}
+
+function paintStrip() {
+  if (!S) return;
+  strip.innerHTML = "";
+  strip.style.display = (S.items.length > 1 && S.mode !== "crop") ? "flex" : "none";
+  S.items.forEach(function (it, i) {
+    var t = el("div", "mm-th" + (i === S.cur ? " on" : ""));
+    if (it.kind === "image" && it.thumb) t.style.backgroundImage = 'url("' + it.thumb + '")';
+    else t.innerHTML = it.kind === "video" ? ic(I.play, 18, true) : (it.kind === "audio" ? ic(I.music, 18) : ic(I.file, 18));
+    t.onclick = function () {
+      if (S.mode === "crop") return;
+      S.mode = "view";
+      S.cur = i;
+      capInp.value = S.items[i].caption;
+      paint();
+    };
+    strip.appendChild(t);
   });
 }
-// Safe Trip: answer from the notification buttons
-function tripRespond(tripId, action, minutes) {
-  return caches.open("mychat-cfg")
-    .then(function (c) { return c.match("/tok"); })
-    .then(function (r) { return r ? r.text() : ""; })
-    .then(function (tok) {
-      if (!tok || !tripId) throw new Error("no token");
-      return fetch("/api/safetrip/" + tripId + "/respond", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
-        body: JSON.stringify({ action: action, minutes: minutes })
-      }).then(function (res) {
-        if (!res.ok) throw new Error("failed");
-      });
-    })
-    .then(function () {
-      return notify("Safe Trip", {
-        body: action === "reached" ? "Marked as reached safely." : "Extra " + minutes + " minutes added.",
-        badge: "/badge-96.png",
-        tag: "trip-ok"
-      });
-    })
-    .catch(function () {
-      return notify("Safe Trip: not sent", {
-        body: "Open MyChat and answer inside Safe Trip.",
-        badge: "/badge-96.png",
-        tag: "trip-failed"
-      });
-    });
-}
-// Decline button on a call notification
-function declineCall(callId) {
-  return caches.open("mychat-cfg")
-    .then(function (c) { return c.match("/tok"); })
-    .then(function (r) { return r ? r.text() : ""; })
-    .then(function (tok) {
-      if (!tok || !callId) return;
-      return fetch("/api/push/call-decline", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
-        body: JSON.stringify({ callId: callId })
-      });
-    })
-    .catch(function () {});
-}
-// Open a page: reuse an open window if there is one
-function openUrl(url) {
-  return self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (all) {
-    var list = all.filter(function (c) { return c.frameType !== "nested"; });
-    if (list.length && list[0].navigate) {
-      return list[0].navigate(url).then(function (c) { return c && c.focus(); });
-    }
-    return self.clients.openWindow(url);
-  });
+
+function setMode(m) {
+  S.mode = m;
+  paintTop();
+  paintStage();
 }
 
-// Tap on a reminder (real chat or group) = open that chat or group.
-// Tap on anything else = follow the normal tap setting.
-// Reply button = send the typed text as a message.
-self.addEventListener("notificationclick", function (event) {
-  event.notification.close();
-
-  // Call notification: Accept, Decline, or tap
-  var nd = event.notification.data || {};
-  if (nd.kind === "call") {
-    if (event.action === "call-decline") {
-      event.waitUntil(declineCall(nd.callId));
-      return;
-    }
-    var curl = (event.action === "call-accept" && nd.callId)
-      ? "/index.html?acceptcall=" + nd.callId
-      : "/index.html";
-    event.waitUntil(openUrl(curl).catch(function () {}));
-    return;
-  }
-    if (nd.kind === "safetrip") {
-    if (event.action === "trip-reached" || event.action === "trip-more") {
-      event.waitUntil(tripRespond(nd.tripId, event.action === "trip-reached" ? "reached" : "more", 15));
-      return;
-    }
-    event.waitUntil(openUrl(nd.url || "/index.html").catch(function () {}));
-    return;
-  }
-  if (event.action === "reply") {
-    var text = String(event.reply || "").trim();
-    var cid = event.notification.data && event.notification.data.chatId;
-    if (!text || !cid) return;
-    event.waitUntil(sendReply(cid, text));
-    return;
-  }
-  if (event.action === "task-done" || event.action === "task-snooze" || event.action === "task-ok") {
-    var k = event.notification.data && event.notification.data.key;
-    if (!k) return;
-    event.waitUntil(taskAction(k, event.action === "task-done" ? "done" : event.action === "task-ok" ? "ok" : "snooze"));
-    return;
-  }
-
-  var d = event.notification.data || {};
-  if (d.kind === "reminder" && d.url) {
-    event.waitUntil(openUrl(d.url).catch(function () {}));
-    return;
-  }
-  if (d.kind === "reminder" && Number(d.groupId) > 0) {
-    event.waitUntil(openUrl("/group.html?id=" + Number(d.groupId)).catch(function () {}));
-    return;
-  }
-  if (d.kind === "reminder" && Number(d.chatId) > 0) {
-    event.waitUntil(openUrl("/chat.html?id=" + Number(d.chatId)).catch(function () {}));
-    return;
-  }
-
-  event.waitUntil(
-    caches.open("mychat-cfg")
-      .then(function (c) { return c.match("/tapcfg"); })
-      .then(function (r) { return r ? r.text() : ""; })
-      .then(function (v) {
-        var url = v === "home" ? "/index.html" : v === "fake" ? "/index.html?lock=1" : v === "login" ? "/login.html?show=1" : "";
-        if (!url) return;
-        return openUrl(url);
-      })
-      .catch(function () {})
-  );
-});
-// If the browser changes the push subscription, subscribe again by itself
-function urlB64ToUint8Array(s) {
-  var pad = "=".repeat((4 - (s.length % 4)) % 4);
-  var b = (s + pad).replace(/-/g, "+").replace(/_/g, "/");
-  var raw = atob(b);
-  var out = new Uint8Array(raw.length);
-  for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
-  return out;
+/* ---------- Image tools ---------- */
+function pushHist(it) {
+  if (!it.cv) return;
+  var c = document.createElement("canvas");
+  c.width = it.cv.width;
+  c.height = it.cv.height;
+  c.getContext("2d").drawImage(it.cv, 0, 0);
+  it.hist.push(c);
+  if (it.hist.length > 6) it.hist.shift();
+  it.ops++;
 }
-
-function resubscribe() {
-  return caches.open("mychat-cfg")
-    .then(function (c) { return c.match("/tok"); })
-    .then(function (r) { return r ? r.text() : ""; })
-    .then(function (tok) {
-      if (!tok) return;
-      return fetch("/api/push/key", { headers: { Authorization: "Bearer " + tok } })
-        .then(function (res) { return res.json(); })
-        .then(function (j) {
-          if (!j.key) return;
-          return self.registration.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey: urlB64ToUint8Array(j.key)
-          });
-        })
-        .then(function (sub) {
-          if (!sub) return;
-          return fetch("/api/push/subscribe", {
-            method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
-            body: JSON.stringify(sub.toJSON())
-          });
-        });
-    })
-    .catch(function () {});
+function makeThumb(it) {
+  if (!it.cv) return;
+  var s = 96 / Math.max(it.cv.width, it.cv.height);
+  var c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(it.cv.width * s));
+  c.height = Math.max(1, Math.round(it.cv.height * s));
+  c.getContext("2d").drawImage(it.cv, 0, 0, c.width, c.height);
+  it.thumb = c.toDataURL("image/jpeg", 0.6);
 }
-
-self.addEventListener("pushsubscriptionchange", function (event) {
-  event.waitUntil(resubscribe());
-});
-
-// Pages and scripts: try the internet first, use the saved copy when offline
-self.addEventListener("fetch", function (event) {
-  var req = event.request;
-  if (req.method !== "GET") return;
-  var url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
-  if (url.pathname.indexOf("/api/") === 0) return;
-  if (url.pathname.indexOf("/socket.io/") === 0 && url.pathname !== "/socket.io/socket.io.js") return;
-   event.respondWith(
-    new Promise(function (resolve, reject) {
-      var t = setTimeout(function () { reject(new Error("slow")); }, 4000);
-      fetch(req).then(function (r) { clearTimeout(t); resolve(r); }, function (e) { clearTimeout(t); reject(e); });
-    }).then(function (res) {
-      if (res && res.ok) {
-        var copy = res.clone();
-        caches.open(SHELL).then(function (c) { c.put(url.pathname, copy); }).catch(function () {});
+function undo() {
+  var it = cur();
+  if (!it.hist.length) return;
+  it.cv = it.hist.pop();
+  it.ops = Math.max(0, it.ops - 1);
+  makeThumb(it);
+  paint();
+}
+function rotate() {
+  var it = cur();
+  if (!it.cv) return;
+  pushHist(it);
+  var o = it.cv;
+  var c = document.createElement("canvas");
+  c.width = o.height;
+  c.height = o.width;
+  var x = c.getContext("2d");
+  x.translate(c.width, 0);
+  x.rotate(Math.PI / 2);
+  x.drawImage(o, 0, 0);
+  it.cv = c;
+  makeThumb(it);
+  paint();
+}
+function drawText(cv, t, p) {
+  var c = cv.getContext("2d");
+  var fs = Math.max(24, Math.round(cv.width / 12));
+  c.font = "700 " + fs + "px system-ui, sans-serif";
+  var w = c.measureText(t).width;
+  var max = cv.width * 0.92;
+  if (w > max) {
+    fs = Math.max(12, Math.floor(fs * max / w));
+    c.font = "700 " + fs + "px system-ui, sans-serif";
+    w = c.measureText(t).width;
+  }
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.lineJoin = "round";
+  c.lineWidth = Math.max(3, fs / 8);
+  c.strokeStyle = S.color === "#000000" ? "#ffffff" : "#000000";
+  c.fillStyle = S.color;
+  var half = w / 2;
+  var x = Math.max(half, Math.min(cv.width - half, p.x));
+  var y = Math.max(fs / 2, Math.min(cv.height - fs / 2, p.y));
+  c.strokeText(t, x, y);
+  c.fillText(t, x, y);
+}
+function bindDraw(it) {
+  var cv = it.cv;
+  var drawing = false;
+  var last = null;
+  function pos(e) {
+    var r = cv.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * cv.width / r.width, y: (e.clientY - r.top) * cv.height / r.height };
+  }
+  cv.onpointerdown = function (e) {
+    if (S.mode === "draw") {
+      e.preventDefault();
+      pushHist(it);
+      drawing = true;
+      last = pos(e);
+      var c = cv.getContext("2d");
+      c.lineCap = "round";
+      c.lineJoin = "round";
+      c.strokeStyle = S.color;
+      c.lineWidth = Math.max(4, cv.width / 90);
+      c.beginPath();
+      c.moveTo(last.x, last.y);
+      c.lineTo(last.x + 0.1, last.y);
+      c.stroke();
+      try { cv.setPointerCapture(e.pointerId); } catch (x) {}
+    } else if (S.mode === "text") {
+      var p = pos(e);
+      var t = window.prompt("Type your text", "");
+      if (t && t.trim()) {
+        pushHist(it);
+        drawText(cv, t.trim(), p);
+        makeThumb(it);
+        paintTop();
+        paintStrip();
       }
-      return res;
-    }).catch(function () {
-      return caches.match(url.pathname).then(function (r) {
-        if (r) return r;
-        if (req.mode === "navigate") return caches.match("/index.html");
-        return Response.error();
-      });
-    })
-  );
-});
+    }
+  };
+  cv.onpointermove = function (e) {
+    if (!drawing) return;
+    var p = pos(e);
+    var c = cv.getContext("2d");
+    c.beginPath();
+    c.moveTo(last.x, last.y);
+    c.lineTo(p.x, p.y);
+    c.stroke();
+    last = p;
+  };
+  function end() {
+    if (!drawing) return;
+    drawing = false;
+    makeThumb(it);
+    paintTop();
+    paintStrip();
+  }
+  cv.onpointerup = end;
+  cv.onpointercancel = end;
+}
 
-// Background Sync wakes an open page to send waiting messages
-self.addEventListener("sync", function (event) {
-  if (event.tag !== "mychat-outbox") return;
-  event.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (all) {
-      all.forEach(function (c) { c.postMessage({ type: "mychat-sync" }); });
-    })
-  );
-});
+function loadCropper() {
+  if (window.Cropper) return Promise.resolve();
+  return new Promise(function (res, rej) {
+    var l = document.createElement("link");
+    l.rel = "stylesheet";
+    l.href = CROPPER_CSS;
+    document.head.appendChild(l);
+    var s = document.createElement("script");
+    s.src = CROPPER_JS;
+    s.onload = function () { res(); };
+    s.onerror = function () { rej(); };
+    document.head.appendChild(s);
+  });
+}
+function startCrop() {
+  var it = cur();
+  if (!it.cv) return;
+  loadCropper().then(function () {
+    it.cv.toBlob(function (b) {
+      if (!b) { say("Could not open crop"); return; }
+      if (S.cropUrl) URL.revokeObjectURL(S.cropUrl);
+      S.cropUrl = URL.createObjectURL(b);
+      S.mode = "crop";
+      paint();
+    }, "image/png");
+  }, function () { say("Could not load the crop tool"); });
+}
+function exitCrop(apply) {
+  var it = cur();
+  if (apply && S.cropper) {
+    var c = S.cropper.getCroppedCanvas({ maxWidth: MAX_SIDE, maxHeight: MAX_SIDE });
+    if (c && c.width > 0 && c.height > 0) {
+      pushHist(it);
+      it.cv = c;
+    }
+  }
+  if (S.cropper) { try { S.cropper.destroy(); } catch (e) {} S.cropper = null; }
+  if (S.cropUrl) { URL.revokeObjectURL(S.cropUrl); S.cropUrl = ""; }
+  S.mode = "view";
+  makeThumb(it);
+  paint();
+}
+
+/* ---------- Video trim handles ---------- */
+function dragHandle(h, which) {
+  var dragging = false;
+  h.onpointerdown = function (e) {
+    e.preventDefault();
+    dragging = true;
+    try { h.setPointerCapture(e.pointerId); } catch (x) {}
+  };
+  h.onpointermove = function (e) {
+    if (!dragging || !S) return;
+    var it = cur();
+    if (!it.dur) return;
+    var r = track.getBoundingClientRect();
+    var t = (e.clientX - r.left) / r.width * it.dur;
+    t = Math.max(0, Math.min(it.dur, t));
+    var gap = Math.min(1, it.dur / 2);
+    if (which === "s") it.start = Math.max(0, Math.min(t, it.end - gap));
+    else it.end = Math.min(it.dur, Math.max(t, it.start + gap));
+    var v = stage.querySelector("video");
+    if (v) { try { v.currentTime = which === "s" ? it.start : it.end; } catch (y) {} }
+    paintTrim();
+  };
+  function end() { dragging = false; }
+  h.onpointerup = end;
+  h.onpointercancel = end;
+}
+
+/* ---------- Remove, close, send ---------- */
+function removeCur() {
+  var it = cur();
+  try { URL.revokeObjectURL(it.url); } catch (e) {}
+  S.items.splice(S.cur, 1);
+  if (!S.items.length) { closePreview(true); return; }
+  if (S.cur >= S.items.length) S.cur = S.items.length - 1;
+  S.mode = "view";
+  capInp.value = cur().caption;
+  paint();
+}
+function closePreview(skipRevoke) {
+  if (!S) return;
+  if (S.cropper) { try { S.cropper.destroy(); } catch (e) {} }
+  if (S.cropUrl) URL.revokeObjectURL(S.cropUrl);
+  var v = stage.querySelector("video");
+  if (v) { try { v.pause(); } catch (e2) {} }
+  if (!skipRevoke) {
+    S.items.forEach(function (it) { try { URL.revokeObjectURL(it.url); } catch (e3) {} });
+  }
+  S = null;
+  root.style.display = "none";
+  stage.innerHTML = "";
+}
+function toBlob(cv, q) {
+  var f = document.createElement("canvas");
+  f.width = cv.width;
+  f.height = cv.height;
+  var x = f.getContext("2d");
+  x.fillStyle = "#ffffff";
+  x.fillRect(0, 0, f.width, f.height);
+  x.drawImage(cv, 0, 0);
+  return new Promise(function (res) { f.toBlob(function (b) { res(b); }, "image/jpeg", q); });
+}
+function r1(x) { return Math.round(x * 10) / 10; }
+
+async function sendOne(it) {
+  var blob = it.file;
+  var name = it.name;
+  if (it.kind === "image" && (it.ops > 0 || it.file.size > MAX_IMG)) {
+    if (!it.cv) { say(name + " is too large"); return false; }
+    blob = await toBlob(it.cv, 0.9);
+    if (blob && blob.size > MAX_IMG) blob = await toBlob(it.cv, 0.7);
+    if (!blob || blob.size > MAX_IMG) { say(name + " is too large"); return false; }
+    name = name.replace(/\.[^.]+$/, "") + ".jpg";
+  }
+    function qIt() {
+    return cfg.queue({
+      blob: blob, kind: it.kind, name: name, caption: it.caption || "",
+      trim: (it.kind === "video" && it.dur > 0) ? { start: it.start, end: it.end, dur: it.dur } : null
+    });
+  }
+  if (cfg.queue && !navigator.onLine) return qIt();
+  var url = await upload(blob, it.kind, name);
+  if (!url && cfg.queue) return qIt();
+  if (!url) { say("Upload failed: " + name); return false; }
+  if (it.kind === "video" && it.dur > 0) {
+    var tr = [];
+    if (it.start > 0.05) tr.push("so_" + r1(it.start));
+    if (it.end < it.dur - 0.05) tr.push("eo_" + r1(it.end));
+    if (tr.length) url = url.replace("/upload/", "/upload/" + tr.join(",") + "/");
+  }
+  if (url.length > 500) { say("Link is too long: " + name); return false; }
+  var extra = it.kind === "image"
+    ? { text: it.caption || "", image: url }
+    : { text: it.caption || "", media: { url: url, type: it.kind, name: name } };
+  return cfg.emit(extra);
+}
+async function sendAll() {
+  if (!S) return;
+  var items = S.items.slice();
+  closePreview(true);
+  for (var i = 0; i < items.length; i++) {
+    say(items.length > 1 ? "Sending " + (i + 1) + " of " + items.length + "..." : "Sending...");
+    var ok = false;
+    try { ok = await sendOne(items[i]); } catch (e) { ok = false; }
+    try { URL.revokeObjectURL(items[i].url); } catch (e2) {}
+    if (!ok) say("Could not send " + items[i].name);
+  }
+}
+
+/* ---------- In-app video player ---------- */
+var pl = null, plVid = null;
+function ensurePlayer() {
+  if (pl) return;
+  addCss();
+  pl = el("div", "mm-pl");
+  var b = el("div", "mm-bar");
+  var x = mkBtn(I.x, "Close", closePlayer);
+  var t = el("div", "mm-t", "Video");
+  var d = mkBtn(I.down, "Download", function () { if (plVid && plVid.getAttribute("data-url")) download(plVid.getAttribute("data-url"), "video"); });
+  b.appendChild(x);
+  b.appendChild(t);
+  b.appendChild(d);
+  plVid = el("video");
+  plVid.controls = true;
+  plVid.setAttribute("playsinline", "");
+  pl.appendChild(b);
+  pl.appendChild(plVid);
+  cfg.app.appendChild(pl);
+}
+function openVideo(url) {
+  ensurePlayer();
+  plVid.setAttribute("data-url", url);
+  plVid.src = url;
+  pl.style.display = "flex";
+  var p = plVid.play();
+  if (p && p.catch) p.catch(function () {});
+}
+function closePlayer() {
+  if (!pl) return;
+  try { plVid.pause(); } catch (e) {}
+  plVid.removeAttribute("src");
+  plVid.removeAttribute("data-url");
+  try { plVid.load(); } catch (e2) {}
+  pl.style.display = "none";
+}
+
+/* ---------- File card (View / Download) and file viewer ---------- */
+var fo = null, foBig, foName, foSub, foView, foDl, foClose, foCur = null;
+var fv = null, fvTitle, fvFrame, fvDl;
+
+function ensureFileCard() {
+  if (fo) return;
+  addCss();
+  fo = el("div", "mm-ov");
+  var box = el("div", "mm-box");
+  foBig = el("div", "mm-big");
+  foName = el("div", "mm-fn");
+  foSub = el("div", "mm-sub");
+  foView = el("button", "mm-btn main", "View");
+  foView.type = "button";
+  foDl = el("button", "mm-btn", "Download");
+  foDl.type = "button";
+  foClose = el("button", "mm-btn", "Close");
+  foClose.type = "button";
+  box.appendChild(foBig);
+  box.appendChild(foName);
+  box.appendChild(foSub);
+  box.appendChild(foView);
+  box.appendChild(foDl);
+  box.appendChild(foClose);
+  fo.appendChild(box);
+  fo.onclick = function (e) { if (e.target === fo) fo.style.display = "none"; };
+  foClose.onclick = function () { fo.style.display = "none"; };
+  foDl.onclick = function () { if (foCur) download(foCur.url, foCur.name); };
+  foView.onclick = function () {
+    if (!foCur) return;
+    fo.style.display = "none";
+    openViewer(foCur.url, foCur.name);
+  };
+  cfg.app.appendChild(fo);
+}
+function openFile(m) {
+  ensureFileCard();
+  var name = m.media_name || "File";
+  var e = ext(name, m.media_url);
+  foCur = { url: m.media_url, name: name };
+  foBig.textContent = e ? e.toUpperCase().slice(0, 4) : "FILE";
+  foName.textContent = name;
+  if (VIEWABLE[e]) {
+    foSub.textContent = "Tap View to open it here";
+    foView.style.display = "block";
+  } else {
+    foSub.textContent = "No preview for this file type";
+    foView.style.display = "none";
+  }
+  fo.style.display = "flex";
+}
+function ensureViewer() {
+  if (fv) return;
+  addCss();
+  fv = el("div", "mm-fv");
+  var b = el("div", "mm-bar");
+  var back = mkBtn(I.back, "Back", closeViewer);
+  fvTitle = el("div", "mm-t");
+  fvDl = mkBtn(I.down, "Download", function () { if (foCur) download(foCur.url, foCur.name); });
+  b.appendChild(back);
+  b.appendChild(fvTitle);
+  b.appendChild(fvDl);
+  fvFrame = el("iframe");
+  fvFrame.setAttribute("referrerpolicy", "no-referrer");
+  var note = el("div", "mm-note", "Preview not loading? Tap the download icon.");
+  fv.appendChild(b);
+  fv.appendChild(fvFrame);
+  fv.appendChild(note);
+  cfg.app.appendChild(fv);
+}
+function openViewer(url, name) {
+  ensureViewer();
+  fvTitle.textContent = name;
+  fvFrame.src = "https://docs.google.com/gview?embedded=1&url=" + encodeURIComponent(url);
+  fv.style.display = "flex";
+}
+function closeViewer() {
+  if (!fv) return;
+  fvFrame.removeAttribute("src");
+  fv.style.display = "none";
+}
+
+/* ---------- Media inside a chat bubble (video, audio, file) ---------- */
+function bubble(b, m, sel) {
+  if (!m || !m.media_url) return;
+  addCss();
+  function selecting() { return sel ? sel() > 0 : false; }
+
+  if (m.media_type === "video") {
+    var w = el("div", "mm-vt");
+    var v = el("video");
+    v.src = m.media_url + "#t=0.1";
+    v.preload = "metadata";
+    v.muted = true;
+    v.setAttribute("playsinline", "");
+    var pp = el("div", "mm-vp", ic(I.play, 22, true));
+    w.appendChild(v);
+    w.appendChild(pp);
+    w.onclick = function (ev) {
+      if (selecting()) return;
+      ev.stopPropagation();
+      openVideo(m.media_url);
+    };
+    b.appendChild(w);
+  } else if (m.media_type === "audio") {
+    var au = document.createElement("audio");
+    au.src = m.media_url;
+    au.controls = true;
+    au.preload = "none";
+    au.style.cssText = "display:block;width:230px;max-width:100%;margin-bottom:3px;";
+    b.appendChild(au);
+  } else {
+    var name = m.media_name || "File";
+    var e = ext(name, m.media_url);
+    var c = el("div", "mm-fc");
+    var fi = el("div", "mm-fi");
+    fi.textContent = e ? e.toUpperCase().slice(0, 4) : "FILE";
+    var fm = el("div", "mm-fm");
+    var nb = el("b");
+    nb.textContent = name;
+    var sp = el("span");
+    sp.textContent = VIEWABLE[e] ? "Tap to view or download" : "Tap to download";
+    fm.appendChild(nb);
+    fm.appendChild(sp);
+    c.appendChild(fi);
+    c.appendChild(fm);
+    c.onclick = function (ev) {
+      if (selecting()) return;
+      ev.stopPropagation();
+      openFile(m);
+    };
+    b.appendChild(c);
+  }
+}
+
+/* ---------- Public API ---------- */
+window.MyChatMedia = {
+  setup: function (o) {
+        cfg.app = o.app;
+    cfg.emit = o.emit;
+        cfg.queue = o.queue || null;
+    cfg.onSave = o.onSave || null;
+    addCss();
+  },
+  preview: preview,
+  bubble: bubble,
+  openVideo: openVideo,
+  openFile: openFile,
+  download: download
+};
+})();
