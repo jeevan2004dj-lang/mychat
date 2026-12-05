@@ -358,9 +358,31 @@ function drawList() {
 function loadFeed() {
   return api("GET", "/feed").then(function (r) {
     if (!r.ok) { if (!feed.me.id) toast(r.data.error || "Could not load status"); return; }
-    feed = { me: r.data.me, mine: r.data.mine || [], contacts: r.data.contacts || [] };
+      feed = { me: r.data.me, mine: r.data.mine || [], contacts: r.data.contacts || [] };
     drawList();
+    autoOpen();
   }).catch(function () {});
+}
+var openId = Number(new URLSearchParams(location.search).get("open")) || 0;
+var fromChat = false;
+function autoOpen() {
+  if (!openId || viewer) return;
+  var id = openId;
+  openId = 0;
+  var g = null;
+  feed.mine.forEach(function (i) {
+    if (i.id === id) g = { user_id: feed.me.id, username: "My status", avatar_url: feed.me.avatar_url, items: feed.mine, mine: true, startId: id };
+  });
+  if (!g) {
+    feed.contacts.forEach(function (c) {
+      c.items.forEach(function (i) {
+        if (i.id === id) g = { user_id: c.user_id, username: c.username, avatar_url: c.avatar_url, items: c.items, mine: false, startId: id };
+      });
+    });
+  }
+  if (!g) { toast("Status is no longer available"); return; }
+  fromChat = true;
+  openViewer(g);
 }
 function refreshSoon() {
   if (viewer) { needRefresh = true; return; }
@@ -672,6 +694,9 @@ function openViewer(g) {
   if (!g.mine) {
     for (var i = 0; i < g.items.length; i++) { if (!g.items[i].viewed) { start = i; break; } }
   }
+  if (g.startId) {
+    for (var j = 0; j < g.items.length; j++) { if (g.items[j].id === g.startId) { start = j; break; } }
+  }
   var ov = mk("div", "sv");
   var stage = mk("div", "sv-stage");
   var zl = mk("div", "sv-zl");
@@ -874,6 +899,11 @@ function closeViewer() {
   viewer = null;
   drawList();
   if (needRefresh) { needRefresh = false; loadFeed(); }
+  if (fromChat) {
+    fromChat = false;
+    if (history.length > 1) history.back();
+    else window.location.href = "index.html";
+  }
 }
 
 function paintHeart(it) {
