@@ -736,7 +736,7 @@ function groupRow(g) {
   ic.className = "icons";
   if (isMuted) {
     var mu = document.createElement("span");
-    mu.textContent = "🔇";
+    mu.textContent = "\uD83D\uDD15";
     ic.appendChild(mu);
   }
   if (Number(g.pinned) === 1) {
@@ -1191,7 +1191,7 @@ function render() {
     ic.className = "icons";
     if (Number(c.muted) === 1) {
       var mu = document.createElement("span");
-      mu.textContent = "\uD83D\uDD07";
+      mu.textContent = "\uD83D\uDD15";
       ic.appendChild(mu);
     }
     if (Number(c.pinned) === 1) {
