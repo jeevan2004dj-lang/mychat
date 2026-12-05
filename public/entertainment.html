@@ -199,6 +199,11 @@ html.cp-kbv .en-player .box iframe { inset: 0 auto auto 50% !important; width: c
 .en-ssearch.open ~ .en-auto { display: none; }
   .en-gbar button { position: relative; }
 .en-cbdg { display:none; position:absolute; top:3px; left:55%; background:#d23b3b; color:#fff; font-size:10px; font-weight:600; line-height:16px; min-width:6px; text-align:center; border-radius:9px; padding:0 5px; }
+.en-shrow { display: flex; gap: 8px; margin-top: 10px; }
+.en-shrow button { padding: 7px 16px; border: 1px solid var(--bd); border-radius: 18px; background: var(--inb); color: var(--txt); font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit; }
+.en-shs { position: absolute; right: 14px; bottom: calc(134px + env(safe-area-inset-bottom, 0px)); z-index: 5; display: flex; flex-direction: column; gap: 12px; }
+.en-shs button { width: 52px; height: 52px; border: 0; border-radius: 50%; background: rgba(255,255,255,.2); color: #fff; cursor: pointer; padding: 0; display: flex; align-items: center; justify-content: center; }
+html.cp-open .en-shs, html.cp-kbv .en-shs { display: none; }
 .en-tdot { display:none; position:absolute; top:6px; left:55%; width:10px; height:10px; border-radius:50%; background:#d23b3b; border:2px solid var(--bar); }
 </style>
 </head>
@@ -299,6 +304,29 @@ function fmtViews(n) {
 }
 
 /* ---------- Share ---------- */
+function shareBtn(label, inner, fn) {
+  var b = document.createElement("button");
+  b.type = "button";
+  b.setAttribute("aria-label", label);
+  if (inner) b.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + inner + "</svg>";
+  else b.textContent = label;
+  b.onclick = function (e) { e.stopPropagation(); if (window.MyChatPanel) window.MyChatPanel[fn](); };
+  return b;
+}
+function shareRow() {
+  var row = document.createElement("div");
+  row.className = "en-shrow";
+  row.appendChild(shareBtn("Share", "", "share"));
+  row.appendChild(shareBtn("Copy link", "", "copy"));
+  return row;
+}
+function shortBtns() {
+  var box = document.createElement("div");
+  box.className = "en-shs";
+  box.appendChild(shareBtn("Share", '<path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/>', "share"));
+  box.appendChild(shareBtn("Copy link", '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>', "copy"));
+  return box;
+}
 
 /* ---------- Home view ---------- */
 function msg(t) {
@@ -457,6 +485,7 @@ function drawNext() {
     var p = document.createElement("p");
     p.textContent = cur.channel + " \u00B7 " + fmtViews(cur.views);
 info.appendChild(h2); info.appendChild(p);
+    info.appendChild(shareRow());
   }
   nextList.innerHTML = "";
   var h = document.createElement("h3");
@@ -509,6 +538,7 @@ function closePlayer() {
   if (enHist) { enHist = false; try { history.back(); } catch (e) {} }
 }
 window.addEventListener("popstate", function () {
+  if (window.MyChatPanel && window.MyChatPanel.popped()) return;
   if (enHist) { enHist = false; closePlayer(); }
 });
 document.getElementById("playerX").onclick = closePlayer;
@@ -546,6 +576,7 @@ window.addEventListener("blur", function () {
     if (a && a.tagName === "IFRAME" && playerBox.contains(a)) {
       xShow(pvPaused());
       try { a.blur(); } catch (x) {}
+      if (window.MyChatPanel) window.MyChatPanel.videoTap();
     }
   }, 0);
 });
@@ -680,7 +711,7 @@ function buildSlide(v) {
   prog.appendChild(document.createElement("i"));
 
   s.appendChild(bg); s.appendChild(pl); s.appendChild(tap);
-s.appendChild(info); s.appendChild(like); s.appendChild(prog);
+s.appendChild(info); s.appendChild(like); s.appendChild(shortBtns()); s.appendChild(prog);
   return s;
 }
 
@@ -850,6 +881,7 @@ if (lastPlay && lastPlay.list && lastPlay.list.length && lastPlay.idx >= 0) {
   window.addEventListener("pageshow", function (e) { if (e.persisted) all(); });
   if (typeof io !== "undefined") {
 var so = io({ auth: { token: tk } });
+    window.entSock = so;
     so.on("connect", function () {
       so.emit("app_visible", { visible: document.visibilityState === "visible" });
       all();
@@ -863,7 +895,7 @@ var so = io({ auth: { token: tk } });
   }
 })();
 </script>
-<script src="chatpanel.js?v=23"></script>
+<script src="chatpanel.js?v=24"></script>
 <script src="swipe.js"></script>
 </body>
 </html>
