@@ -819,6 +819,67 @@ router.post("/me/avatar", async (req, res) => {
   }
 });
 
+// ---------- My profile page (About, Status, Cover, Frame, Theme, Song) ----------
+const PF_STATUS = ["available", "busy", "studying", "sleeping"];
+const PF_COVERS = ["none", "sunset", "mountain", "flower", "night", "hills", "custom"];
+const PF_FRAMES = ["none", "neon", "gold", "flower", "purple", "leaf", "star"];
+const PF_THEMES = ["light", "pastel", "dark", "green"];
+const PF_CLOUD = "https://res.cloudinary.com/t2npjdqf/";
+
+function cleanProfile(p) {
+  p = p && typeof p === "object" ? p : {};
+  const out = {
+    about: String(p.about || "").trim().replace(/\s+/g, " ").slice(0, 80),
+    status: PF_STATUS.indexOf(p.status) >= 0 ? p.status : "available",
+    cover: PF_COVERS.indexOf(p.cover) >= 0 ? p.cover : "none",
+    cover_url: "",
+    frame: PF_FRAMES.indexOf(p.frame) >= 0 ? p.frame : "none",
+    theme: PF_THEMES.indexOf(p.theme) >= 0 ? p.theme : "light",
+    song_url: "",
+    song_name: ""
+  };
+  const cu = typeof p.cover_url === "string" ? p.cover_url.trim() : "";
+  if (cu && cu.length <= 500 && cu.indexOf(PF_CLOUD) === 0) out.cover_url = cu;
+  if (out.cover === "custom" && !out.cover_url) out.cover = "none";
+  const su = typeof p.song_url === "string" ? p.song_url.trim() : "";
+  if (su && su.length <= 500 && su.indexOf(PF_CLOUD) === 0) {
+    out.song_url = su;
+    out.song_name = String(p.song_name || "").trim().slice(0, 60);
+  }
+  return out;
+}
+
+function readProfile(v) {
+  try { return cleanProfile(v ? JSON.parse(v) : null); } catch (e) { return cleanProfile(null); }
+}
+
+router.get("/me/profile", async (req, res) => {
+  try {
+    const [r] = await db.query("SELECT username, mobile, avatar_url, profile_cfg FROM users WHERE id = ?", [req.user.id]);
+    if (!r.length) return res.status(404).json({ error: "User not found" });
+    res.json({
+      username: r[0].username,
+      mobile: r[0].mobile || "",
+      avatar_url: r[0].avatar_url || null,
+      profile: readProfile(r[0].profile_cfg)
+    });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.post("/me/profile", async (req, res) => {
+  try {
+    const p = cleanProfile(req.body && req.body.profile);
+    await db.query("UPDATE users SET profile_cfg = ? WHERE id = ?", [JSON.stringify(p), req.user.id]);
+    res.json({ ok: true, profile: p });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
 // ---------- Privacy settings (blue ticks, last seen, typing, profile photo) ----------
 // The page uses short names: receipts, lastseen, typing, photo.
 // The database columns are priv_receipts, priv_lastseen, priv_typing, priv_photo.
