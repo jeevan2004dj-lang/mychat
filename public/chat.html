@@ -112,6 +112,11 @@
   }
   .quote .qn { font-weight: 600; color: var(--sub); font-size: 12px; }
   .quote .qt { color: var(--txt); opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .srq { display: flex; align-items: stretch; gap: 8px; background: rgba(128,128,128,0.15); border-left: 4px solid #8f5fe0; border-radius: 6px; padding: 4px 4px 4px 8px; margin-bottom: 4px; min-width: 180px; overflow: hidden; }
+  .srq-tx { flex: 1; min-width: 0; align-self: center; }
+  .srq-n { font-weight: 600; color: #8f5fe0; font-size: 12px; }
+  .srq-t { color: var(--txt); opacity: 0.8; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .srq-th { flex: none; width: 46px; height: 46px; border-radius: 4px; background: #555 center/cover no-repeat; color: #fff; font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center; }
   .reacts { display: flex; gap: 3px; margin: -7px 6px 4px; position: relative; z-index: 1; }
   .rp {
     background: var(--inb); border: 1px solid var(--bd); border-radius: 12px;
@@ -1293,7 +1298,43 @@ function stParse(text) {
   });
   return out;
 }
+var SR_RE = /^([\s\S]*?)\n?\[\[status:(text|image|video)\|([^|\]]*)\|([^\]]*)\]\]\s*$/;
+function srParse(text) {
+  var mt = SR_RE.exec(String(text || ""));
+  return mt ? { reply: mt[1], kind: mt[2], thumb: mt[3], pv: mt[4] } : null;
+}
+function srCard(m) {
+  var sr = srParse(m.text);
+  if (!sr) return null;
+  var q = document.createElement("div");
+  q.className = "srq";
+  var tx = document.createElement("div");
+  tx.className = "srq-tx";
+  var n = document.createElement("div");
+  n.className = "srq-n";
+  n.textContent = m.sender_id === myId ? otherName + "\u2019s status" : "Your status";
+  var t = document.createElement("div");
+  t.className = "srq-t";
+  t.textContent = sr.pv || (sr.kind === "video" ? "\uD83C\uDFA5 Video" : (sr.kind === "image" ? "\uD83D\uDCF7 Photo" : ""));
+  tx.appendChild(n);
+  tx.appendChild(t);
+  var th = document.createElement("div");
+  th.className = "srq-th";
+  if (sr.kind === "text") {
+    th.style.background = /^#[0-9a-fA-F]{6}$/.test(sr.thumb) ? sr.thumb : "#2f7de1";
+    th.textContent = "Aa";
+  } else if (sr.thumb) {
+    var u = sr.thumb;
+    if (sr.kind === "video") u = u.replace("/upload/", "/upload/so_0,w_160,h_160,c_fill/").replace(/\.[^./]+$/, ".jpg");
+    else u = u.replace("/upload/", "/upload/w_160,h_160,c_fill/");
+    th.style.backgroundImage = 'url("' + u + '")';
+  }
+  q.appendChild(tx);
+  q.appendChild(th);
+  return q;
+}
 function stPlain(t) {
+  t = String(t || "").replace(/\n?\[\[status:[\s\S]*$/, "");
   var p = stParse(t);
   return p ? p.title : t;
 }
@@ -2416,8 +2457,10 @@ var ak = m.client_id || m.id;
       tx.appendChild(ca);
         tx.appendChild(document.createTextNode(m.text + (m.callCount > 1 ? " (" + m.callCount + ")" : "")));
     }
-    else linkify(tx, m.text);
+     else linkify(tx, stPlain(m.text));
     var stc = (!m.deleted && !ckind) ? stCard(m) : null;
+    var srq = (!m.deleted && !ckind) ? srCard(m) : null;
+    if (srq) b.appendChild(srq);
     if (stc) b.appendChild(stc); else b.appendChild(tx);
   }
 
