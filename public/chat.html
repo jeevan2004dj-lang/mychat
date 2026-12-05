@@ -5691,6 +5691,7 @@ ttl.textContent = "Contact info";
       studying: ["Studying", "#e0ecff", "#1d4ed8"],
       sleeping: ["Sleeping", "#ece6ff", "#5b3db5"]
     }[p.status];
+    if (p.status === "custom") st = [p.status_text, "#fff1d6", "#8a5a00"];
     if (st) {
       var chip = add("div", "pf-chip", st[0]);
       chip.style.background = st[1];
