@@ -1420,7 +1420,7 @@ function showPresence(p) {
     setStatus("online", false);
     markMineDelivered();
   } else {
-    setStatus(fmtLastSeen(p.last_seen), false);
+    av.textContent = window.MyChatInitials ? window.MyChatInitials(otherName) : String(otherName || "").slice(0, 2).toUpperCase();
   }
 }
 
@@ -5510,7 +5510,7 @@ function openAv() {
   } else {
     big.style.backgroundImage = "";
     big.style.backgroundColor = "";
-    big.textContent = String(otherName || "").slice(0, 2).toUpperCase();
+    big.textContent = window.MyChatInitials ? window.MyChatInitials(otherName) : String(otherName || "").slice(0, 2).toUpperCase();
   }
   $("avView").style.display = "flex";
 }
@@ -5653,7 +5653,7 @@ ttl.textContent = "Contact info";
     hero.classList.remove("pf-card", "th-light", "th-pastel", "th-dark", "th-green");
     var p = d.profile;
     var photo = d.avatar_url;
-    av.textContent = photo ? "" : String(otherName || "").slice(0, 2).toUpperCase();
+      av.textContent = photo ? "" : (window.MyChatInitials ? window.MyChatInitials(otherName) : String(otherName || "").slice(0, 2).toUpperCase());
     av.style.backgroundImage = photo ? 'url("' + photo.replace("/upload/", "/upload/w_400,h_400,c_fill,g_face/") + '")' : "";
     if (!p) return;
     function add(tag, cls, text) {
