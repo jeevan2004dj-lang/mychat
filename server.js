@@ -3830,7 +3830,8 @@ async function addColTo(table, col, def) {
 async function ensureChatExtras() {
   try {
     await groupsRoutes.ensureSchema();
-    await addColTo("messages", "lat", "DOUBLE NULL");
+  await addColTo("messages", "lat", "DOUBLE NULL");
+    await addColTo("users", "profile_cfg", "TEXT NULL");
         await addColTo("messages", "file_removed", "TINYINT NOT NULL DEFAULT 0");
     await addColTo("messages", "files_saved_at", "BIGINT NULL");
     await addColTo("messages", "file_sent_at", "BIGINT NULL");
