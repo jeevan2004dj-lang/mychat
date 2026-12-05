@@ -5828,8 +5828,14 @@ ttl.textContent = "Contact info";
   var mr = row(s2, "\uD83D\uDD14 Mute notifications", "Off", false, async function () {
     var r = await api("POST", "/" + chatId + "/prefs", { muted: !muted });
     if (!r.ok) { toast("Could not change"); return; }
-    muted = !muted;
+      muted = !muted;
     mr.textContent = muted ? "Muted" : "Off";
+    try {
+      if (window.parent !== window && window.parent.loadChats) window.parent.loadChats();
+    } catch (e) {}
+    api("GET", "").then(function (r) {
+      if (r.ok && window.MyChatOffline) MyChatOffline.cacheSet("chats", r.data);
+    });
   });
   api("GET", "").then(function (r) {
     if (!r.ok) return;
