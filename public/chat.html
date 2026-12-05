@@ -919,6 +919,7 @@ if (window.__redir) return;
 /* Back button (Android app): close popups first, then go to the chat list */
 window.__mcBack = function () {
   if (window.self !== window.top) return "exit";
+  if (recPv) { recBack(); return "handled"; }
   if (selCount() > 0) { clearSelection(); return "handled"; }
   if (searching) { closeSearch(); return "handled"; }
   var iv = document.getElementById("imgView");
@@ -5345,7 +5346,8 @@ if (window.MyChatMedia) window.MyChatMedia.setup({ app: app, emit: mediaEmit, qu
 var rec = { mr: null, chunks: [], stream: null, t0: 0, tm: null, cancel: false };
 $("micBtn").innerHTML = icon('<path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/>');
 $("recDel").innerHTML = icon(P.del);
-$("recSend").innerHTML = smallIcon(P.send, 20);
+$("recSend").innerHTML = icon('<polyline points="20 6 9 17 4 12"/>');
+$("recSend").setAttribute("aria-label", "Finish recording");
 function micShow() {
   $("micBtn").style.display = (inp.value.trim() || editingId) ? "none" : "flex";
 }
@@ -5390,8 +5392,7 @@ async function recStart() {
     var ex = type.indexOf("mp4") >= 0 ? "m4a" : type.indexOf("ogg") >= 0 ? "ogg" : "webm";
     var nm = "voice-" + Date.now() + "." + ex;
     var file = new File([new Blob(chunks, { type: type })], nm, { type: type });
-    mediaQueue({ blob: file, kind: "audio", name: nm, caption: "", trim: null })
-      .catch(function () { toast("Could not send voice message"); });
+       recPreview(file, nm);
   };
   rec.mr.start();
   rec.t0 = Date.now();
@@ -5403,6 +5404,64 @@ function recStop(send) {
   if (!rec.mr) return;
   rec.cancel = !send || (Date.now() - rec.t0 < 700);
   try { rec.mr.stop(); } catch (e) { recRelease(); }
+}
+var recPv = null, recPvUrl = "", recAsk = null;
+function recPvClose() {
+  if (recPv) {
+    var a = recPv.querySelector("audio");
+    if (a) { try { a.pause(); } catch (e) {} }
+    if (recPv.parentNode) recPv.parentNode.removeChild(recPv);
+  }
+  if (recPvUrl) { try { URL.revokeObjectURL(recPvUrl); } catch (e2) {} }
+  recPv = null;
+  recPvUrl = "";
+}
+function recAskDiscard() {
+  if (recAsk && recAsk.ov.parentNode) return;
+  recAsk = openBox("Discard voice message?", 95);
+  recAsk.box.appendChild(noteLine("It will not be sent."));
+  recAsk.box.appendChild(btnRow([
+    mkBtn("Keep", "main", function () { recAsk.close(); }),
+    mkBtn("Discard", "danger", function () { recAsk.close(); recPvClose(); })
+  ]));
+}
+function recBack() {
+  if (recAsk && recAsk.ov.parentNode) recAsk.close();
+  else recAskDiscard();
+}
+function recPreview(file, nm) {
+  recPvClose();
+  recPvUrl = URL.createObjectURL(file);
+  var bar = document.createElement("div");
+  bar.className = "recbar";
+  bar.style.display = "flex";
+  var d = document.createElement("button");
+  d.type = "button";
+  d.className = "iconbtn";
+  d.setAttribute("aria-label", "Delete voice message");
+  d.innerHTML = icon(P.del);
+  var au = document.createElement("audio");
+  au.src = recPvUrl;
+  au.controls = true;
+  au.style.cssText = "flex:1;min-width:0;height:36px";
+  var s = document.createElement("button");
+  s.type = "button";
+  s.className = "send";
+  s.setAttribute("aria-label", "Send voice");
+  s.innerHTML = smallIcon(P.send, 20);
+  d.onclick = recAskDiscard;
+  s.onclick = function () {
+    if (s.busy) return;
+    s.busy = true;
+    recPvClose();
+    mediaQueue({ blob: file, kind: "audio", name: nm, caption: "", trim: null })
+      .catch(function () { toast("Could not send voice message"); });
+  };
+  bar.appendChild(d);
+  bar.appendChild(au);
+  bar.appendChild(s);
+  $("inputbar").appendChild(bar);
+  recPv = bar;
 }
 $("micBtn").onclick = recStart;
 $("recSend").onclick = function () { recStop(true); };
