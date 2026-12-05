@@ -88,14 +88,9 @@
   .st-busy { background: #fde3e3; color: #9b2226; } .st-busy i { background: #e5484d; }
   .st-studying { background: #e0ecff; color: #1d4ed8; } .st-studying i { background: #3b82f6; }
   .st-sleeping { background: #ece6ff; color: #5b3db5; } .st-sleeping i { background: #8b5cf6; }
-  .fr-neon { border-color: #22c3ff !important; box-shadow: 0 0 10px #22c3ff, 0 0 22px rgba(34,195,255,.6) !important; }
-  .fr-gold { border-color: #f5b301 !important; box-shadow: 0 0 10px #f5b301, 0 0 20px rgba(245,179,1,.5) !important; }
-  .fr-gold::after { content: "\1F451"; position: absolute; top: -24px; left: 50%; transform: translateX(-50%); font-size: 26px; }
-  .fr-flower { border: 6px dotted #ff6fae !important; box-shadow: 0 0 10px rgba(255,111,174,.6) !important; }
-  .fr-purple { border-color: #9b5cff !important; box-shadow: 0 0 12px #9b5cff, 0 0 24px rgba(155,92,255,.6) !important; }
-  .fr-leaf { border: 6px double #3fa74f !important; box-shadow: 0 0 10px rgba(63,167,79,.6) !important; }
-  .fr-star { border-color: #4a8cff !important; box-shadow: 0 0 10px #4a8cff, 0 0 22px rgba(74,140,255,.6) !important; }
-  .fr-star::after { content: "\2B50"; position: absolute; right: -6px; top: -4px; font-size: 22px; }
+   .pp-ring { position: absolute; transform: translate(-50%, -50%); max-width: none; height: auto; pointer-events: none; }
+  .pp-photo.pp-framed { border: 0; box-shadow: none; margin-bottom: 14px; }
+  .pp-fc.pp-framed { border: 0; margin-bottom: 8px; }
   .pp-song { display: flex; align-items: center; gap: 12px; margin: 16px 0 0; padding: 10px 12px; border-radius: 14px; background: rgba(128,128,128,.16); text-align: left; }
   .pp-play { width: 44px; height: 44px; border-radius: 50%; border: none; background: var(--accent); color: #fff; font-size: 18px; cursor: pointer; flex: none; }
   .pp-sn { font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
@@ -215,17 +210,32 @@ var CHEV_SVG = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stro
 var STATUSES = [["available", "Available"], ["busy", "Busy"], ["studying", "Studying"], ["sleeping", "Sleeping"]];
 var COVERS = [
   ["none", "None", ""],
-  ["sunset", "Sunset", "linear-gradient(180deg,#ff9a56,#ff6a88 55%,#6a4c93)"],
-  ["mountain", "Mountains", "linear-gradient(180deg,#7ec8ff,#bfe3ff 55%,#5b8c6a)"],
-  ["flower", "Flowers", "linear-gradient(135deg,#ffd1e8,#ff9ac8 60%,#ffc2d9)"],
-  ["night", "Night sky", "linear-gradient(180deg,#0b1d4a,#2a2f7a 60%,#5b3f8f)"],
-  ["hills", "Green hills", "linear-gradient(180deg,#bff0c5,#6cc27f 60%,#2f8f55)"],
+   ["sunset", "Sunset", 'url("profile/cover-sunset.png")'],
+  ["mountain", "Mountains", 'url("profile/cover-mountain.png")'],
+  ["flower", "Flowers", 'url("profile/cover-flower.png")'],
+  ["night", "Night sky", 'url("profile/cover-night.png")'],
+  ["hills", "Green hills", 'url("profile/cover-hills.png")'],
   ["custom", "From my phone", ""]
 ];
 var FRAMES = [["none", "None"], ["neon", "Neon blue"], ["gold", "Golden crown"], ["flower", "Flower ring"], ["purple", "Purple glow"], ["leaf", "Green leaf"], ["star", "Star glow"]];
 var THEMES = [["light", "Light", "#ffffff"], ["pastel", "Pastel", "#ffe8f1"], ["dark", "Dark", "#1e293b"], ["green", "Green", "#dff3e4"]];
 var STEPS = ["cover", "frame", "theme", "status", "song"];
 var TITLES = { cover: "Pick a cover", frame: "Pick a photo frame", theme: "Pick a card style", status: "Pick your status", song: "Pick a song" };
+// frame picture: [width %, left %, top %]
+var FRAME_FIT = { neon: [124, 51.7, 48.5], gold: [130, 52, 42.5], flower: [133, 51.8, 50.8], purple: [126, 51.2, 49.5], leaf: [128, 50, 50], star: [128, 50, 50] };
+function addFrame(el, id) {
+  var f = FRAME_FIT[id];
+  if (!f) return;
+  el.classList.add("pp-framed");
+  var im = document.createElement("img");
+  im.className = "pp-ring";
+  im.alt = "";
+  im.src = "profile/frame-" + id + ".png";
+  im.style.width = f[0] + "%";
+  im.style.left = f[1] + "%";
+  im.style.top = f[2] + "%";
+  el.appendChild(im);
+}
 
 function defCfg() {
   return { about: "", status: "available", cover: "none", cover_url: "", frame: "none", theme: "light", song_url: "", song_name: "" };
@@ -357,7 +367,8 @@ function cardEl(c, avatar, name) {
     card.appendChild(cv);
   }
   var body = mk("div", "pp-body");
-  var ph = mk("div", "pp-photo" + (c.frame !== "none" ? " fr-" + c.frame : ""), initials(name));
+  var ph = mk("div", "pp-photo", initials(name));
+  addFrame(ph, c.frame);
   if (avatar) {
     ph.style.backgroundImage = 'url("' + avatar.replace("/upload/", "/upload/w_300,h_300,c_fill,g_face/") + '")';
     ph.style.color = "transparent";
@@ -595,7 +606,9 @@ function stepFrame(d) {
   var g = mk("div", "pp-grid");
   FRAMES.forEach(function (f) {
     var t = mk("div", "pp-opt" + (d.frame === f[0] ? " on" : ""));
-    t.appendChild(mk("div", "pp-fc" + (f[0] !== "none" ? " fr-" + f[0] : "")));
+      var fc = mk("div", "pp-fc");
+    addFrame(fc, f[0]);
+    t.appendChild(fc);
     t.appendChild(mk("div", "pp-ol", f[1]));
     t.onclick = function () { d.frame = f[0]; render(true); };
     g.appendChild(t);
