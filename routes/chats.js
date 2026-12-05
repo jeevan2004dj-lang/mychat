@@ -820,7 +820,7 @@ router.post("/me/avatar", async (req, res) => {
 });
 
 // ---------- My profile page (About, Status, Cover, Frame, Theme, Song) ----------
-const PF_STATUS = ["available", "busy", "studying", "sleeping", "custom"];
+const PF_STATUS = ["available", "busy", "studying", "sleeping", "custom", "none"];
 const PF_COVERS = ["none", "sunset", "mountain", "flower", "night", "hills", "custom"];
 const PF_FRAMES = ["none", "neon", "gold", "flower", "purple", "leaf", "star"];
 const PF_THEMES = ["light", "pastel", "dark", "green"];
