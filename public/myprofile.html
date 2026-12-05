@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Profile - MyChat</title>
+<script src="lock.js"></script>
+<script src="appearance.js"></script>
 <style>
   :root {
     --bg: #f1f5f1; --bar: #dff3e4; --txt: #1c2a21; --sub: #3f7a57;
@@ -65,10 +67,74 @@
     background: rgba(30,40,35,.92); color: #fff; font-size: 15px;
     padding: 10px 18px; border-radius: 18px; display: none; z-index: 50;
   }
+  /* ---- new profile page ---- */
+  #app { max-width: 520px; margin: 0 auto; padding-bottom: 30px; }
+  .pp-hd { display: flex; align-items: center; gap: 10px; padding: 12px 14px; min-height: 56px; background: var(--bar); color: var(--txt); font-size: 20px; font-weight: 600; position: sticky; top: 0; z-index: 20; }
+  .pp-hd button { border: none; background: none; color: var(--txt); display: flex; padding: 6px; cursor: pointer; }
+  .pp-card { --pc-bg: #ffffff; --pc-txt: #1c2a21; --pc-sub: #3f7a57; margin: 14px 14px 0; border-radius: 20px; overflow: hidden; background: var(--pc-bg); color: var(--pc-txt); box-shadow: 0 2px 10px rgba(0,0,0,.08); }
+  .th-pastel { --pc-bg: #ffe8f1; --pc-txt: #3a2230; --pc-sub: #a24a74; }
+  .th-dark { --pc-bg: #1e293b; --pc-txt: #f1f5f9; --pc-sub: #9fb3c8; }
+  .th-green { --pc-bg: #dff3e4; --pc-txt: #1c2a21; --pc-sub: #2f6b49; }
+  .pp-cover { height: 120px; background-size: cover; background-position: center; }
+  .pp-body { text-align: center; padding: 0 16px 18px; }
+  .pp-photo { position: relative; width: 112px; height: 112px; border-radius: 50%; margin: 32px auto 0; background-color: var(--accent); background-size: cover; background-position: center; color: #fff; font-size: 40px; font-weight: 700; display: flex; align-items: center; justify-content: center; border: 4px solid var(--pc-bg, #fff); box-shadow: 0 2px 10px rgba(0,0,0,.2); }
+  .pp-up .pp-photo { margin-top: -56px; }
+  .pp-name { font-size: 26px; font-weight: 700; margin-top: 14px; word-break: break-word; }
+  .pp-about { font-size: 17px; color: var(--pc-sub); margin-top: 6px; word-break: break-word; }
+  .pp-faint { opacity: .6; }
+  .pp-chip { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; padding: 8px 18px; border-radius: 20px; font-size: 16px; font-weight: 600; }
+  .pp-chip i { width: 12px; height: 12px; border-radius: 50%; display: block; }
+  .st-available { background: #dff3e4; color: #1f6b3f; } .st-available i { background: #2fbf6b; }
+  .st-busy { background: #fde3e3; color: #9b2226; } .st-busy i { background: #e5484d; }
+  .st-studying { background: #e0ecff; color: #1d4ed8; } .st-studying i { background: #3b82f6; }
+  .st-sleeping { background: #ece6ff; color: #5b3db5; } .st-sleeping i { background: #8b5cf6; }
+  .fr-neon { border-color: #22c3ff !important; box-shadow: 0 0 10px #22c3ff, 0 0 22px rgba(34,195,255,.6) !important; }
+  .fr-gold { border-color: #f5b301 !important; box-shadow: 0 0 10px #f5b301, 0 0 20px rgba(245,179,1,.5) !important; }
+  .fr-gold::after { content: "\1F451"; position: absolute; top: -24px; left: 50%; transform: translateX(-50%); font-size: 26px; }
+  .fr-flower { border: 6px dotted #ff6fae !important; box-shadow: 0 0 10px rgba(255,111,174,.6) !important; }
+  .fr-purple { border-color: #9b5cff !important; box-shadow: 0 0 12px #9b5cff, 0 0 24px rgba(155,92,255,.6) !important; }
+  .fr-leaf { border: 6px double #3fa74f !important; box-shadow: 0 0 10px rgba(63,167,79,.6) !important; }
+  .fr-star { border-color: #4a8cff !important; box-shadow: 0 0 10px #4a8cff, 0 0 22px rgba(74,140,255,.6) !important; }
+  .fr-star::after { content: "\2B50"; position: absolute; right: -6px; top: -4px; font-size: 22px; }
+  .pp-song { display: flex; align-items: center; gap: 12px; margin: 16px 0 0; padding: 10px 12px; border-radius: 14px; background: rgba(128,128,128,.16); text-align: left; }
+  .pp-play { width: 44px; height: 44px; border-radius: 50%; border: none; background: var(--accent); color: #fff; font-size: 18px; cursor: pointer; flex: none; }
+  .pp-sn { font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .pp-list { background: var(--inb); color: var(--txt); border-radius: 14px; margin: 14px 14px 0; padding: 0 16px; }
+  .pp-row { display: flex; align-items: center; gap: 12px; padding: 16px 0; border-bottom: 1px solid var(--bd); }
+  .pp-row:last-child { border-bottom: none; }
+  .pp-lbl { font-size: 14px; color: var(--sub); width: 90px; flex: none; }
+  .pp-val { font-size: 17px; font-weight: 500; word-break: break-all; }
+  .pp-big { display: block; width: calc(100% - 28px); margin: 18px 14px 0; padding: 16px; border: none; border-radius: 28px; background: var(--accent); color: #fff; font-size: 18px; font-weight: 700; cursor: pointer; font-family: inherit; }
+  .pp-big.pp-soft { background: var(--bar); color: var(--txt); }
+  .pp-big.pp-red { color: #b3402f; }
+  .pp-big.off { opacity: .5; }
+  .pp-cz { display: flex; align-items: center; gap: 14px; padding: 16px 0; cursor: pointer; }
+  .pp-ic { width: 44px; height: 44px; border-radius: 12px; background: var(--bar); color: var(--sub); display: flex; align-items: center; justify-content: center; flex: none; }
+  .pp-grow { flex: 1; min-width: 0; }
+  .pp-tt { font-size: 17px; font-weight: 600; }
+  .pp-ss { font-size: 14px; color: var(--sub); margin-top: 2px; }
+  .pp-hint { margin: 14px; padding: 14px; background: var(--inb); color: var(--txt); border-radius: 12px; font-size: 15px; }
+  .pp-prev { position: sticky; top: 56px; z-index: 15; background: var(--bg); padding-bottom: 6px; }
+  .pp-prev .pp-card { zoom: .6; margin-top: 6px; }
+  .pp-stl { margin: 16px 14px 0; font-size: 14px; color: var(--sub); font-weight: 600; }
+  .pp-sh { margin: 4px 14px 0; font-size: 22px; font-weight: 700; color: var(--txt); }
+  .pp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 14px; }
+  .pp-opt { background: var(--inb); color: var(--txt); border: 3px solid transparent; border-radius: 16px; padding: 10px; text-align: center; cursor: pointer; }
+  .pp-opt.on { border-color: var(--accent); }
+  .pp-sw { height: 56px; border-radius: 10px; border: 1px solid var(--bd); background-color: var(--bg); background-size: cover; background-position: center; display: flex; align-items: center; justify-content: center; font-size: 22px; }
+  .pp-ol { font-size: 16px; font-weight: 600; margin-top: 8px; }
+  .pp-fc { position: relative; width: 56px; height: 56px; border-radius: 50%; margin: 18px auto 0; background: var(--accent); border: 4px solid #fff; }
+  .pp-stb { display: flex; align-items: center; gap: 12px; margin: 10px 14px 0; padding: 16px; border-radius: 16px; border: 3px solid transparent; font-size: 18px; font-weight: 600; cursor: pointer; width: calc(100% - 28px); }
+  .pp-stb.on { border-color: var(--accent); }
+  .pp-stb i { width: 14px; height: 14px; border-radius: 50%; display: block; }
+  .pp-in { display: block; width: calc(100% - 28px); margin: 8px 14px 0; padding: 14px; border: 1px solid var(--bd); border-radius: 12px; font-size: 18px; background: var(--inb); color: var(--txt); font-family: inherit; }
+  .pp-msg { margin: 8px 14px 0; font-size: 14px; color: #b3402f; min-height: 18px; }
+  .pp-lab { margin: 16px 14px 0; font-size: 14px; font-weight: 600; color: var(--sub); }
 </style>
 </head>
 <body>
-<div class="wrap">
+<div id="app"></div>
+<div class="wrap" style="display:none">
   <div class="hd">
     <button type="button" id="backBtn" aria-label="Back">
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
@@ -129,6 +195,537 @@
   };
   document.getElementById("editBtn").onclick = function () { toast("Coming soon"); };
   document.getElementById("czRow").onclick = function () { toast("Coming soon"); };
+})();
+</script>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+(function () {
+var token = localStorage.getItem("mychat_token");
+if (!token) { window.location.href = "login.html"; return; }
+var myName = localStorage.getItem("mychat_user") || "";
+var EMBED = window.self !== window.top;
+var CLOUD = "t2npjdqf";
+var PRESET = "mychat_upload";
+var app = document.getElementById("app");
+
+var BACK_SVG = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>';
+var PAL_SVG = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22a10 10 0 1 1 10-10c0 3-2 4-4 4h-2a2 2 0 0 0-1 3.7c.6.5.4 2.3-3 2.3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7" r="1"/><circle cx="15.5" cy="7" r="1"/></svg>';
+var CHEV_SVG = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>';
+
+var STATUSES = [["available", "Available"], ["busy", "Busy"], ["studying", "Studying"], ["sleeping", "Sleeping"]];
+var COVERS = [
+  ["none", "None", ""],
+  ["sunset", "Sunset", "linear-gradient(180deg,#ff9a56,#ff6a88 55%,#6a4c93)"],
+  ["mountain", "Mountains", "linear-gradient(180deg,#7ec8ff,#bfe3ff 55%,#5b8c6a)"],
+  ["flower", "Flowers", "linear-gradient(135deg,#ffd1e8,#ff9ac8 60%,#ffc2d9)"],
+  ["night", "Night sky", "linear-gradient(180deg,#0b1d4a,#2a2f7a 60%,#5b3f8f)"],
+  ["hills", "Green hills", "linear-gradient(180deg,#bff0c5,#6cc27f 60%,#2f8f55)"],
+  ["custom", "From my phone", ""]
+];
+var FRAMES = [["none", "None"], ["neon", "Neon blue"], ["gold", "Golden crown"], ["flower", "Flower ring"], ["purple", "Purple glow"], ["leaf", "Green leaf"], ["star", "Star glow"]];
+var THEMES = [["light", "Light", "#ffffff"], ["pastel", "Pastel", "#ffe8f1"], ["dark", "Dark", "#1e293b"], ["green", "Green", "#dff3e4"]];
+var STEPS = ["cover", "frame", "theme", "status", "song"];
+var TITLES = { cover: "Pick a cover", frame: "Pick a photo frame", theme: "Pick a card style", status: "Pick your status", song: "Pick a song" };
+
+function defCfg() {
+  return { about: "", status: "available", cover: "none", cover_url: "", frame: "none", theme: "light", song_url: "", song_name: "" };
+}
+var S = { view: "main", step: 0, loaded: false, err: "", avatar: null, username: "", mobile: "", cfg: defCfg(), draft: null, ed: null };
+var AUD = null, AUDBTN = null, AUDURL = "";
+
+/* ---------- live connection ---------- */
+var socket = null;
+if (window.io) {
+  try {
+    socket = io({ auth: { token: token } });
+    socket.on("connect_error", function (e) { if (e && e.message === "Please login again") logout(); });
+  } catch (e) {}
+}
+function tell(ev) { if (socket) socket.emit(ev); }
+window.addEventListener("pagehide", function () { try { if (socket) socket.disconnect(); } catch (e) {} });
+
+function logout() {
+  try { if (socket) socket.disconnect(); } catch (e) {}
+  try { localStorage.removeItem("mychat_token"); localStorage.removeItem("mychat_user"); } catch (e) {}
+  try { (window.top || window).location.href = "login.html"; } catch (e) { window.location.href = "login.html"; }
+}
+
+/* ---------- helpers ---------- */
+function mk(tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+var tmr = null;
+function toast(t) {
+  var el = document.getElementById("toast");
+  el.textContent = t;
+  el.style.display = "block";
+  clearTimeout(tmr);
+  tmr = setTimeout(function () { el.style.display = "none"; }, 2200);
+}
+async function api(method, url, body) {
+  var res = await fetch(url, {
+    method: method,
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  if (res.status === 401) { logout(); throw new Error("Please login again"); }
+  var d = {};
+  try { d = await res.json(); } catch (e) {}
+  if (!res.ok) throw new Error(d.error || "Something went wrong");
+  return d;
+}
+async function upload(file, kind) {
+  var fd = new FormData();
+  fd.append("file", file);
+  fd.append("upload_preset", PRESET);
+  var res = await fetch("https://api.cloudinary.com/v1_1/" + CLOUD + "/" + kind + "/upload", { method: "POST", body: fd });
+  var d = await res.json();
+  if (!res.ok || !d.secure_url) throw new Error("Upload failed");
+  return d.secure_url;
+}
+function pickFile(accept, cb) {
+  var fi = document.createElement("input");
+  fi.type = "file";
+  fi.accept = accept;
+  fi.style.display = "none";
+  fi.onchange = function () {
+    var f = fi.files[0];
+    if (fi.parentNode) fi.parentNode.removeChild(fi);
+    if (f) cb(f);
+  };
+  document.body.appendChild(fi);
+  fi.click();
+}
+function nm() { return S.username || myName || "You"; }
+function initials(n) { return String(n || "").slice(0, 2).toUpperCase(); }
+function labelOf(list, id) {
+  for (var i = 0; i < list.length; i++) if (list[i][0] === id) return list[i][1];
+  return id;
+}
+function coverBg(c) {
+  if (c.cover === "custom" && c.cover_url) return 'url("' + c.cover_url.replace("/upload/", "/upload/w_800,h_300,c_fill/") + '")';
+  for (var i = 0; i < COVERS.length; i++) if (COVERS[i][0] === c.cover) return COVERS[i][2];
+  return "";
+}
+function syncParent() {
+  try {
+    var P = window.parent;
+    if (P && P !== window && P.setAv && P.myAv) P.setAv(P.myAv, S.avatar, nm());
+  } catch (e) {}
+}
+function leave() {
+  if (EMBED) { try { window.parent.closeRight(); return; } catch (e) {} }
+  if (history.length > 1) history.back();
+  else window.location.href = "index.html";
+}
+
+/* ---------- song ---------- */
+function stopSong() {
+  try { if (AUD) AUD.pause(); } catch (e) {}
+  if (AUDBTN) AUDBTN.textContent = "\u25B6";
+  AUD = null; AUDBTN = null; AUDURL = "";
+}
+function songEl(c) {
+  var box = mk("div", "pp-song");
+  var btn = mk("button", "pp-play", "\u25B6");
+  btn.type = "button";
+  box.appendChild(btn);
+  box.appendChild(mk("div", "pp-sn", c.song_name || "My song"));
+  btn.onclick = function () {
+    if (AUD && AUDURL === c.song_url && !AUD.paused) { AUD.pause(); btn.textContent = "\u25B6"; return; }
+    stopSong();
+    AUD = new Audio(c.song_url);
+    AUDURL = c.song_url;
+    AUDBTN = btn;
+    AUD.onended = function () { btn.textContent = "\u25B6"; };
+    AUD.play().then(function () { btn.textContent = "\u23F8"; }).catch(function () { toast("Cannot play this song"); });
+  };
+  return box;
+}
+
+/* ---------- the profile card (used on the page and in the live preview) ---------- */
+function cardEl(c, avatar, name) {
+  stopSong();
+  var bg = coverBg(c);
+  var card = mk("div", "pp-card th-" + c.theme + (bg ? " pp-up" : ""));
+  if (bg) {
+    var cv = mk("div", "pp-cover");
+    cv.style.backgroundImage = bg;
+    card.appendChild(cv);
+  }
+  var body = mk("div", "pp-body");
+  var ph = mk("div", "pp-photo" + (c.frame !== "none" ? " fr-" + c.frame : ""), initials(name));
+  if (avatar) {
+    ph.style.backgroundImage = 'url("' + avatar.replace("/upload/", "/upload/w_300,h_300,c_fill,g_face/") + '")';
+    ph.style.color = "transparent";
+  }
+  body.appendChild(ph);
+  body.appendChild(mk("div", "pp-name", name));
+  body.appendChild(c.about ? mk("div", "pp-about", c.about) : mk("div", "pp-about pp-faint", "Add a short line about you"));
+  var ch = mk("div", "pp-chip st-" + c.status);
+  ch.appendChild(mk("i"));
+  ch.appendChild(document.createTextNode(labelOf(STATUSES, c.status)));
+  body.appendChild(ch);
+  if (c.song_url) body.appendChild(songEl(c));
+  card.appendChild(body);
+  return card;
+}
+
+function header(title, onBack) {
+  var hd = mk("div", "pp-hd");
+  var b = mk("button");
+  b.type = "button";
+  b.setAttribute("aria-label", "Back");
+  b.innerHTML = BACK_SVG;
+  b.onclick = onBack;
+  hd.appendChild(b);
+  hd.appendChild(mk("div", "", title));
+  return hd;
+}
+function infoRow(label, value) {
+  var r = mk("div", "pp-row");
+  r.appendChild(mk("div", "pp-lbl", label));
+  r.appendChild(mk("div", "pp-val", value));
+  return r;
+}
+
+/* ---------- saving ---------- */
+async function saveProfile(cfg) {
+  var d = await api("POST", "/api/chats/me/profile", { profile: cfg });
+  S.cfg = Object.assign(defCfg(), d.profile || {});
+}
+async function load() {
+  try {
+    var d = await api("GET", "/api/chats/me/profile");
+    S.avatar = d.avatar_url || null;
+    S.username = d.username || myName;
+    S.mobile = d.mobile || "";
+    S.cfg = Object.assign(defCfg(), d.profile || {});
+    S.loaded = true;
+    S.err = "";
+  } catch (e) {
+    S.err = "Cannot load. Check your connection and try again.";
+  }
+  render();
+}
+
+/* ---------- main page ---------- */
+function viewMain() {
+  app.appendChild(header("Profile", leave));
+  app.appendChild(cardEl(S.cfg, S.avatar, nm()));
+  var l = mk("div", "pp-list");
+  l.appendChild(infoRow("Username", S.username || myName));
+  l.appendChild(infoRow("Mobile", S.mobile || "-"));
+  app.appendChild(l);
+
+  var eb = mk("button", "pp-big", "Edit profile");
+  eb.type = "button";
+  eb.onclick = function () {
+    S.ed = { name: nm(), about: S.cfg.about || "", msg: "" };
+    S.view = "edit";
+    render();
+  };
+  app.appendChild(eb);
+
+  var c = mk("div", "pp-list");
+  var r = mk("div", "pp-cz");
+  r.innerHTML = '<div class="pp-ic">' + PAL_SVG + '</div><div class="pp-grow"><div class="pp-tt">Customize look</div><div class="pp-ss">Cover, frame, theme and song</div></div><div style="color:var(--sub);display:flex">' + CHEV_SVG + '</div>';
+  r.onclick = function () {
+    S.draft = JSON.parse(JSON.stringify(S.cfg));
+    S.step = 0;
+    S.view = "cz";
+    render();
+  };
+  c.appendChild(r);
+  app.appendChild(c);
+}
+
+/* ---------- edit profile (photo, name, about) ---------- */
+function changePhoto() {
+  pickFile("image/*", async function (f) {
+    if (!/^image\//.test(f.type) || f.size > 5 * 1024 * 1024) { toast("Choose a photo under 5 MB"); return; }
+    toast("Uploading photo...");
+    try {
+      var url = await upload(f, "image");
+      await api("POST", "/api/chats/me/avatar", { url: url });
+      S.avatar = url;
+      tell("avatar_changed");
+      syncParent();
+      render(true);
+      toast("Photo saved");
+    } catch (e) {
+      toast(e.message || "Upload failed");
+    }
+  });
+}
+async function removePhoto() {
+  if (!confirm("Remove your profile photo?")) return;
+  try {
+    await api("POST", "/api/chats/me/avatar", { url: "" });
+    S.avatar = null;
+    tell("avatar_changed");
+    syncParent();
+    render(true);
+    toast("Photo removed");
+  } catch (e) {
+    toast(e.message || "Could not remove");
+  }
+}
+
+function viewEdit() {
+  app.appendChild(header("Edit profile", function () { S.view = "main"; render(); }));
+  var ed = S.ed;
+
+  var top = mk("div");
+  top.style.textAlign = "center";
+  var ph = mk("div", "pp-photo", initials(nm()));
+  ph.style.marginTop = "22px";
+  if (S.avatar) {
+    ph.style.backgroundImage = 'url("' + S.avatar.replace("/upload/", "/upload/w_300,h_300,c_fill,g_face/") + '")';
+    ph.style.color = "transparent";
+  }
+  top.appendChild(ph);
+  app.appendChild(top);
+
+  var cb = mk("button", "pp-big", "Change photo");
+  cb.type = "button";
+  cb.onclick = changePhoto;
+  app.appendChild(cb);
+  if (S.avatar) {
+    var rb = mk("button", "pp-big pp-soft pp-red", "Remove photo");
+    rb.type = "button";
+    rb.onclick = removePhoto;
+    app.appendChild(rb);
+  }
+
+  app.appendChild(mk("div", "pp-lab", "Your name"));
+  var ni = mk("input", "pp-in");
+  ni.type = "text";
+  ni.maxLength = 30;
+  ni.value = ed.name;
+  ni.oninput = function () { ed.name = ni.value; };
+  app.appendChild(ni);
+
+  app.appendChild(mk("div", "pp-lab", "About (one short line)"));
+  var ai = mk("input", "pp-in");
+  ai.type = "text";
+  ai.maxLength = 80;
+  ai.placeholder = "Example: Dream, build, grow";
+  ai.value = ed.about;
+  ai.oninput = function () { ed.about = ai.value; };
+  app.appendChild(ai);
+
+  var msg = mk("div", "pp-msg");
+  app.appendChild(msg);
+
+  var sv = mk("button", "pp-big", "Save");
+  sv.type = "button";
+  sv.onclick = async function () {
+    if (sv.busy) return;
+    sv.busy = true;
+    sv.classList.add("off");
+    msg.textContent = "";
+    try {
+      var nv = String(ed.name || "").trim().replace(/\s+/g, " ");
+      if (nv !== nm()) {
+        var d = await api("POST", "/api/chats/me/name", { name: nv });
+        S.username = d.name;
+        myName = d.name;
+        localStorage.setItem("mychat_user", d.name);
+        tell("name_changed");
+      }
+      var cfg = Object.assign({}, S.cfg, { about: String(ed.about || "").trim().slice(0, 80) });
+      await saveProfile(cfg);
+      S.view = "main";
+      render();
+      toast("Saved");
+    } catch (e) {
+      msg.textContent = e.message || "Could not save";
+      sv.busy = false;
+      sv.classList.remove("off");
+    }
+  };
+  app.appendChild(sv);
+}
+
+/* ---------- customize look (one screen per step) ---------- */
+function tile(label, bgCss, on, fn) {
+  var t = mk("div", "pp-opt" + (on ? " on" : ""));
+  var sw = mk("div", "pp-sw");
+  if (bgCss) sw.style.backgroundImage = bgCss;
+  t.appendChild(sw);
+  t.appendChild(mk("div", "pp-ol", label));
+  t.onclick = fn;
+  return t;
+}
+function pickCover(d) {
+  pickFile("image/*", async function (f) {
+    if (!/^image\//.test(f.type) || f.size > 5 * 1024 * 1024) { toast("Choose a picture under 5 MB"); return; }
+    toast("Uploading picture...");
+    try {
+      d.cover_url = await upload(f, "image");
+      d.cover = "custom";
+      render(true);
+      toast("Picture added");
+    } catch (e) {
+      toast("Upload failed");
+    }
+  });
+}
+function stepCover(d) {
+  var g = mk("div", "pp-grid");
+  COVERS.forEach(function (c) {
+    if (c[0] === "custom") {
+      var bg = d.cover_url ? 'url("' + d.cover_url.replace("/upload/", "/upload/w_300,h_150,c_fill/") + '")' : "";
+      var t = tile(c[1], bg, d.cover === "custom", function () { pickCover(d); });
+      if (!bg) t.firstChild.textContent = "+";
+      g.appendChild(t);
+      return;
+    }
+    var t2 = tile(c[1], c[2], d.cover === c[0], function () { d.cover = c[0]; render(true); });
+    if (c[0] === "none") t2.firstChild.textContent = "\u2715";
+    g.appendChild(t2);
+  });
+  app.appendChild(g);
+}
+function stepFrame(d) {
+  var g = mk("div", "pp-grid");
+  FRAMES.forEach(function (f) {
+    var t = mk("div", "pp-opt" + (d.frame === f[0] ? " on" : ""));
+    t.appendChild(mk("div", "pp-fc" + (f[0] !== "none" ? " fr-" + f[0] : "")));
+    t.appendChild(mk("div", "pp-ol", f[1]));
+    t.onclick = function () { d.frame = f[0]; render(true); };
+    g.appendChild(t);
+  });
+  app.appendChild(g);
+}
+function stepTheme(d) {
+  var g = mk("div", "pp-grid");
+  THEMES.forEach(function (th) {
+    var t = tile(th[1], "", d.theme === th[0], function () { d.theme = th[0]; render(true); });
+    t.firstChild.style.backgroundColor = th[2];
+    g.appendChild(t);
+  });
+  app.appendChild(g);
+}
+function stepStatus(d) {
+  STATUSES.forEach(function (s) {
+    var b = mk("div", "pp-stb st-" + s[0] + (d.status === s[0] ? " on" : ""));
+    b.appendChild(mk("i"));
+    b.appendChild(document.createTextNode(s[1]));
+    b.onclick = function () { d.status = s[0]; render(true); };
+    app.appendChild(b);
+  });
+}
+function stepSong(d) {
+  app.appendChild(mk("div", "pp-hint", d.song_url
+    ? "Song: " + (d.song_name || "My song")
+    : "No song yet. Tap the button and pick an audio file from your phone (up to 10 MB)."));
+  var pb = mk("button", "pp-big", d.song_url ? "Change song" : "Choose song");
+  pb.type = "button";
+  pb.onclick = function () {
+    pickFile("audio/*", async function (f) {
+      var ok = /^audio\//.test(f.type) || /\.(mp3|m4a|aac|wav|ogg|opus|amr)$/i.test(f.name);
+      if (!ok) { toast("Choose an audio file"); return; }
+      if (f.size > 10 * 1024 * 1024) { toast("Choose a song under 10 MB"); return; }
+      toast("Uploading song...");
+      try {
+        d.song_url = await upload(f, "auto");
+        d.song_name = f.name.replace(/\.[^.]+$/, "").slice(0, 60);
+        render(true);
+        toast("Song added");
+      } catch (e) {
+        toast("Upload failed");
+      }
+    });
+  };
+  app.appendChild(pb);
+  if (d.song_url) {
+    var rb = mk("button", "pp-big pp-soft pp-red", "Remove song");
+    rb.type = "button";
+    rb.onclick = function () { d.song_url = ""; d.song_name = ""; render(true); };
+    app.appendChild(rb);
+  }
+}
+
+function viewCz() {
+  var d = S.draft;
+  var step = S.step;
+  var key = STEPS[step];
+  app.appendChild(header("Customize look", function () {
+    if (S.step > 0) { S.step--; render(); } else { S.view = "main"; render(); }
+  }));
+  var pv = mk("div", "pp-prev");
+  pv.appendChild(cardEl(d, S.avatar, nm()));
+  app.appendChild(pv);
+  app.appendChild(mk("div", "pp-stl", "Step " + (step + 1) + " of " + STEPS.length));
+  app.appendChild(mk("div", "pp-sh", TITLES[key]));
+
+  if (key === "cover") stepCover(d);
+  else if (key === "frame") stepFrame(d);
+  else if (key === "theme") stepTheme(d);
+  else if (key === "status") stepStatus(d);
+  else stepSong(d);
+
+  var last = step === STEPS.length - 1;
+  var nb = mk("button", "pp-big", last ? "Save" : "Next");
+  nb.type = "button";
+  nb.onclick = async function () {
+    if (!last) { S.step++; render(); return; }
+    if (nb.busy) return;
+    nb.busy = true;
+    nb.classList.add("off");
+    try {
+      await saveProfile(d);
+      S.view = "main";
+      render();
+      toast("Saved");
+    } catch (e) {
+      toast(e.message || "Could not save");
+      nb.busy = false;
+      nb.classList.remove("off");
+    }
+  };
+  app.appendChild(nb);
+}
+
+/* ---------- draw ---------- */
+function render(keep) {
+  var y = window.scrollY || 0;
+  stopSong();
+  app.innerHTML = "";
+  if (!S.loaded) {
+    app.appendChild(header("Profile", leave));
+    app.appendChild(mk("div", "pp-hint", S.err || "Loading..."));
+    if (S.err) {
+      var rt = mk("button", "pp-big pp-soft", "Try again");
+      rt.type = "button";
+      rt.onclick = function () { S.err = ""; render(); load(); };
+      app.appendChild(rt);
+    }
+    return;
+  }
+  if (S.view === "edit") viewEdit();
+  else if (S.view === "cz") viewCz();
+  else viewMain();
+  window.scrollTo(0, keep ? y : 0);
+}
+
+window.__mcBack = function () {
+  if (S.view !== "main") {
+    if (S.view === "cz" && S.step > 0) S.step--; else S.view = "main";
+    render();
+    return "handled";
+  }
+  leave();
+  return "handled";
+};
+
+render();
+load();
 })();
 </script>
 </body>
