@@ -200,7 +200,19 @@ router.get("/feed", async function (req, res) {
       );
       vc.forEach(function (r) { counts[Number(r.status_id)] = Number(r.n); });
     }
-    const mine = mineRows.map(function (r) { return item(r, counts[Number(r.id)] || 0); });
+      const lcounts = {};
+    if (mineRows.length) {
+      const [lc0] = await db.query(
+        "SELECT status_id, COUNT(*) AS n FROM status_likes WHERE status_id IN (?) GROUP BY status_id",
+        [mineRows.map(function (r) { return Number(r.id); })]
+      );
+      lc0.forEach(function (r) { lcounts[Number(r.status_id)] = Number(r.n); });
+    }
+    const mine = mineRows.map(function (r) {
+      const it0 = item(r, counts[Number(r.id)] || 0);
+      it0.likes = lcounts[Number(r.id)] || 0;
+      return it0;
+    });
 
     let ids = await contactIds(me);
     const bl = await blockedSet(me);
@@ -483,8 +495,8 @@ router.post("/:id/like", async function (req, res) {
         [id, me, Date.now()]
       );
          if (ins.affectedRows) {
-        await db.query("INSERT IGNORE INTO status_views (status_id, viewer_id, viewed_ms) VALUES (?, ?, ?)", [id, me, Date.now()]);
-        tell([owner], "status_liked", { status_id: id, user_id: me });
+       const [vi] = await db.query("INSERT IGNORE INTO status_views (status_id, viewer_id, viewed_ms) VALUES (?, ?, ?)", [id, me, Date.now()]);
+        if (vi.affectedRows) tell([owner], "status_viewed", { status_id: id, viewer_id: me });
       }
     } else {
       await db.query("DELETE FROM status_likes WHERE status_id = ? AND user_id = ?", [id, me]);
