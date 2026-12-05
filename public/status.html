@@ -764,14 +764,12 @@ function uploadToCloud(file, isVideo) {
   function okToClear() {
     return !(S.strokes.length || S.els.length) || confirm("This will clear drawings, text and emojis. Continue?");
   }
-  function rotate() {
-    if (okToClear()) bake(0, 0, media.naturalWidth, media.naturalHeight, true);
-  }
   function startCrop() {
     if (cropping) return;
     setPen(false); select(-1);
     cropping = true;
-    var r = { x: 0.05, y: 0.05, w: 0.9, h: 0.9 }, ratio = 0, drag = null;
+    var r = { x: 0, y: 0, w: 1, h: 1 }, ratio = 0, drag = null;
+    var start = snap(), pastLen = past.length, busy = false;
     var layer = mk("div", "ed-crop");
     var rect = mk("div", "ed-rect");
     layer.appendChild(rect);
@@ -791,7 +789,7 @@ function uploadToCloud(file, isVideo) {
     function k() { return ratio * OH / OW; }
     function setRatio(v) {
       ratio = v;
-      var w = 0.9, h = 0.9;
+      var w = v ? 0.9 : 1, h = w;
       if (v) { h = w / k(); if (h > 0.9) { h = 0.9; w = h * k(); } }
       r = { x: (1 - w) / 2, y: (1 - h) / 2, w: w, h: h };
       paint();
@@ -838,11 +836,27 @@ function uploadToCloud(file, isVideo) {
     });
     var acts = mk("div", "ed-chips");
     acts.style.justifyContent = "space-between";
-    var no = mk("button", "ed-chip"); no.type = "button"; no.textContent = "\u2715 Cancel";
-    var yes = mk("button", "ed-chip on"); yes.type = "button"; yes.textContent = "\u2713 Done";
-    acts.appendChild(no); acts.appendChild(yes);
-    panel.appendChild(chips); panel.appendChild(acts);
-
+    function abtn(t, cls, fn) {
+      var b = mk("button", cls); b.type = "button"; b.textContent = t;
+      b.onclick = function () { if (!busy) fn(); };
+      acts.appendChild(b);
+    }
+    function freeAgain() {
+      Array.prototype.forEach.call(chips.children, function (n, i) { n.classList.toggle("on", !i); });
+      setRatio(0);
+    }
+    function afterLoad() {
+      busy = true;
+      media.addEventListener("load", function () { busy = false; freeAgain(); }, { once: true });
+    }
+    function restore() {
+      var changed = media.getAttribute("src") !== JSON.parse(start).src;
+      if (past.length > pastLen) { S = JSON.parse(start); past.length = pastLen; future = []; sel = -1; }
+      if (changed) afterLoad(); else freeAgain();
+      apply();
+    }
+    var panel = mk("div");
+    panel.style.cssText = "flex:none;padding-bottom:14px;";
     var hide = [top, colors, bot];
     function end() {
       cropping = false;
@@ -851,13 +865,21 @@ function uploadToCloud(file, isVideo) {
       top.style.visibility = "";
       layout();
     }
-    no.onclick = end;
-    yes.onclick = function () {
+    abtn("Cancel", "ed-chip", function () { restore(); end(); });
+    abtn("\uD83D\uDD04 Rotate", "ed-chip", function () {
+      if (!okToClear()) return;
+      afterLoad();
+      bake(0, 0, media.naturalWidth, media.naturalHeight, true);
+    });
+    abtn("Reset", "ed-chip", restore);
+    abtn("Done", "ed-chip on", function () {
+      if (r.w > 0.999 && r.h > 0.999) { end(); return; }
       if (!okToClear()) return;
       var nw = media.naturalWidth, nh = media.naturalHeight, c = r;
       end();
       bake(c.x * nw, c.y * nh, c.w * nw, c.h * nh, false);
-    };
+    });
+    panel.appendChild(chips); panel.appendChild(acts);
     top.style.visibility = "hidden";
     colors.style.display = "none";
     bot.style.display = "none";
@@ -876,7 +898,6 @@ function uploadToCloud(file, isVideo) {
   }
   if (isImage) {
     tbtn("\u2702\uFE0F", startCrop);
-    tbtn("\uD83D\uDD04", rotate);
     tbtn("\uD83D\uDE0A", function () {
       var sh = openEmoji(ov, function (em) { addEl("emoji", em); sh.close(); });
     });
