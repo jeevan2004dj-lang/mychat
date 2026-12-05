@@ -200,11 +200,6 @@ html.cp-kbv .en-player .box iframe { inset: 0 auto auto 50% !important; width: c
   .en-gbar button { position: relative; }
 .en-cbdg { display:none; position:absolute; top:3px; left:55%; background:#d23b3b; color:#fff; font-size:10px; font-weight:600; line-height:16px; min-width:6px; text-align:center; border-radius:9px; padding:0 5px; }
 .en-tdot { display:none; position:absolute; top:6px; left:55%; width:10px; height:10px; border-radius:50%; background:#d23b3b; border:2px solid var(--bar); }
-.en-shrow { display: flex; gap: 8px; margin-top: 10px; }
-.en-shrow button { padding: 7px 16px; border: 1px solid var(--bd); border-radius: 18px; background: var(--inb); color: var(--txt); font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit; }
-.en-shs { position: absolute; right: 14px; bottom: calc(132px + env(safe-area-inset-bottom, 0px)); z-index: 5; display: flex; flex-direction: column; gap: 12px; }
-.en-shs button { width: 52px; height: 52px; border: 0; border-radius: 50%; background: rgba(255,255,255,.2); color: #fff; cursor: pointer; padding: 0; display: flex; align-items: center; justify-content: center; }
-html.cp-open .en-shs, html.cp-kbv .en-shs { opacity: 0 !important; pointer-events: none !important; }
 </style>
 </head>
 <body>
@@ -304,68 +299,6 @@ function fmtViews(n) {
 }
 
 /* ---------- Share ---------- */
-function vLink(id, isShort) {
-  return (isShort ? "https://www.youtube.com/shorts/" : "https://www.youtube.com/watch?v=") + id;
-}
-function copyLink(link) {
-  function say(t) { if (window.MyChatPanel) window.MyChatPanel.toast(t); }
-  function old() {
-    try {
-      var ta = document.createElement("textarea");
-      ta.value = link;
-      ta.style.cssText = "position:fixed;left:-999px;top:0";
-      document.body.appendChild(ta);
-      ta.focus(); ta.select();
-      var ok = document.execCommand("copy");
-      document.body.removeChild(ta);
-      say(ok ? "Link copied" : "Could not copy");
-    } catch (e) { say("Could not copy"); }
-  }
-  try {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(link).then(function () { say("Link copied"); }, old);
-    } else old();
-  } catch (e) { old(); }
-}
-function shareVideo(id, isShort) {
-  var p = null, was = false;
-  try {
-    p = isShort ? (cur && cur.player) : homePlayer;
-    was = !!p && p.getPlayerState() === 1;
-    if (was) p.pauseVideo();
-  } catch (e) {}
-  if (!window.MyChatPanel || !window.MyChatPanel.share) return;
-  window.MyChatPanel.share(vLink(id, isShort), function () {
-    if (was) { try { p.playVideo(); } catch (e) {} }
-  });
-}
-function shareRow(v) {
-  var row = document.createElement("div");
-  row.className = "en-shrow";
-  var a = document.createElement("button");
-  a.type = "button"; a.textContent = "Share";
-  a.onclick = function () { shareVideo(v.id, false); };
-  var b = document.createElement("button");
-  b.type = "button"; b.textContent = "Copy link";
-  b.onclick = function () { copyLink(vLink(v.id, false)); };
-  row.appendChild(a); row.appendChild(b);
-  return row;
-}
-function shortBtns(v) {
-  var box = document.createElement("div");
-  box.className = "en-shs";
-  function mk(inner, label, fn) {
-    var b = document.createElement("button");
-    b.type = "button";
-    b.setAttribute("aria-label", label);
-    b.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + inner + "</svg>";
-    b.onclick = function (e) { e.stopPropagation(); fn(); };
-    box.appendChild(b);
-  }
-  mk('<path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/>', "Share", function () { shareVideo(v.id, true); });
-  mk('<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>', "Copy link", function () { copyLink(vLink(v.id, true)); });
-  return box;
-}
 
 /* ---------- Home view ---------- */
 function msg(t) {
@@ -523,8 +456,7 @@ function drawNext() {
     h2.textContent = cur.title;
     var p = document.createElement("p");
     p.textContent = cur.channel + " \u00B7 " + fmtViews(cur.views);
-  info.appendChild(h2); info.appendChild(p);
-    info.appendChild(shareRow(cur));
+info.appendChild(h2); info.appendChild(p);
   }
   nextList.innerHTML = "";
   var h = document.createElement("h3");
@@ -748,7 +680,7 @@ function buildSlide(v) {
   prog.appendChild(document.createElement("i"));
 
   s.appendChild(bg); s.appendChild(pl); s.appendChild(tap);
- s.appendChild(info); s.appendChild(like); s.appendChild(shortBtns(v)); s.appendChild(prog);
+s.appendChild(info); s.appendChild(like); s.appendChild(prog);
   return s;
 }
 
@@ -917,8 +849,7 @@ if (lastPlay && lastPlay.list && lastPlay.list.length && lastPlay.idx >= 0) {
   });
   window.addEventListener("pageshow", function (e) { if (e.persisted) all(); });
   if (typeof io !== "undefined") {
-  var so = io({ auth: { token: tk } });
-    window.entSock = so;
+var so = io({ auth: { token: tk } });
     so.on("connect", function () {
       so.emit("app_visible", { visible: document.visibilityState === "visible" });
       all();
@@ -932,7 +863,7 @@ if (lastPlay && lastPlay.list && lastPlay.list.length && lastPlay.idx >= 0) {
   }
 })();
 </script>
-<script src="chatpanel.js?v=22"></script>
+<script src="chatpanel.js?v=23"></script>
 <script src="swipe.js"></script>
 </body>
 </html>
