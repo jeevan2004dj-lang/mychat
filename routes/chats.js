@@ -851,6 +851,7 @@ function viewProfile(p, viewer, owner) {
     if (x.m === "some") return (x.ids || []).indexOf(Number(viewer)) >= 0;
     return true;
   }
+   if (!ok("about") && !ok("status") && !ok("song") && !ok("cover")) return null;
   const o = Object.assign({}, p);
   if (!ok("about")) o.about = "";
   if (!ok("status")) { o.status = "none"; o.status_text = ""; }
