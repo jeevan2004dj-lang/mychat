@@ -820,7 +820,7 @@ router.post("/me/avatar", async (req, res) => {
 });
 
 // ---------- My profile page (About, Status, Cover, Frame, Theme, Song) ----------
-const PF_STATUS = ["available", "busy", "studying", "sleeping"];
+const PF_STATUS = ["available", "busy", "studying", "sleeping", "custom"];
 const PF_COVERS = ["none", "sunset", "mountain", "flower", "night", "hills", "custom"];
 const PF_FRAMES = ["none", "neon", "gold", "flower", "purple", "leaf", "star"];
 const PF_THEMES = ["light", "pastel", "dark", "green"];
@@ -841,6 +841,8 @@ function cleanProfile(p) {
   const cu = typeof p.cover_url === "string" ? p.cover_url.trim() : "";
   if (cu && cu.length <= 500 && cu.indexOf(PF_CLOUD) === 0) out.cover_url = cu;
   if (out.cover === "custom" && !out.cover_url) out.cover = "none";
+  out.status_text = String(p.status_text || "").trim().replace(/\s+/g, " ").slice(0, 30);
+  if (out.status === "custom" && !out.status_text) out.status = "available";
   const su = typeof p.song_url === "string" ? p.song_url.trim() : "";
   if (su && su.length <= 500 && su.indexOf(PF_CLOUD) === 0) {
     out.song_url = su;
