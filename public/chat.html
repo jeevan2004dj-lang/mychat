@@ -509,7 +509,8 @@
   .pf-card .pf-nm { color: var(--pc-txt); }
   .pf-card .pf-st { color: var(--pc-sub); }
   .pf-card .pf-av { position: relative; margin-top: 30px; margin-bottom: 20px; }
-  .pf-cover { height: 120px; margin: 0 -12px; background: center/cover no-repeat; }
+  .pf-cover { position: relative; height: 170px; margin: 0 -12px; background: center/cover no-repeat; }
+  .pf-cover::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 65%; background: linear-gradient(to bottom, transparent, var(--pc-bg)); }
   .pf-card .pf-cover + .pf-av { margin-top: -55px; }
   .pf-ring { position: absolute; transform: translate(-50%, -50%); max-width: none; height: auto; pointer-events: none; }
   .pf-about { font-size: 15px; color: var(--pc-sub); margin-top: 8px; overflow-wrap: anywhere; }
