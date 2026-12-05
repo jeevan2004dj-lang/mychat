@@ -826,6 +826,40 @@ const PF_FRAMES = ["none", "neon", "gold", "flower", "purple", "leaf", "star"];
 const PF_THEMES = ["light", "pastel", "dark", "green"];
 const PF_CLOUD = "https://res.cloudinary.com/t2npjdqf/";
 
+const PF_PRIV_KEYS = ["about", "status", "song", "cover"];
+const PF_PRIV_MODES = ["all", "chats", "none", "some"];
+function cleanPriv(v) {
+  v = v && typeof v === "object" ? v : {};
+  const o = {};
+  PF_PRIV_KEYS.forEach(function (k) {
+    const x = v[k] && typeof v[k] === "object" ? v[k] : {};
+    let m = PF_PRIV_MODES.indexOf(x.m) >= 0 ? x.m : "all";
+    let ids = (Array.isArray(x.ids) ? x.ids : []).map(Number).filter(function (n) { return n > 0; }).slice(0, 500);
+    ids = Array.from(new Set(ids));
+    if (m === "some" && !ids.length) m = "none";
+    o[k] = { m: m, ids: m === "some" ? ids : [] };
+  });
+  return o;
+}
+// what another person is allowed to see
+function viewProfile(p, viewer, owner) {
+  if (Number(viewer) === Number(owner)) return p;
+  const pv = p.priv || {};
+  function ok(k) {
+    const x = pv[k] || { m: "all" };
+    if (x.m === "none") return false;
+    if (x.m === "some") return (x.ids || []).indexOf(Number(viewer)) >= 0;
+    return true;
+  }
+  const o = Object.assign({}, p);
+  if (!ok("about")) o.about = "";
+  if (!ok("status")) { o.status = "none"; o.status_text = ""; }
+  if (!ok("song")) { o.song_url = ""; o.song_name = ""; }
+  if (!ok("cover")) { o.cover = "none"; o.cover_url = ""; o.frame = "none"; }
+  delete o.priv;
+  return o;
+}
+
 function cleanProfile(p) {
   p = p && typeof p === "object" ? p : {};
   const out = {
@@ -838,6 +872,7 @@ function cleanProfile(p) {
     song_url: "",
     song_name: ""
   };
+  out.priv = cleanPriv(p.priv);
   const cu = typeof p.cover_url === "string" ? p.cover_url.trim() : "";
   if (cu && cu.length <= 500 && cu.indexOf(PF_CLOUD) === 0) out.cover_url = cu;
   if (out.cover === "custom" && !out.cover_url) out.cover = "none";
@@ -894,7 +929,7 @@ router.get("/:id/profile", async (req, res) => {
     const photoOn = Number(r[0].priv_photo) === 1 || otherId === me;
     res.json({
       avatar_url: photoOn ? r[0].avatar_url || null : null,
-      profile: r[0].profile_cfg ? readProfile(r[0].profile_cfg) : null
+         profile: r[0].profile_cfg ? viewProfile(readProfile(r[0].profile_cfg), me, otherId) : null
     });
   } catch (e) {
     console.error(e);
