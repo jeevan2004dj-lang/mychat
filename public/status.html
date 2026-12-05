@@ -733,7 +733,20 @@ function openViewer(g) {
     rin.type = "text"; rin.placeholder = "Reply..."; rin.maxLength = 500;
     rsend = mk("button", "sv-heart"); rsend.type = "button"; rsend.innerHTML = ico(P.send, 20);
     heart = mk("button", "sv-heart"); heart.type = "button"; heart.innerHTML = ico(P.heart, 24);
-    rb.appendChild(rin); rb.appendChild(rsend); rb.appendChild(heart);
+      var remo = mk("button", "sv-heart"); remo.type = "button"; remo.textContent = "\uD83D\uDE0A";
+    remo.onclick = function () {
+      viewer.sheet = true;
+      applyPause();
+      var sh = openEmoji(viewer.ov, function (em) {
+        if ((rin.value + em).length <= 500) rin.value += em;
+      });
+      sh.ov.onclick = function (e) {
+        if (e.target !== sh.ov) return;
+        sh.close();
+        if (viewer) { viewer.sheet = false; applyPause(); }
+      };
+    };
+    rb.appendChild(remo); rb.appendChild(rin); rb.appendChild(rsend); rb.appendChild(heart);
     foot.appendChild(rb);
   }
 
@@ -790,6 +803,19 @@ function applyPause() {
   if (!viewer || !viewer.vid) return;
   if (isPaused()) viewer.vid.pause();
   else viewer.vid.play().catch(function () {});
+}
+
+function paintEye(it) {
+  if (!viewer || !viewer.eye || cur() !== it) return;
+  viewer.eye.innerHTML = ico(P.eye, 18) + "<span>" + it.views + "</span>" +
+    "<span style=\"margin-left:10px\">\u2764\uFE0F " + (it.likes || 0) + "</span>";
+}
+function loadLikes(it) {
+  api("GET", "/" + it.id + "/views").then(function (r) {
+    if (!r.ok) return;
+    it.likes = (r.data.views || []).filter(function (v) { return v.liked; }).length;
+    paintEye(it);
+  }).catch(function () {});
 }
 
 function showItem() {
@@ -849,7 +875,8 @@ function showItem() {
   }
 
   if (g.mine) {
-    viewer.eye.innerHTML = ico(P.eye, 18) + "<span>" + it.views + "</span>";
+      paintEye(it);
+    loadLikes(it);
   } else if (!it.viewed) {
     it.viewed = true;
     api("POST", "/" + it.id + "/view").catch(function () {});
@@ -1056,15 +1083,16 @@ if (typeof io !== "undefined") {
   var socket = io({ auth: { token: token } });
   socket.on("connect_error", function (e) { if (e && e.message === "Please login again") logout(); });
   socket.on("status_update", function () { refreshSoon(); });
-   socket.on("status_liked", function () { toast("\u2764\uFE0F Someone liked your status"); });
+  socket.on("status_liked", function () {
+    toast("\u2764\uFE0F Someone liked your status");
+    if (viewer && viewer.g.mine && cur()) loadLikes(cur());
+  });
   socket.on("status_viewed", function (d) {
     var hit = null;
     feed.mine.forEach(function (i) { if (i.id === Number(d.status_id)) hit = i; });
     if (!hit) return;
     hit.views++;
-    if (viewer && viewer.g.mine && cur() === hit && viewer.eye) {
-      viewer.eye.innerHTML = ico(P.eye, 18) + "<span>" + hit.views + "</span>";
-    }
+    paintEye(hit);
   });
   socket.on("connect", function () { if (feed.me.id) refreshSoon(); });
 }
