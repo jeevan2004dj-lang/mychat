@@ -519,6 +519,15 @@ function openSettingsRight() {
   render();
 }
 window.openSettingsRight = openSettingsRight;
+function openProfileRight() {
+  openChatId = null;
+  openGroupId = null;
+  frame.removeAttribute("data-id");
+  frame.src = "myprofile.html?embed=1";
+  frame.style.display = "block";
+  placeholder.style.display = "none";
+  render();
+}
 function openCallsRight() {
   openChatId = null;
   openGroupId = null;
@@ -1814,7 +1823,10 @@ function closeAv() {
 document.getElementById("avClose").onclick = closeAv;
 document.getElementById("avView").onclick = function (e) { if (e.target === this) closeAv(); };
 document.getElementById("avChange").onclick = function () { closeAv(); document.getElementById("avFile").click(); };
-myAv.onclick = function () { openAv(myAv._url, myName, true); };
+myAv.onclick = function () {
+  if (isWide()) openProfileRight();
+  else window.location.href = "myprofile.html";
+};
 document.getElementById("avRemove").onclick = async function () {
   if (!confirm("Remove your profile photo?")) return;
   var ok = await postChat("me/avatar", { url: "" });
