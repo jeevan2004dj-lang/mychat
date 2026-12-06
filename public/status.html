@@ -163,6 +163,7 @@
   body::after { content: "Select a status to view it"; position: fixed; top: 0; bottom: 0; left: var(--sb, 380px); right: 0; display: flex; align-items: center; justify-content: center; color: var(--sub, #6b7a72); font-size: 18px; background: color-mix(in srgb, var(--bg, #fff) 86%, #000); z-index: 1; }
   .sv, .st-comp { position: fixed; top: 0; bottom: 0; right: auto; left: calc(var(--sb, 380px) + (100vw - var(--sb, 380px)) / 2); transform: translateX(-50%); width: min(860px, calc(100vw - var(--sb, 380px) - 28px)); box-shadow: 0 0 28px rgba(0,0,0,.32); }
   .st-sheet-ov { position: fixed; inset: 0 0 0 var(--sb, 380px); align-items: center; justify-content: center; }
+  .st-comp .st-sheet-ov, .sv .st-sheet-ov { position: absolute; inset: 0; }
   .st-sheet { max-width: 480px; border-radius: 14px; }
   .st-toast { left: calc(var(--sb, 380px) / 2); }
 }
@@ -624,6 +625,7 @@ var isImage = /^image\//.test(f.type);
   var S = { src: url, strokes: [], els: [] };
   var past = [], future = [], nodes = [];
   var pen = false, color = "#ffffff", width = 0.01, stk = null, sel = -1, cropping = false;
+  var erasing = false, ewidth = 0.045;
   var PEN = ["#ffffff", "#000000", "#ff3b30", "#ff9500", "#ffcc00", "#34c759", "#0a84ff", "#af52de", "#ff2d92"];
 
   function snap() { return JSON.stringify(S); }
@@ -707,6 +709,7 @@ var isImage = /^image\//.test(f.type);
     g.lineCap = "round"; g.lineJoin = "round";
     S.strokes.forEach(function (s) {
       var p = s.p.map(function (q) { return [q[0] * OW, q[1] * OH]; });
+       g.globalCompositeOperation = s.e ? "destination-out" : "source-over";
       g.strokeStyle = s.c; g.lineWidth = Math.max(OW, OH) * s.w;
       g.beginPath();
       g.moveTo(p[0][0], p[0][1]);
@@ -724,7 +727,7 @@ var isImage = /^image\//.test(f.type);
     cv.addEventListener("pointerdown", function (e) {
       if (!pen || stk) return;
       commit();
-      stk = { id: e.pointerId, c: color, w: width, p: [pt(e)] };
+          stk = { id: e.pointerId, c: color, w: erasing ? ewidth : width, e: erasing, p: [pt(e)] };
       S.strokes.push(stk);
       try { cv.setPointerCapture(e.pointerId); } catch (e1) {}
       redraw();
@@ -829,6 +832,37 @@ var isImage = /^image\//.test(f.type);
     sizes.appendChild(b);
   });
   sizes.style.display = "none";
+  var eb = mk("button", "ed-size");
+  eb.type = "button";
+  eb.textContent = "Eraser";
+  eb.style.cssText = "width:auto;padding:0 14px;color:#fff;font-size:13px;font-family:inherit;";
+  sizes.appendChild(eb);
+  var esizes = mk("div", "ed-sizes");
+  esizes.style.display = "none";
+  [[0.02, 8], [0.045, 16], [0.09, 26]].forEach(function (s) {
+    var b = mk("button", "ed-size" + (s[0] === ewidth ? " on" : ""));
+    b.type = "button";
+    var dot = document.createElement("i");
+    dot.style.width = dot.style.height = s[1] + "px";
+    b.appendChild(dot);
+    b.onclick = function () {
+      ewidth = s[0];
+      Array.prototype.forEach.call(esizes.children, function (k) { k.classList.toggle("on", k === b); });
+    };
+    esizes.appendChild(b);
+  });
+  function stopErase() {
+    erasing = false;
+    eb.classList.remove("on");
+    esizes.style.display = "none";
+  }
+  eb.onclick = function () {
+    erasing = !erasing;
+    eb.classList.toggle("on", erasing);
+    esizes.style.display = erasing ? "flex" : "none";
+  };
+  colors.addEventListener("click", stopErase);
+  sizes.addEventListener("click", function (e) { if (!eb.contains(e.target)) stopErase(); });
 
   var pb = null, ub = null, rb = null;
   function setPen(on) {
@@ -839,6 +873,7 @@ var isImage = /^image\//.test(f.type);
     colors.style.display = on ? "flex" : "none";
     if (ub) { ub.style.display = rb.style.display = on ? "flex" : "none"; }
     sizes.style.display = on ? "flex" : "none";
+    if (!on) stopErase();
     if (on) sel = -1;
     layout();
   }
@@ -1030,7 +1065,7 @@ b.style.fontSize = "20px"; b.style.fontWeight = "700"; b.style.width = "40px"; b
   var send = mk("button", "st-send"); send.type = "button"; send.innerHTML = ico(P.send, 22);
   bot.appendChild(emo); bot.appendChild(cap); bot.appendChild(send);
   ov.appendChild(top); ov.appendChild(mid);
-  if (isImage) { ov.appendChild(colors); ov.appendChild(sizes); }
+  if (isImage) { ov.appendChild(colors); ov.appendChild(sizes); ov.appendChild(esizes); }
   ov.appendChild(err);
   if (tr) ov.appendChild(tr);
   ov.appendChild(bot);
