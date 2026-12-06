@@ -173,15 +173,15 @@ a { color: inherit; text-decoration: none; }
   background-position: 0 0, center, 0 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 3px;
 }
 
 .msg {
   max-width: 78%;
-  padding: 8px 12px;
+  padding: 6px 12px;
   border-radius: 14px;
   font-size: var(--msg-size);
-  line-height: 1.4;
+  line-height: 1.25;
   word-wrap: break-word;
   overflow-wrap: anywhere;
 }
