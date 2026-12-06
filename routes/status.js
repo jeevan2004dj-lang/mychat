@@ -45,7 +45,11 @@ router.ensureTables = async function () {
       "PRIMARY KEY (user_id, other_id, kind), INDEX (other_id))"
     );
     await db.query("CREATE TABLE IF NOT EXISTS status_likes (status_id INT NOT NULL, user_id INT NOT NULL, liked_ms BIGINT NOT NULL, PRIMARY KEY (status_id, user_id), INDEX (user_id))");
-    await db.query("CREATE TABLE IF NOT EXISTS status_scheduled (id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, kind VARCHAR(8) NOT NULL, text TEXT NULL, media_url VARCHAR(500) NULL, bg VARCHAR(10) NULL, send_ms BIGINT NOT NULL, claimed_ms BIGINT NOT NULL DEFAULT 0, INDEX (user_id), INDEX (send_ms))");
+      await db.query("CREATE TABLE IF NOT EXISTS status_scheduled (id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, kind VARCHAR(8) NOT NULL, text TEXT NULL, media_url VARCHAR(500) NULL, bg VARCHAR(10) NULL, send_ms BIGINT NOT NULL, claimed_ms BIGINT NOT NULL DEFAULT 0, INDEX (user_id), INDEX (send_ms))");
+    const dlTables = ["status_privacy", "status_posts", "status_scheduled"];
+    for (const t of dlTables) {
+      try { await db.query("ALTER TABLE " + t + " ADD COLUMN allow_dl TINYINT NOT NULL DEFAULT 0"); } catch (e2) { /* column already exists */ }
+    }
   } catch (e) {
     console.error("Could not set up status tables", e);
   }
@@ -162,7 +166,8 @@ function item(r, views) {
     bg: r.bg || "#2f7de1",
     created_ms: Number(r.created_ms),
     expires_ms: Number(r.expires_ms),
-    views: views || 0
+       views: views || 0,
+    allow_dl: Number(r.allow_dl) === 1
   };
 }
 
@@ -188,9 +193,10 @@ router.get("/feed", async function (req, res) {
       username: mr.length ? mr[0].username : "",
       avatar_url: mr.length ? (mr[0].avatar_url || null) : null
     };
-
+    const [pd] = await db.query("SELECT allow_dl FROM status_privacy WHERE user_id = ?", [me]);
+    meInfo.allow_dl = pd.length ? Number(pd[0].allow_dl) === 1 : false;
     const [mineRows] = await db.query(
-      "SELECT id, kind, text, media_url, bg, created_ms, expires_ms FROM status_posts WHERE user_id = ? AND expires_ms > ? ORDER BY id ASC",
+      "SELECT id, kind, text, media_url, bg, allow_dl, created_ms, expires_ms FROM status_posts WHERE user_id = ? AND expires_ms > ? ORDER BY id ASC",
       [me, now]
     );
     const counts = {};
@@ -222,7 +228,7 @@ router.get("/feed", async function (req, res) {
     const contacts = [];
     if (ids.length) {
       const [posts] = await db.query(
-        "SELECT id, user_id, kind, text, media_url, bg, created_ms, expires_ms FROM status_posts WHERE user_id IN (?) AND expires_ms > ? ORDER BY id ASC",
+        "SELECT id, user_id, kind, text, media_url, bg, allow_dl, created_ms, expires_ms FROM status_posts WHERE user_id IN (?) AND expires_ms > ? ORDER BY id ASC",
         [ids, now]
       );
       if (posts.length) {
@@ -325,9 +331,9 @@ router.get("/contacts", async function (req, res) {
 router.get("/privacy", async function (req, res) {
   try {
     const me = Number(req.user.id);
-    const [p] = await db.query("SELECT mode FROM status_privacy WHERE user_id = ?", [me]);
+    const [p] = await db.query("SELECT mode, allow_dl FROM status_privacy WHERE user_id = ?", [me]);
     const [l] = await db.query("SELECT other_id, kind FROM status_privacy_users WHERE user_id = ?", [me]);
-    const out = { mode: p.length ? p[0].mode : "contacts", except: [], only: [] };
+    const out = { mode: p.length ? p[0].mode : "contacts", allow_dl: p.length ? Number(p[0].allow_dl) === 1 : false, except: [], only: [] };
     l.forEach(function (r) {
       if (r.kind === "except") out.except.push(Number(r.other_id));
       else if (r.kind === "only") out.only.push(Number(r.other_id));
@@ -350,9 +356,9 @@ router.post("/privacy", async function (req, res) {
     const on = cleanIds(b.only).filter(function (x) { return mine.indexOf(x) >= 0; });
     if (mode === "only" && on.length === 0) return res.status(400).json({ error: "Pick at least one person" });
 
-    await db.query(
-      "INSERT INTO status_privacy (user_id, mode) VALUES (?, ?) ON DUPLICATE KEY UPDATE mode = VALUES(mode)",
-      [me, mode]
+      await db.query(
+      "INSERT INTO status_privacy (user_id, mode, allow_dl) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE mode = VALUES(mode), allow_dl = VALUES(allow_dl)",
+      [me, mode, b.allowDl ? 1 : 0]
     );
     await db.query("DELETE FROM status_privacy_users WHERE user_id = ?", [me]);
     const rows = [];
@@ -399,8 +405,8 @@ router.post("/", async function (req, res) {
     }
 
     const [ins] = await db.query(
-      "INSERT INTO status_posts (user_id, kind, text, media_url, bg, created_ms, expires_ms) VALUES (?, ?, ?, ?, ?, ?, ?)",
-      [me, kind, text, mediaUrl, bg, now, now + DAY_MS]
+         "INSERT INTO status_posts (user_id, kind, text, media_url, bg, allow_dl, created_ms, expires_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      [me, kind, text, mediaUrl, bg, b.allowDl ? 1 : 0, now, now + DAY_MS]
     );
     tellOwnerCircle(me);
     res.json({ ok: true, id: ins.insertId });
@@ -655,8 +661,8 @@ router.post("/scheduled", async function (req, res) {
       return res.status(400).json({ error: "Only " + MAX_SCHEDULED + " statuses can wait at a time" });
     }
     await db.query(
-      "INSERT INTO status_scheduled (user_id, kind, text, media_url, bg, send_ms) VALUES (?, ?, ?, ?, ?, ?)",
-      [me, kind, text, mediaUrl, bg, at]
+         "INSERT INTO status_scheduled (user_id, kind, text, media_url, bg, allow_dl, send_ms) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      [me, kind, text, mediaUrl, bg, b.allowDl ? 1 : 0, at]
     );
     res.json({ ok: true });
   } catch (e) {
@@ -688,7 +694,7 @@ router.runScheduled = async function () {
   schedBusy = true;
   try {
     const [rows] = await db.query(
-      "SELECT id, user_id, kind, text, media_url, bg FROM status_scheduled WHERE send_ms <= ? AND claimed_ms < ? ORDER BY send_ms ASC LIMIT 50",
+      "SELECT id, user_id, kind, text, media_url, bg, allow_dl FROM status_scheduled WHERE send_ms <= ? AND claimed_ms < ? ORDER BY send_ms ASC LIMIT 50",
       [Date.now(), Date.now() - 60000]
     );
     for (let i = 0; i < rows.length; i++) {
@@ -700,8 +706,8 @@ router.runScheduled = async function () {
       const [lock] = await db.query("UPDATE status_scheduled SET claimed_ms = ? WHERE id = ? AND claimed_ms < ?", [now, r.id, now - 60000]);
       if (!lock.affectedRows) continue;
       await db.query(
-        "INSERT INTO status_posts (user_id, kind, text, media_url, bg, created_ms, expires_ms) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        [r.user_id, r.kind, r.text, r.media_url, r.bg, now, now + DAY_MS]
+               "INSERT INTO status_posts (user_id, kind, text, media_url, bg, allow_dl, created_ms, expires_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        [r.user_id, r.kind, r.text, r.media_url, r.bg, r.allow_dl ? 1 : 0, now, now + DAY_MS]
       );
       await db.query("DELETE FROM status_scheduled WHERE id = ?", [r.id]);
       await tellOwnerCircle(Number(r.user_id));
