@@ -221,7 +221,7 @@ try { var sb = localStorage.getItem("mychat_sb"); if (sb) document.documentEleme
 <style>
 .st-opts { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 6px 16px; font-size: 14px; }
 .st-opts .st-at { padding: 0; }
-.st-al { display: flex; align-items: center; gap: 10px; margin-left: auto; cursor: pointer; user-select: none; -webkit-user-select: none; }
+.st-al { display: flex; align-items: center; gap: 10px; margin-left: 0; cursor: pointer; user-select: none; -webkit-user-select: none; }
 .st-al svg { vertical-align: -3px; margin-right: 6px; }
 .st-sw { flex: none; width: 38px; height: 22px; border-radius: 11px; border: 0; padding: 0; position: relative; background: rgba(128,128,128,.55); cursor: pointer; }
 .st-sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .15s; }
@@ -236,6 +236,7 @@ try { var sb = localStorage.getItem("mychat_sb"); if (sb) document.documentEleme
 .sv-dl { flex: none; border: 0; background: none; color: #fff; padding: 6px; cursor: pointer; display: none; align-items: center; justify-content: center; }
 .st-sch { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .st-sch .st-al { margin-left: 0; }
+  .st-warn { flex-basis: 100%; align-self: flex-start; font-size: 11px; color: #d93025; background: #fff; border-radius: 10px; padding: 2px 8px; line-height: 1.4; }
 @media (max-width: 480px) {
   .st-sch { flex-direction: column; align-items: stretch; }
   .st-sch .st-at { justify-content: center; }
@@ -954,6 +955,9 @@ function openScheduled(list, max) {
   var inp = mk("input"); inp.type = "datetime-local";
   at.appendChild(s); at.appendChild(inp);
   left.appendChild(at);
+  var warn = mk("div", "st-warn");
+  warn.textContent = "Keep internet on";
+  left.appendChild(warn);
   row.appendChild(left);
 
   function fillTime() {
@@ -965,7 +969,8 @@ function openScheduled(list, max) {
   function paintS() {
     ssw.classList.toggle("on", sOn);
     ssw.setAttribute("aria-checked", sOn ? "true" : "false");
-    at.style.display = sOn ? "" : "none";
+     at.style.display = sOn ? "" : "none";
+    warn.style.display = sOn ? "" : "none";
     row.sched = sOn;
   }
   sl.onclick = function () { sOn = !sOn; if (sOn) fillTime(); paintS(); };
