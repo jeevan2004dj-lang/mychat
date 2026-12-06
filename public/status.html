@@ -539,6 +539,80 @@ panel.style.height = "70%";
   });
   return sh;
 }
+function openStickers(parent, onPick) {
+  var sh = openSheet(parent, "Stickers", []);
+  var panel = sh.ov.firstChild;
+  panel.style.height = "75%";
+  var ttl = panel.firstChild;
+  ttl.style.cssText = "display:flex;align-items:center;justify-content:space-between;";
+  var cx = mk("button", "st-btn");
+  cx.type = "button";
+  cx.innerHTML = ico(P.close, 20);
+  cx.style.cssText = "padding:4px;color:inherit;";
+  cx.onclick = function () { sh.close(); };
+  ttl.appendChild(cx);
+  var SETS = [
+    ["\uD83D\uDD58", "recent", ""],
+    ["\uD83D\uDE0D", "love", "😍 🥰 😘 😗 😙 😚 😻 💕 💖 💗 💘 💝 💞 💓 ❤️ 💋 🌹 💐"],
+    ["\uD83D\uDE00", "happy", "😀 😃 😄 😁 😆 🤣 😂 😊 😇 🙂 😉 😎 🤩 🥳 😋 😜 🤗"],
+    ["\uD83E\uDD2A", "funny", "🤪 😝 🤭 🙈 🙉 🙊 🤓 😏 🤡 👻 💩 🤯 😵 🥴 🤠 😈 👽 🤖"],
+    ["\uD83D\uDE22", "sad", "😢 😭 😞 😔 😟 🥺 😩 😫 😤 😡 🤬 😱 😨 😰 💔 🤒 🤕"],
+    ["\uD83C\uDF89", "party", "🎉 🎊 🎈 🎂 🎁 🍾 🥂 🎆 🎇 ✨ 🏆 🥇 👑 💯 🔥 🎵 🎶"],
+    ["\uD83D\uDC4D", "hands", "👍 👎 👏 🙌 🙏 🤝 💪 ✌️ 🤞 🤟 👌 👋 👊 ✊ 🤙 👈 👉"],
+    ["\uD83D\uDC36", "animals", "🐶 🐱 🐭 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐷 🐸 🐵 🐔 🐧 🦄 🐢 🦋 🐙"],
+    ["\uD83C\uDF55", "food", "🍕 🍔 🍟 🌭 🍿 🍩 🍪 🍫 🍦 🍎 🍌 🍉 🥭 ☕ 🍺 🍷 🍜"]
+  ];
+  function recent() {
+    try { return JSON.parse(localStorage.getItem("st_recent_stk") || "[]"); } catch (e) { return []; }
+  }
+  var tabs = mk("div");
+  tabs.style.cssText = "display:flex;gap:2px;padding:0 8px;overflow-x:auto;flex:none;";
+  panel.insertBefore(tabs, sh.list);
+  var gr = mk("div");
+  gr.style.cssText = "display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;padding:12px;text-align:center;";
+  sh.list.appendChild(gr);
+  function show(i) {
+    Array.prototype.forEach.call(tabs.children, function (k, j) { k.style.borderBottomColor = j === i ? "var(--accent,#4caf7a)" : "transparent"; });
+    var list = i === 0 ? recent() : SETS[i][2].split(" ");
+    gr.innerHTML = "";
+    sh.list.scrollTop = 0;
+    if (!list.length) {
+      var n = mk("div", "st-note");
+      n.style.gridColumn = "1 / -1";
+      n.textContent = "Stickers you use will show here";
+      gr.appendChild(n);
+      return;
+    }
+    list.forEach(function (em) {
+      var t = mk("div");
+      t.style.cssText = "padding:6px;cursor:pointer;border-radius:12px;display:flex;align-items:center;justify-content:center;min-height:80px;";
+      var im = document.createElement("img");
+      im.src = emojiUrl(em);
+      im.draggable = false;
+      im.style.cssText = "width:72px;height:72px;display:block;";
+      im.onerror = function () { im.remove(); t.textContent = em; t.style.fontSize = "56px"; };
+      t.appendChild(im);
+      t.onclick = function () {
+        var r = recent().filter(function (x) { return x !== em; });
+        r.unshift(em);
+        try { localStorage.setItem("st_recent_stk", JSON.stringify(r.slice(0, 24))); } catch (e) {}
+        sh.close();
+        onPick(em);
+      };
+      gr.appendChild(t);
+    });
+  }
+  SETS.forEach(function (s, i) {
+    var b = mk("button");
+    b.type = "button";
+    b.textContent = s[0];
+    b.style.cssText = "flex:none;border:0;background:none;font-size:22px;padding:6px 10px;cursor:pointer;border-bottom:3px solid transparent;";
+    b.onclick = function () { show(i); };
+    tabs.appendChild(b);
+  });
+  show(recent().length ? 0 : 1);
+  return sh;
+}
 function openEmojiOld(parent, onPick) {
   var sh = openSheet(parent, "Emoji", []);
   var sb = mk("input", "ed-search");
@@ -1330,7 +1404,13 @@ b.style.fontSize = "20px"; b.style.fontWeight = "700"; b.style.width = "40px"; b
       sizes.style.display = "none";
       esizes.style.display = "flex";
     });
-    tbtn(ico('<path d="M15 3H6a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h7a8 8 0 0 0 8-8V9a6 6 0 0 0-6-6z"/><path d="M21 13h-3a4 4 0 0 0-4 4v4"/>', 22), function () {
+       tbtn(ico('<path d="M15 3H6a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h7a8 8 0 0 0 8-8V9a6 6 0 0 0-6-6z"/><path d="M21 13h-3a4 4 0 0 0-4 4v4"/>', 22), function () {
+      openStickers(ov, function (em) {
+        addEl("emoji", em);
+        S.els[S.els.length - 1].size = 0.45;
+        place(sel);
+      });
+      return;
       var sh = openEmoji(ov, function (em) {
         addEl("emoji", em);
         S.els[S.els.length - 1].size = 0.45;
