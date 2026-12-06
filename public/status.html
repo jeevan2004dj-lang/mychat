@@ -253,6 +253,33 @@ try { var sb = localStorage.getItem("mychat_sb"); if (sb) document.documentEleme
   .st-aud { text-align: left; }
 }
 </style>
+<style>
+.au-page { position: absolute; inset: 0; z-index: 320; display: flex; flex-direction: column; background: var(--inb, #fff); color: var(--txt, #1c2a21); font-family: inherit; }
+.au-head { flex: none; display: flex; align-items: center; gap: 6px; padding: calc(8px + env(safe-area-inset-top, 0px)) 8px 8px; border-bottom: 1px solid var(--bd, #e3e8e5); }
+.au-back { border: 0; background: none; color: var(--txt, #1c2a21) !important; padding: 8px; cursor: pointer; display: flex; }
+.au-title { font-size: 19px; font-weight: 600; }
+.au-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 0 8px; }
+.au-cards { display: flex; flex-direction: column; gap: 10px; padding: 0 16px; }
+.au-card { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1.5px solid var(--bd, #d5dbd8); border-radius: 14px; cursor: pointer; }
+.au-card.on { border-color: var(--accent, #4caf7a); background: rgba(76,175,122,.1); }
+.au-rad { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 2px solid #9aa5ab; box-sizing: border-box; }
+.au-card.on .au-rad { border: 6px solid var(--accent, #4caf7a); }
+.au-ct { font-size: 16px; font-weight: 600; }
+.au-cs { font-size: 13px; color: var(--sub, #6b7a72); margin-top: 2px; }
+.au-sec { padding: 18px 16px 0; }
+.au-label { font-size: 13px; font-weight: 600; color: var(--sub, #6b7a72); margin-bottom: 8px; }
+.au-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.au-chip { display: flex; align-items: center; gap: 6px; background: rgba(76,175,122,.15); border-radius: 16px; padding: 5px 10px; font-size: 13px; cursor: pointer; }
+.au-search { position: relative; margin: 6px 0 4px; }
+.au-search input { width: 100%; box-sizing: border-box; padding: 11px 14px 11px 42px; border: 1.5px solid #9aa5ab; border-radius: 22px; background: var(--bar, #f0f2f5); color: inherit; font-size: 16px; font-family: inherit; outline: none; }
+.au-search span { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); line-height: 0; color: var(--sub, #54656f); pointer-events: none; }
+.au-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; cursor: pointer; }
+.au-nm { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.au-tick { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 2px solid #9aa5ab; box-sizing: border-box; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 15px; }
+.au-tick.on { background: var(--accent, #4caf7a); border-color: var(--accent, #4caf7a); }
+.au-foot { flex: none; padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--bd, #e3e8e5); }
+.au-done { display: block; width: 100%; max-width: 420px; margin: 0 auto; border: 0; border-radius: 24px; padding: 14px; font-size: 16px; font-weight: 600; font-family: inherit; background: var(--accent, #4caf7a); color: #fff; cursor: pointer; }
+</style>
 </head>
 <body>
 <div class="st-app" id="app">
@@ -341,6 +368,114 @@ function openMention(parent, onPick) {
   });
 }
 function openAudience(parent, mode, ids, done) {
+  var m = mode, pick = ids.slice(), contacts = [], q = "";
+  var OPTS = [
+    ["", "My default privacy", "Uses your Status privacy settings"],
+    ["contacts", "All my contacts", "Every contact can see it"],
+    ["except", "My contacts except\u2026", "Hide it from selected people"],
+    ["only", "Only share with\u2026", "Only selected people can see it"]
+  ];
+  var pg = mk("div", "au-page");
+  var hd = mk("div", "au-head");
+  var bk = mk("button", "au-back"); bk.type = "button"; bk.innerHTML = ico(P.back, 22); bk.setAttribute("aria-label", "Back");
+  var tt = mk("div", "au-title"); tt.textContent = "Who can see this status";
+  hd.appendChild(bk); hd.appendChild(tt);
+  var body = mk("div", "au-body");
+  var cards = mk("div", "au-cards");
+  var sec = mk("div", "au-sec");
+  var lab = mk("div", "au-label");
+  var chipsEl = mk("div", "au-chips");
+  var sw = mk("div", "au-search");
+  var si = mk("span"); si.innerHTML = ico('<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>', 18);
+  var inp = mk("input"); inp.type = "text"; inp.placeholder = "Search name";
+  sw.appendChild(si); sw.appendChild(inp);
+  var list = mk("div");
+  sec.appendChild(lab); sec.appendChild(chipsEl); sec.appendChild(sw); sec.appendChild(list);
+  body.appendChild(cards); body.appendChild(sec);
+  var ft = mk("div", "au-foot");
+  var dn = mk("button", "au-done"); dn.type = "button";
+  ft.appendChild(dn);
+  pg.appendChild(hd); pg.appendChild(body); pg.appendChild(ft);
+
+  function nameOf(id) {
+    for (var i = 0; i < contacts.length; i++) if (contacts[i].id === id) return contacts[i].username;
+    return "";
+  }
+  function paintDone() { dn.textContent = pick.length && (m === "except" || m === "only") ? "Done (" + pick.length + ")" : "Done"; }
+  function drawChips() {
+    chipsEl.innerHTML = "";
+    pick.forEach(function (id) {
+      var n = nameOf(id);
+      if (!n) return;
+      var c = mk("div", "au-chip");
+      c.textContent = n + " \u2715";
+      c.onclick = function () { pick.splice(pick.indexOf(id), 1); drawChips(); drawList(); paintDone(); };
+      chipsEl.appendChild(c);
+    });
+  }
+  function drawList() {
+    list.innerHTML = "";
+    var s = q.trim().toLowerCase();
+    var shown = contacts.filter(function (u) { return !s || String(u.username || "").toLowerCase().indexOf(s) >= 0; });
+    if (!shown.length) {
+      var nt = mk("div", "st-note"); nt.textContent = s ? "No match" : "No contacts yet";
+      list.appendChild(nt);
+      return;
+    }
+    shown.forEach(function (u) {
+      var row = mk("div", "au-row");
+      row.appendChild(avatarEl(u, "", 40));
+      var n = mk("div", "au-nm"); n.textContent = u.username;
+      var t = mk("span", "au-tick" + (pick.indexOf(u.id) >= 0 ? " on" : ""));
+      t.textContent = pick.indexOf(u.id) >= 0 ? "\u2713" : "";
+      row.appendChild(n); row.appendChild(t);
+      row.onclick = function () {
+        var i = pick.indexOf(u.id);
+        if (i >= 0) pick.splice(i, 1); else pick.push(u.id);
+        t.className = "au-tick" + (i >= 0 ? "" : " on");
+        t.textContent = i >= 0 ? "" : "\u2713";
+        drawChips(); paintDone();
+      };
+      list.appendChild(row);
+    });
+  }
+  function drawCards() {
+    cards.innerHTML = "";
+    OPTS.forEach(function (o) {
+      var c = mk("div", "au-card" + (m === o[0] ? " on" : ""));
+      var r = mk("span", "au-rad");
+      var tx = mk("div");
+      var a = mk("div", "au-ct"); a.textContent = o[1];
+      var b = mk("div", "au-cs"); b.textContent = o[2];
+      tx.appendChild(a); tx.appendChild(b);
+      c.appendChild(r); c.appendChild(tx);
+      c.onclick = function () {
+        m = o[0];
+        if (m !== "except" && m !== "only") pick = [];
+        drawCards(); paintSec();
+      };
+      cards.appendChild(c);
+    });
+  }
+  function paintSec() {
+    var on = m === "except" || m === "only";
+    sec.style.display = on ? "" : "none";
+    lab.textContent = m === "except" ? "Hide from" : "Show to";
+    drawChips(); drawList(); paintDone();
+  }
+  inp.oninput = function () { q = inp.value; drawList(); };
+  bk.onclick = function () { pg.remove(); };
+  dn.onclick = function () {
+    if (m === "only" && !pick.length) { toast("Pick at least one person"); return; }
+    pg.remove();
+    done(m, pick);
+  };
+  drawCards();
+  paintSec();
+  (parent || app).appendChild(pg);
+  loadContacts().then(function (c) { contacts = c; paintSec(); });
+}
+function openAudienceOld(parent, mode, ids, done) {
   var m = mode, pick = ids.slice(), contacts = [];
   var sh = openSheet(parent, "Who can see this status", []);
   sh.ov.firstChild.style.height = "75%";
@@ -2142,18 +2277,67 @@ function switchTo(i) {
     });
   }
 var curPos = 0;
-  function moveBtns(t) {
-    [["\u2039", -1], ["\u203A", 1]].forEach(function (m) {
-      var b = mk("b"); b.textContent = m[0];
-      if (m[1] < 0) { b.style.left = "-7px"; b.style.right = "auto"; }
-      b.onclick = function (e) {
-        e.stopPropagation();
-        var np = curPos + m[1];
-        if (np < 0 || np > queue.length) return;
-        curPos = np;
+  var DRAGGING = false;
+  strip.addEventListener("touchmove", function (e) { if (DRAGGING && e.cancelable) e.preventDefault(); }, { passive: false });
+  function holdDrag(t, k) {
+    var timer = 0, sx = 0, sy = 0, drag = false, tgt = k;
+    t.style.userSelect = "none";
+    t.style.webkitUserSelect = "none";
+    t.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+    function mv(e) {
+      if (!drag) {
+        if (Math.abs(e.clientX - sx) > 8 || Math.abs(e.clientY - sy) > 8) { clearTimeout(timer); off(); }
+        return;
+      }
+      t.style.transform = "translateX(" + (e.clientX - sx) + "px) scale(1.15)";
+      var all = Array.prototype.slice.call(strip.children).filter(function (n) { return n.classList.contains("wa-th"); });
+      var n = 0;
+      all.forEach(function (o, i) {
+        if (i === k) return;
+        var r = o.getBoundingClientRect();
+        if (r.left + r.width / 2 < e.clientX) n++;
+      });
+      tgt = n;
+    }
+    function off() {
+      document.removeEventListener("pointermove", mv);
+      document.removeEventListener("pointerup", up);
+      document.removeEventListener("pointercancel", up);
+    }
+    function up() {
+      clearTimeout(timer);
+      off();
+      if (!drag) return;
+      drag = false;
+      DRAGGING = false;
+      t.style.transform = ""; t.style.opacity = ""; t.style.zIndex = ""; t.style.transition = "";
+      var swallow = function (e) { e.stopImmediatePropagation(); e.stopPropagation(); };
+      t.addEventListener("click", swallow, true);
+      setTimeout(function () { t.removeEventListener("click", swallow, true); }, 80);
+      if (tgt !== k) {
+        var a = stripList(), it = a.splice(k, 1)[0];
+        a.splice(tgt, 0, it);
+        queue = a.filter(function (x) { return x !== "CUR"; });
+        curPos = a.indexOf("CUR");
+        lastSig = "";
         drawStrip();
-      };
-      t.appendChild(b);
+      }
+    }
+    t.addEventListener("pointerdown", function (e) {
+      if (e.target.tagName === "B" || e.button > 0) return;
+      sx = e.clientX; sy = e.clientY; drag = false; tgt = k;
+      document.addEventListener("pointermove", mv);
+      document.addEventListener("pointerup", up);
+      document.addEventListener("pointercancel", up);
+      timer = setTimeout(function () {
+        drag = true;
+        DRAGGING = true;
+        t.style.transition = "none";
+        t.style.zIndex = "5";
+        t.style.opacity = ".85";
+        t.style.transform = "scale(1.15)";
+        if (navigator.vibrate) { try { navigator.vibrate(15); } catch (e2) {} }
+      }, 450);
     });
   }
 function dlOf(q) { return q.dl === undefined ? !!feed.me.allow_dl : !!q.dl; }
@@ -2165,7 +2349,7 @@ function dlOf(q) { return q.dl === undefined ? !!feed.me.allow_dl : !!q.dl; }
     stripList().forEach(function (q, k) {
       var t;
       if (q === "CUR") {
-      t = mk("div", "wa-th cur"); if (!tr.getAllow()) dlBadge(t); moveBtns(t);
+      t = mk("div", "wa-th cur"); if (!tr.getAllow()) dlBadge(t);
         t.style.backgroundImage = 'url("' + S.src + '")';
       } else {
         t = mk("div", "wa-th");
@@ -2182,6 +2366,7 @@ function dlOf(q) { return q.dl === undefined ? !!feed.me.allow_dl : !!q.dl; }
         };
         t.appendChild(xx);
       }
+          holdDrag(t, k);
       strip.appendChild(t);
     });
     var ad = mk("button", "wa-add"); ad.type = "button"; ad.textContent = "+";
