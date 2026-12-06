@@ -315,6 +315,27 @@ try { var sb = localStorage.getItem("mychat_sb"); if (sb) document.documentEleme
 .wa-ic { display: flex; align-items: center; justify-content: center; gap: 1px; min-height: 12px; }
 .wa-ic span { display: flex; }
 </style>
+<style>
+.st-tbtn { border: 0; border-radius: 18px; padding: 9px 14px; font-size: 15px; font-family: inherit; background: #f0f2f5; color: #111b21; cursor: pointer; }
+.ck-ov { position: absolute; inset: 0; z-index: 330; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; }
+.ck-card { box-sizing: border-box; width: min(340px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow-y: auto; background: #fff; color: #111b21; border-radius: 16px; padding: 16px; }
+.ck-t { font-size: 13px; color: #54656f; margin: 0 0 8px; }
+.ck-days { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.ck-d { border: 1px solid #d1d7db; background: none; color: #111b21; border-radius: 14px; padding: 6px 10px; font-size: 12px; font-family: inherit; cursor: pointer; }
+.ck-d.on { background: #25a36a; border-color: #25a36a; color: #fff; }
+.ck-row { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.ck-box { box-sizing: border-box; width: 72px; height: 60px; border: 0; outline: none; border-radius: 10px; background: #f0f2f5; color: #111b21; font-size: 32px; font-family: inherit; text-align: center; }
+.ck-box.on { background: #d9fdd3; box-shadow: 0 0 0 2px #25a36a; }
+.ck-colon { font-size: 28px; }
+.ck-ap { display: flex; flex-direction: column; border: 1px solid #d1d7db; border-radius: 10px; overflow: hidden; margin-left: 6px; }
+.ck-apb { width: 44px; height: 29px; border: 0; background: none; color: #111b21; font-size: 13px; font-family: inherit; cursor: pointer; }
+.ck-apb.on { background: #d9fdd3; color: #0f6e56; font-weight: 600; }
+.ck-er { min-height: 16px; margin-top: 8px; text-align: center; font-size: 12px; color: #d93025; }
+.ck-acts { display: flex; justify-content: flex-end; gap: 18px; margin-top: 6px; }
+.ck-a { border: 0; background: none; color: #0f6e56; font-size: 15px; font-weight: 600; font-family: inherit; padding: 8px 6px; cursor: pointer; }
+.wa-ic { gap: 5px; filter: brightness(.78); }
+.wa-ic svg { stroke-width: 2.6; }
+</style>
 </head>
 <body>
 <div class="st-app" id="app">
@@ -607,6 +628,119 @@ function voiceNote(parent) {
     return r.up;
   }
   return { btn: btn, chip: chip, has: function () { return !!res; }, upload: upload, clear: clear };
+}
+function openClock(parent, startVal, local, done) {
+  var d0 = new Date(startVal);
+  if (isNaN(d0)) d0 = new Date(Date.now() + 3600000);
+  var mid = new Date(); mid.setHours(0, 0, 0, 0);
+  var sm = new Date(d0); sm.setHours(0, 0, 0, 0);
+  var day = Math.max(0, Math.min(7, Math.round((sm - mid) / 86400000)));
+  var h = d0.getHours() % 12 || 12, m = d0.getMinutes(), pm = d0.getHours() >= 12, mode = "h";
+  var ov = mk("div", "ck-ov");
+  var card = mk("div", "ck-card");
+  ov.appendChild(card);
+  var t1 = mk("div", "ck-t"); t1.textContent = "Post on";
+  var days = mk("div", "ck-days");
+  var dayBtns = [];
+  for (var i = 0; i <= 7; i++) {
+    (function (i) {
+      var dd = new Date(mid); dd.setDate(dd.getDate() + i);
+      var b = mk("button", "ck-d"); b.type = "button";
+      b.textContent = i === 0 ? "Today" : dd.toLocaleDateString("en-IN", { weekday: "short", day: "numeric" });
+      b.onclick = function () { day = i; paintDays(); };
+      dayBtns.push(b); days.appendChild(b);
+    })(i);
+  }
+  function paintDays() { dayBtns.forEach(function (b, i) { b.classList.toggle("on", i === day); }); }
+  var t2 = mk("div", "ck-t"); t2.textContent = "Select time";
+  var row = mk("div", "ck-row");
+  var hi = mk("input", "ck-box"), mi = mk("input", "ck-box");
+  [hi, mi].forEach(function (x) { x.type = "text"; x.inputMode = "numeric"; x.maxLength = 2; });
+  var colon = mk("div", "ck-colon"); colon.textContent = ":";
+  var ap = mk("div", "ck-ap");
+  var am = mk("button", "ck-apb"), pmb = mk("button", "ck-apb");
+  am.type = "button"; pmb.type = "button"; am.textContent = "AM"; pmb.textContent = "PM";
+  ap.appendChild(am); ap.appendChild(pmb);
+  row.appendChild(hi); row.appendChild(colon); row.appendChild(mi); row.appendChild(ap);
+  var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 240 240");
+  svg.setAttribute("width", "240"); svg.setAttribute("height", "240");
+  svg.style.cssText = "display:block;margin:12px auto 0;touch-action:none;max-width:100%;height:auto;cursor:pointer;";
+  var er = mk("div", "ck-er");
+  var acts = mk("div", "ck-acts");
+  var cn = mk("button", "ck-a"); cn.type = "button"; cn.textContent = "Cancel";
+  var ok = mk("button", "ck-a"); ok.type = "button"; ok.textContent = "OK";
+  acts.appendChild(cn); acts.appendChild(ok);
+  [t1, days, t2, row, svg, er, acts].forEach(function (n) { card.appendChild(n); });
+
+  function paintBoxes() { hi.value = String(h); mi.value = pad(m); }
+  function paintMode() { hi.classList.toggle("on", mode === "h"); mi.classList.toggle("on", mode === "m"); }
+  function paintAp() { am.classList.toggle("on", !pm); pmb.classList.toggle("on", pm); }
+  function drawDial() {
+    var ang = (mode === "h" ? (h % 12) * 30 : m * 6) * Math.PI / 180;
+    var ax = 120 + 88 * Math.sin(ang), ay = 120 - 88 * Math.cos(ang);
+    var s = '<circle cx="120" cy="120" r="116" fill="#f0f2f5"/>' +
+      '<line x1="120" y1="120" x2="' + ax + '" y2="' + ay + '" stroke="#25a36a" stroke-width="2"/>' +
+      '<circle cx="120" cy="120" r="4" fill="#25a36a"/>' +
+      '<circle cx="' + ax + '" cy="' + ay + '" r="19" fill="#25a36a"/>';
+    if (mode === "m" && m % 5) s += '<circle cx="' + ax + '" cy="' + ay + '" r="3" fill="#fff"/>';
+    for (var i = 1; i <= 12; i++) {
+      var a = i * 30 * Math.PI / 180, x = 120 + 88 * Math.sin(a), y = 120 - 88 * Math.cos(a);
+      var on = mode === "h" ? i === h : (i % 12) * 5 === m;
+      var label = mode === "h" ? String(i) : pad((i % 12) * 5);
+      s += '<text x="' + x + '" y="' + y + '" text-anchor="middle" dominant-baseline="central" font-size="16" font-family="sans-serif" fill="' + (on ? "#fff" : "#111b21") + '">' + label + '</text>';
+    }
+    svg.innerHTML = s;
+  }
+  function setFrom(e) {
+    var r = svg.getBoundingClientRect();
+    var dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    var a = Math.atan2(dx, -dy) * 180 / Math.PI;
+    if (a < 0) a += 360;
+    if (mode === "h") h = Math.round(a / 30) % 12 || 12;
+    else m = Math.round(a / 6) % 60;
+    paintBoxes(); drawDial();
+  }
+  var drag = false;
+  svg.addEventListener("pointerdown", function (e) {
+    drag = true;
+    try { svg.setPointerCapture(e.pointerId); } catch (x) {}
+    setFrom(e);
+  });
+  svg.addEventListener("pointermove", function (e) { if (drag) setFrom(e); });
+  svg.addEventListener("pointerup", function () {
+    if (!drag) return;
+    drag = false;
+    if (mode === "h") { mode = "m"; paintMode(); drawDial(); }
+  });
+  svg.addEventListener("pointercancel", function () { drag = false; });
+
+  hi.onfocus = function () { mode = "h"; paintMode(); drawDial(); hi.select(); };
+  mi.onfocus = function () { mode = "m"; paintMode(); drawDial(); mi.select(); };
+  hi.oninput = function () {
+    var v = parseInt(hi.value.replace(/\D/g, ""), 10);
+    if (v >= 1 && v <= 12) { h = v; drawDial(); }
+  };
+  mi.oninput = function () {
+    var v = parseInt(mi.value.replace(/\D/g, ""), 10);
+    if (v >= 0 && v <= 59) { m = v; drawDial(); }
+  };
+  hi.onblur = paintBoxes; mi.onblur = paintBoxes;
+  am.onclick = function () { pm = false; paintAp(); };
+  pmb.onclick = function () { pm = true; paintAp(); };
+  cn.onclick = function () { ov.remove(); };
+  ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
+  ok.onclick = function () {
+    var base = new Date(mid);
+    base.setDate(base.getDate() + day);
+    base.setHours((h % 12) + (pm ? 12 : 0), m, 0, 0);
+    var t = base.getTime(), now = Date.now();
+    if (t < now + 120000 || t > now + WEEK) { er.textContent = TIME_ERR; return; }
+    ov.remove();
+    done(local(t));
+  };
+  paintDays(); paintBoxes(); paintMode(); paintAp(); drawDial();
+  parent.appendChild(ov);
 }
 function openAudience(parent, mode, ids, done) {
   var m = mode, pick = ids.slice(), contacts = [], q = "";
@@ -1493,8 +1627,16 @@ function openScheduled(list, max) {
 
   var at = mk("div", "st-when st-at");
   var s = mk("span"); s.textContent = "Post at";
-  var inp = mk("input"); inp.type = "datetime-local";
-  at.appendChild(s); at.appendChild(inp);
+  var inp = mk("input"); inp.type = "hidden";
+  var tb = mk("button", "st-tbtn"); tb.type = "button";
+  function paintT() {
+    var d = new Date(inp.value);
+    tb.textContent = isNaN(d) ? "Pick time" : d.toLocaleString("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
+  }
+  tb.onclick = function () {
+    openClock(row.closest(".st-comp") || app, inp.value, local, function (v) { inp.value = v; paintT(); });
+  };
+  at.appendChild(s); at.appendChild(tb); at.appendChild(inp);
   left.appendChild(at);
   var warn = mk("div", "st-warn");
   warn.textContent = "Keep internet on";
@@ -1505,6 +1647,7 @@ function openScheduled(list, max) {
     inp.min = local(Date.now() + 120000);
     inp.max = local(Date.now() + WEEK);
     inp.value = local(Date.now() + 3600000);
+    paintT();
   }
   fillTime();
   function paintS() {
