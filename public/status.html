@@ -657,8 +657,6 @@ function openStickers(parent, onPick, onBack) {
     bk.style.cssText = "padding:4px;color:inherit;";
     bk.onclick = function () { sh.close(); onBack(); };
     ttl.insertBefore(bk, ttl.firstChild);
-    ttl.firstChild.nextSibling.style.flex = "1";
-    ttl.firstChild.nextSibling.style.marginLeft = "10px";
   }
   ttl.appendChild(cx);
   var SETS = [
@@ -2404,7 +2402,7 @@ loadFeed();
 #sbDrag { display: none; }
 @media (min-width: 900px) {
   #sbDrag { display: block; position: fixed; top: 0; bottom: 0; left: calc(var(--sb, 380px) - 4px); width: 9px; cursor: col-resize; z-index: 1000; touch-action: none; }
-  #sbDrag:hover, #sbDrag.on { background: rgba(76,175,122,.45); }
+  #sbDrag.on { background: #e6007e; }
 }
 </style>
 <div id="sbDrag" title="Drag to change width"></div>
