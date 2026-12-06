@@ -468,7 +468,9 @@ panel.style.height = "70%";
       nt.textContent = "Loading all emojis... check your internet";
       gr.appendChild(nt);
       loadEmojiAll().then(function (all) {
-        if (all && sh.ov.isConnected && !loaded) { data = all; loaded = true; draw(); }
+        if (!sh.ov.isConnected || loaded) return;
+        if (!all || !all.length) { gr.innerHTML = ""; nt.textContent = "Could not load the emoji list (" + (all ? "empty" : "blocked") + "). Tap the tab again to retry"; gr.appendChild(nt); return; }
+        data = all; loaded = true; draw();
       });
       return;
     }
