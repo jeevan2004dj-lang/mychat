@@ -142,7 +142,7 @@ function openClock(v24, done) {
   }
   function draw(keep) {
     while (svg.firstChild) svg.removeChild(svg.firstChild);
-    svg.appendChild(mk("circle", { cx: 120, cy: 120, r: 112, fill: "var(--bar)" }));
+    svg.appendChild(mk("circle", { cx: 120, cy: 120, r: 112, fill: "rgba(76,175,122,0.14)" }));
     var ang = (mode === "h" ? (H % 12) * 30 : M * 6) * Math.PI / 180;
     var x = 120 + Math.sin(ang) * 84;
     var y = 120 - Math.cos(ang) * 84;
