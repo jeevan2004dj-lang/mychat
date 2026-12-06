@@ -88,6 +88,142 @@ function loadContacts() {
     .catch(function () { contacts = []; });
 }
 
+function fmt12(v) {
+  var m = /^(\d{2}):(\d{2})$/.exec(v || "");
+  if (!m) return "--:--";
+  var h = Number(m[1]);
+  return pad(h % 12 || 12) + ":" + m[2] + " " + (h >= 12 ? "PM" : "AM");
+}
+function openClock(v24, done) {
+  var m0 = /^(\d{2}):(\d{2})$/.exec(v24 || "");
+  var nowIst = new Date(Date.now() + IST_OFF);
+  var h24 = m0 ? Number(m0[1]) : nowIst.getUTCHours();
+  var M = m0 ? Number(m0[2]) : nowIst.getUTCMinutes();
+  var P = h24 >= 12 ? "PM" : "AM";
+  var H = h24 % 12 || 12;
+  var mode = "h";
+  var ov = el("div");
+  ov.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100;display:flex;align-items:center;justify-content:center";
+  var box = el("div");
+  box.style.cssText = "background:var(--inb);color:var(--txt);width:100%;max-width:320px;border-radius:16px;padding:16px";
+  var top = el("div");
+  top.style.cssText = "display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:12px";
+  var hh = el("input", "st-in");
+  var mm = el("input", "st-in");
+  [hh, mm].forEach(function (x) {
+    x.type = "text";
+    x.inputMode = "numeric";
+    x.maxLength = 2;
+    x.style.cssText = "width:64px;height:56px;text-align:center;font-size:28px;font-weight:600;padding:0";
+  });
+  var colon = el("span", "", ":");
+  colon.style.cssText = "font-size:28px;font-weight:600";
+  var ap = el("div");
+  ap.style.cssText = "display:flex;flex-direction:column;gap:4px;margin-left:6px";
+  var am = el("button", "st-chip", "AM");
+  var pm = el("button", "st-chip", "PM");
+  am.type = "button";
+  pm.type = "button";
+  ap.appendChild(am);
+  ap.appendChild(pm);
+  top.appendChild(hh);
+  top.appendChild(colon);
+  top.appendChild(mm);
+  top.appendChild(ap);
+
+  var NS = "http://www.w3.org/2000/svg";
+  var svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 240 240");
+  svg.style.cssText = "display:block;width:240px;height:240px;margin:0 auto;touch-action:none";
+  function mk(tag, attrs) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    return e;
+  }
+  function draw(keep) {
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    svg.appendChild(mk("circle", { cx: 120, cy: 120, r: 112, fill: "var(--bar)" }));
+    var ang = (mode === "h" ? (H % 12) * 30 : M * 6) * Math.PI / 180;
+    var x = 120 + Math.sin(ang) * 84;
+    var y = 120 - Math.cos(ang) * 84;
+    svg.appendChild(mk("line", { x1: 120, y1: 120, x2: x, y2: y, stroke: "var(--accent)", "stroke-width": 2 }));
+    svg.appendChild(mk("circle", { cx: 120, cy: 120, r: 4, fill: "var(--accent)" }));
+    svg.appendChild(mk("circle", { cx: x, cy: y, r: 20, fill: "var(--accent)" }));
+    for (var i = 0; i < 12; i++) {
+      var a = i * 30 * Math.PI / 180;
+      var sel = mode === "h" ? (H % 12 === i) : (M === i * 5);
+      var t = mk("text", {
+        x: 120 + Math.sin(a) * 84,
+        y: 120 - Math.cos(a) * 84 + 5,
+        "text-anchor": "middle",
+        "font-size": 15,
+        fill: sel ? "#ffffff" : "var(--txt)"
+      });
+      t.style.pointerEvents = "none";
+      t.textContent = mode === "h" ? String(i === 0 ? 12 : i) : pad(i * 5);
+      svg.appendChild(t);
+    }
+    if (!keep) { hh.value = pad(H); mm.value = pad(M); }
+    hh.style.borderColor = mode === "h" ? "var(--accent)" : "";
+    mm.style.borderColor = mode === "m" ? "var(--accent)" : "";
+    am.className = "st-chip" + (P === "AM" ? " on" : "");
+    pm.className = "st-chip" + (P === "PM" ? " on" : "");
+  }
+  function pick(e) {
+    var r = svg.getBoundingClientRect();
+    var px = (e.clientX - r.left) / r.width * 240 - 120;
+    var py = (e.clientY - r.top) / r.height * 240 - 120;
+    var deg = (Math.atan2(px, -py) * 180 / Math.PI + 360) % 360;
+    if (mode === "h") { var h = Math.round(deg / 30) % 12; H = h === 0 ? 12 : h; }
+    else M = Math.round(deg / 6) % 60;
+    draw();
+  }
+  var down = false;
+  svg.onpointerdown = function (e) { down = true; pick(e); };
+  svg.onpointermove = function (e) { if (down) pick(e); };
+  svg.onpointerup = function () { down = false; if (mode === "h") { mode = "m"; draw(); } };
+  svg.onpointercancel = function () { down = false; };
+  hh.onfocus = function () { mode = "h"; draw(true); };
+  mm.onfocus = function () { mode = "m"; draw(true); };
+  hh.oninput = function () { var v = parseInt(hh.value, 10); if (v >= 1 && v <= 12) { H = v; draw(true); } };
+  mm.oninput = function () { var v = parseInt(mm.value, 10); if (v >= 0 && v <= 59) { M = v; draw(true); } };
+  hh.onblur = function () { hh.value = pad(H); };
+  mm.onblur = function () { mm.value = pad(M); };
+  am.onclick = function () { P = "AM"; draw(true); };
+  pm.onclick = function () { P = "PM"; draw(true); };
+
+  box.appendChild(top);
+  box.appendChild(svg);
+  var row = el("div");
+  row.style.cssText = "display:flex;gap:8px;margin-top:6px";
+  row.appendChild(btn("Cancel", "line", function () { ov.remove(); }));
+  row.appendChild(btn("OK", "green", function () {
+    var h24b = (H % 12) + (P === "PM" ? 12 : 0);
+    ov.remove();
+    done(pad(h24b) + ":" + pad(M));
+  }));
+  box.appendChild(row);
+  ov.appendChild(box);
+  ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
+  document.body.appendChild(ov);
+  draw();
+}
+function makeTime(v0) {
+  var cur = v0 || "";
+  var b = el("button", "st-in");
+  b.type = "button";
+  b.style.cssText = "text-align:left;cursor:pointer";
+  function show() { b.textContent = cur ? fmt12(cur) : "--:--"; }
+  Object.defineProperty(b, "value", {
+    get: function () { return cur; },
+    set: function (x) { cur = x || ""; show(); }
+  });
+  b.onclick = function () {
+    openClock(cur, function (x) { cur = x; show(); if (b.onchange) b.onchange(); });
+  };
+  show();
+  return b;
+}
 function openPicker(done) {
   var ov = el("div");
   ov.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100;display:flex;align-items:flex-end;justify-content:center";
@@ -358,10 +494,7 @@ function renderSetup(main) {
   main.appendChild(note);
 
   main.appendChild(el("div", "st-lbl", "Time you expect to arrive (India time)"));
-  var tm = el("input", "st-in");
-  tm.type = "time";
-  tm.value = setupVals.time;
-  var prev = el("div", "st-note");
+   var tm = makeTime(setupVals.time);
   function updDue() {
     var d = computeDue(setupVals.time);
     prev.textContent = d ? "Alert at: " + fmtWhen(d) : "";
@@ -577,9 +710,7 @@ function renderEdit(main) {
   main.appendChild(note);
 
   main.appendChild(el("div", "st-lbl", "Time you expect to arrive (India time)"));
-  var tm = el("input", "st-in");
-  tm.type = "time";
-  tm.value = ed.time;
+   var tm = makeTime(ed.time);
   tm.oninput = tm.onchange = function () { ed.time = tm.value; };
   main.appendChild(tm);
 
