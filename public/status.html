@@ -1548,7 +1548,9 @@ function openScheduled(list, max) {
   row.getExtra = function () { return { allowReply: rep, audMode: aMode, audIds: aIds }; };
   XB = function () { return row.getExtra(); };
   row.getAllow = function () { return on; };
-  row.setAllow = function (v) { on = !!v; paint(); };
+row.setAllow = function (v) { on = !!v; paint(); };
+  row.getAud = function () { return { m: aMode, ids: aIds.slice() }; };
+  row.setAud = function (m, ids) { aMode = m || ""; aIds = (ids || []).slice(); paintA(); };
   row.getTime = function () {
     if (!sOn) return 0;
     var t = new Date(inp.value).getTime(), now = Date.now();
@@ -2214,7 +2216,7 @@ var erasing = false, ewidth = 0.045;
   }
   function saveMediaDraft() {
     function go(b) {
-      return addDraft({ kind: isVideo ? "video" : "image", vt: isVideo ? { s: vT.s, e: vT.e, m: vT.m } : null, pos: curPos, base: b, strokes: S.strokes, els: S.els, cap: cap.value, dl: tr.getAllow(), queue: queue.map(function (q) { return { blob: q.blob, cap: q.cap, dl: q.dl }; }) });
+      return addDraft({ kind: isVideo ? "video" : "image", vt: isVideo ? { s: vT.s, e: vT.e, m: vT.m } : null, pos: curPos, base: b, strokes: S.strokes, els: S.els, cap: cap.value, dl: tr.getAllow(), am: tr.getAud().m, ai: tr.getAud().ids, queue: queue.map(function (q) { return { blob: q.blob, cap: q.cap, dl: q.dl, am: q.am, ai: q.ai }; }) });
     }
     if (isVideo) return go(f);
     if (S.src !== baseSrc) return fetch(S.src).then(function (r) { return r.blob(); }).then(go);
@@ -2626,7 +2628,7 @@ var curPos = 0;
   }
 function dlOf(q) { return q.dl === undefined ? !!feed.me.allow_dl : !!q.dl; }
 function dlBadge() {}
-  function cardIcons(t, dlOn) {
+  function cardIcons(t, dlOn, aud) {
     var pic = mk("div", "wa-pic");
     pic.style.backgroundImage = t.style.backgroundImage;
     t.style.backgroundImage = "";
@@ -2636,7 +2638,7 @@ function dlBadge() {}
     if (!dlOn) add(P.dloff, "#d93025");
     if (tr.sched) add('<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>', "#25a36a");
     if (!ex.allowReply) add('<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/><line x1="3" y1="3" x2="21" y2="21"/>', "#d93025");
-    if (ex.audMode) add(P.eye, "#185FA5");
+   if (aud) add(P.eye, "#185FA5");
     t.classList.add("wa-card");
     t.insertBefore(ic, t.firstChild);
     t.insertBefore(pic, t.firstChild);
@@ -2665,7 +2667,7 @@ function dlBadge() {}
         };
         t.appendChild(xx);
       }
-        cardIcons(t, q === "CUR" ? tr.getAllow() : dlOf(q));
+       cardIcons(t, q === "CUR" ? tr.getAllow() : dlOf(q), q === "CUR" ? tr.getAud().m : q.am);
           holdDrag(t, k);
       strip.appendChild(t);
     });
@@ -2681,9 +2683,9 @@ function dlBadge() {}
     if (!q || q === "CUR") return;
     getFile().then(function (fl) {
       var me = { blob: fl, cap: cap.value.trim(), thumb: URL.createObjectURL(fl), baseSrc: S.src, strokes: S.strokes, els: S.els };
-      me.dl = tr.getAllow(); a[curPos] = me; a[k] = "CUR";
+     me.dl = tr.getAllow(); me.am = tr.getAud().m; me.ai = tr.getAud().ids; a[curPos] = me; a[k] = "CUR";
       queue = a.filter(function (x) { return x !== "CUR"; });
- curPos = k; tr.setAllow(dlOf(q));
+curPos = k; tr.setAllow(dlOf(q)); tr.setAud(q.am, q.ai);
       var src = q.baseSrc;
       if (!src) { src = URL.createObjectURL(q.blob); urls.push(src); }
       f = q.blob; url = src;
@@ -2703,9 +2705,9 @@ function dlBadge() {}
       var me = { blob: fl, cap: cap.value.trim(), thumb: URL.createObjectURL(fl), baseSrc: S.src, strokes: S.strokes, els: S.els };
       var a = stripList();
       a[curPos] = me;
-      me.dl = tr.getAllow(); a.push("CUR");
+     me.dl = tr.getAllow(); me.am = tr.getAud().m; me.ai = tr.getAud().ids; a.push("CUR");
       queue = a.filter(function (x) { return x !== "CUR"; });
-    curPos = a.length - 1; tr.setAllow(!!feed.me.allow_dl);
+   curPos = a.length - 1; tr.setAllow(!!feed.me.allow_dl); tr.setAud("", []);
       var nu = URL.createObjectURL(nf);
       urls.push(nu);
       f = nf; url = nu;
@@ -2720,14 +2722,15 @@ function dlBadge() {}
     getFile().then(function (fl) {
       var curItem = { blob: fl, cap: cap.value.trim() };
       var all = stripList();
-     curItem.dl = tr.getAllow(); all[curPos] = curItem;
+  curItem.dl = tr.getAllow(); curItem.am = tr.getAud().m; curItem.ai = tr.getAud().ids; all[curPos] = curItem;
       var i = 0;
       function one() {
         if (i >= all.length) { close(); toast(at ? "Status scheduled" : "Status posted"); loadFeed(); return; }
         var q = all[i];
         err.textContent = (at ? "Saving " : "Posting ") + (i + 1) + " of " + all.length + "...";
         return uploadToCloud(q.blob, false).then(function (u) {
-       var body = withX({ kind: "image", text: q.cap, mediaUrl: u, sendAt: at, allowDl: dlOf(q) });
+     var body = withX({ kind: "image", text: q.cap, mediaUrl: u, sendAt: at, allowDl: dlOf(q) });
+          body.audMode = q.am || ""; body.audIds = q.ai || [];
           if (q !== curItem || !vn.has()) return api("POST", at ? "/scheduled" : "", body);
           err.textContent = "Uploading voice...";
           return vn.upload().then(function (a) {
@@ -2758,8 +2761,8 @@ bot.appendChild(capRow); bot.appendChild(brow);
   tr.onChange = function () { drawStrip(); };
   if (rs && rs.dl !== undefined) tr.setAllow(rs.dl);
   if (rs) {
-    cap.value = rs.cap || ""; curPos = Math.min(rs.pos || 0, (rs.queue || []).length);
-    (rs.queue || []).forEach(function (q) { queue.push({ blob: q.blob, cap: q.cap, dl: q.dl, thumb: URL.createObjectURL(q.blob) }); });
+cap.value = rs.cap || ""; curPos = Math.min(rs.pos || 0, (rs.queue || []).length); tr.setAud(rs.am, rs.ai);
+    (rs.queue || []).forEach(function (q) { queue.push({ blob: q.blob, cap: q.cap, dl: q.dl, am: q.am, ai: q.ai, thumb: URL.createObjectURL(q.blob) }); });
   }
   drawStrip();
   ov.appendChild(top); ov.appendChild(mid);
@@ -2771,11 +2774,11 @@ bot.appendChild(capRow); bot.appendChild(brow);
 window.addEventListener("resize", layout);   ov.insertBefore(vn.chip, err);
   var curBase = f, baseSrc = url, lastSig = "", draftTimer = 0;
   if (isImage) draftTimer = setInterval(function () {
-     var sig = JSON.stringify(S.strokes) + JSON.stringify(S.els) + S.src + cap.value + queue.length + tr.getAllow() + curPos;
+     var sig = JSON.stringify(S.strokes) + JSON.stringify(S.els) + S.src + cap.value + queue.length + tr.getAllow() + curPos + tr.getAud().m + tr.getAud().ids.join(",");
     if (sig === lastSig) return;
     lastSig = sig;
     var go = function () {
-      IDB.set("media", { pos: curPos, base: curBase, strokes: S.strokes, els: S.els, cap: cap.value, dl: tr.getAllow(), queue: queue.map(function (q) { return { blob: q.blob, cap: q.cap, dl: q.dl }; }) }).catch(function () {});
+      IDB.set("media", { pos: curPos, base: curBase, strokes: S.strokes, els: S.els, cap: cap.value, dl: tr.getAllow(), am: tr.getAud().m, ai: tr.getAud().ids, queue: queue.map(function (q) { return { blob: q.blob, cap: q.cap, dl: q.dl, am: q.am, ai: q.ai }; }) }).catch(function () {});
     };
     if (S.src !== baseSrc) {
       var s0 = S.src;
