@@ -2269,7 +2269,7 @@ loadMissed();
         .map(function (c) { return c.length < 4 ? ("000" + c).slice(-4) : c; }).join("_") + ".png";
     },
     attributes: function () {
-      return { onerror: "var s=document.createElement('span');s.className='noemo';s.textContent=this.alt;this.replaceWith(s)" };
+      return { decoding: "sync", onerror: "var s=document.createElement('span');s.className='noemo';s.textContent=this.alt;this.replaceWith(s)" };
     }
   };
   function swap(t) {
