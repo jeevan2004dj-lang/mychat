@@ -294,6 +294,20 @@ try { var sb = localStorage.getItem("mychat_sb"); if (sb) document.documentEleme
 .st-card .st-comp-bot { padding: 0; }
 .st-card .st-btn { color: #54656f; }
 </style>
+<style>
+.vn-chip { flex: none; align-self: center; align-items: center; gap: 8px; margin: 6px auto; padding: 4px 8px 4px 4px; background: #fff; color: #111b21; border-radius: 22px; box-shadow: 0 2px 10px rgba(0,0,0,.3); font-size: 14px; font-weight: 600; }
+.vn-chip button { border: 0; background: none; color: inherit; width: 34px; height: 34px; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.vn-chip .vn-pb { background: #25a36a; color: #fff; }
+.st-comp.cropping .vn-chip { display: none !important; }
+.vn-btn.rec { background: #e53935; color: #fff !important; border-radius: 50%; }
+.vn-rec { position: absolute; left: 12px; right: 12px; top: calc(64px + env(safe-area-inset-top, 0px)); z-index: 230; display: flex; align-items: center; gap: 10px; background: #e53935; color: #fff; border-radius: 24px; padding: 10px 16px; font-size: 14px; box-shadow: 0 4px 14px rgba(0,0,0,.35); pointer-events: none; }
+.vn-rec b { font-variant-numeric: tabular-nums; }
+.vn-rec i { margin-left: auto; font-style: normal; opacity: .9; }
+.vn-dot { width: 10px; height: 10px; border-radius: 50%; background: #fff; animation: vnb 1s infinite; }
+@keyframes vnb { 50% { opacity: .25; } }
+.sv-voice { position: absolute; left: 50%; top: 104px; transform: translateX(-50%); z-index: 4; display: flex; align-items: center; gap: 8px; border: 0; border-radius: 22px; padding: 8px 16px 8px 10px; background: rgba(0,0,0,.55); color: #fff; font-size: 14px; font-weight: 600; font-family: inherit; cursor: pointer; }
+.sv-voice span { display: flex; align-items: center; }
+</style>
 </head>
 <body>
 <div class="st-app" id="app">
@@ -446,6 +460,146 @@ function micTool(parent, getVal, setVal) {
   };
   paint();
   return wrap;
+}
+function vfmt(s) { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ":" + pad(s % 60); }
+var VN_MAX = 60;
+function voiceNote(parent) {
+  var btn = mk("button", "st-btn vn-btn"); btn.type = "button";
+  btn.setAttribute("aria-label", "Hold to record a voice note");
+  btn.innerHTML = ico('<line x1="4" y1="10" x2="4" y2="14"/><line x1="8" y1="6" x2="8" y2="18"/><line x1="12" y1="3" x2="12" y2="21"/><line x1="16" y1="7" x2="16" y2="17"/><line x1="20" y1="10" x2="20" y2="14"/>', 22);
+  btn.style.cssText = "touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;flex:none;";
+  var chip = mk("div", "vn-chip");
+  chip.style.display = "none";
+  var rec = null, stream = null, chunks = [], mime = "", holding = false, recording = false, cancel = false;
+  var t0 = 0, tmr = 0, lim = 0, sx = 0, pid = -1, bar = null, res = null, pa = null;
+
+  function pickMime() {
+    var c = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
+    for (var i = 0; i < c.length; i++) {
+      try { if (window.MediaRecorder && MediaRecorder.isTypeSupported(c[i])) return c[i]; } catch (e) {}
+    }
+    return "";
+  }
+  function release() {
+    if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
+  }
+  function endUi() {
+    clearInterval(tmr); clearTimeout(lim);
+    btn.classList.remove("rec");
+    if (bar) { bar.remove(); bar = null; }
+  }
+  function paintBar() {
+    if (!bar) return;
+    bar.style.background = cancel ? "#6b7280" : "#e53935";
+    bar.lastChild.textContent = cancel ? "Release to cancel" : "\u2039 Slide left to cancel";
+  }
+  function showBar() {
+    bar = mk("div", "vn-rec");
+    var d = mk("span", "vn-dot"), t = mk("b"), h = mk("i");
+    t.textContent = "0:00";
+    bar.appendChild(d); bar.appendChild(t); bar.appendChild(h);
+    parent.appendChild(bar);
+    paintBar();
+  }
+  function paintChip() {
+    chip.innerHTML = "";
+    if (!res) { chip.style.display = "none"; return; }
+    chip.style.display = "flex";
+    var pb = mk("button", "vn-pb"); pb.type = "button"; pb.setAttribute("aria-label", "Play voice");
+    var tx = mk("span"); tx.textContent = "Voice note " + vfmt(res.secs);
+    var rm = mk("button"); rm.type = "button"; rm.setAttribute("aria-label", "Remove voice"); rm.innerHTML = ico(P.close, 16);
+    function icon(on) {
+      pb.innerHTML = ico(on ? '<rect x="6" y="4" width="4" height="16" fill="currentColor"/><rect x="14" y="4" width="4" height="16" fill="currentColor"/>' : '<polygon points="6 4 20 12 6 20 6 4" fill="currentColor"/>', 18);
+    }
+    icon(false);
+    pb.onclick = function () {
+      if (pa && !pa.paused) { pa.pause(); icon(false); return; }
+      if (!pa) { pa = new Audio(res.url); pa.onended = function () { icon(false); }; }
+      pa.play().then(function () { icon(true); }).catch(function () { toast("Could not play"); });
+    };
+    rm.onclick = clear;
+    chip.appendChild(pb); chip.appendChild(tx); chip.appendChild(rm);
+  }
+  function clear() {
+    if (pa) { try { pa.pause(); } catch (e) {} pa = null; }
+    if (res) { try { URL.revokeObjectURL(res.url); } catch (e) {} res = null; }
+    if (recording) finish(true);
+    paintChip();
+  }
+  function done() {
+    var secs = (Date.now() - t0) / 1000;
+    var type = (rec && rec.mimeType) || mime || "audio/webm";
+    endUi(); release();
+    holding = false;
+    var blob = new Blob(chunks, { type: type });
+    chunks = []; rec = null;
+    if (cancel) return;
+    if (secs < 1) { toast("Hold longer to record"); return; }
+    clear();
+    res = { blob: blob, secs: Math.min(VN_MAX, Math.round(secs * 10) / 10), url: URL.createObjectURL(blob), up: null };
+    paintChip();
+  }
+  function finish(cx) {
+    if (!recording) return;
+    cancel = !!cx;
+    recording = false;
+    try { rec.stop(); } catch (e) { endUi(); release(); }
+  }
+  function begin() {
+    if (!window.MediaRecorder || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast("Voice recording is not supported in this browser"); return; }
+    holding = true; cancel = false;
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (s) {
+      if (!holding) { s.getTracks().forEach(function (t) { t.stop(); }); toast("Hold the button and speak"); return; }
+      stream = s;
+      mime = pickMime();
+      try { rec = mime ? new MediaRecorder(s, { mimeType: mime }) : new MediaRecorder(s); }
+      catch (e) { release(); holding = false; toast("Could not start recording"); return; }
+      chunks = [];
+      rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+      rec.onstop = done;
+      rec.start();
+      recording = true;
+      t0 = Date.now();
+      showBar();
+      btn.classList.add("rec");
+      tmr = setInterval(function () { if (bar) bar.children[1].textContent = vfmt((Date.now() - t0) / 1000); }, 250);
+      lim = setTimeout(function () { toast("1 minute limit reached"); finish(false); }, VN_MAX * 1000);
+      if (navigator.vibrate) { try { navigator.vibrate(20); } catch (e2) {} }
+    }).catch(function () { holding = false; toast("Allow the microphone to record"); });
+  }
+  btn.addEventListener("pointerdown", function (e) {
+    if (e.button > 0 || recording || holding) return;
+    e.preventDefault();
+    pid = e.pointerId; sx = e.clientX;
+    try { btn.setPointerCapture(pid); } catch (e1) {}
+    begin();
+  });
+  btn.addEventListener("pointermove", function (e) {
+    if (e.pointerId !== pid || !recording) return;
+    cancel = (e.clientX - sx) < -70;
+    paintBar();
+  });
+  function up(e) {
+    if (e.pointerId !== pid) return;
+    pid = -1;
+    holding = false;
+    if (recording) finish(cancel);
+  }
+  btn.addEventListener("pointerup", up);
+  btn.addEventListener("pointercancel", up);
+  btn.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+  function upload() {
+    if (!res) return Promise.resolve(null);
+    if (res.up) return res.up;
+    var r = res;
+    var ext = /mp4/.test(r.blob.type) ? "m4a" : /ogg/.test(r.blob.type) ? "ogg" : "webm";
+    var file = new File([r.blob], "voice." + ext, { type: r.blob.type });
+    r.up = uploadToCloud(file, true).then(function (u) { return { url: u, secs: r.secs }; });
+    r.up.catch(function () { r.up = null; });
+    return r.up;
+  }
+  return { btn: btn, chip: chip, has: function () { return !!res; }, upload: upload, clear: clear };
 }
 function openAudience(parent, mode, ids, done) {
   var m = mode, pick = ids.slice(), contacts = [], q = "";
@@ -1296,7 +1450,7 @@ function openScheduled(list, max) {
     var row = mk("div", "vw-row");
     var icon = it.kind === "image" ? "\uD83D\uDCF7 " : it.kind === "video" ? "\uD83C\uDFAC " : "\u270F\uFE0F ";
     var n = mk("div", "vw-nm");
-    n.textContent = icon + (it.text || (it.kind === "image" ? "Photo" : "Video"));
+    n.textContent = icon + (it.text || (it.kind === "image" ? "Photo" : it.kind === "video" ? "Video" : "Voice note"));
     var t = mk("div", "vw-tm");
     t.textContent = new Date(it.send_ms).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
     var d = mk("button", "st-btn"); d.type = "button"; d.innerHTML = ico(P.trash, 18);
@@ -1398,15 +1552,27 @@ function openScheduled(list, max) {
 $("privBtn").onclick = function () { window.location.href = "status-privacy.html"; };
 
 function sendStatus(body, btn, errEl, done) {
+  var vn = body.voice;
+  delete body.voice;
   body = withX(body);
   btn.disabled = true;
   errEl.textContent = "";
-  api("POST", body.sendAt ? "/scheduled" : "", body).then(function (r) {
+  var up = Promise.resolve(null);
+  if (vn && vn.has()) { errEl.textContent = "Uploading voice..."; up = vn.upload(); }
+  up.catch(function () { throw new Error("VOICE"); }).then(function (a) {
+    if (a) { body.audioUrl = a.url; body.audioSecs = a.secs; }
+    errEl.textContent = "";
+    return api("POST", body.sendAt ? "/scheduled" : "", body);
+  }).then(function (r) {
     if (!r.ok) { errEl.textContent = r.data.error || "Could not post"; btn.disabled = false; return; }
+    if (vn) vn.clear();
     done();
     toast(body.sendAt ? "Status scheduled" : "Status posted");
     loadFeed();
-  }).catch(function () { errEl.textContent = "Cannot reach the server"; btn.disabled = false; });
+  }).catch(function (e) {
+    errEl.textContent = e && e.message === "VOICE" ? "Voice upload failed. Check your internet and try again" : "Cannot reach the server";
+    btn.disabled = false;
+  });
 }
 
 function openTextComposer() {
@@ -1446,13 +1612,15 @@ function openTextComposer() {
   };
   var grp = mk("div"); grp.style.cssText = "display:flex;align-items:center;gap:4px;";
 var vm = micTool(ov, function () { return ta.value; }, function (v) { ta.value = v.slice(0, 700); saveDraft(); });
-  grp.appendChild(emb); grp.appendChild(atb); grp.appendChild(vm);
+ var vn = voiceNote(ov);
+  grp.appendChild(emb); grp.appendChild(atb); grp.appendChild(vm); grp.appendChild(vn.btn);
   bot.appendChild(grp); bot.appendChild(send);
 ov.appendChild(top); ov.appendChild(mid); ov.appendChild(err);
   if (tr) ov.appendChild(tr);
   ov.appendChild(bot);
   app.appendChild(ov);
 var card = mk("div", "st-card"); card.appendChild(tr); card.appendChild(bot); ov.appendChild(card);
+ov.insertBefore(vn.chip, card);
 var dr = RESTORE_TEXT; RESTORE_TEXT = null;
   if (dr) { ta.value = dr.t || ""; bgi = dr.b || 0; ov.style.background = COLORS[bgi]; }
   function saveDraft() { try { localStorage.setItem("st_draft_text", JSON.stringify({ t: ta.value, b: bgi })); } catch (e) {} }
@@ -1469,10 +1637,10 @@ var dr = RESTORE_TEXT; RESTORE_TEXT = null;
   };
   send.onclick = function () {
     var t = ta.value.trim();
-    if (!t) { err.textContent = "Type something first"; return; }
+ if (!t && !vn.has()) { err.textContent = "Type something first"; return; }
 var at = tr.sched ? tr.getTime() : 0;
  if (tr.sched && !at) { err.textContent = TIME_ERR; return; }
-sendStatus({ kind: "text", text: t, bg: COLORS[bgi], sendAt: at, allowDl: tr.getAllow() }, send, err, function () {
+sendStatus({ kind: "text", text: t, bg: COLORS[bgi], sendAt: at, allowDl: tr.getAllow(), voice: vn }, send, err, function () {
       close();
       try { localStorage.removeItem("st_draft_text"); } catch (e) {}
     });
@@ -2291,7 +2459,7 @@ bot.className = "wa-foot";
   var capRow = mk("div", "wa-cap");
   var capBox = mk("div");
   capBox.style.cssText = "position:relative;max-width:640px;width:100%;";
-   capBox.appendChild(cap); capBox.appendChild(emo); capBox.appendChild(atc); capRow.appendChild(capBox);   capRow.appendChild(micTool(ov, function () { return cap.value; }, function (v) { cap.value = v.slice(0, 300); }));
+   capBox.appendChild(cap); capBox.appendChild(emo); capBox.appendChild(atc); capRow.appendChild(capBox);   capRow.appendChild(micTool(ov, function () { return cap.value; }, function (v) { cap.value = v.slice(0, 300); }));   var vn = voiceNote(ov); capRow.appendChild(vn.btn);
 
   var queue = [];
   var strip = mk("div", "wa-strip");
@@ -2536,7 +2704,13 @@ function dlOf(q) { return q.dl === undefined ? !!feed.me.allow_dl : !!q.dl; }
         var q = all[i];
         err.textContent = (at ? "Saving " : "Posting ") + (i + 1) + " of " + all.length + "...";
         return uploadToCloud(q.blob, false).then(function (u) {
-          return api("POST", at ? "/scheduled" : "", withX({ kind: "image", text: q.cap, mediaUrl: u, sendAt: at, allowDl: dlOf(q) }));
+       var body = withX({ kind: "image", text: q.cap, mediaUrl: u, sendAt: at, allowDl: dlOf(q) });
+          if (q !== curItem || !vn.has()) return api("POST", at ? "/scheduled" : "", body);
+          err.textContent = "Uploading voice...";
+          return vn.upload().then(function (a) {
+            body.audioUrl = a.url; body.audioSecs = a.secs;
+            return api("POST", at ? "/scheduled" : "", body);
+          });
         }).then(function (r) {
           if (!r.ok) throw new Error(r.data.error || "Could not post");
           if (q !== curItem) {
@@ -2571,7 +2745,7 @@ bot.appendChild(capRow); bot.appendChild(brow);
   if (tr) ov.appendChild(tr);
   ov.appendChild(bot);
   app.appendChild(ov);
-window.addEventListener("resize", layout);
+window.addEventListener("resize", layout);   ov.insertBefore(vn.chip, err);
   var curBase = f, baseSrc = url, lastSig = "", draftTimer = 0;
   if (isImage) draftTimer = setInterval(function () {
      var sig = JSON.stringify(S.strokes) + JSON.stringify(S.els) + S.src + cap.value + queue.length + tr.getAllow() + curPos;
@@ -2589,6 +2763,7 @@ window.addEventListener("resize", layout);
 
   function close() {
 window.removeEventListener("resize", layout);
+    vn.clear();
     clearInterval(draftTimer);
     IDB.del("media");
     urls.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) {} });
@@ -2705,7 +2880,7 @@ window.removeEventListener("resize", layout);
       return uploadToCloud(file, isVideo);
     }).then(function (cloudUrl) {
       send.disabled = false;
-      sendStatus({ kind: isVideo ? "video" : "image", text: cap.value.trim(), mediaUrl: cloudUrl, sendAt: at, allowDl: tr.getAllow() }, send, err, close);
+      sendStatus({ kind: isVideo ? "video" : "image", text: cap.value.trim(), mediaUrl: cloudUrl, sendAt: at, allowDl: tr.getAllow(), voice: vn }, send, err, close);
     }).catch(function () {
       err.textContent = "Upload failed. Check your internet and try again";
       send.disabled = false;
@@ -2828,11 +3003,69 @@ viewer.heart = heart; viewer.dlb = dlb; viewer.rsend = rsend; viewer.remo = remo
   viewer.raf = requestAnimationFrame(tick);
 }
 
-function isPaused() { return !!(viewer && (viewer.hold || viewer.sheet)); }
+function isPaused() { return !!(viewer && (viewer.hold || viewer.sheet || viewer.audPlay)); }
 function applyPause() {
-  if (!viewer || !viewer.vid) return;
-  if (isPaused()) viewer.vid.pause();
-  else viewer.vid.play().catch(function () {});
+  if (!viewer) return;
+  if (viewer.vid) {
+    if (isPaused()) viewer.vid.pause();
+    else viewer.vid.play().catch(function () {});
+  }
+  var a = viewer.aud;
+  if (a) {
+    if (viewer.audPlay && !viewer.hold && !viewer.sheet) {
+      a.play().catch(function (e) {
+        if (e && e.name === "NotAllowedError" && viewer && viewer.aud === a && viewer.audPlay) {
+          viewer.audPlay = false; paintPill(); applyPause();
+        }
+      });
+    } else a.pause();
+  }
+}
+function audSrc(it) { return String(it.audio_url).replace(/\.[a-z0-9]+$/i, ".mp3"); }
+function stopAud() {
+  if (!viewer) return;
+  var a = viewer.aud;
+  viewer.aud = null; viewer.audPlay = false;
+  if (a) { try { a.pause(); a.removeAttribute("src"); a.load(); } catch (e) {} }
+  if (viewer.pill) { viewer.pill.remove(); viewer.pill = null; }
+}
+function paintPill() {
+  if (!viewer || !viewer.pill) return;
+  var a = viewer.aud, it = cur(), p = viewer.pill;
+  var tot = a && a.duration > 0 && isFinite(a.duration) ? a.duration : ((it && it.audio_secs) || 0);
+  if (p.on !== viewer.audPlay) {
+    p.on = viewer.audPlay;
+    p.ic.innerHTML = ico(p.on ? '<rect x="6" y="4" width="4" height="16" fill="currentColor"/><rect x="14" y="4" width="4" height="16" fill="currentColor"/>' : '<polygon points="6 4 20 12 6 20 6 4" fill="currentColor"/>', 20);
+    p.setAttribute("aria-label", p.on ? "Stop voice" : "Play voice");
+  }
+  var now = a ? a.currentTime : 0;
+  p.tx.textContent = (viewer.audPlay || now > 0.2) ? vfmt(now) + " / " + vfmt(tot) : "Voice " + vfmt(tot);
+}
+function startAud(it) {
+  if (!viewer || !it.audio_url) return;
+  var a = new Audio();
+  a.preload = "auto";
+  a.src = audSrc(it);
+  var pill = mk("button", "sv-voice"); pill.type = "button";
+  pill.ic = mk("span"); pill.tx = mk("span");
+  pill.appendChild(pill.ic); pill.appendChild(pill.tx);
+  viewer.aud = a; viewer.pill = pill; viewer.audPlay = true;
+  viewer.ov.appendChild(pill);
+  a.onended = function () { if (viewer && viewer.aud === a) { viewer.audPlay = false; paintPill(); applyPause(); } };
+  a.ontimeupdate = function () { paintPill(); };
+  a.onloadedmetadata = function () { paintPill(); };
+  a.onerror = function () {
+    if (!viewer || viewer.aud !== a) return;
+    if (!a.fb && a.src !== it.audio_url) { a.fb = 1; a.src = it.audio_url; applyPause(); return; }
+    viewer.audPlay = false; toast("Could not play the voice"); paintPill(); applyPause();
+  };
+  pill.onclick = function () {
+    if (!viewer || viewer.aud !== a) return;
+    if (viewer.audPlay) viewer.audPlay = false;
+    else { if (a.ended) a.currentTime = 0; viewer.audPlay = true; }
+    paintPill(); applyPause();
+  };
+  paintPill(); applyPause();
 }
 
 function paintEye(it) {
@@ -2854,7 +3087,8 @@ function showItem() {
   if (!it) { closeViewer(); return; }
   viewer.elapsed = 0;
   viewer.ready = false;
-  viewer.vid = null;
+viewer.vid = null;
+  stopAud();
 
   // progress bars
   viewer.bars.innerHTML = "";
@@ -2875,7 +3109,8 @@ if (viewer.heart) { paintHeart(it); viewer.rin.value = ""; }
     viewer.rin.style.display = rOff; viewer.rsend.style.display = rOff; viewer.remo.style.display = rOff;
   }
   viewer.stage.innerHTML = "";
-  viewer.capt.style.display = "none";
+ viewer.capt.style.display = "none";
+  startAud(it);
 
   if (it.kind === "text") {
     var t = mk("div", "sv-text");
@@ -2908,7 +3143,7 @@ if (viewer.heart) { paintHeart(it); viewer.rin.value = ""; }
       viewer.stage.insertBefore(v, loading);
       viewer.vid = v;
       applyPause();
-      v.play().catch(function () {});
+    if (!isPaused()) v.play().catch(function () {});
     }
     if (it.text) { viewer.capt.textContent = it.text; viewer.capt.style.display = "block"; }
   }
@@ -2961,6 +3196,7 @@ function closeViewer() {
   cancelAnimationFrame(viewer.raf);
   clearTimeout(viewer.holdTimer);
   if (viewer.vid) { try { viewer.vid.pause(); viewer.vid.removeAttribute("src"); viewer.vid.load(); } catch (e) {} }
+stopAud();
 viewer.ov.remove();
   try { sessionStorage.removeItem("st_open"); } catch (e) {}
   viewer = null;
