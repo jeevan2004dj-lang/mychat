@@ -326,6 +326,12 @@ var EMOJIS = ("😀 smile happy|😃 smile happy|😄 laugh happy|😁 grin|😆
   var i = s.indexOf(" ");
   return [s.slice(0, i), s.slice(i + 1)];
 });
+var EIMG = {};
+function emojiUrl(t) {
+  return "/emoji/emoji_u" + Array.from(t).map(function (c) { return c.codePointAt(0).toString(16); })
+    .filter(function (c) { return c !== "fe0f"; })
+    .map(function (c) { return c.length < 4 ? ("000" + c).slice(-4) : c; }).join("_") + ".png";
+}
 function openEmoji(parent, onPick) {
   var sh = openSheet(parent, "Emoji", []);
   var sb = mk("input", "ed-search");
@@ -661,7 +667,15 @@ var isImage = /^image\//.test(f.type);
     nodes.forEach(function (n) { n.remove(); });
     nodes = S.els.map(function (o, i) {
       var n = mk("div", "ed-el");
-      n.textContent = o.txt;
+        if (o.kind === "emoji") {
+        if (!EIMG[o.txt]) { EIMG[o.txt] = new Image(); EIMG[o.txt].src = emojiUrl(o.txt); }
+        var im = document.createElement("img");
+        im.src = emojiUrl(o.txt);
+        im.draggable = false;
+        im.style.cssText = "display:block;width:1.1em;height:1.1em;pointer-events:none;";
+        im.onerror = function () { im.remove(); n.insertBefore(document.createTextNode(o.txt), n.firstChild); };
+        n.appendChild(im);
+      } else n.textContent = o.txt;
       if (o.kind === "text") { n.style.fontWeight = "700"; n.style.textShadow = "0 1px 4px rgba(0,0,0,.8)"; }
       var h = mk("span", "ed-h"); h.textContent = "\u2921";
       var d = mk("span", "ed-x"); d.textContent = "\u2715";
@@ -1112,7 +1126,9 @@ b.style.fontSize = "20px"; b.style.fontWeight = "700"; b.style.width = "40px"; b
         g.rotate(o.rot);
         g.font = (o.kind === "text" ? "700 " : "") + px + "px sans-serif";
         if (o.kind === "text") { g.shadowColor = "rgba(0,0,0,0.8)"; g.shadowBlur = px * 0.15; g.fillStyle = o.color; }
-        g.fillText(o.txt, 0, 0);
+              var ei = o.kind === "emoji" ? EIMG[o.txt] : null;
+        if (ei && ei.complete && ei.naturalWidth) g.drawImage(ei, -px * 0.55, -px * 0.55, px * 1.1, px * 1.1);
+        else g.fillText(o.txt, 0, 0);
         g.restore();
       });
       c.toBlob(function (b) { resolve(b || f); }, "image/jpeg", 0.92);
