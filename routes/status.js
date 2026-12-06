@@ -321,7 +321,7 @@ router.get("/feed", async function (req, res) {
     const [pd] = await db.query("SELECT allow_dl FROM status_privacy WHERE user_id = ?", [me]);
     meInfo.allow_dl = pd.length ? Number(pd[0].allow_dl) === 1 : false;
     const [mineRows] = await db.query(
-      "SELECT id, kind, text, media_url, bg, allow_dl, allow_reply, v_start, v_end, v_mute, audio_url, audio_secs, created_ms, expires_ms FROM status_posts WHERE user_id = ? AND expires_ms > ? ORDER BY id ASC",
+      "SELECT id, kind, text, media_url, bg, allow_dl, allow_reply, aud_mode, v_start, v_end, v_mute, audio_url, audio_secs, created_ms, expires_ms FROM status_posts WHERE user_id = ? AND expires_ms > ? ORDER BY id ASC",
       [me, now]
     );
     const counts = {};
@@ -340,8 +340,16 @@ router.get("/feed", async function (req, res) {
       );
       lc0.forEach(function (r) { lcounts[Number(r.status_id)] = Number(r.n); });
     }
+      const audMine = {};
+    const audMineIds = mineRows.filter(function (r) { return r.aud_mode === "except" || r.aud_mode === "only"; }).map(function (r) { return Number(r.id); });
+    if (audMineIds.length) {
+      const [am0] = await db.query("SELECT status_id, user_id FROM status_audience WHERE status_id IN (?)", [audMineIds]);
+      am0.forEach(function (r) { (audMine[Number(r.status_id)] = audMine[Number(r.status_id)] || []).push(Number(r.user_id)); });
+    }
     const mine = mineRows.map(function (r) {
       const it0 = item(r, counts[Number(r.id)] || 0);
+      it0.aud_mode = String(r.aud_mode || "");
+      it0.aud_ids = audMine[Number(r.id)] || [];
       it0.likes = lcounts[Number(r.id)] || 0;
       return it0;
     });
@@ -683,6 +691,36 @@ router.get("/:id/check", async function (req, res) {
     if (!s.length || Number(s[0].expires_ms) <= Date.now()) return res.json({ ok: false });
     const owner = Number(s[0].user_id);
  if (owner !== me && !(await canSeePost(s[0], me))) return res.json({ ok: false });
+    res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+/* ---------- edit my status ---------- */
+router.patch("/:id", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const id = toId(req.params.id);
+    if (!id) return res.status(400).json({ error: "Invalid request" });
+    const b = req.body || {};
+    const [s] = await db.query("SELECT id, user_id, kind, audio_url, expires_ms FROM status_posts WHERE id = ?", [id]);
+    if (!s.length || Number(s[0].expires_ms) <= Date.now()) return res.status(404).json({ error: "Status not found" });
+    if (Number(s[0].user_id) !== me) return res.status(403).json({ error: "Not allowed" });
+    const text = String(b.text || "").trim().slice(0, 700);
+    if (s[0].kind === "text" && !text && !s[0].audio_url) return res.status(400).json({ error: "Type something first" });
+    const bg = s[0].kind === "text" && /^#[0-9a-fA-F]{6}$/.test(String(b.bg || "")) ? String(b.bg) : null;
+    const mine = await contactIds(me);
+    const aud = pickAudience(b, mine);
+    if (aud.mode === "only" && !aud.ids.length) return res.status(400).json({ error: "Pick at least one person" });
+    await db.query(
+      "UPDATE status_posts SET text = ?, bg = COALESCE(?, bg), allow_dl = ?, allow_reply = ?, aud_mode = ? WHERE id = ?",
+      [text, bg, b.allowDl ? 1 : 0, b.allowReply === false ? 0 : 1, aud.mode, id]
+    );
+    await db.query("DELETE FROM status_audience WHERE status_id = ?", [id]);
+    await saveAudience(id, aud.ids);
+    tellOwnerCircle(me);
     res.json({ ok: true });
   } catch (e) {
     console.error(e);
