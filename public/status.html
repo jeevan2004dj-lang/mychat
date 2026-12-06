@@ -1079,7 +1079,10 @@ var erasing = false, ewidth = 0.045;
     n.style.top = o.fy * 100 + "%";
     n.style.fontSize = Math.round(o.size * W) + "px";
     n.style.transform = "translate(-50%,-50%) rotate(" + o.rot + "rad)";
-    n.style.color = o.color;     if (o.kind === "shape" && n.firstChild && n.firstChild.tagName === "IMG") n.firstChild.style.width = (1.1 * (o.sx || 1)) + "em";     if (i === sel) syncColors();
+    if (o.kind === "shape" && n.firstChild && n.firstChild.tagName === "IMG") {
+      n.firstChild.style.width = (1.1 * (o.sx || 1)) + "em";
+      n.firstChild.style.height = (1.1 * (o.sy || 1)) + "em";
+    }   if (i === sel) syncColors();
     n.style.pointerEvents = pen ? "none" : "auto";
     n.classList.toggle("sel", i === sel);
   }
@@ -1214,7 +1217,7 @@ var erasing = false, ewidth = 0.045;
     }
     select(i);
     before = snap();
-  if (e.target.classList.contains("ed-s")) ges = { type: "stretch" };
+     if (e.target.classList.contains("ed-s")) ges = { type: "stretch", axis: e.target.getAttribute("data-axis") || "x" };
     else if (e.target.classList.contains("ed-h")) startPair("handle", center(S.els[i]), pts[e.pointerId]);
     else ges = { type: "move", x: e.clientX, y: e.clientY, fx: S.els[i].fx, fy: S.els[i].fy };
   });
@@ -1226,7 +1229,12 @@ var erasing = false, ewidth = 0.045;
     if (ges.type === "stretch") {
       var cc = center(o);
       var dd = (e.clientX - cc.x) * Math.cos(o.rot) + (e.clientY - cc.y) * Math.sin(o.rot);
-      o.sx = Math.min(8, Math.max(0.2, 2 * Math.abs(dd) / (1.1 * o.size * W)));
+         if (ges.axis === "y") {
+        var de = (e.clientX - cc.x) * -Math.sin(o.rot) + (e.clientY - cc.y) * Math.cos(o.rot);
+        o.sy = Math.min(8, Math.max(0.2, 2 * Math.abs(de) / (1.1 * o.size * W)));
+      } else {
+        o.sx = Math.min(8, Math.max(0.2, 2 * Math.abs(dd) / (1.1 * o.size * W)));
+      }
       place(sel);
       return;
     }
@@ -1858,7 +1866,8 @@ window.removeEventListener("resize", layout);
         if (o.kind === "text") { g.shadowColor = "rgba(0,0,0,0.8)"; g.shadowBlur = px * 0.15; g.fillStyle = o.color; }
                      var ei = o.kind === "emoji" ? EIMG[o.txt] : (o.kind === "shape" ? shapeImg(o.txt, o.color) : null);
        var ew = o.kind === "shape" ? (o.sx || 1) : 1;
-        if (ei && ei.complete && ei.naturalWidth) g.drawImage(ei, -px * 0.55 * ew, -px * 0.55, px * 1.1 * ew, px * 1.1);
+             var eh = o.kind === "shape" ? (o.sy || 1) : 1;
+        if (ei && ei.complete && ei.naturalWidth) g.drawImage(ei, -px * 0.55 * ew, -px * 0.55 * eh, px * 1.1 * ew, px * 1.1 * eh);
         else g.fillText(o.txt, 0, 0);
         g.restore();
       });
