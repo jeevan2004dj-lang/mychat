@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Status - MyChat</title>
 <link rel="manifest" href="/manifest.json">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%234caf7a'/%3E%3Ctext x='50' y='68' font-size='56' text-anchor='middle' fill='white'%3EM%3C/text%3E%3C/svg%3E">
 <script src="lock.js"></script>
 <link rel="stylesheet" href="style.css">
 <script src="appearance.js"></script>
@@ -158,6 +157,19 @@
   .sv-mini { position: absolute; left: 50%; bottom: 90px; margin-left: -11px; color: #ff3b5c; z-index: 5; pointer-events: none; opacity: 0; animation: svfloat 1.2s ease-out forwards; }
   @keyframes svfloat { 0% { transform: translate(0, 0) scale(0.6); opacity: 0; } 20% { opacity: 1; } 100% { transform: translate(var(--dx), -260px) scale(1.2); opacity: 0; } }
 </style>
+<style>
+@media (min-width: 900px) {
+  .st-app { left: 0; transform: none; width: var(--sb, 380px); max-width: none; z-index: 3; box-shadow: 0 0 24px rgba(0,0,0,.30); }
+  body::after { content: "Select a status to view it"; position: fixed; top: 0; bottom: 0; left: var(--sb, 380px); right: 0; display: flex; align-items: center; justify-content: center; color: var(--sub, #6b7a72); font-size: 18px; background: color-mix(in srgb, var(--bg, #fff) 86%, #000); z-index: 1; }
+  .sv, .st-comp { position: fixed; inset: 0 0 0 var(--sb, 380px); }
+  .st-sheet-ov { position: fixed; inset: 0 0 0 var(--sb, 380px); align-items: center; justify-content: center; }
+  .st-sheet { max-width: 480px; border-radius: 14px; }
+  .st-toast { left: calc(var(--sb, 380px) / 2); }
+}
+</style>
+<script>
+try { var sb = localStorage.getItem("mychat_sb"); if (sb) document.documentElement.style.setProperty("--sb", sb + "px"); } catch (e) {}
+</script>
 </head>
 <body>
 <div class="st-app" id="app">
