@@ -882,8 +882,13 @@ function connectSocket() {
 
 /* ---------- Start ---------- */
 $("back").onclick = function () {
+  var from = window.location.href;
   if (window.history.length > 1) window.history.back();
-  else window.location.href = "chat.html?id=" + (ctx.chatId || chatParam);
+  setTimeout(function () {
+    if (window.location.href === from) {
+      window.location.href = tripParam ? "index.html" : "chat.html?id=" + chatParam;
+    }
+  }, 400);
 };
 document.addEventListener("visibilitychange", function () {
   if (document.visibilityState !== "visible") return;
