@@ -602,7 +602,10 @@ function openShapes(parent, onShape, onEmoji) {
     var em = mk("div");
     em.style.cssText = "padding:8px;cursor:pointer;border-radius:12px;background:rgba(128,128,128,.12);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:13px;min-height:72px;";
     em.innerHTML = '<span style="font-size:30px">\uD83D\uDE0A</span>Emoji stickers';
-    em.onclick = function () { sh.close(); openStickers(parent, onEmoji); };
+     em.onclick = function () {
+      sh.close();
+      openStickers(parent, onEmoji, function () { openShapes(parent, onShape, onEmoji); });
+    };
     gr.appendChild(em);
   }
   COLS.forEach(function (c) {
@@ -622,7 +625,7 @@ function openShapes(parent, onShape, onEmoji) {
   drawGrid();
   return sh;
 }
-function openStickers(parent, onPick) {
+function openStickers(parent, onPick, onBack) {
   var sh = openSheet(parent, "Stickers", []);
   var panel = sh.ov.firstChild;
   panel.style.height = "75%";
@@ -632,7 +635,17 @@ function openStickers(parent, onPick) {
   cx.type = "button";
   cx.innerHTML = ico(P.close, 20);
   cx.style.cssText = "padding:4px;color:inherit;";
-  cx.onclick = function () { sh.close(); };
+   cx.onclick = function () { sh.close(); };
+  if (onBack) {
+    var bk = mk("button", "st-btn");
+    bk.type = "button";
+    bk.innerHTML = ico(P.back, 20) + '<span style="margin-left:6px;font-size:14px;">Shapes</span>';
+    bk.style.cssText = "padding:4px;color:inherit;";
+    bk.onclick = function () { sh.close(); onBack(); };
+    ttl.insertBefore(bk, ttl.firstChild);
+    ttl.firstChild.nextSibling.style.flex = "1";
+    ttl.firstChild.nextSibling.style.marginLeft = "10px";
+  }
   ttl.appendChild(cx);
   var SETS = [
     ["\uD83D\uDD58", "recent", ""],
