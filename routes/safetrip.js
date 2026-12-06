@@ -122,6 +122,9 @@ function parseBk(t) {
     return { id: Number(p[0]), watching_ms: Number(p[1]) || 0, chat_id: Number(p[2]), name: p.slice(3).join(":") };
   });
 }
+function allNames(t) {
+  return [t.receiver_name].concat(parseBk(t).map(function (x) { return x.name; })).join(", ");
+}
 function isBackupOf(t, uid) {
   return parseBk(t).some(function (b) { return b.id === Number(uid); });
 }
@@ -294,7 +297,7 @@ async function onDueMain(t) {
   await pushTo(sid, {
     kind: "safetrip",
     title: "Safe Trip: are you safe?",
-    body: "Your time is up. Answer within " + minText(t.grace_sec) + " or your live location will be shared with " + t.receiver_name + ".",
+    body: "Your time is up. Answer within " + minText(t.grace_sec) + " or your live location will be shared with " + allNames(t) + ".",
     tag: "trip-" + t.id,
     tripId: Number(t.id),
     url: url,
@@ -339,7 +342,7 @@ async function onShareMain(t) {
   await pushTo(sid, {
     kind: "safetrip",
     title: "Safe Trip: your location is being shared",
-    body: "You did not answer. " + t.receiver_name + " can see your live location. Tap Reached safely to stop.",
+    body: "You did not answer. " + allNames(t) + " can see your live location. Tap Reached safely to stop.",
     tag: "trip-" + t.id,
     tripId: Number(t.id),
     url: url,
