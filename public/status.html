@@ -539,6 +539,89 @@ panel.style.height = "70%";
   });
   return sh;
 }
+var SHAPES = {
+  arrow: '<path d="M8 40h50V22l34 28-34 28V60H8z"/>',
+  arrowL: '<g transform="rotate(180 50 50)"><path d="M8 40h50V22l34 28-34 28V60H8z"/></g>',
+  arrowU: '<g transform="rotate(-90 50 50)"><path d="M8 40h50V22l34 28-34 28V60H8z"/></g>',
+  arrowD: '<g transform="rotate(90 50 50)"><path d="M8 40h50V22l34 28-34 28V60H8z"/></g>',
+  curve: '<path d="M12 84C12 44 36 28 66 30" fill="none" stroke="%C" stroke-width="10" stroke-linecap="round"/><path d="M58 8l32 24-34 18z"/>',
+  star: '<polygon points="50,5 61,38 96,38 68,58 79,92 50,71 21,92 32,58 4,38 39,38"/>',
+  heart: '<path d="M50 88C20 62 6 46 6 30A22 22 0 0 1 50 24 22 22 0 0 1 94 30C94 46 80 62 50 88z"/>',
+  bubble: '<path d="M10 15h80a6 6 0 0 1 6 6v46a6 6 0 0 1-6 6H48L26 92V73H10a6 6 0 0 1-6-6V21a6 6 0 0 1 6-6z"/>',
+  ring: '<circle cx="50" cy="50" r="38" fill="none" stroke="%C" stroke-width="10"/>',
+  dot: '<circle cx="50" cy="50" r="40"/>',
+  box: '<rect x="10" y="10" width="80" height="80" rx="14"/>',
+  boxLine: '<rect x="12" y="12" width="76" height="76" rx="12" fill="none" stroke="%C" stroke-width="9"/>',
+  check: '<path d="M18 54l22 22 42-48" fill="none" stroke="%C" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>',
+  cross: '<path d="M20 20L80 80M80 20L20 80" fill="none" stroke="%C" stroke-width="14" stroke-linecap="round"/>',
+  bolt: '<path d="M58 4L20 54h26l-8 42 42-56H54z"/>',
+  excl: '<circle cx="50" cy="50" r="42"/><rect x="44" y="22" width="12" height="34" rx="6" fill="#fff" stroke="none"/><circle cx="50" cy="71" r="7" fill="#fff" stroke="none"/>',
+  ques: '<circle cx="50" cy="50" r="42"/><text x="50" y="72" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" font-size="64" fill="#fff" stroke="none">?</text>'
+};
+var SHAPE_IMG = {};
+function shapeUrl(k, c) {
+  var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="' + c + '" stroke="rgba(0,0,0,0.3)" stroke-width="2" stroke-linejoin="round">' + (SHAPES[k] || "").split("%C").join(c) + '</svg>';
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+}
+function shapeImg(k, c) {
+  var id = k + c;
+  if (!SHAPE_IMG[id]) { SHAPE_IMG[id] = new Image(); SHAPE_IMG[id].src = shapeUrl(k, c); }
+  return SHAPE_IMG[id];
+}
+function openShapes(parent, onShape, onEmoji) {
+  var sh = openSheet(parent, "Stickers", []);
+  var panel = sh.ov.firstChild;
+  panel.style.height = "75%";
+  var ttl = panel.firstChild;
+  ttl.style.cssText = "display:flex;align-items:center;justify-content:space-between;";
+  var cx = mk("button", "st-btn");
+  cx.type = "button";
+  cx.innerHTML = ico(P.close, 20);
+  cx.style.cssText = "padding:4px;color:inherit;";
+  cx.onclick = function () { sh.close(); };
+  ttl.appendChild(cx);
+  var col = "#ff3b30";
+  var COLS = ["#ff3b30", "#ff9500", "#ffcc00", "#34c759", "#0a84ff", "#af52de", "#ff2d92", "#ffffff", "#000000"];
+  var crow = mk("div");
+  crow.style.cssText = "display:flex;gap:10px;justify-content:center;flex-wrap:wrap;padding:12px 12px 4px;flex:none;";
+  var gr = mk("div");
+  gr.style.cssText = "display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:10px;padding:12px;text-align:center;";
+  function drawGrid() {
+    gr.innerHTML = "";
+    Object.keys(SHAPES).forEach(function (k) {
+      var t = mk("div");
+      t.style.cssText = "padding:8px;cursor:pointer;border-radius:12px;background:rgba(128,128,128,.12);display:flex;align-items:center;justify-content:center;";
+      var im = document.createElement("img");
+      im.src = shapeUrl(k, col);
+      im.draggable = false;
+      im.style.cssText = "width:56px;height:56px;display:block;";
+      t.appendChild(im);
+      t.onclick = function () { sh.close(); onShape(k, col); };
+      gr.appendChild(t);
+    });
+    var em = mk("div");
+    em.style.cssText = "padding:8px;cursor:pointer;border-radius:12px;background:rgba(128,128,128,.12);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:13px;min-height:72px;";
+    em.innerHTML = '<span style="font-size:30px">\uD83D\uDE0A</span>Emoji stickers';
+    em.onclick = function () { sh.close(); openStickers(parent, onEmoji); };
+    gr.appendChild(em);
+  }
+  COLS.forEach(function (c) {
+    var d = mk("button");
+    d.type = "button";
+    d.style.cssText = "width:28px;height:28px;border-radius:50%;padding:0;cursor:pointer;background:" + c + ";border:2px solid " + (c === col ? "var(--accent,#4caf7a)" : "#9aa5ab") + ";";
+    d.onclick = function () {
+      col = c;
+      Array.prototype.forEach.call(crow.children, function (k) { k.style.borderColor = "#9aa5ab"; });
+      d.style.borderColor = "var(--accent,#4caf7a)";
+      drawGrid();
+    };
+    crow.appendChild(d);
+  });
+  panel.insertBefore(crow, sh.list);
+  sh.list.appendChild(gr);
+  drawGrid();
+  return sh;
+}
 function openStickers(parent, onPick) {
   var sh = openSheet(parent, "Stickers", []);
   var panel = sh.ov.firstChild;
@@ -995,6 +1078,12 @@ var erasing = false, ewidth = 0.045;
         im.style.cssText = "display:block;width:1.1em;height:1.1em;pointer-events:none;";
         im.onerror = function () { im.remove(); n.insertBefore(document.createTextNode(o.txt), n.firstChild); };
         n.appendChild(im);
+          } else if (o.kind === "shape") {
+        var sm = document.createElement("img");
+        sm.src = shapeImg(o.txt, o.color).src;
+        sm.draggable = false;
+        sm.style.cssText = "display:block;width:1.1em;height:1.1em;pointer-events:none;";
+        n.appendChild(sm);
       } else n.textContent = o.txt;
       if (o.kind === "text") { n.style.fontWeight = "700"; n.style.textShadow = "0 1px 4px rgba(0,0,0,.8)"; }
       var h = mk("span", "ed-h"); h.textContent = "\u2921";
@@ -1405,6 +1494,17 @@ b.style.fontSize = "20px"; b.style.fontWeight = "700"; b.style.width = "40px"; b
       esizes.style.display = "flex";
     });
        tbtn(ico('<path d="M15 3H6a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h7a8 8 0 0 0 8-8V9a6 6 0 0 0-6-6z"/><path d="M21 13h-3a4 4 0 0 0-4 4v4"/>', 22), function () {
+          openShapes(ov, function (key, col) {
+        addEl("shape", key);
+        var o = S.els[S.els.length - 1];
+        o.color = col; o.size = 0.35;
+        drawEls();
+      }, function (em) {
+        addEl("emoji", em);
+        S.els[S.els.length - 1].size = 0.45;
+        place(sel);
+      });
+      return;
       openStickers(ov, function (em) {
         addEl("emoji", em);
         S.els[S.els.length - 1].size = 0.45;
@@ -1725,7 +1825,7 @@ window.removeEventListener("resize", layout);
         g.rotate(o.rot);
         g.font = (o.kind === "text" ? "700 " : "") + px + "px sans-serif";
         if (o.kind === "text") { g.shadowColor = "rgba(0,0,0,0.8)"; g.shadowBlur = px * 0.15; g.fillStyle = o.color; }
-              var ei = o.kind === "emoji" ? EIMG[o.txt] : null;
+                     var ei = o.kind === "emoji" ? EIMG[o.txt] : (o.kind === "shape" ? shapeImg(o.txt, o.color) : null);
         if (ei && ei.complete && ei.naturalWidth) g.drawImage(ei, -px * 0.55, -px * 0.55, px * 1.1, px * 1.1);
         else g.fillText(o.txt, 0, 0);
         g.restore();
