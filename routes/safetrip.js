@@ -601,6 +601,29 @@ router.post("/create", auth, wrap(async function (req, res) {
   res.json({ ok: true, trip: tripView(t, me) });
 }));
 
+// All my contacts (also locked chats) for the "Add people" popup
+router.get("/contacts", auth, wrap(async function (req, res) {
+  const me = Number(req.user.id);
+  const chatId = Number(req.query.chatId) || 0;
+  const [rows] = await db.query(
+    "SELECT c.id AS chat_id, u.id AS other_id, u.username AS other_name FROM chats c " +
+    "JOIN users u ON u.id = IF(c.user1_id = ?, c.user2_id, c.user1_id) " +
+    "WHERE (c.user1_id = ? OR c.user2_id = ?) AND u.id <> ? AND c.id <> ? " +
+    "ORDER BY u.username ASC",
+    [me, me, me, me, chatId]
+  );
+  const seen = {};
+  const out = [];
+  for (let i = 0; i < rows.length; i++) {
+    const oid = Number(rows[i].other_id);
+    if (seen[oid]) continue;
+    seen[oid] = true;
+    if (await blockedEither(me, oid)) continue;
+    out.push({ other_id: oid, other_name: String(rows[i].other_name) });
+  }
+  res.json({ contacts: out });
+}));
+
 // One trip (sender or receiver)
 router.get("/:id", auth, wrap(async function (req, res) {
   const me = Number(req.user.id);
