@@ -3219,6 +3219,85 @@ setInterval(function () { if (!viewer && document.visibilityState === "visible")
 loadFeed();
 })();
 </script>
+<script>
+(function () {
+  if (!window.matchMedia || !window.matchMedia("(hover: hover)").matches) return;
+  var DELAY = 1000;
+  var TIPS = [
+    ['x1="18" y1="6" x2="6" y2="18"', "Close"],
+    ['x1="19" y1="12" x2="5" y2="12"', "Back"],
+    ['rx="2" ry="2"', "Status privacy"],
+    ['M17 3a2.828', "Draw"],
+    ['cx="13.5" cy="6.5"', "Background color"],
+    ['x1="12" y1="5" x2="12" y2="19"', "Add status"],
+    ['points="22 2 15 22 11 13 2 9 22 2"', "Send"],
+    ['M20.84 4.61', "Like"],
+    ['M1 12s4-8', "Who viewed"],
+    ['points="3 6 5 6 21 6"', "Delete"],
+    ['M9 14L4 9', "Undo"],
+    ['M15 14l5-5', "Redo"],
+    ['x="9" y="9" width="12"', "Copy"],
+    ['M21 15v4', "Download"],
+    ['M15 3H6a3', "Stickers"],
+    ['cx="12" cy="12" r="1.6"', "Blur"],
+    ['M12 1a3 3 0 0 0-3 3v8', "Voice typing"]
+  ];
+  var tip = null, timer = 0, cur = null;
+  function nameOf(b) {
+    var t = b.getAttribute("data-tip") || b.getAttribute("aria-label");
+    if (t) return t;
+    if (b.classList.contains("wa-add")) return "Add photo";
+    if (b.tagName === "B") return "Remove photo";
+    var im = b.querySelector("img");
+    var s = ((im && im.alt ? im.alt : "") + b.textContent).trim();
+    if (/^(EN|TE|TA|HI)$/.test(s)) return "Voice language";
+    if (s === "Aa") return "Add text";
+    if (s === "@") return "Tag a contact";
+    if (s.length < 4) {
+      if (s.indexOf("\u2702") === 0) return "Crop and rotate";
+      if (s.indexOf("\u2728") === 0) return "Filters";
+      if (s.indexOf("\uD83D\uDE0A") === 0) return "Emoji";
+    }
+    var h = b.innerHTML;
+    for (var i = 0; i < TIPS.length; i++) if (h.indexOf(TIPS[i][0]) >= 0) return TIPS[i][1];
+    return "";
+  }
+  function hide() {
+    clearTimeout(timer);
+    if (tip) { tip.remove(); tip = null; }
+    cur = null;
+  }
+  function show(b) {
+    var t = nameOf(b);
+    if (!t || !b.isConnected) return;
+    if (tip) { tip.remove(); tip = null; }
+    tip = document.createElement("div");
+    tip.textContent = t;
+    tip.style.cssText = "position:fixed;left:0;top:0;z-index:99999;background:#111;color:#fff;font:13px/1.3 sans-serif;padding:6px 10px;border-radius:8px;pointer-events:none;max-width:220px;box-shadow:0 2px 8px rgba(0,0,0,.35);visibility:hidden;";
+    document.body.appendChild(tip);
+    var r = b.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    var x = Math.max(6, Math.min(window.innerWidth - w - 6, r.left + r.width / 2 - w / 2));
+    var y = r.bottom + 8;
+    if (y + h > window.innerHeight - 6) y = r.top - h - 8;
+    tip.style.left = x + "px";
+    tip.style.top = Math.max(6, y) + "px";
+    tip.style.visibility = "visible";
+  }
+  document.addEventListener("mouseover", function (e) {
+    var b = e.target.closest ? e.target.closest("button, a.st-btn, .wa-th b") : null;
+    if (b === cur) return;
+    hide();
+    if (!b) return;
+    cur = b;
+    timer = setTimeout(function () { show(b); }, DELAY);
+  });
+  document.addEventListener("mousedown", hide, true);
+  document.addEventListener("scroll", hide, true);
+  document.addEventListener("keydown", hide, true);
+  window.addEventListener("blur", hide);
+  document.documentElement.addEventListener("mouseleave", hide);
+})();
+</script>
 <script src="swipe.js"></script>
 <style>img.emoji { height: 1.25em; width: 1.25em; vertical-align: -0.25em; margin: 0 1px; }</style>
 <script src="https://cdn.jsdelivr.net/npm/twemoji@14.0.2/dist/twemoji.min.js"></script>
