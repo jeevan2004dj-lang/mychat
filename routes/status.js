@@ -48,8 +48,22 @@ router.ensureTables = async function () {
       await db.query("CREATE TABLE IF NOT EXISTS status_scheduled (id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, kind VARCHAR(8) NOT NULL, text TEXT NULL, media_url VARCHAR(500) NULL, bg VARCHAR(10) NULL, send_ms BIGINT NOT NULL, claimed_ms BIGINT NOT NULL DEFAULT 0, INDEX (user_id), INDEX (send_ms))");
     const dlTables = ["status_privacy", "status_posts", "status_scheduled"];
     for (const t of dlTables) {
-      try { await db.query("ALTER TABLE " + t + " ADD COLUMN allow_dl TINYINT NOT NULL DEFAULT 0"); } catch (e2) { /* column already exists */ }
+         try { await db.query("ALTER TABLE " + t + " ADD COLUMN allow_dl TINYINT NOT NULL DEFAULT 0"); } catch (e2) { /* column already exists */ }
     }
+    await db.query("CREATE TABLE IF NOT EXISTS status_audience (status_id INT NOT NULL, user_id INT NOT NULL, PRIMARY KEY (status_id, user_id), INDEX (user_id))");
+    const newCols = [
+      "allow_reply TINYINT NOT NULL DEFAULT 1",
+      "aud_mode VARCHAR(10) NOT NULL DEFAULT ''",
+      "v_start FLOAT NULL",
+      "v_end FLOAT NULL",
+      "v_mute TINYINT NOT NULL DEFAULT 0"
+    ];
+    for (const t2 of ["status_posts", "status_scheduled"]) {
+      for (const c of newCols) {
+        try { await db.query("ALTER TABLE " + t2 + " ADD COLUMN " + c); } catch (e3) { /* already there */ }
+      }
+    }
+    try { await db.query("ALTER TABLE status_scheduled ADD COLUMN aud_ids TEXT NULL"); } catch (e4) { /* already there */ }
   } catch (e) {
     console.error("Could not set up status tables", e);
   }
@@ -152,6 +166,99 @@ async function viewersOf(owner) {
   });
 }
 
+// Can this viewer see this one status? (its own audience first, else the owner's privacy)
+async function canSeePost(s, viewer) {
+  const owner = Number(s.user_id);
+  if (owner === viewer) return true;
+  const am = String(s.aud_mode || "");
+  if (!am) return canSee(owner, viewer);
+  const [c] = await db.query(
+    "SELECT 1 FROM chats WHERE (user1_id = ? AND user2_id = ?) OR (user1_id = ? AND user2_id = ?) LIMIT 1",
+    [owner, viewer, viewer, owner]
+  );
+  if (!c.length) return false;
+  const bl = await blockedSet(owner);
+  if (bl[viewer]) return false;
+  if (am === "contacts") return true;
+  const [x] = await db.query("SELECT 1 FROM status_audience WHERE status_id = ? AND user_id = ? LIMIT 1", [Number(s.id), viewer]);
+  return am === "except" ? x.length === 0 : x.length > 0;
+}
+
+function pickAudience(b, mineIds) {
+  const mode = ["contacts", "except", "only"].indexOf(b.audMode) >= 0 ? b.audMode : "";
+  const ids = (mode === "except" || mode === "only")
+    ? cleanIds(b.audIds).filter(function (x) { return mineIds.indexOf(x) >= 0; })
+    : [];
+  return { mode: mode, ids: ids };
+}
+
+async function saveAudience(statusId, ids) {
+  if (!ids || !ids.length) return;
+  const rows = ids.map(function (id) { return [statusId, id]; });
+  await db.query("INSERT IGNORE INTO status_audience (status_id, user_id) VALUES ?", [rows]);
+}
+
+// Reads and checks the body of a new or scheduled status
+async function readStatusBody(b, me) {
+  const kind = ["text", "image", "video"].indexOf(b.kind) >= 0 ? b.kind : "";
+  if (!kind) return { error: "Invalid status" };
+  const text = String(b.text || "").trim().slice(0, 700);
+  let mediaUrl = null;
+  let bg = null;
+  let vStart = null;
+  let vEnd = null;
+  let vMute = 0;
+  if (kind === "text") {
+    if (!text) return { error: "Type something first" };
+    bg = /^#[0-9a-fA-F]{6}$/.test(String(b.bg || "")) ? String(b.bg) : "#2f7de1";
+  } else {
+    mediaUrl = String(b.mediaUrl || "").trim();
+    const part = kind === "image" ? "/image/upload/" : "/video/upload/";
+    if (mediaUrl.indexOf(CL) !== 0 || mediaUrl.length > 500 || mediaUrl.indexOf(part) < 0) return { error: "Invalid file" };
+    if (kind === "video") {
+      const s = Number(b.trimStart);
+      const e = Number(b.trimEnd);
+      if (isFinite(s) && isFinite(e) && s >= 0 && e > s) {
+        if (e - s > 61) return { error: "Video must be 60 seconds or shorter" };
+        vStart = Math.round(s * 10) / 10;
+        vEnd = Math.round(e * 10) / 10;
+      }
+      vMute = b.mute ? 1 : 0;
+    }
+  }
+  const mine = await contactIds(me);
+  const aud = pickAudience(b, mine);
+  if (aud.mode === "only" && !aud.ids.length) return { error: "Pick at least one person" };
+  return {
+    kind: kind, text: text, mediaUrl: mediaUrl, bg: bg,
+    allowDl: b.allowDl ? 1 : 0,
+    allowReply: b.allowReply === false ? 0 : 1,
+    vStart: vStart, vEnd: vEnd, vMute: vMute,
+    audMode: aud.mode, audIds: aud.ids
+  };
+}
+
+// Tell contacts who are tagged with @name (only if they can see this status)
+async function notifyMentions(owner, text, statusId, audMode) {
+  try {
+    if (!text || String(text).indexOf("@") < 0) return;
+    const ids = await contactIds(owner);
+    if (!ids.length) return;
+    const [us] = await db.query("SELECT id, username FROM users WHERE id IN (?)", [ids]);
+    const [me] = await db.query("SELECT username FROM users WHERE id = ?", [owner]);
+    const low = String(text).toLowerCase();
+    const from = me.length ? me[0].username : "Someone";
+    for (let i = 0; i < us.length; i++) {
+      const nm = String(us[i].username || "").toLowerCase();
+      if (!nm || low.indexOf("@" + nm) < 0) continue;
+      if (!(await canSeePost({ id: statusId, user_id: owner, aud_mode: audMode || "" }, Number(us[i].id)))) continue;
+      tell([Number(us[i].id)], "status_mention", { status_id: statusId, from: from });
+    }
+  } catch (e) {
+    console.error(e);
+  }
+}
+
 function photoOf(row, me) {
   const show = Number(row.id) === me || Number(row.priv_photo) !== 0;
   return show ? (row.avatar_url || null) : null;
@@ -167,7 +274,11 @@ function item(r, views) {
     created_ms: Number(r.created_ms),
     expires_ms: Number(r.expires_ms),
        views: views || 0,
-    allow_dl: Number(r.allow_dl) === 1
+     allow_dl: Number(r.allow_dl) === 1,
+    allow_reply: r.allow_reply === undefined ? true : Number(r.allow_reply) !== 0,
+    v_start: r.v_start === null || r.v_start === undefined ? null : Number(r.v_start),
+    v_end: r.v_end === null || r.v_end === undefined ? null : Number(r.v_end),
+    v_mute: Number(r.v_mute) === 1
   };
 }
 
@@ -196,7 +307,7 @@ router.get("/feed", async function (req, res) {
     const [pd] = await db.query("SELECT allow_dl FROM status_privacy WHERE user_id = ?", [me]);
     meInfo.allow_dl = pd.length ? Number(pd[0].allow_dl) === 1 : false;
     const [mineRows] = await db.query(
-      "SELECT id, kind, text, media_url, bg, allow_dl, created_ms, expires_ms FROM status_posts WHERE user_id = ? AND expires_ms > ? ORDER BY id ASC",
+      "SELECT id, kind, text, media_url, bg, allow_dl, allow_reply, v_start, v_end, v_mute, created_ms, expires_ms FROM status_posts WHERE user_id = ? AND expires_ms > ? ORDER BY id ASC",
       [me, now]
     );
     const counts = {};
@@ -228,7 +339,7 @@ router.get("/feed", async function (req, res) {
     const contacts = [];
     if (ids.length) {
       const [posts] = await db.query(
-        "SELECT id, user_id, kind, text, media_url, bg, allow_dl, created_ms, expires_ms FROM status_posts WHERE user_id IN (?) AND expires_ms > ? ORDER BY id ASC",
+        "SELECT id, user_id, kind, text, media_url, bg, allow_dl, allow_reply, aud_mode, v_start, v_end, v_mute, created_ms, expires_ms FROM status_posts WHERE user_id IN (?) AND expires_ms > ? ORDER BY id ASC",
         [ids, now]
       );
       if (posts.length) {
@@ -253,7 +364,19 @@ router.get("/feed", async function (req, res) {
           else allowed[o] = true;
         });
 
-        const visible = posts.filter(function (p) { return allowed[Number(p.user_id)]; });
+               const audMe = {};
+        const audIds = posts.filter(function (p) { return p.aud_mode === "except" || p.aud_mode === "only"; }).map(function (p) { return Number(p.id); });
+        if (audIds.length) {
+          const [au] = await db.query("SELECT status_id FROM status_audience WHERE user_id = ? AND status_id IN (?)", [me, audIds]);
+          au.forEach(function (r) { audMe[Number(r.status_id)] = true; });
+        }
+        const visible = posts.filter(function (p) {
+          const am = String(p.aud_mode || "");
+          if (!am) return allowed[Number(p.user_id)];
+          if (am === "contacts") return true;
+          if (am === "except") return !audMe[Number(p.id)];
+          return !!audMe[Number(p.id)];
+        });
         if (visible.length) {
           const [vw] = await db.query(
             "SELECT status_id FROM status_views WHERE viewer_id = ? AND status_id IN (?)",
@@ -380,23 +503,8 @@ router.post("/privacy", async function (req, res) {
 router.post("/", async function (req, res) {
   try {
     const me = Number(req.user.id);
-    const b = req.body || {};
-    const kind = ["text", "image", "video"].indexOf(b.kind) >= 0 ? b.kind : "";
-    if (!kind) return res.status(400).json({ error: "Invalid status" });
-    const text = String(b.text || "").trim().slice(0, 700);
-    let mediaUrl = null;
-    let bg = null;
-
-    if (kind === "text") {
-      if (!text) return res.status(400).json({ error: "Type something first" });
-      bg = /^#[0-9a-fA-F]{6}$/.test(String(b.bg || "")) ? String(b.bg) : "#2f7de1";
-    } else {
-      mediaUrl = String(b.mediaUrl || "").trim();
-      const part = kind === "image" ? "/image/upload/" : "/video/upload/";
-      if (mediaUrl.indexOf(CL) !== 0 || mediaUrl.length > 500 || mediaUrl.indexOf(part) < 0) {
-        return res.status(400).json({ error: "Invalid file" });
-      }
-    }
+    const p = await readStatusBody(req.body || {}, me);
+    if (p.error) return res.status(400).json({ error: p.error });
 
     const now = Date.now();
     const [cnt] = await db.query("SELECT COUNT(*) AS n FROM status_posts WHERE user_id = ? AND expires_ms > ?", [me, now]);
@@ -405,10 +513,12 @@ router.post("/", async function (req, res) {
     }
 
     const [ins] = await db.query(
-         "INSERT INTO status_posts (user_id, kind, text, media_url, bg, allow_dl, created_ms, expires_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-      [me, kind, text, mediaUrl, bg, b.allowDl ? 1 : 0, now, now + DAY_MS]
+      "INSERT INTO status_posts (user_id, kind, text, media_url, bg, allow_dl, allow_reply, aud_mode, v_start, v_end, v_mute, created_ms, expires_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      [me, p.kind, p.text, p.mediaUrl, p.bg, p.allowDl, p.allowReply, p.audMode, p.vStart, p.vEnd, p.vMute, now, now + DAY_MS]
     );
+    await saveAudience(ins.insertId, p.audIds);
     tellOwnerCircle(me);
+    notifyMentions(me, p.text, ins.insertId, p.audMode);
     res.json({ ok: true, id: ins.insertId });
   } catch (e) {
     console.error(e);
@@ -422,11 +532,11 @@ router.post("/:id/view", async function (req, res) {
     const me = Number(req.user.id);
     const id = toId(req.params.id);
     if (!id) return res.status(400).json({ error: "Invalid request" });
-    const [s] = await db.query("SELECT id, user_id, expires_ms FROM status_posts WHERE id = ?", [id]);
+    const [s] = await db.query("SELECT id, user_id, expires_ms, aud_mode FROM status_posts WHERE id = ?", [id]);
     if (!s.length || Number(s[0].expires_ms) <= Date.now()) return res.status(404).json({ error: "Status not found" });
     const owner = Number(s[0].user_id);
     if (owner === me) return res.json({ ok: true });
-    if (!(await canSee(owner, me))) return res.status(403).json({ error: "Not allowed" });
+    if (!(await canSeePost(s[0], me))) return res.status(403).json({ error: "Not allowed" });
 
     // like chats: if my read receipts are off, my view is not saved
     let receipts = true;
@@ -490,11 +600,11 @@ router.post("/:id/like", async function (req, res) {
     const me = Number(req.user.id);
     const id = toId(req.params.id);
     if (!id) return res.status(400).json({ error: "Invalid request" });
-    const [s] = await db.query("SELECT id, user_id, expires_ms FROM status_posts WHERE id = ?", [id]);
+    const [s] = await db.query("SELECT id, user_id, expires_ms, aud_mode FROM status_posts WHERE id = ?", [id]);
     if (!s.length || Number(s[0].expires_ms) <= Date.now()) return res.status(404).json({ error: "Status not found" });
     const owner = Number(s[0].user_id);
     if (owner === me) return res.status(400).json({ error: "You cannot like your own status" });
-    if (!(await canSee(owner, me))) return res.status(403).json({ error: "Not allowed" });
+    if (!(await canSeePost(s[0], me))) return res.status(403).json({ error: "Not allowed" });
     const want = !!(req.body && req.body.liked);
     if (want) {
       const [ins] = await db.query(
@@ -522,11 +632,12 @@ router.post("/:id/reply", async function (req, res) {
     const id = toId(req.params.id);
     const text = String((req.body && req.body.text) || "").trim().slice(0, 1000);
     if (!id || !text) return res.status(400).json({ error: "Type a reply" });
-    const [s] = await db.query("SELECT id, user_id, kind, text, media_url, bg, expires_ms FROM status_posts WHERE id = ?", [id]);
+    const [s] = await db.query("SELECT id, user_id, kind, text, media_url, bg, expires_ms, aud_mode, allow_reply FROM status_posts WHERE id = ?", [id]);
     if (!s.length || Number(s[0].expires_ms) <= Date.now()) return res.status(404).json({ error: "Status not found" });
     const owner = Number(s[0].user_id);
-    if (owner === me) return res.status(400).json({ error: "Invalid request" });
-    if (!(await canSee(owner, me))) return res.status(403).json({ error: "Not allowed" });
+     if (owner === me) return res.status(400).json({ error: "Invalid request" });
+    if (Number(s[0].allow_reply) === 0) return res.status(403).json({ error: "Replies are turned off" });
+    if (!(await canSeePost(s[0], me))) return res.status(403).json({ error: "Not allowed" });
     const [c] = await db.query(
       "SELECT id FROM chats WHERE (user1_id = ? AND user2_id = ?) OR (user1_id = ? AND user2_id = ?) LIMIT 1",
       [owner, me, me, owner]
@@ -553,10 +664,10 @@ router.get("/:id/check", async function (req, res) {
     const me = Number(req.user.id);
     const id = toId(req.params.id);
     if (!id) return res.json({ ok: false });
-    const [s] = await db.query("SELECT user_id, expires_ms FROM status_posts WHERE id = ?", [id]);
+    const [s] = await db.query("SELECT id, user_id, expires_ms, aud_mode FROM status_posts WHERE id = ?", [id]);
     if (!s.length || Number(s[0].expires_ms) <= Date.now()) return res.json({ ok: false });
     const owner = Number(s[0].user_id);
-    if (owner !== me && !(await canSee(owner, me))) return res.json({ ok: false });
+ if (owner !== me && !(await canSeePost(s[0], me))) return res.json({ ok: false });
     res.json({ ok: true });
   } catch (e) {
     console.error(e);
@@ -575,7 +686,8 @@ router.delete("/:id", async function (req, res) {
     if (Number(s[0].user_id) !== me) return res.status(403).json({ error: "Not allowed" });
 
       await db.query("DELETE FROM status_views WHERE status_id = ?", [id]);
-    await db.query("DELETE FROM status_likes WHERE status_id = ?", [id]);
+await db.query("DELETE FROM status_likes WHERE status_id = ?", [id]);
+    await db.query("DELETE FROM status_audience WHERE status_id = ?", [id]);
     await db.query("DELETE FROM status_posts WHERE id = ?", [id]);
     if (s[0].media_url && dropFiles) dropFiles([s[0].media_url]).catch(function (e) { console.error(e); });
     tellOwnerCircle(me);
@@ -599,7 +711,8 @@ router.cleanup = async function () {
     if (rows.length) {
       const ids = rows.map(function (r) { return Number(r.id); });
        await db.query("DELETE FROM status_views WHERE status_id IN (?)", [ids]);
-      await db.query("DELETE FROM status_likes WHERE status_id IN (?)", [ids]);
+    await db.query("DELETE FROM status_likes WHERE status_id IN (?)", [ids]);
+      await db.query("DELETE FROM status_audience WHERE status_id IN (?)", [ids]);
       await db.query("DELETE FROM status_posts WHERE id IN (?)", [ids]);
       const urls = [];
       rows.forEach(function (r) { if (r.media_url && urls.indexOf(r.media_url) < 0) urls.push(r.media_url); });
@@ -636,21 +749,8 @@ router.post("/scheduled", async function (req, res) {
   try {
     const me = Number(req.user.id);
     const b = req.body || {};
-    const kind = ["text", "image", "video"].indexOf(b.kind) >= 0 ? b.kind : "";
-    if (!kind) return res.status(400).json({ error: "Invalid status" });
-    const text = String(b.text || "").trim().slice(0, 700);
-    let mediaUrl = null;
-    let bg = null;
-    if (kind === "text") {
-      if (!text) return res.status(400).json({ error: "Type something first" });
-      bg = /^#[0-9a-fA-F]{6}$/.test(String(b.bg || "")) ? String(b.bg) : "#2f7de1";
-    } else {
-      mediaUrl = String(b.mediaUrl || "").trim();
-      const part = kind === "image" ? "/image/upload/" : "/video/upload/";
-      if (mediaUrl.indexOf(CL) !== 0 || mediaUrl.length > 500 || mediaUrl.indexOf(part) < 0) {
-        return res.status(400).json({ error: "Invalid file" });
-      }
-    }
+    const p = await readStatusBody(b, me);
+    if (p.error) return res.status(400).json({ error: p.error });
     const now = Date.now();
     const at = Math.floor(Number(b.sendAt));
     if (!(at > now - 10 * 60000 && at <= now + 7 * DAY_MS + 60000)) {
@@ -661,8 +761,8 @@ router.post("/scheduled", async function (req, res) {
       return res.status(400).json({ error: "Only " + MAX_SCHEDULED + " statuses can wait at a time" });
     }
     await db.query(
-         "INSERT INTO status_scheduled (user_id, kind, text, media_url, bg, allow_dl, send_ms) VALUES (?, ?, ?, ?, ?, ?, ?)",
-      [me, kind, text, mediaUrl, bg, b.allowDl ? 1 : 0, at]
+      "INSERT INTO status_scheduled (user_id, kind, text, media_url, bg, allow_dl, allow_reply, aud_mode, aud_ids, v_start, v_end, v_mute, send_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      [me, p.kind, p.text, p.mediaUrl, p.bg, p.allowDl, p.allowReply, p.audMode, JSON.stringify(p.audIds), p.vStart, p.vEnd, p.vMute, at]
     );
     res.json({ ok: true });
   } catch (e) {
@@ -694,7 +794,7 @@ router.runScheduled = async function () {
   schedBusy = true;
   try {
     const [rows] = await db.query(
-      "SELECT id, user_id, kind, text, media_url, bg, allow_dl FROM status_scheduled WHERE send_ms <= ? AND claimed_ms < ? ORDER BY send_ms ASC LIMIT 50",
+      "SELECT id, user_id, kind, text, media_url, bg, allow_dl, allow_reply, aud_mode, aud_ids, v_start, v_end, v_mute FROM status_scheduled WHERE send_ms <= ? AND claimed_ms < ? ORDER BY send_ms ASC LIMIT 50",
       [Date.now(), Date.now() - 60000]
     );
     for (let i = 0; i < rows.length; i++) {
@@ -705,11 +805,15 @@ router.runScheduled = async function () {
       // lock the row first, so it cannot post two times
       const [lock] = await db.query("UPDATE status_scheduled SET claimed_ms = ? WHERE id = ? AND claimed_ms < ?", [now, r.id, now - 60000]);
       if (!lock.affectedRows) continue;
-      await db.query(
-               "INSERT INTO status_posts (user_id, kind, text, media_url, bg, allow_dl, created_ms, expires_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        [r.user_id, r.kind, r.text, r.media_url, r.bg, r.allow_dl ? 1 : 0, now, now + DAY_MS]
+      const [ins] = await db.query(
+        "INSERT INTO status_posts (user_id, kind, text, media_url, bg, allow_dl, allow_reply, aud_mode, v_start, v_end, v_mute, created_ms, expires_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [r.user_id, r.kind, r.text, r.media_url, r.bg, r.allow_dl ? 1 : 0, r.allow_reply ? 1 : 0, r.aud_mode || "", r.v_start, r.v_end, r.v_mute ? 1 : 0, now, now + DAY_MS]
       );
+      let aids = [];
+      try { aids = JSON.parse(r.aud_ids || "[]"); } catch (e5) { aids = []; }
+      await saveAudience(ins.insertId, cleanIds(aids));
       await db.query("DELETE FROM status_scheduled WHERE id = ?", [r.id]);
+      notifyMentions(Number(r.user_id), r.text, ins.insertId, r.aud_mode || "");
       await tellOwnerCircle(Number(r.user_id));
     }
   } catch (e) {
