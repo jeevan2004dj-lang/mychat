@@ -494,7 +494,8 @@ function renderSetup(main) {
   main.appendChild(note);
 
   main.appendChild(el("div", "st-lbl", "Time you expect to arrive (India time)"));
-   var tm = makeTime(setupVals.time);
+ var tm = makeTime(setupVals.time);
+  var prev = el("div", "st-note");
   function updDue() {
     var d = computeDue(setupVals.time);
     prev.textContent = d ? "Alert at: " + fmtWhen(d) : "";
