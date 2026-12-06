@@ -1352,18 +1352,18 @@ var erasing = false, ewidth = 0.045;
   function paintTools() {
     if (pb) {
       pb.style.background = (pen && !blurMode) ? "#fff" : "none";
-      pb.style.color = (pen && !blurMode) ? "#000" : "#fff";
+      pb.style.color = (pen && !blurMode) ? "#000" : "";
     }
     if (bb) {
       bb.style.background = (pen && blurMode) ? "#fff" : "none";
-      bb.style.color = (pen && blurMode) ? "#000" : "#fff";
+      bb.style.color = (pen && blurMode) ? "#000" : "";
     }
   }
   function setPen(on) {
     pen = on;
     cv.style.pointerEvents = on ? "auto" : "none";
       pb.style.background = on ? "#fff" : "none";
-    pb.style.color = on ? "#000" : "#fff";
+    pb.style.color = on ? "#000" : "";
     colors.style.display = on ? "flex" : "none";
     /* undo and redo stay visible */
     sizes.style.display = on ? "flex" : "none";
