@@ -1543,7 +1543,7 @@ b.style.fontSize = "20px"; b.style.fontWeight = "700"; b.style.width = "40px"; b
     ub.setAttribute("aria-label", "Undo");
     rb.setAttribute("aria-label", "Redo");
    tbl.appendChild(ub); tbl.appendChild(rb);
-    tbtn(ico('<path d="M12 2.7l5.7 5.7a8 8 0 1 1-11.4 0z"/>', 22), function () {
+    tbtn(ico('<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1" fill="currentColor"/><circle cx="12" cy="8.5" r="1" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1" fill="currentColor"/><circle cx="8.5" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="15.5" cy="12" r="1" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1" fill="currentColor"/><circle cx="12" cy="15.5" r="1" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1" fill="currentColor"/>', 22), function () {
       setPen(true);
           blurMode = true;
       toast("Rub over the part you want to blur");
