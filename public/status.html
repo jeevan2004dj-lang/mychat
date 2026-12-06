@@ -406,7 +406,17 @@ function localEmojis() {
     8: [[0x2764, 0x2764], [0x1F493, 0x1F49F], [0x1F500, 0x1F53D], [0x2705, 0x2705], [0x274C, 0x274C], [0x2B50, 0x2B50]],
     9: [[0x1F3C1, 0x1F3C1], [0x1F6A9, 0x1F6A9], [0x1F3F4, 0x1F3F4], [0x1F38C, 0x1F38C]]
   };
-  var KW = { 0: "face smile happy sad cry laugh emotion", 1: "hand people person body gesture", 3: "animal nature plant flower tree bird fish", 4: "food drink fruit eat meal snack", 5: "travel place vehicle car building transport", 6: "sport game activity ball", 7: "object thing tool light", 8: "symbol sign", 9: "flag" };
+  var KW = {
+    0: "face smile happy sad cry laugh emotion angry love kiss wink cool sleep think surprised scared",
+    1: "hand people person body gesture finger thumb clap pray wave man woman boy girl baby",
+    3: "animal nature plant flower tree bird fish dog cat horse cow pig monkey lion tiger bear rabbit snake insect bug butterfly leaf",
+    4: "food drink fruit vegetable eat meal snack pizza burger fries apple banana mango cake bread cheese egg meat rice coffee tea beer wine juice sweet candy",
+    5: "travel place vehicle car train bus tram metro rail railway truck taxi plane airplane rocket helicopter ship boat bike building house home hotel hospital bank school city station road",
+    6: "sport game activity ball football soccer cricket tennis basketball medal trophy party",
+    7: "object thing tool light bulb phone computer camera music book money clock key lock",
+    8: "symbol sign heart love tick cross arrow star",
+    9: "flag country"
+  };
   var out = EMOJIS.map(function (e) { return [e[0], e[1], 99]; });
   Object.keys(G).forEach(function (g) {
     G[g].forEach(function (r) {
