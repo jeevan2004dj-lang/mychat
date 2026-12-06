@@ -78,6 +78,10 @@
     background: rgba(30, 40, 35, 0.92); color: #fff; font-size: 13px; padding: 8px 14px; border-radius: 16px;
     max-width: 90%; text-align: center;
   }
+    .sp-sw { flex: none; width: 40px; height: 24px; border-radius: 12px; border: 0; padding: 0; position: relative; background: rgba(128,128,128,.5); cursor: pointer; }
+  .sp-sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left .15s; }
+  .sp-sw.on { background: var(--accent, #4caf7a); }
+  .sp-sw.on::after { left: 19px; }
 </style>
 </head>
 <body>
@@ -90,7 +94,15 @@
   <main class="sp-body" id="body">
     <div class="sp-head">Who can see my status updates</div>
     <div id="opts"></div>
-    <div class="sp-pick" id="pick" style="display:none"></div>
+     <div class="sp-pick" id="pick" style="display:none"></div>
+    <div class="sp-head">Downloads</div>
+    <div class="sp-opt" id="dlRow">
+      <div class="sp-opt-info">
+        <div class="sp-opt-t">Allow download</div>
+        <div class="sp-opt-s">Starting choice for new statuses. You can change it for each status when you post.</div>
+      </div>
+      <button class="sp-sw" id="dlSw" type="button" role="switch" aria-checked="false"></button>
+    </div>
   </main>
 
   <div class="sp-foot">
@@ -108,7 +120,7 @@ if (!token) { window.location.href = "login.html"; return; }
 function $(id) { return document.getElementById(id); }
 function mk(tag, cls) { var e = document.createElement(tag); if (cls) e.className = cls; return e; }
 
-var state = { mode: "contacts", except: [], only: [] };
+var state = { mode: "contacts", allow_dl: false, except: [], only: [] };
 var contacts = [];
 var query = "";
 var loaded = false;
@@ -252,7 +264,11 @@ function drawPick() {
     });
   }
 }
-
+function paintDl() {
+  $("dlSw").classList.toggle("on", state.allow_dl);
+  $("dlSw").setAttribute("aria-checked", state.allow_dl ? "true" : "false");
+}
+$("dlRow").onclick = function () { state.allow_dl = !state.allow_dl; paintDl(); };
 $("saveBtn").onclick = function () {
   var btn = this;
   if (!loaded) return;
@@ -262,7 +278,7 @@ $("saveBtn").onclick = function () {
   }
   btn.disabled = true;
   $("err").textContent = "";
-  api("POST", "/privacy", { mode: state.mode, except: state.except, only: state.only }).then(function (r) {
+  api("POST", "/privacy", { mode: state.mode, allowDl: state.allow_dl, except: state.except, only: state.only }).then(function (r) {
     btn.disabled = false;
     if (!r.ok) { $("err").textContent = r.data.error || "Could not save"; return; }
     toast("Saved");
@@ -282,7 +298,9 @@ function load() {
     }
     state.mode = ["contacts", "except", "only"].indexOf(p.data.mode) >= 0 ? p.data.mode : "contacts";
     state.except = p.data.except || [];
-    state.only = p.data.only || [];
+      state.only = p.data.only || [];
+    state.allow_dl = !!p.data.allow_dl;
+    paintDl();
     contacts = c.data.contacts || [];
     loaded = true;
     drawOpts();
