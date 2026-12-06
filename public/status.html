@@ -1498,5 +1498,47 @@ loadFeed();
 })();
 </script>
 <script src="swipe.js"></script>
+<style>img.emoji { height: 1.25em; width: 1.25em; vertical-align: -0.25em; margin: 0 1px; }</style>
+<script src="https://cdn.jsdelivr.net/npm/twemoji@14.0.2/dist/twemoji.min.js"></script>
+<script>
+(function () {
+  if (!window.twemoji) return;
+  var opts = {
+    callback: function (icon) {
+      return "/emoji/emoji_u" + icon.split("-").filter(function (c) { return c !== "fe0f"; })
+        .map(function (c) { return c.length < 4 ? ("000" + c).slice(-4) : c; }).join("_") + ".png";
+    },
+    attributes: function () {
+      return { onerror: "var s=document.createElement('span');s.className='noemo';s.textContent=this.alt;this.replaceWith(s)" };
+    }
+  };
+  function swap(t) {
+    var p = t.parentElement;
+    if (!p || p.closest("script,style,textarea,select,svg,.noemo,.ed-el")) return;
+    if (!twemoji.test(t.nodeValue)) return;
+    var box = document.createElement("span");
+    box.textContent = t.nodeValue;
+    twemoji.parse(box, opts);
+    if (!box.querySelector("img")) return;
+    var f = document.createDocumentFragment();
+    while (box.firstChild) f.appendChild(box.firstChild);
+    p.replaceChild(f, t);
+  }
+  function scan(n) {
+    if (n.nodeType === 3) { swap(n); return; }
+    if (n.nodeType !== 1) return;
+    var w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT), a = [];
+    while (w.nextNode()) a.push(w.currentNode);
+    a.forEach(swap);
+  }
+  scan(document.body);
+  new MutationObserver(function (list) {
+    list.forEach(function (m) {
+      if (m.type === "characterData") swap(m.target);
+      else Array.prototype.forEach.call(m.addedNodes, scan);
+    });
+  }).observe(document.body, { childList: true, subtree: true, characterData: true });
+})();
+</script>
 </body>
 </html>
