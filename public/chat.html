@@ -493,7 +493,8 @@
   .stc-b { padding: 8px 12px 11px; }
   .stc-r { font-size: 14px; margin: 3px 0; overflow-wrap: anywhere; }
   .stc-r b { color: #5b6b7f; font-weight: 500; margin-right: 4px; }
-  .stc-btn { display: block; margin-top: 9px; padding: 10px; border-radius: 10px; background: #f3b8b2; color: #7d241d; text-align: center; font-weight: 500; font-size: 14px; text-decoration: none; cursor: pointer; border: 1px solid #e59a93; }    /* call lines */
+.stc-btn { display: block; margin-top: 9px; padding: 10px; border-radius: 10px; background: #f3b8b2; color: #7d241d; text-align: center; font-weight: 500; font-size: 14px; text-decoration: none; cursor: pointer; border: 1px solid #e59a93; }
+  .stc-btn.off { background: #e5e7eb; color: #8a9199; border-color: #cfd4da; }  /* call lines */
   .mrow.callrow { justify-content: center; padding-top: 5px !important; padding-bottom: 5px !important; }
   .mrow.callrow .mcol { align-items: center; max-width: 90%; }
   .mrow.callrow .mcol .msg { border-radius: 14px; padding: 6px 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.12); background: var(--inb); font-weight: 600; }
@@ -1359,6 +1360,23 @@ function stPlain(t) {
   var p = stParse(t);
   return p ? p.title : t;
 }
+var stCache = {};
+function stEnded(id) {
+  var c = stCache[id];
+  if (c && c.done) return Promise.resolve(true);
+  if (c && c.p) return c.p;
+  var p = fetch("/api/safetrip/" + id, { headers: { Authorization: "Bearer " + token } })
+    .then(function (r) { return r.json().catch(function () { return {}; }); })
+    .then(function (d) {
+      var s = d && d.trip ? d.trip.state : "";
+      var end = s === "done" || s === "cancelled";
+      stCache[id] = end ? { done: true } : null;
+      return end;
+    })
+    .catch(function () { stCache[id] = null; return false; });
+  stCache[id] = { p: p };
+  return p;
+}
 function stCard(m) {
   var p = stParse(m.text);
   if (!p) return null;
@@ -1383,7 +1401,13 @@ function stCard(m) {
     var a = document.createElement("a");
     a.className = "stc-btn";
     a.href = p.url;
-    a.textContent = "View live location";
+     a.textContent = "View live location";
+    var tm = /[?&]trip=(\d+)/.exec(p.url);
+    if (tm) {
+      stEnded(Number(tm[1])).then(function (ended) {
+        if (ended) { a.className = "stc-btn off"; a.textContent = "Trip ended"; }
+      });
+    }
     a.onclick = function (ev) {
       ev.preventDefault();
       if (selCount() > 0) return;
