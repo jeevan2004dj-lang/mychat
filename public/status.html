@@ -161,7 +161,7 @@
 @media (min-width: 900px) {
   .st-app { left: 0; transform: none; width: var(--sb, 380px); max-width: none; z-index: 3; box-shadow: 0 0 24px rgba(0,0,0,.30); }
   body::after { content: "Select a status to view it"; position: fixed; top: 0; bottom: 0; left: var(--sb, 380px); right: 0; display: flex; align-items: center; justify-content: center; color: var(--sub, #6b7a72); font-size: 18px; background: color-mix(in srgb, var(--bg, #fff) 86%, #000); z-index: 1; }
-  .sv, .st-comp { position: fixed; inset: 0 0 0 var(--sb, 380px); }
+  .sv, .st-comp { position: fixed; top: 0; bottom: 0; right: auto; left: calc(var(--sb, 380px) + (100vw - var(--sb, 380px)) / 2); transform: translateX(-50%); width: min(860px, calc(100vw - var(--sb, 380px) - 28px)); box-shadow: 0 0 28px rgba(0,0,0,.32); }
   .st-sheet-ov { position: fixed; inset: 0 0 0 var(--sb, 380px); align-items: center; justify-content: center; }
   .st-sheet { max-width: 480px; border-radius: 14px; }
   .st-toast { left: calc(var(--sb, 380px) / 2); }
