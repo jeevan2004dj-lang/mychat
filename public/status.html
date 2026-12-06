@@ -216,6 +216,7 @@ try { var sb = localStorage.getItem("mychat_sb"); if (sb) document.documentEleme
 <style>
 .ed-s { position: absolute; right: -16px; top: 50%; margin-top: -14px; width: 28px; height: 28px; border-radius: 50%; background: #fff; color: #000; font: 16px/28px sans-serif; text-align: center; display: none; cursor: ew-resize; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
 .ed-el.sel .ed-s { display: block; }
+.ed-el img.shape-img { max-width: none !important; max-height: none !important; }
 </style>
 </head>
 <body>
@@ -1079,10 +1080,16 @@ var erasing = false, ewidth = 0.045;
     n.style.top = o.fy * 100 + "%";
     n.style.fontSize = Math.round(o.size * W) + "px";
     n.style.transform = "translate(-50%,-50%) rotate(" + o.rot + "rad)";
-    if (o.kind === "shape" && n.firstChild && n.firstChild.tagName === "IMG") {
-      n.firstChild.style.width = (1.1 * (o.sx || 1)) + "em";
-      n.firstChild.style.height = (1.1 * (o.sy || 1)) + "em";
-    }   if (i === sel) syncColors();
+       if (o.kind === "shape" && n.firstChild && n.firstChild.tagName === "IMG") {
+      var sim = n.firstChild;
+      sim.style.width = (1.1 * (o.sx || 1)) + "em";
+      sim.style.height = (1.1 * (o.sy || 1)) + "em";
+      sim.style.maxWidth = "none";
+      sim.style.maxHeight = "none";
+      sim.style.objectFit = "fill";
+      sim.style.flex = "none";
+    }
+    if (i === sel) syncColors();
     n.style.pointerEvents = pen ? "none" : "auto";
     n.classList.toggle("sel", i === sel);
   }
@@ -1102,7 +1109,8 @@ var erasing = false, ewidth = 0.045;
         var sm = document.createElement("img");
         sm.src = shapeImg(o.txt, o.color).src;
         sm.draggable = false;
-        sm.style.cssText = "display:block;width:1.1em;height:1.1em;pointer-events:none;";
+           sm.style.cssText = "display:block;width:1.1em;height:1.1em;pointer-events:none;max-width:none;max-height:none;";
+        sm.className = "shape-img";
         n.appendChild(sm);
       } else n.textContent = o.txt;
       if (o.kind === "text") { n.style.fontWeight = "700"; n.style.textShadow = "0 1px 4px rgba(0,0,0,.8)"; }
