@@ -232,8 +232,14 @@ try { var sb = localStorage.getItem("mychat_sb"); if (sb) document.documentEleme
   .st-opts .st-at { justify-content: center; }
   .st-al { margin-left: 0; justify-content: space-between; border: 1px solid rgba(128,128,128,.45); border-radius: 12px; padding: 8px 12px; }
 }
-.wa-th em { position: absolute; right: -6px; bottom: -6px; width: 16px; height: 16px; border-radius: 50%; background: #111b21; color: #fff; display: flex; align-items: center; justify-content: center; }
+.wa-th em { position: absolute; right: -8px; bottom: -8px; width: 22px; height: 22px; border-radius: 50%; background: #fff; color: #d93025; border: 1.5px solid #d93025; box-shadow: 0 1px 4px rgba(0,0,0,.35); z-index: 2; display: flex; align-items: center; justify-content: center; }
 .sv-dl { flex: none; border: 0; background: none; color: #fff; padding: 6px; cursor: pointer; display: none; align-items: center; justify-content: center; }
+.st-sch { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.st-sch .st-al { margin-left: 0; }
+@media (max-width: 480px) {
+  .st-sch { flex-direction: column; align-items: stretch; }
+  .st-sch .st-at { justify-content: center; }
+}
 </style>
 </head>
 <body>
@@ -926,25 +932,45 @@ function openScheduled(list, max) {
     row.appendChild(n); row.appendChild(t); row.appendChild(d);
     sh.list.appendChild(row);
   });
-}
-function optRow(sched) {
+}function optRow(sched) {
   function local(ms) {
     var d = new Date(ms);
     return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + "T" + pad(d.getHours()) + ":" + pad(d.getMinutes());
   }
   var row = mk("div", "st-opts");
-  var inp = null, on = !!feed.me.allow_dl;
-  row.sched = !!sched;
-  if (sched) {
-    var at = mk("div", "st-when st-at");
-    var s = mk("span"); s.textContent = "\u23F0 Post at";
-    inp = mk("input"); inp.type = "datetime-local";
+  var on = !!feed.me.allow_dl;
+  var sOn = !!sched;
+  row.sched = sOn;
+
+  var left = mk("div", "st-sch");
+  var sl = mk("div", "st-al");
+  var slab = mk("span"); slab.textContent = "\u23F0 Schedule";
+  var ssw = mk("button", "st-sw"); ssw.type = "button"; ssw.setAttribute("role", "switch");
+  sl.appendChild(slab); sl.appendChild(ssw);
+  left.appendChild(sl);
+
+  var at = mk("div", "st-when st-at");
+  var s = mk("span"); s.textContent = "Post at";
+  var inp = mk("input"); inp.type = "datetime-local";
+  at.appendChild(s); at.appendChild(inp);
+  left.appendChild(at);
+  row.appendChild(left);
+
+  function fillTime() {
     inp.min = local(Date.now() + 120000);
     inp.max = local(Date.now() + WEEK);
     inp.value = local(Date.now() + 3600000);
-    at.appendChild(s); at.appendChild(inp);
-    row.appendChild(at);
   }
+  fillTime();
+  function paintS() {
+    ssw.classList.toggle("on", sOn);
+    ssw.setAttribute("aria-checked", sOn ? "true" : "false");
+    at.style.display = sOn ? "" : "none";
+    row.sched = sOn;
+  }
+  sl.onclick = function () { sOn = !sOn; if (sOn) fillTime(); paintS(); };
+  paintS();
+
   var al = mk("div", "st-al");
   var lab = mk("span"); lab.innerHTML = ico(P.download, 16) + "Allow download";
   var sw = mk("button", "st-sw"); sw.type = "button"; sw.setAttribute("role", "switch");
@@ -953,10 +979,11 @@ function optRow(sched) {
   function paint() { sw.classList.toggle("on", on); sw.setAttribute("aria-checked", on ? "true" : "false"); }
   al.onclick = function () { on = !on; paint(); if (row.onChange) row.onChange(); };
   paint();
+
   row.getAllow = function () { return on; };
   row.setAllow = function (v) { on = !!v; paint(); };
   row.getTime = function () {
-    if (!inp) return 0;
+    if (!sOn) return 0;
     var t = new Date(inp.value).getTime(), now = Date.now();
     return t > now + 60000 && t <= now + WEEK ? t : 0;
   };
@@ -1761,7 +1788,7 @@ function switchTo(i) {
   }
 var curPos = 0;
 function dlOf(q) { return q.dl === undefined ? !!feed.me.allow_dl : !!q.dl; }
-  function dlBadge(t) { var m = mk("em"); m.innerHTML = ico(P.dloff, 10); t.appendChild(m); }
+  function dlBadge(t) { var m = mk("em"); m.innerHTML = ico(P.dloff, 14); t.appendChild(m); }
   function stripList() { var a = queue.slice(); a.splice(curPos, 0, "CUR"); return a; }
   function drawStrip() {
     strip.innerHTML = "";
