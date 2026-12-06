@@ -393,7 +393,31 @@ var IDB = {
   del: function (k) { return IDB.run("readwrite", function (s) { return s.delete(k); }).catch(function () {}); }
 };
 var EMOJI_P = null;
-function loadEmojiAll() {
+function loadEmojiAll() { return Promise.resolve(localEmojis()); }
+function localEmojis() {
+  var G = {
+    0: [[0x1F600, 0x1F64F], [0x1F910, 0x1F92F], [0x1F970, 0x1F976], [0x1F978, 0x1F97A]],
+    1: [[0x1F440, 0x1F450], [0x1F466, 0x1F478], [0x1F481, 0x1F483], [0x1F485, 0x1F487], [0x1F4AA, 0x1F4AA], [0x270A, 0x270D], [0x1F91A, 0x1F91F], [0x1F930, 0x1F939], [0x1F9D1, 0x1F9DD]],
+    3: [[0x1F400, 0x1F43E], [0x1F980, 0x1F9AE], [0x1F331, 0x1F344]],
+    4: [[0x1F345, 0x1F37B], [0x1F950, 0x1F96B]],
+    5: [[0x1F680, 0x1F6A4], [0x1F3E0, 0x1F3F0], [0x1F30D, 0x1F320]],
+    6: [[0x1F3A0, 0x1F3CA], [0x1F3CF, 0x1F3D3], [0x1F947, 0x1F94F], [0x26BD, 0x26BE]],
+    7: [[0x1F4A1, 0x1F4FC], [0x1F50B, 0x1F52F], [0x1F525, 0x1F525]],
+    8: [[0x2764, 0x2764], [0x1F493, 0x1F49F], [0x1F500, 0x1F53D], [0x2705, 0x2705], [0x274C, 0x274C], [0x2B50, 0x2B50]],
+    9: [[0x1F3C1, 0x1F3C1], [0x1F6A9, 0x1F6A9], [0x1F3F4, 0x1F3F4], [0x1F38C, 0x1F38C]]
+  };
+  var out = EMOJIS.map(function (e) { return [e[0], e[1], 99]; });
+  Object.keys(G).forEach(function (g) {
+    G[g].forEach(function (r) {
+      for (var c = r[0]; c <= r[1]; c++) out.push([String.fromCodePoint(c), "", Number(g)]);
+    });
+  });
+  "IN US GB CA AU JP KR CN FR DE IT ES BR MX RU AE SA PK BD LK NP SG MY ID TH VN PH TR EG ZA NG KE NZ IE NL SE NO CH".split(" ").forEach(function (cc) {
+    out.push([String.fromCodePoint(0x1F1E6 + cc.charCodeAt(0) - 65, 0x1F1E6 + cc.charCodeAt(1) - 65), cc.toLowerCase() + " flag", 9]);
+  });
+  return out;
+}
+function loadEmojiAllOld() {
   if (!EMOJI_P) {
     EMOJI_P = fetch("https://cdn.jsdelivr.net/npm/emojibase-data@15/en/compact.json").catch(function () { return fetch("https://unpkg.com/emojibase-data@15/en/compact.json"); })
       .then(function (r) { return r.json(); })
