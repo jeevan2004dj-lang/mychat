@@ -308,6 +308,13 @@ try { var sb = localStorage.getItem("mychat_sb"); if (sb) document.documentEleme
 .sv-voice { position: absolute; left: 50%; top: 104px; transform: translateX(-50%); z-index: 4; display: flex; align-items: center; gap: 8px; border: 0; border-radius: 22px; padding: 8px 16px 8px 10px; background: rgba(0,0,0,.55); color: #fff; font-size: 14px; font-weight: 600; font-family: inherit; cursor: pointer; }
 .sv-voice span { display: flex; align-items: center; }
 </style>
+<style>
+.wa-th.wa-card { width: auto; height: auto; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 4px; background: #fff; border: 1px solid #d1d7db; border-radius: 10px; }
+.wa-th.wa-card.cur { border: 2px solid var(--accent, #4caf7a); padding: 3px; }
+.wa-th.wa-card .wa-pic { width: 46px; height: 46px; border-radius: 6px; background: center/cover no-repeat; }
+.wa-ic { display: flex; align-items: center; justify-content: center; gap: 1px; min-height: 12px; }
+.wa-ic span { display: flex; }
+</style>
 </head>
 <body>
 <div class="st-app" id="app">
@@ -1507,7 +1514,7 @@ function openScheduled(list, max) {
     warn.style.display = sOn ? "" : "none";
     row.sched = sOn;
   }
-  sl.onclick = function () { sOn = !sOn; if (sOn) fillTime(); paintS(); };
+  sl.onclick = function () { sOn = !sOn; if (sOn) fillTime(); paintS(); if (row.onChange) row.onChange(); };
   paintS();
 
   var al = mk("div", "st-al");
@@ -1526,14 +1533,14 @@ function openScheduled(list, max) {
   var rsw = mk("button", "st-sw"); rsw.type = "button"; rsw.setAttribute("role", "switch");
   rl.appendChild(rlab); rl.appendChild(rsw);
   function paintR() { rsw.classList.toggle("on", rep); rsw.setAttribute("aria-checked", rep ? "true" : "false"); }
-  rl.onclick = function () { rep = !rep; paintR(); };
+  rl.onclick = function () { rep = !rep; paintR(); if (row.onChange) row.onChange(); };
   paintR();
   var ab = mk("button", "st-aud"); ab.type = "button";
   function paintA() {
     ab.textContent = "\uD83D\uDC41\uFE0F Who can see: " + (aMode === "contacts" ? "All contacts" : aMode === "except" ? "All except " + aIds.length : aMode === "only" ? "Only " + aIds.length : "My default");
   }
   ab.onclick = function () {
-    openAudience(row.closest(".st-comp") || app, aMode, aIds, function (m, ids) { aMode = m; aIds = ids; paintA(); });
+    openAudience(row.closest(".st-comp") || app, aMode, aIds, function (m, ids) { aMode = m; aIds = ids; paintA(); if (row.onChange) row.onChange(); });
   };
   paintA();
   more2.appendChild(rl); more2.appendChild(ab);
@@ -2618,7 +2625,22 @@ var curPos = 0;
     });
   }
 function dlOf(q) { return q.dl === undefined ? !!feed.me.allow_dl : !!q.dl; }
-  function dlBadge(t) { var m = mk("em"); m.innerHTML = ico(P.dloff, 14); t.appendChild(m); }
+function dlBadge() {}
+  function cardIcons(t, dlOn) {
+    var pic = mk("div", "wa-pic");
+    pic.style.backgroundImage = t.style.backgroundImage;
+    t.style.backgroundImage = "";
+    var ic = mk("div", "wa-ic");
+    var ex = tr.getExtra();
+    function add(p, c) { var s = mk("span"); s.style.color = c; s.innerHTML = ico(p, 11); ic.appendChild(s); }
+    if (!dlOn) add(P.dloff, "#d93025");
+    if (tr.sched) add('<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>', "#25a36a");
+    if (!ex.allowReply) add('<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/><line x1="3" y1="3" x2="21" y2="21"/>', "#d93025");
+    if (ex.audMode) add(P.eye, "#185FA5");
+    t.classList.add("wa-card");
+    t.insertBefore(ic, t.firstChild);
+    t.insertBefore(pic, t.firstChild);
+  }
   function stripList() { var a = queue.slice(); a.splice(curPos, 0, "CUR"); return a; }
   function drawStrip() {
     strip.innerHTML = "";
@@ -2643,6 +2665,7 @@ function dlOf(q) { return q.dl === undefined ? !!feed.me.allow_dl : !!q.dl; }
         };
         t.appendChild(xx);
       }
+        cardIcons(t, q === "CUR" ? tr.getAllow() : dlOf(q));
           holdDrag(t, k);
       strip.appendChild(t);
     });
