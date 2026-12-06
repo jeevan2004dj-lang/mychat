@@ -1352,7 +1352,9 @@ bot.className = "wa-foot";
       var t = mk("div", "wa-th");
       t.style.backgroundImage = 'url("' + q.thumb + '")';
       var xx = mk("b"); xx.textContent = "\u2715";
-      xx.onclick = function () { queue.splice(i, 1); drawStrip(); };
+ xx.onclick = function (e) { e.stopPropagation(); queue.splice(i, 1); drawStrip(); };
+      t.style.cursor = "pointer";
+      t.onclick = function () { switchTo(i); };
       t.appendChild(xx);
       strip.appendChild(t);
     });
@@ -1372,7 +1374,7 @@ bot.className = "wa-foot";
     if (!nf) return;
     if (!/^image\//.test(nf.type) || nf.size > PHOTO_MAX) { toast("Choose a photo under 15 MB"); return; }
     getFile().then(function (fl) {
-      queue.push({ blob: fl, cap: cap.value.trim(), thumb: URL.createObjectURL(fl) });
+      queue.push({ blob: fl, cap: cap.value.trim(), thumb: URL.createObjectURL(fl), baseSrc: S.src, strokes: S.strokes, els: S.els });
       var nu = URL.createObjectURL(nf);
       urls.push(nu);
       f = nf; url = nu;
@@ -1383,6 +1385,22 @@ bot.className = "wa-foot";
       drawStrip();
     });
   };
+function switchTo(i) {
+    var q = queue[i];
+    if (!q) return;
+    getFile().then(function (fl) {
+      var me = { blob: fl, cap: cap.value.trim(), thumb: URL.createObjectURL(fl), baseSrc: S.src, strokes: S.strokes, els: S.els };
+      var src = q.baseSrc;
+      if (!src) { src = URL.createObjectURL(q.blob); urls.push(src); }
+      queue[i] = me;
+      f = q.blob; url = src;
+      S = { src: src, strokes: q.strokes || [], els: q.els || [] };
+      past = []; future = []; sel = -1; cap.value = q.cap || "";
+      setPen(false);
+      apply();
+      drawStrip();
+    });
+  }
   function sendMany(at) {
     getFile().then(function (fl) {
       var curItem = { blob: fl, cap: cap.value.trim() };
