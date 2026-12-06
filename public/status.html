@@ -369,12 +369,87 @@ var EMOJIS = ("😀 smile happy|😃 smile happy|😄 laugh happy|😁 grin|😆
   return [s.slice(0, i), s.slice(i + 1)];
 });
 var EIMG = {};
+var EMOJI_P = null;
+function loadEmojiAll() {
+  if (!EMOJI_P) {
+    EMOJI_P = fetch("https://cdn.jsdelivr.net/npm/emojibase-data@15/en/compact.json")
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        return d.filter(function (e) { return e.emoji && e.group !== undefined && e.group !== 2; })
+          .map(function (e) { return [e.emoji, ((e.label || "") + " " + (e.tags || []).join(" ")).toLowerCase(), e.group]; });
+      })
+      .catch(function () { EMOJI_P = null; return null; });
+  }
+  return EMOJI_P;
+}
 function emojiUrl(t) {
   return "/emoji/emoji_u" + Array.from(t).map(function (c) { return c.codePointAt(0).toString(16); })
     .filter(function (c) { return c !== "fe0f"; })
     .map(function (c) { return c.length < 4 ? ("000" + c).slice(-4) : c; }).join("_") + ".png";
 }
 function openEmoji(parent, onPick) {
+  var sh = openSheet(parent, "Emoji", []);
+  var panel = sh.ov.firstChild;
+  panel.style.height = "70%";
+  var sb = mk("input", "ed-search");
+  sb.type = "text";
+  sb.placeholder = "Search (example: laugh)";
+  panel.insertBefore(sb, sh.list);
+  var tabs = mk("div");
+  tabs.style.cssText = "display:flex;gap:2px;padding:0 8px;overflow-x:auto;flex:none;";
+  panel.insertBefore(tabs, sh.list);
+  var gr = mk("div");
+  gr.style.cssText = "display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:2px;padding:8px;font-size:28px;text-align:center;";
+  sh.list.appendChild(gr);
+  var data = EMOJIS.map(function (e) { return [e[0], e[1], -1]; });
+  var cat = -1, shown = 0, cur = [], CHUNK = 160;
+  var TABS = [[-1, "\u2B50"], [0, "\uD83D\uDE00"], [1, "\uD83D\uDC4B"], [3, "\uD83D\uDC3B"], [4, "\uD83C\uDF54"], [5, "\u2708\uFE0F"], [6, "\u26BD"], [7, "\uD83D\uDCA1"], [8, "\u2764\uFE0F"], [9, "\uD83D\uDEA9"]];
+  function more() {
+    var end = Math.min(cur.length, shown + CHUNK);
+    for (; shown < end; shown++) {
+      (function (em) {
+        var b = mk("div");
+        b.textContent = em[0];
+        b.style.cssText = "padding:6px 0;cursor:pointer;";
+        b.onclick = function () { onPick(em[0]); };
+        gr.appendChild(b);
+      })(cur[shown]);
+    }
+  }
+  function draw() {
+    var q = sb.value.trim().toLowerCase();
+    cur = data.filter(function (em) { return (cat < 0 || em[2] === cat) && (!q || em[1].indexOf(q) >= 0); });
+    gr.innerHTML = "";
+    shown = 0;
+    sh.list.scrollTop = 0;
+    more();
+  }
+  sh.list.addEventListener("scroll", function () {
+    if (shown < cur.length && sh.list.scrollTop + sh.list.clientHeight > sh.list.scrollHeight - 300) more();
+  });
+  TABS.forEach(function (t) {
+    var b = mk("button");
+    b.type = "button";
+    b.textContent = t[1];
+    b.style.cssText = "flex:none;border:0;background:none;font-size:20px;padding:6px 9px;cursor:pointer;border-bottom:3px solid transparent;";
+    b.onclick = function () {
+      cat = t[0];
+      Array.prototype.forEach.call(tabs.children, function (k) { k.style.borderBottomColor = k === b ? "var(--accent,#4caf7a)" : "transparent"; });
+      draw();
+    };
+    tabs.appendChild(b);
+  });
+  tabs.firstChild.style.borderBottomColor = "var(--accent,#4caf7a)";
+  sb.oninput = draw;
+  draw();
+  loadEmojiAll().then(function (all) {
+    if (!all || !sh.ov.isConnected) return;
+    data = all;
+    draw();
+  });
+  return sh;
+}
+function openEmojiOld(parent, onPick) {
   var sh = openSheet(parent, "Emoji", []);
   var sb = mk("input", "ed-search");
   sb.type = "text";
