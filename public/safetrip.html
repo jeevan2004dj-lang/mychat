@@ -93,6 +93,60 @@ function loadContacts() {
     }).catch(function () { contacts = []; });
 }
 
+function openPicker(done) {
+  var ov = el("div");
+  ov.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100;display:flex;align-items:flex-end;justify-content:center";
+  var box = el("div");
+  box.style.cssText = "background:var(--inb);color:var(--txt);width:100%;max-width:480px;max-height:80%;border-radius:16px 16px 0 0;display:flex;flex-direction:column;padding:14px 16px";
+  var ttl = el("div", "st-big", "Add people");
+  ttl.style.fontSize = "18px";
+  var cnt = el("div", "st-note");
+  var sr = el("input", "st-in");
+  sr.type = "text";
+  sr.placeholder = "Search contacts";
+  sr.style.margin = "8px 0";
+  var list = el("div");
+  list.style.cssText = "overflow-y:auto;flex:1;min-height:80px";
+  var picked = setupVals.backups.slice();
+  function paint() {
+    cnt.textContent = picked.length + " of 3 selected";
+    list.innerHTML = "";
+    if (!contacts) { list.appendChild(el("div", "st-note", "Loading contacts...")); return; }
+    var q = sr.value.trim().toLowerCase();
+    var shown = contacts.filter(function (c) { return !q || String(c.other_name).toLowerCase().indexOf(q) >= 0; });
+    if (!shown.length) { list.appendChild(el("div", "st-note", "No contacts found.")); return; }
+    shown.forEach(function (c) {
+      var cid = Number(c.other_id);
+      var on = picked.indexOf(cid) >= 0;
+      var r = el("div", "st-row", (on ? "\u2611  " : "\u2610  ") + c.other_name);
+      r.style.cssText = "padding:11px 4px;border-bottom:1px solid var(--bd);cursor:pointer";
+      r.onclick = function () {
+        var i = picked.indexOf(cid);
+        if (i >= 0) picked.splice(i, 1);
+        else if (picked.length >= 3) { toast("Only 3 people"); return; }
+        else picked.push(cid);
+        paint();
+      };
+      list.appendChild(r);
+    });
+  }
+  sr.oninput = paint;
+  box.appendChild(ttl);
+  box.appendChild(cnt);
+  box.appendChild(sr);
+  box.appendChild(list);
+  box.appendChild(btn("Done", "green", function () {
+    setupVals.backups = picked;
+    ov.remove();
+    done();
+  }));
+  box.appendChild(btn("Cancel", "line", function () { ov.remove(); }));
+  ov.appendChild(box);
+  ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
+  document.body.appendChild(ov);
+  paint();
+  loadContacts().then(paint);
+}
 var lastPos = null, watchId = null, sendTimer = null, wakeLock = null;
 var sending = false, sentFirst = false;
 var locIssue = "";               // "" or "off" or "wait"
@@ -332,9 +386,9 @@ function renderSetup(main) {
   main.appendChild(el("div", "st-lbl", "Time to answer after the alert"));
   main.appendChild(graceChips());
 
-   main.appendChild(el("div", "st-lbl", "Backup people (up to 2)"));
+   main.appendChild(el("div", "st-lbl", "Extra people (up to 3)"));
   main.appendChild(el("div", "st-note", "They get the same alerts and live location as " + who + ", at the same time."));
-  var bkBox = el("div", "st-chips");
+   var bkBox = el("div", "st-chips");
   main.appendChild(bkBox);
   function drawBk() {
     bkBox.innerHTML = "";
