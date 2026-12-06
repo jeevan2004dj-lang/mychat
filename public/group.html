@@ -649,7 +649,7 @@ if (window.twemoji) {
   var _tp = twemoji.parse;
   twemoji.parse = function (n, o) {
     return _tp.call(twemoji, n, Object.assign({
-      callback: function (icon) { return "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@main/svg/emoji_u" + icon.replace(/-/g, "_") + ".svg"; },
+      callback: function (icon) { return "/emoji/emoji_u" + icon.split("-").filter(function (c) { return c !== "fe0f"; }).map(function (c) { return c.length < 4 ? ("000" + c).slice(-4) : c; }).join("_") + ".png"; },
       attributes: function () { return { onerror: "this.replaceWith(document.createTextNode(this.alt))" }; }
     }, typeof o === "object" ? o : {}));
   };
@@ -1913,7 +1913,8 @@ if (window.twemoji) twemoji.parse(qt);
       };
       rc.appendChild(pill);
     });
-    col.appendChild(rc);
+if (window.twemoji) twemoji.parse(rc);
+col.appendChild(rc);
   }
     row.appendChild(col);
    if (m.failed) {
@@ -3044,6 +3045,69 @@ function showCat(i) {
     grid.scrollTop = 0;
   };
 })();
+/* ---------- all emojis in the list ---------- */
+(function () {
+  var oldSplit = splitEmoji;
+  splitEmoji = function (s) { return Array.isArray(s) ? s : oldSplit(s); };
+  var oldParse = window.twemoji && twemoji.parse;
+  if (oldParse) twemoji.parse = function (n, o) {
+    if (n && n.id === "egrid") o = { attributes: function () { return { loading: "lazy", onerror: "this.replaceWith(document.createTextNode(this.alt))" }; } };
+    return oldParse(n, o);
+  };
+  fetch("https://cdn.jsdelivr.net/npm/unicode-emoji-json@0.8.0/data-by-group.json")
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      var cats = [];
+      Object.keys(d).forEach(function (k) {
+        var items = d[k].emojis || d[k];
+        var list = items.map(function (x) {
+          var n = String(x.name || "").toLowerCase();
+          if (n && !EKEY[n]) EKEY[n] = [x.emoji];
+          return x.emoji;
+        });
+        if (list.length) cats.push([list[0], list]);
+      });
+      if (!cats.length) return;
+      EMOJI_CATS.length = 0;
+      var tabs = $("etabs");
+      tabs.innerHTML = "";
+      cats.forEach(function (c, i) {
+        EMOJI_CATS.push(c);
+        var b = document.createElement("button");
+        b.type = "button";
+        b.textContent = c[0];
+        b.onclick = function () { showCat(i); };
+        tabs.appendChild(b);
+      });
+      showCat(0);
+      if (window.twemoji) twemoji.parse(tabs);
+    })
+    .catch(function () {});
+})();
+
+/* ---------- moving emojis in messages ---------- */
+(function () {
+  var box = document.getElementById("msgs");
+  if (!box || !window.MutationObserver) return;
+  function url(codes) { return "https://fonts.gstatic.com/s/e/notoemoji/latest/" + codes.join("_") + "/512.webp"; }
+  function move(img) {
+    if (img.__anim || !img.closest(".mtext")) return;
+    img.__anim = 1;
+    var all = Array.from(img.alt).map(function (c) { return c.codePointAt(0).toString(16); });
+    var tries = [url(all), url(all.filter(function (c) { return c !== "fe0f"; }))];
+    (function next(i) {
+      if (i >= tries.length) return;
+      var t = new Image();
+      t.onload = function () { img.src = tries[i]; };
+      t.onerror = function () { next(i + 1); };
+      t.src = tries[i];
+    })(0);
+  }
+  function scan() { Array.prototype.forEach.call(box.querySelectorAll(".mtext img.emoji"), move); }
+  new MutationObserver(scan).observe(box, { childList: true, subtree: true });
+  scan();
+})();
+
 function openEmoji() {
   $("emojipanel").style.display = "flex";
   $("emojiBtn").innerHTML = KB_ICON;
