@@ -973,8 +973,17 @@
 })();
 (function () {
   if (document.querySelector('link[rel~="icon"]')) return;
-  var l = document.createElement("link");
-  l.rel = "icon";
-  l.href = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%234caf7a'/%3E%3Ctext x='50' y='68' font-size='56' text-anchor='middle' fill='white'%3EM%3C/text%3E%3C/svg%3E";
-  document.head.appendChild(l);
+  fetch("/manifest.json")
+    .then(function (r) { return r.json(); })
+    .then(function (m) {
+      var list = m.icons || [];
+      if (!list.length) return;
+      var pick = list[0];
+      list.forEach(function (i) { if (String(i.sizes || "").indexOf("192") >= 0) pick = i; });
+      var l = document.createElement("link");
+      l.rel = "icon";
+      l.href = new URL(pick.src, location.origin).href;
+      document.head.appendChild(l);
+    })
+    .catch(function () {});
 })();
