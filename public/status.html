@@ -2402,7 +2402,7 @@ loadFeed();
 #sbDrag { display: none; }
 @media (min-width: 900px) {
   #sbDrag { display: block; position: fixed; top: 0; bottom: 0; left: calc(var(--sb, 380px) - 4px); width: 9px; cursor: col-resize; z-index: 1000; touch-action: none; }
-  #sbDrag.on { background: #e6007e; }
+  #sbDrag:hover, #sbDrag.on { background: linear-gradient(to right, transparent 3px, #e6007e 3px, #e6007e 6px, transparent 6px); }
 }
 </style>
 <div id="sbDrag" title="Drag to change width"></div>
