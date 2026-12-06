@@ -504,6 +504,13 @@ router.get("/current", auth, wrap(async function (req, res) {
     [otherId, me, chatId]
   );
   if (theirs && (await blockedEither(me, otherId))) theirs = null;
+  if (!theirs) {
+    theirs = await findOne(
+      "WHERE t.id IN (SELECT trip_id FROM safetrip_backups WHERE user_id = ? AND chat_id = ?) AND t.state IN ('alerting','sharing')",
+      [me, chatId]
+    );
+    if (theirs && (await blockedEither(me, Number(theirs.sender_id)))) theirs = null;
+  }
 
   res.json({
     me_id: me,
@@ -560,7 +567,7 @@ router.post("/create", auth, wrap(async function (req, res) {
   );
    const rawBk = Array.isArray(b.backups) ? b.backups : [];
   const bkIds = [];
-  for (let i = 0; i < rawBk.length && bkIds.length < 2; i++) {
+  for (let i = 0; i < rawBk.length && bkIds.length < 3; i++) {
     const uid = Number(rawBk[i]);
     if (!uid || uid === me || uid === otherId || bkIds.indexOf(uid) >= 0) continue;
     const [cr] = await db.query(
@@ -747,6 +754,16 @@ router.post("/:id/edit", auth, wrap(async function (req, res) {
   if (!r.affectedRows) return res.status(400).json({ error: "The time is up. This trip cannot be edited now", trip: tripView(t, me) });
   if (!(await blockedEither(me, Number(t.receiver_id)))) {
     await postChat(t, cardText("edit", t));
+    await eachBackup(t, async function (bk) {
+      await postChat(t, cardText("edit", t), bk.chat_id, bk.id);
+      await pushTo(bk.id, {
+        kind: "reminder",
+        title: "Safe Trip updated: " + t.sender_name,
+        body: t.note + ". Arrives by " + istTime(t.due_ms) + ".",
+        tag: "trip-r-" + t.id,
+        url: tripUrl(t)
+      });
+    });
     await pushTo(Number(t.receiver_id), {
       kind: "reminder",
       title: "Safe Trip updated: " + t.sender_name,
