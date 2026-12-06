@@ -972,18 +972,11 @@
   }
 })();
 (function () {
-  if (document.querySelector('link[rel~="icon"]')) return;
-  fetch("/manifest.json")
-    .then(function (r) { return r.json(); })
-    .then(function (m) {
-      var list = m.icons || [];
-      if (!list.length) return;
-      var pick = list[0];
-      list.forEach(function (i) { if (String(i.sizes || "").indexOf("192") >= 0) pick = i; });
-      var l = document.createElement("link");
-      l.rel = "icon";
-      l.href = new URL(pick.src, location.origin).href;
-      document.head.appendChild(l);
-    })
-    .catch(function () {});
+  var old = document.querySelectorAll('link[rel~="icon"]');
+  for (var i = 0; i < old.length; i++) old[i].remove();
+  var l = document.createElement("link");
+  l.rel = "icon";
+  l.type = "image/png";
+  l.href = "/icon-192.png";
+  document.head.appendChild(l);
 })();
