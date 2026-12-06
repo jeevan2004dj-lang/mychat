@@ -395,7 +395,7 @@ var IDB = {
 var EMOJI_P = null;
 function loadEmojiAll() {
   if (!EMOJI_P) {
-    EMOJI_P = fetch("https://cdn.jsdelivr.net/npm/emojibase-data@15/en/compact.json")
+    EMOJI_P = fetch("https://cdn.jsdelivr.net/npm/emojibase-data@15/en/compact.json").catch(function () { return fetch("https://unpkg.com/emojibase-data@15/en/compact.json"); })
       .then(function (r) { return r.json(); })
       .then(function (d) {
         return d.filter(function (e) { return e.emoji && e.group !== undefined && e.group !== 2; })
@@ -443,7 +443,8 @@ panel.style.height = "70%";
   gr.style.cssText = "display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:2px;padding:8px;font-size:28px;text-align:center;";
   sh.list.appendChild(gr);
   var data = EMOJIS.map(function (e) { return [e[0], e[1], -1]; });
-  var cat = -1, shown = 0, cur = [], CHUNK = 160;
+ var cat = -1, shown = 0, cur = [], CHUNK = 160;
+  var loaded = false;
   var TABS = [[-1, "\u2B50"], [0, "\uD83D\uDE00"], [1, "\uD83D\uDC4B"], [3, "\uD83D\uDC3B"], [4, "\uD83C\uDF54"], [5, "\u2708\uFE0F"], [6, "\u26BD"], [7, "\uD83D\uDCA1"], [8, "\u2764\uFE0F"], [9, "\uD83D\uDEA9"]];
   function more() {
     var end = Math.min(cur.length, shown + CHUNK);
@@ -459,7 +460,18 @@ panel.style.height = "70%";
   }
   function draw() {
     var q = sb.value.trim().toLowerCase();
-    cur = data.filter(function (em) { return (cat < 0 || em[2] === cat) && (!q || em[1].indexOf(q) >= 0); });
+  cur = data.filter(function (em) { return (cat < 0 || em[2] === cat) && (!q || em[1].indexOf(q) >= 0); });
+    if (!loaded && cat >= 0) {
+      gr.innerHTML = "";
+      var nt = mk("div", "st-note");
+      nt.style.gridColumn = "1 / -1";
+      nt.textContent = "Loading all emojis... check your internet";
+      gr.appendChild(nt);
+      loadEmojiAll().then(function (all) {
+        if (all && sh.ov.isConnected && !loaded) { data = all; loaded = true; draw(); }
+      });
+      return;
+    }
     gr.innerHTML = "";
     shown = 0;
     sh.list.scrollTop = 0;
@@ -484,8 +496,8 @@ panel.style.height = "70%";
   sb.oninput = draw;
   draw();
   loadEmojiAll().then(function (all) {
-    if (!all || !sh.ov.isConnected) return;
-    data = all;
+     if (!all || !sh.ov.isConnected) return;
+    data = all; loaded = true;
     draw();
   });
   return sh;
