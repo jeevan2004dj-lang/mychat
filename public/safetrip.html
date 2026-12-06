@@ -82,15 +82,10 @@ var setupVals = { note: "", time: "", backups: [] };
 var contacts = null;
 function loadContacts() {
   if (contacts) return Promise.resolve();
-  return fetch("/api/chats", { headers: { Authorization: "Bearer " + token } })
+  return fetch("/api/safetrip/contacts?chatId=" + ctx.chatId, { headers: { Authorization: "Bearer " + token } })
     .then(function (r) { return r.json(); })
-    .then(function (d) {
-      var me = 0;
-      try { me = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).id; } catch (e) {}
-      contacts = (d.chats || []).filter(function (c) {
-        return Number(c.id) !== ctx.chatId && Number(c.other_id) !== Number(me);
-      });
-    }).catch(function () { contacts = []; });
+    .then(function (d) { contacts = d.contacts || []; })
+    .catch(function () { contacts = []; });
 }
 
 function openPicker(done) {
@@ -392,22 +387,21 @@ function renderSetup(main) {
   main.appendChild(bkBox);
   function drawBk() {
     bkBox.innerHTML = "";
-    if (!contacts) { bkBox.appendChild(el("div", "st-note", "Loading contacts...")); return; }
-    if (!contacts.length) { bkBox.appendChild(el("div", "st-note", "No other contacts yet.")); return; }
-    contacts.forEach(function (c) {
+    (contacts || []).forEach(function (c) {
       var cid = Number(c.other_id);
-      var on = setupVals.backups.indexOf(cid) >= 0;
-      var b = el("button", "st-chip" + (on ? " on" : ""), (on ? "\u2713 " : "") + c.other_name);
+      if (setupVals.backups.indexOf(cid) < 0) return;
+      var b = el("button", "st-chip on", c.other_name + "  \u2715");
       b.type = "button";
       b.onclick = function () {
-        var i = setupVals.backups.indexOf(cid);
-        if (i >= 0) setupVals.backups.splice(i, 1);
-        else if (setupVals.backups.length >= 2) { toast("Only 2 backup people"); return; }
-        else setupVals.backups.push(cid);
+        setupVals.backups.splice(setupVals.backups.indexOf(cid), 1);
         drawBk();
       };
       bkBox.appendChild(b);
     });
+    var add = el("button", "st-chip", "+ Add people");
+    add.type = "button";
+    add.onclick = function () { openPicker(drawBk); };
+    bkBox.appendChild(add);
   }
   drawBk();
   loadContacts().then(drawBk);
