@@ -113,8 +113,13 @@ function openPicker(done) {
     shown.forEach(function (c) {
       var cid = Number(c.other_id);
       var on = picked.indexOf(cid) >= 0;
-      var r = el("div", "st-row", (on ? "\u2611  " : "\u2610  ") + c.other_name);
-      r.style.cssText = "padding:11px 4px;border-bottom:1px solid var(--bd);cursor:pointer";
+        var r = el("div", "st-row");
+      r.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 4px;border-bottom:1px solid var(--bd);cursor:pointer;font-size:16px";
+      var nm = el("span", "", c.other_name);
+      var ck = el("span", "", on ? "\u2713" : "");
+      ck.style.cssText = "flex:none;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;box-sizing:border-box;" + (on ? "background:var(--accent);color:#fff;border:2px solid var(--accent)" : "background:transparent;border:2px solid var(--bd)");
+      r.appendChild(nm);
+      r.appendChild(ck);
       r.onclick = function () {
         var i = picked.indexOf(cid);
         if (i >= 0) picked.splice(i, 1);
