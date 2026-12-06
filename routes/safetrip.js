@@ -369,7 +369,7 @@ async function afterRespond(t, prev, action, mins) {
   const wasSharing = prev === "sharing";
   await eachBackup(t, async function (bk) {
     if (action === "reached") {
-      if (wasSharing) await postChat(t, cardText("safe", t, "Reached at: " + istTime(Date.now())), bk.chat_id, bk.id);
+      await postChat(t, cardText("safe", t, "Reached at: " + istTime(Date.now())), bk.chat_id, bk.id);
       await pushTo(bk.id, {
         kind: "reminder",
         title: "\u2705 " + t.sender_name + " is safe",
@@ -400,7 +400,7 @@ async function afterRespondMain(t, prev, action, mins) {
   const url = tripUrl(t);
   const wasSharing = prev === "sharing";
   if (action === "reached") {
-    if (wasSharing) await postChat(t, cardText("safe", t, "Reached at: " + istTime(Date.now())));
+    await postChat(t, cardText("safe", t, "Reached at: " + istTime(Date.now())));
     await pushTo(rid, {
       kind: "reminder",
       title: "\u2705 " + t.sender_name + " is safe",
