@@ -369,6 +369,29 @@ var EMOJIS = ("😀 smile happy|😃 smile happy|😄 laugh happy|😁 grin|😆
   return [s.slice(0, i), s.slice(i + 1)];
 });
 var EIMG = {};
+var RESTORE_TEXT = null;
+var IDB = {
+  open: function () {
+    return new Promise(function (res, rej) {
+      var r = indexedDB.open("mychat_status", 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore("kv"); };
+      r.onsuccess = function () { res(r.result); };
+      r.onerror = function () { rej(r.error); };
+    });
+  },
+  run: function (mode, fn) {
+    return IDB.open().then(function (d) {
+      return new Promise(function (res, rej) {
+        var t = d.transaction("kv", mode), q = fn(t.objectStore("kv"));
+        t.oncomplete = function () { res(q && q.result); };
+        t.onerror = function () { rej(t.error); };
+      });
+    });
+  },
+  set: function (k, v) { return IDB.run("readwrite", function (s) { return s.put(v, k); }); },
+  get: function (k) { return IDB.run("readonly", function (s) { return s.get(k); }); },
+  del: function (k) { return IDB.run("readwrite", function (s) { return s.delete(k); }).catch(function () {}); }
+};
 var EMOJI_P = null;
 function loadEmojiAll() {
   if (!EMOJI_P) {
@@ -561,6 +584,14 @@ function loadFeed() {
   }).catch(function () {});
 }
 var openId = Number(new URLSearchParams(location.search).get("open")) || 0;
+var restored = false;
+if (!openId) {
+  try {
+    openId = Number(sessionStorage.getItem("st_open")) || 0;
+    restored = !!openId;
+    sessionStorage.removeItem("st_open");
+  } catch (e) {}
+}
 var fromChat = false;
 function autoOpen() {
   if (!openId || viewer) return;
@@ -578,7 +609,7 @@ function autoOpen() {
     });
   }
   if (!g) { toast("Status is no longer available"); return; }
-  fromChat = true;
+  fromChat = !restored; restored = false;
   openViewer(g);
 }
 function refreshSoon() {
@@ -709,12 +740,18 @@ ov.appendChild(top); ov.appendChild(mid); ov.appendChild(err);
   if (tr) ov.appendChild(tr);
   ov.appendChild(bot);
   app.appendChild(ov);
+var dr = RESTORE_TEXT; RESTORE_TEXT = null;
+  if (dr) { ta.value = dr.t || ""; bgi = dr.b || 0; ov.style.background = COLORS[bgi]; }
+  function saveDraft() { try { localStorage.setItem("st_draft_text", JSON.stringify({ t: ta.value, b: bgi })); } catch (e) {} }
+  saveDraft();
+  ta.addEventListener("input", saveDraft);
   ta.focus();
   function close() { ov.remove(); }
   x.onclick = close;
-  pal.onclick = function () { bgi = (bgi + 1) % COLORS.length; ov.style.background = COLORS[bgi]; };
+  pal.onclick = function () { bgi = (bgi + 1) % COLORS.length; ov.style.background = COLORS[bgi]; saveDraft(); };
   x.onclick = function () {
-    if (ta.value.trim() && !confirm("Discard this status? What you typed will be lost.")) return;
+   if (ta.value.trim() && !confirm("Discard this status? What you typed will be lost.")) return;
+    try { localStorage.removeItem("st_draft_text"); } catch (e) {}
     close();
   };
   send.onclick = function () {
@@ -722,7 +759,10 @@ ov.appendChild(top); ov.appendChild(mid); ov.appendChild(err);
     if (!t) { err.textContent = "Type something first"; return; }
   var at = tr ? tr.getTime() : 0;
     if (tr && !at) { err.textContent = TIME_ERR; return; }
-    sendStatus({ kind: "text", text: t, bg: COLORS[bgi], sendAt: at }, send, err, close);
+sendStatus({ kind: "text", text: t, bg: COLORS[bgi], sendAt: at }, send, err, function () {
+      close();
+      try { localStorage.removeItem("st_draft_text"); } catch (e) {}
+    });
   };
 }
 
@@ -742,7 +782,7 @@ function uploadToCloud(file, isVideo) {
       if (!x.ok || !x.d.secure_url) throw new Error("Upload failed");
       return x.d.secure_url;
     });
-}function openMediaComposer(f) {
+}function openMediaComposer(f, rs) {
   var isVideo = /^video\//.test(f.type);
 var isImage = /^image\//.test(f.type);
   var tr = planning ? timeRow() : null;
@@ -772,7 +812,8 @@ ov.classList.add("wa");
   wrap.style.cssText = "position:relative;touch-action:none;overflow:hidden;";
   var media, cv = null;
   var OW = 1, OH = 1, W = 1;
-  var S = { src: url, strokes: [], els: [] };
+ var S = { src: url, strokes: [], els: [] };
+  if (rs) { S.strokes = rs.strokes || []; S.els = rs.els || []; }
   var past = [], future = [], nodes = [];
   var pen = false, color = "#ffffff", width = 0.01, stk = null, sel = -1, cropping = false;
 var erasing = false, ewidth = 0.045;
@@ -1369,7 +1410,11 @@ bot.className = "wa-foot";
   var brow = mk("div", "wa-bot");
   var pill = mk("div", "wa-pill"); pill.textContent = "My status";
   brow.appendChild(pill); brow.appendChild(strip); brow.appendChild(send);
-  bot.appendChild(capRow); bot.appendChild(brow);
+bot.appendChild(capRow); bot.appendChild(brow);
+  if (rs) {
+    cap.value = rs.cap || "";
+    (rs.queue || []).forEach(function (q) { queue.push({ blob: q.blob, cap: q.cap, thumb: URL.createObjectURL(q.blob) }); });
+  }
   drawStrip();
   ov.appendChild(top); ov.appendChild(mid);
   if (isImage) { ov.appendChild(colors); ov.appendChild(sizes); ov.appendChild(esizes); }
@@ -1377,11 +1422,26 @@ bot.className = "wa-foot";
   if (tr) ov.appendChild(tr);
   ov.appendChild(bot);
   app.appendChild(ov);
-  window.addEventListener("resize", layout);
+window.addEventListener("resize", layout);
+  var curBase = f, baseSrc = url, lastSig = "", draftTimer = 0;
+  if (isImage) draftTimer = setInterval(function () {
+    var sig = JSON.stringify(S.strokes) + JSON.stringify(S.els) + S.src + cap.value + queue.length;
+    if (sig === lastSig) return;
+    lastSig = sig;
+    var go = function () {
+      IDB.set("media", { base: curBase, strokes: S.strokes, els: S.els, cap: cap.value, queue: queue.map(function (q) { return { blob: q.blob, cap: q.cap }; }) }).catch(function () {});
+    };
+    if (S.src !== baseSrc) {
+      var s0 = S.src;
+      fetch(s0).then(function (r) { return r.blob(); }).then(function (b) { curBase = b; baseSrc = s0; go(); }).catch(function () {});
+    } else go();
+  }, 1200);
   layout();
 
   function close() {
-    window.removeEventListener("resize", layout);
+window.removeEventListener("resize", layout);
+    clearInterval(draftTimer);
+    IDB.del("media");
     urls.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) {} });
     ov.remove();
   }
@@ -1592,7 +1652,8 @@ function showItem() {
     viewer.bars.appendChild(b);
   });
 
-  viewer.tm.textContent = ago(it.created_ms);
+viewer.tm.textContent = ago(it.created_ms);
+  try { sessionStorage.setItem("st_open", String(it.id)); } catch (e) {}
   if (viewer.heart) { paintHeart(it); viewer.rin.value = ""; }
   viewer.stage.innerHTML = "";
   viewer.capt.style.display = "none";
@@ -1678,7 +1739,8 @@ function closeViewer() {
   cancelAnimationFrame(viewer.raf);
   clearTimeout(viewer.holdTimer);
   if (viewer.vid) { try { viewer.vid.pause(); viewer.vid.removeAttribute("src"); viewer.vid.load(); } catch (e) {} }
-  viewer.ov.remove();
+viewer.ov.remove();
+  try { sessionStorage.removeItem("st_open"); } catch (e) {}
   viewer = null;
   drawList();
   if (needRefresh) { needRefresh = false; loadFeed(); }
@@ -1856,6 +1918,18 @@ document.addEventListener("visibilitychange", function () {
   if (document.visibilityState === "visible") refreshSoon();
 });
 setInterval(function () { if (!viewer && document.visibilityState === "visible") loadFeed(); }, 60000);
+
+/* bring back what was open before the refresh */
+(function () {
+  try {
+    var td = localStorage.getItem("st_draft_text");
+    if (td) { RESTORE_TEXT = JSON.parse(td); openTextComposer(); return; }
+  } catch (e) {}
+  IDB.get("media").then(function (d) {
+    if (!d || !d.base) return;
+    openMediaComposer(d.base, d);
+  }).catch(function () {});
+})();
 
 loadFeed();
 })();
