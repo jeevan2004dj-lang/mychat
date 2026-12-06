@@ -56,7 +56,9 @@ router.ensureTables = async function () {
       "aud_mode VARCHAR(10) NOT NULL DEFAULT ''",
       "v_start FLOAT NULL",
       "v_end FLOAT NULL",
-      "v_mute TINYINT NOT NULL DEFAULT 0"
+  "v_mute TINYINT NOT NULL DEFAULT 0",
+      "audio_url VARCHAR(500) NULL",
+      "audio_secs FLOAT NULL"
     ];
     for (const t2 of ["status_posts", "status_scheduled"]) {
       for (const c of newCols) {
@@ -207,9 +209,19 @@ async function readStatusBody(b, me) {
   let bg = null;
   let vStart = null;
   let vEnd = null;
-  let vMute = 0;
+   let vMute = 0;
+  let audioUrl = null;
+  let audioSecs = null;
+  const au = String(b.audioUrl || "").trim();
+  if (au) {
+    const sec = Number(b.audioSecs);
+    if (au.indexOf(CL) !== 0 || au.length > 500 || au.indexOf("/video/upload/") < 0) return { error: "Invalid voice" };
+    if (!(sec > 0 && sec <= 61)) return { error: "Voice must be 60 seconds or shorter" };
+    audioUrl = au;
+    audioSecs = Math.round(sec * 10) / 10;
+  }
   if (kind === "text") {
-    if (!text) return { error: "Type something first" };
+    if (!text && !audioUrl) return { error: "Type something first" };
     bg = /^#[0-9a-fA-F]{6}$/.test(String(b.bg || "")) ? String(b.bg) : "#2f7de1";
   } else {
     mediaUrl = String(b.mediaUrl || "").trim();
@@ -233,7 +245,7 @@ async function readStatusBody(b, me) {
     kind: kind, text: text, mediaUrl: mediaUrl, bg: bg,
     allowDl: b.allowDl ? 1 : 0,
     allowReply: b.allowReply === false ? 0 : 1,
-    vStart: vStart, vEnd: vEnd, vMute: vMute,
+   vStart: vStart, vEnd: vEnd, vMute: vMute, audioUrl: audioUrl, audioSecs: audioSecs,
     audMode: aud.mode, audIds: aud.ids
   };
 }
@@ -278,7 +290,9 @@ function item(r, views) {
     allow_reply: r.allow_reply === undefined ? true : Number(r.allow_reply) !== 0,
     v_start: r.v_start === null || r.v_start === undefined ? null : Number(r.v_start),
     v_end: r.v_end === null || r.v_end === undefined ? null : Number(r.v_end),
-    v_mute: Number(r.v_mute) === 1
+  v_mute: Number(r.v_mute) === 1,
+    audio_url: r.audio_url || null,
+    audio_secs: r.audio_secs === null || r.audio_secs === undefined ? null : Number(r.audio_secs)
   };
 }
 
@@ -307,7 +321,7 @@ router.get("/feed", async function (req, res) {
     const [pd] = await db.query("SELECT allow_dl FROM status_privacy WHERE user_id = ?", [me]);
     meInfo.allow_dl = pd.length ? Number(pd[0].allow_dl) === 1 : false;
     const [mineRows] = await db.query(
-      "SELECT id, kind, text, media_url, bg, allow_dl, allow_reply, v_start, v_end, v_mute, created_ms, expires_ms FROM status_posts WHERE user_id = ? AND expires_ms > ? ORDER BY id ASC",
+      "SELECT id, kind, text, media_url, bg, allow_dl, allow_reply, v_start, v_end, v_mute, audio_url, audio_secs, created_ms, expires_ms FROM status_posts WHERE user_id = ? AND expires_ms > ? ORDER BY id ASC",
       [me, now]
     );
     const counts = {};
@@ -339,7 +353,7 @@ router.get("/feed", async function (req, res) {
     const contacts = [];
     if (ids.length) {
       const [posts] = await db.query(
-        "SELECT id, user_id, kind, text, media_url, bg, allow_dl, allow_reply, aud_mode, v_start, v_end, v_mute, created_ms, expires_ms FROM status_posts WHERE user_id IN (?) AND expires_ms > ? ORDER BY id ASC",
+        "SELECT id, user_id, kind, text, media_url, bg, allow_dl, allow_reply, aud_mode, v_start, v_end, v_mute, audio_url, audio_secs, created_ms, expires_ms FROM status_posts WHERE user_id IN (?) AND expires_ms > ? ORDER BY id ASC",
         [ids, now]
       );
       if (posts.length) {
@@ -516,7 +530,8 @@ router.post("/", async function (req, res) {
       "INSERT INTO status_posts (user_id, kind, text, media_url, bg, allow_dl, allow_reply, aud_mode, v_start, v_end, v_mute, created_ms, expires_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       [me, p.kind, p.text, p.mediaUrl, p.bg, p.allowDl, p.allowReply, p.audMode, p.vStart, p.vEnd, p.vMute, now, now + DAY_MS]
     );
-    await saveAudience(ins.insertId, p.audIds);
+await saveAudience(ins.insertId, p.audIds);
+    if (p.audioUrl) await db.query("UPDATE status_posts SET audio_url = ?, audio_secs = ? WHERE id = ?", [p.audioUrl, p.audioSecs, ins.insertId]);
     tellOwnerCircle(me);
     notifyMentions(me, p.text, ins.insertId, p.audMode);
     res.json({ ok: true, id: ins.insertId });
@@ -681,14 +696,15 @@ router.delete("/:id", async function (req, res) {
     const me = Number(req.user.id);
     const id = toId(req.params.id);
     if (!id) return res.status(400).json({ error: "Invalid request" });
-    const [s] = await db.query("SELECT user_id, media_url FROM status_posts WHERE id = ?", [id]);
+    const [s] = await db.query("SELECT user_id, media_url, audio_url FROM status_posts WHERE id = ?", [id]);
     if (!s.length) return res.json({ ok: true });
     if (Number(s[0].user_id) !== me) return res.status(403).json({ error: "Not allowed" });
 
       await db.query("DELETE FROM status_views WHERE status_id = ?", [id]);
 await db.query("DELETE FROM status_likes WHERE status_id = ?", [id]);
     await db.query("DELETE FROM status_audience WHERE status_id = ?", [id]);
-    await db.query("DELETE FROM status_posts WHERE id = ?", [id]);
+  await db.query("DELETE FROM status_posts WHERE id = ?", [id]);
+    if (s[0].audio_url && dropFiles) dropFiles([s[0].audio_url]).catch(function (e) { console.error(e); });
     if (s[0].media_url && dropFiles) dropFiles([s[0].media_url]).catch(function (e) { console.error(e); });
     tellOwnerCircle(me);
     res.json({ ok: true });
@@ -705,7 +721,7 @@ router.cleanup = async function () {
   cleanBusy = true;
   try {
     const [rows] = await db.query(
-      "SELECT id, user_id, media_url FROM status_posts WHERE expires_ms <= ? ORDER BY id ASC LIMIT 200",
+      "SELECT id, user_id, media_url, audio_url FROM status_posts WHERE expires_ms <= ? ORDER BY id ASC LIMIT 200",
       [Date.now()]
     );
     if (rows.length) {
@@ -715,7 +731,8 @@ router.cleanup = async function () {
       await db.query("DELETE FROM status_audience WHERE status_id IN (?)", [ids]);
       await db.query("DELETE FROM status_posts WHERE id IN (?)", [ids]);
       const urls = [];
-      rows.forEach(function (r) { if (r.media_url && urls.indexOf(r.media_url) < 0) urls.push(r.media_url); });
+     rows.forEach(function (r) { if (r.media_url && urls.indexOf(r.media_url) < 0) urls.push(r.media_url); });
+      rows.forEach(function (r) { if (r.audio_url && urls.indexOf(r.audio_url) < 0) urls.push(r.audio_url); });
       if (urls.length && dropFiles) await dropFiles(urls);
       const owners = [];
       rows.forEach(function (r) { if (owners.indexOf(Number(r.user_id)) < 0) owners.push(Number(r.user_id)); });
@@ -761,8 +778,8 @@ router.post("/scheduled", async function (req, res) {
       return res.status(400).json({ error: "Only " + MAX_SCHEDULED + " statuses can wait at a time" });
     }
     await db.query(
-      "INSERT INTO status_scheduled (user_id, kind, text, media_url, bg, allow_dl, allow_reply, aud_mode, aud_ids, v_start, v_end, v_mute, send_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-      [me, p.kind, p.text, p.mediaUrl, p.bg, p.allowDl, p.allowReply, p.audMode, JSON.stringify(p.audIds), p.vStart, p.vEnd, p.vMute, at]
+          "INSERT INTO status_scheduled (user_id, kind, text, media_url, bg, allow_dl, allow_reply, aud_mode, aud_ids, v_start, v_end, v_mute, send_ms, audio_url, audio_secs) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      [me, p.kind, p.text, p.mediaUrl, p.bg, p.allowDl, p.allowReply, p.audMode, JSON.stringify(p.audIds), p.vStart, p.vEnd, p.vMute, at, p.audioUrl, p.audioSecs]
     );
     res.json({ ok: true });
   } catch (e) {
@@ -794,7 +811,7 @@ router.runScheduled = async function () {
   schedBusy = true;
   try {
     const [rows] = await db.query(
-      "SELECT id, user_id, kind, text, media_url, bg, allow_dl, allow_reply, aud_mode, aud_ids, v_start, v_end, v_mute FROM status_scheduled WHERE send_ms <= ? AND claimed_ms < ? ORDER BY send_ms ASC LIMIT 50",
+      "SELECT id, user_id, kind, text, media_url, bg, allow_dl, allow_reply, aud_mode, aud_ids, v_start, v_end, v_mute, audio_url, audio_secs FROM status_scheduled WHERE send_ms <= ? AND claimed_ms < ? ORDER BY send_ms ASC LIMIT 50",
       [Date.now(), Date.now() - 60000]
     );
     for (let i = 0; i < rows.length; i++) {
@@ -811,7 +828,8 @@ router.runScheduled = async function () {
       );
       let aids = [];
       try { aids = JSON.parse(r.aud_ids || "[]"); } catch (e5) { aids = []; }
-      await saveAudience(ins.insertId, cleanIds(aids));
+await saveAudience(ins.insertId, cleanIds(aids));
+      if (r.audio_url) await db.query("UPDATE status_posts SET audio_url = ?, audio_secs = ? WHERE id = ?", [r.audio_url, r.audio_secs, ins.insertId]);
       await db.query("DELETE FROM status_scheduled WHERE id = ?", [r.id]);
       notifyMentions(Number(r.user_id), r.text, ins.insertId, r.aud_mode || "");
       await tellOwnerCircle(Number(r.user_id));
