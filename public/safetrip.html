@@ -515,7 +515,7 @@ function renderSender(main) {
     c = el("div", "st-count");
     c.id = "cd";
     card.appendChild(c);
-    card.appendChild(el("div", "st-note", "or your live location will be shared with " + t.receiver_name + "."));
+    card.appendChild(el("div", "st-note", "or your live location will be shared with " + [t.receiver_name].concat(t.backups || []).join(", ") + "."));
   } else if (sharing) {
     card.appendChild(el("div", "st-big", "Your live location is being shared"));
     card.appendChild(el("div", "st-note", "Trip: " + t.note));
