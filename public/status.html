@@ -111,6 +111,10 @@
   .ed-c { position: absolute; width: 30px; height: 30px; box-sizing: border-box; border: 0 solid #4caf7a; }
   .ed-chip { border: 1px solid rgba(255,255,255,0.5); background: none; color: #fff; border-radius: 18px; padding: 8px 14px; font-size: 14px; cursor: pointer; }
   .ed-chip.on { background: #fff; color: #000; }
+  .ed-act { border: 0; background: none; color: #fff; font-size: 15px; padding: 8px 6px; cursor: pointer; }
+  .st-media-box { min-height: 0; min-width: 0; overflow: hidden; }
+  .st-comp.cropping .st-comp-mid { padding: 6px 12px !important; }
+  @media (min-width: 700px) { .st-comp.cropping .st-comp-mid { padding: 10px 70px !important; } }
   .ed-search { margin: 8px 16px; padding: 10px 14px; border: 1px solid var(--bd, #e3e8e5); border-radius: 20px; font-size: 16px; outline: none; background: var(--bar, #eef3f0); color: inherit; font-family: inherit; }
 
   /* schedule */
@@ -595,7 +599,7 @@ var isImage = /^image\//.test(f.type);
   var top = mk("div", "st-comp-top");
   var x = mk("button", "st-btn"); x.type = "button"; x.innerHTML = ico(P.close);
   var tools = mk("div");
-  tools.style.display = "flex";
+  tools.style.cssText = "display:flex;align-items:center;gap:10px;padding-right:6px;";
   top.appendChild(x); top.appendChild(tools);
   var mid = mk("div", "st-comp-mid");
   mid.style.padding = "0";
@@ -797,6 +801,7 @@ var isImage = /^image\//.test(f.type);
     };
     colors.appendChild(d);
   });
+  colors.style.display = "none";
   var sizes = mk("div", "ed-sizes");
   [[0.004, 5], [0.01, 10], [0.022, 18]].forEach(function (s) {
     var b = mk("button", "ed-size" + (s[0] === width ? " on" : ""));
@@ -812,11 +817,14 @@ var isImage = /^image\//.test(f.type);
   });
   sizes.style.display = "none";
 
-  var pb = null;
+  var pb = null, ub = null, rb = null;
   function setPen(on) {
     pen = on;
     cv.style.pointerEvents = on ? "auto" : "none";
-    pb.style.background = on ? "rgba(255,255,255,0.3)" : "none";
+      pb.style.background = on ? "#fff" : "none";
+    pb.style.color = on ? "#000" : "#fff";
+    colors.style.display = on ? "flex" : "none";
+    if (ub) { ub.style.display = rb.style.display = on ? "flex" : "none"; }
     sizes.style.display = on ? "flex" : "none";
     if (on) sel = -1;
     layout();
@@ -849,6 +857,7 @@ var isImage = /^image\//.test(f.type);
     if (cropping) return;
     setPen(false); select(-1);
     cropping = true;
+    ov.classList.add("cropping");
     var r = { x: 0, y: 0, w: 1, h: 1 }, ratio = 0, drag = null;
     var start = snap(), pastLen = past.length, busy = false;
     var layer = mk("div", "ed-crop");
@@ -917,8 +926,9 @@ var isImage = /^image\//.test(f.type);
     });
     var acts = mk("div", "ed-chips");
     acts.style.justifyContent = "space-between";
+    acts.style.padding = "4px 16px 0";
     function abtn(t, cls, fn) {
-      var b = mk("button", cls); b.type = "button"; b.textContent = t;
+         var b = mk("button", cls === "ed-chip" ? "ed-act" : cls); b.type = "button"; b.textContent = t;
       b.onclick = function () { if (!busy) fn(); };
       acts.appendChild(b);
     }
@@ -943,6 +953,8 @@ var isImage = /^image\//.test(f.type);
       cropping = false;
       layer.remove(); panel.remove();
       hide.forEach(function (n) { n.style.display = ""; });
+      colors.style.display = "none";
+      ov.classList.remove("cropping");
       top.style.visibility = "";
       layout();
     }
@@ -960,6 +972,7 @@ var isImage = /^image\//.test(f.type);
       end();
       bake(c.x * nw, c.y * nh, c.w * nw, c.h * nh, false);
     });
+       panel.style.cssText = "flex:none;padding:0 0 calc(14px + env(safe-area-inset-bottom, 0px));width:100%;max-width:420px;margin:0 auto;box-sizing:border-box;";
     panel.appendChild(chips); panel.appendChild(acts);
     top.style.visibility = "hidden";
     colors.style.display = "none";
@@ -973,7 +986,7 @@ var isImage = /^image\//.test(f.type);
   function tbtn(html, fn) {
     var b = mk("button", "st-btn");
     b.type = "button"; b.innerHTML = html;
-    b.style.fontSize = "20px"; b.style.fontWeight = "700"; b.style.padding = "7px"; b.style.borderRadius = "20px";
+b.style.fontSize = "20px"; b.style.fontWeight = "700"; b.style.width = "40px"; b.style.height = "40px"; b.style.padding = "0"; b.style.borderRadius = "50%";
     b.onclick = fn;
     tools.appendChild(b);
     return b;
@@ -988,8 +1001,9 @@ var isImage = /^image\//.test(f.type);
       if (t && t.trim()) addEl("text", t.trim().slice(0, 60));
     });
     pb = tbtn(ico(P.pen, 22), function () { setPen(!pen); select(-1); });
-    tbtn("\u21B6", undo);
-    tbtn("\u21B7", redo);
+    ub = tbtn("\u21B6", undo);
+    rb = tbtn("\u21B7", redo);
+    ub.style.display = rb.style.display = "none";
   }
 
   var err = mk("div", "st-comp-err");
