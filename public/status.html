@@ -406,10 +406,11 @@ function localEmojis() {
     8: [[0x2764, 0x2764], [0x1F493, 0x1F49F], [0x1F500, 0x1F53D], [0x2705, 0x2705], [0x274C, 0x274C], [0x2B50, 0x2B50]],
     9: [[0x1F3C1, 0x1F3C1], [0x1F6A9, 0x1F6A9], [0x1F3F4, 0x1F3F4], [0x1F38C, 0x1F38C]]
   };
+  var KW = { 0: "face smile happy sad cry laugh emotion", 1: "hand people person body gesture", 3: "animal nature plant flower tree bird fish", 4: "food drink fruit eat meal snack", 5: "travel place vehicle car building transport", 6: "sport game activity ball", 7: "object thing tool light", 8: "symbol sign", 9: "flag" };
   var out = EMOJIS.map(function (e) { return [e[0], e[1], 99]; });
   Object.keys(G).forEach(function (g) {
     G[g].forEach(function (r) {
-      for (var c = r[0]; c <= r[1]; c++) out.push([String.fromCodePoint(c), "", Number(g)]);
+      for (var c = r[0]; c <= r[1]; c++) out.push([String.fromCodePoint(c), (KW[g] || "") + ((c === 0x2764 || (c >= 0x1F493 && c <= 0x1F49F)) ? " heart love" : ""), Number(g)]);
     });
   });
   "IN US GB CA AU JP KR CN FR DE IT ES BR MX RU AE SA PK BD LK NP SG MY ID TH VN PH TR EG ZA NG KE NZ IE NL SE NO CH".split(" ").forEach(function (cc) {
@@ -484,7 +485,7 @@ panel.style.height = "70%";
   }
   function draw() {
     var q = sb.value.trim().toLowerCase();
-  cur = data.filter(function (em) { return (cat < 0 || em[2] === cat) && (!q || em[1].indexOf(q) >= 0); });
+  cur = data.filter(function (em) { return (q || cat < 0 || em[2] === cat) && (!q || em[1].indexOf(q) >= 0); });
     if (!loaded && cat >= 0) {
       gr.innerHTML = "";
       var nt = mk("div", "st-note");
