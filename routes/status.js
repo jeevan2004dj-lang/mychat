@@ -792,10 +792,11 @@ router.delete("/scheduled/:id", async function (req, res) {
   try {
     const me = Number(req.user.id);
     const id = toId(req.params.id);
-    const [s] = await db.query("SELECT media_url FROM status_scheduled WHERE id = ? AND user_id = ?", [id, me]);
+    const [s] = await db.query("SELECT media_url, audio_url FROM status_scheduled WHERE id = ? AND user_id = ?", [id, me]);
     if (!s.length) return res.json({ ok: true });
     const [del] = await db.query("DELETE FROM status_scheduled WHERE id = ? AND user_id = ? AND claimed_ms < ?", [id, me, Date.now() - 60000]);
-    if (!del.affectedRows) return res.status(409).json({ error: "It is posting now" });
+  if (!del.affectedRows) return res.status(409).json({ error: "It is posting now" });
+    if (s[0].audio_url && dropFiles) dropFiles([s[0].audio_url]).catch(function (e) { console.error(e); });
     if (s[0].media_url && dropFiles) dropFiles([s[0].media_url]).catch(function (e) { console.error(e); });
     res.json({ ok: true });
   } catch (e) {
