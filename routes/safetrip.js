@@ -37,7 +37,9 @@ const GRACE_MIN = 60;                // seconds
 const GRACE_MAX = 1800;              // seconds
 
 const SEL =
-  "SELECT t.*, su.username AS sender_name, ru.username AS receiver_name FROM safe_trips t " +
+  "SELECT t.*, su.username AS sender_name, ru.username AS receiver_name, " +
+  "(SELECT GROUP_CONCAT(CONCAT(b.user_id, ':', b.watching_ms, ':', b.chat_id, ':', bu.username) SEPARATOR ',') FROM safetrip_backups b JOIN users bu ON bu.id = b.user_id WHERE b.trip_id = t.id) AS bk " +
+  "FROM safe_trips t " +
   "JOIN users su ON su.id = t.sender_id JOIN users ru ON ru.id = t.receiver_id ";
 
 function auth(req, res, next) {
@@ -114,6 +116,27 @@ function tripUrl(t) {
   return String(t.base_url || "") + "/safetrip.html?trip=" + Number(t.id);
 }
 
+function parseBk(t) {
+  return String((t && t.bk) || "").split(",").filter(Boolean).map(function (s) {
+    const p = s.split(":");
+    return { id: Number(p[0]), watching_ms: Number(p[1]) || 0, chat_id: Number(p[2]), name: p.slice(3).join(":") };
+  });
+}
+function isBackupOf(t, uid) {
+  return parseBk(t).some(function (b) { return b.id === Number(uid); });
+}
+async function eachBackup(t, fn) {
+  const sid = Number(t.sender_id);
+  const list = parseBk(t);
+  for (let i = 0; i < list.length; i++) {
+    try {
+      if (await blockedEither(sid, list[i].id)) continue;
+      await fn(list[i]);
+    } catch (e) {
+      console.error("Safe Trip backup failed", e);
+    }
+  }
+}
 async function getChat(chatId) {
   const [rows] = await db.query("SELECT id, user1_id, user2_id FROM chats WHERE id = ?", [chatId]);
   return rows.length ? rows[0] : null;
@@ -154,6 +177,11 @@ function tripView(t, uid) {
   const lastMs = Number(t.last_ms) || 0;
   const hasLoc = t.lat !== null && t.lat !== undefined && t.lng !== null && t.lng !== undefined;
   const showLoc = role === "sender" || state === "sharing";
+  const bks = parseBk(t);
+  let watchMs = Number(t.watching_ms) || 0;
+  const mineBk = bks.filter(function (x) { return x.id === Number(uid); })[0];
+  if (mineBk) watchMs = mineBk.watching_ms;
+  else if (role === "sender") bks.forEach(function (x) { watchMs = Math.max(watchMs, x.watching_ms); });
   return {
     id: Number(t.id),
     chat_id: Number(t.chat_id),
@@ -170,7 +198,8 @@ function tripView(t, uid) {
     share_ms: Number(t.share_ms) || 0,
     ended_ms: Number(t.ended_ms) || 0,
     extend_count: Number(t.extend_count) || 0,
-    watching_ms: Number(t.watching_ms) || 0,
+       watching_ms: watchMs,
+    backups: role === "sender" ? bks.map(function (x) { return x.name; }) : [],
     lat: showLoc && hasLoc ? Number(t.lat) : null,
     lng: showLoc && hasLoc ? Number(t.lng) : null,
     last_ms: showLoc ? lastMs : 0,
@@ -191,7 +220,8 @@ async function pushTo(uid, payload) {
 function emitUpdate(t, toReceiver) {
   const p = { trip_id: Number(t.id), chat_id: Number(t.chat_id), state: String(t.state) };
   emitTo(Number(t.sender_id), "safetrip_update", p);
-  if (toReceiver) emitTo(Number(t.receiver_id), "safetrip_update", p);
+   if (toReceiver) emitTo(Number(t.receiver_id), "safetrip_update", p);
+  if (toReceiver) parseBk(t).forEach(function (bk) { emitTo(bk.id, "safetrip_update", p); });
 }
 
 function dueInfo(t, role) {
@@ -207,7 +237,8 @@ function dueInfo(t, role) {
 }
 
 // A normal chat message sent in her name (shows for both people)
-async function postChat(t, text) {
+async function postChat(t, text, chatId, toId) {
+  if (chatId) t = Object.assign({}, t, { chat_id: chatId, receiver_id: toId });
   try {
     const sid = Number(t.sender_id);
     const rid = Number(t.receiver_id);
@@ -242,6 +273,19 @@ async function postChat(t, text) {
 
 // The time is up: ask her, tell the receiver
 async function onDue(t) {
+  await onDueMain(t);
+  await eachBackup(t, async function (bk) {
+    await pushTo(bk.id, {
+      kind: "reminder",
+      title: "Safe Trip: " + t.sender_name,
+      body: t.sender_name + "'s time is up. Waiting for a reply.",
+      tag: "trip-r-" + t.id,
+      url: tripUrl(t)
+    });
+    emitTo(bk.id, "safetrip_due", Object.assign(dueInfo(t, "receiver"), { chat_id: bk.chat_id }));
+  });
+}
+async function onDueMain(t) {
   const sid = Number(t.sender_id);
   const rid = Number(t.receiver_id);
   const url = tripUrl(t);
@@ -273,6 +317,20 @@ async function onDue(t) {
 
 // She did not answer in time: push + chat message + live location starts
 async function onShare(t) {
+  await onShareMain(t);
+  const url = tripUrl(t);
+  await eachBackup(t, async function (bk) {
+    await postChat(t, cardText("alert", t, url), bk.chat_id, bk.id);
+    await pushTo(bk.id, {
+      kind: "reminder",
+      title: "\u26A0\uFE0F " + t.sender_name + " did not respond",
+      body: "Live location is being shared. Tap to open the map.",
+      tag: "trip-r-" + t.id,
+      url: url
+    });
+  });
+}
+async function onShareMain(t) {
   const sid = Number(t.sender_id);
   const rid = Number(t.receiver_id);
   const url = tripUrl(t);
@@ -302,6 +360,33 @@ async function onShare(t) {
 
 // She answered (Reached safely / Need more time)
 async function afterRespond(t, prev, action, mins) {
+  await afterRespondMain(t, prev, action, mins);
+  if (action === "more") await db.query("UPDATE safetrip_backups SET watching_ms = 0 WHERE trip_id = ?", [Number(t.id)]);
+  if (!(prev === "alerting" || prev === "sharing")) return;
+  const wasSharing = prev === "sharing";
+  await eachBackup(t, async function (bk) {
+    if (action === "reached") {
+      if (wasSharing) await postChat(t, cardText("safe", t, "Reached at: " + istTime(Date.now())), bk.chat_id, bk.id);
+      await pushTo(bk.id, {
+        kind: "reminder",
+        title: "\u2705 " + t.sender_name + " is safe",
+        body: wasSharing ? "Reached safely. Live location sharing stopped." : "Reached safely.",
+        tag: "trip-r-" + t.id,
+        url: tripUrl(t)
+      });
+    } else {
+      if (wasSharing) await postChat(t, cardText("more", t, "Extra time: " + mins + " min"), bk.chat_id, bk.id);
+      await pushTo(bk.id, {
+        kind: "reminder",
+        title: t.sender_name + " needs more time",
+        body: "Extra " + mins + " min." + (wasSharing ? " Live location sharing stopped." : ""),
+        tag: "trip-r-" + t.id,
+        url: tripUrl(t)
+      });
+    }
+  });
+}
+async function afterRespondMain(t, prev, action, mins) {
   const rid = Number(t.receiver_id);
   const sid = Number(t.sender_id);
   const blocked = await blockedEither(sid, rid);
@@ -364,7 +449,15 @@ router.ensureTables = async function () {
     await db.query(
       "CREATE TABLE IF NOT EXISTS safetrip_prefs (" +
       "user_id INT NOT NULL PRIMARY KEY, " +
-      "grace_sec INT NOT NULL DEFAULT 60)"
+          "grace_sec INT NOT NULL DEFAULT 60)"
+    );
+    await db.query(
+      "CREATE TABLE IF NOT EXISTS safetrip_backups (" +
+      "trip_id INT NOT NULL, " +
+      "user_id INT NOT NULL, " +
+      "chat_id INT NOT NULL, " +
+      "watching_ms BIGINT NOT NULL DEFAULT 0, " +
+      "PRIMARY KEY (trip_id, user_id))"
     );
   } catch (e) {
     console.error("Could not set up Safe Trip tables", e);
@@ -465,9 +558,32 @@ router.post("/create", auth, wrap(async function (req, res) {
     "INSERT INTO safetrip_prefs (user_id, grace_sec) VALUES (?, ?) ON DUPLICATE KEY UPDATE grace_sec = VALUES(grace_sec)",
     [me, grace]
   );
+   const rawBk = Array.isArray(b.backups) ? b.backups : [];
+  const bkIds = [];
+  for (let i = 0; i < rawBk.length && bkIds.length < 2; i++) {
+    const uid = Number(rawBk[i]);
+    if (!uid || uid === me || uid === otherId || bkIds.indexOf(uid) >= 0) continue;
+    const [cr] = await db.query(
+      "SELECT id FROM chats WHERE (user1_id = ? AND user2_id = ?) OR (user1_id = ? AND user2_id = ?) LIMIT 1",
+      [me, uid, uid, me]
+    );
+    if (!cr.length || (await blockedEither(me, uid))) continue;
+    await db.query("INSERT INTO safetrip_backups (trip_id, user_id, chat_id) VALUES (?, ?, ?)", [ins.insertId, uid, cr[0].id]);
+    bkIds.push(uid);
+  }
   const t = await loadTrip(ins.insertId);
    emitTo(me, "safetrip_update", { trip_id: Number(t.id), chat_id: chatId, state: "active" });
   await postChat(t, cardText("start", t));
+  await eachBackup(t, async function (bk) {
+    await postChat(t, cardText("start", t), bk.chat_id, bk.id);
+    await pushTo(bk.id, {
+      kind: "reminder",
+      title: "Safe Trip started: " + t.sender_name,
+      body: t.note + ". Arrives by " + istTime(t.due_ms) + ".",
+      tag: "trip-r-" + t.id,
+      url: tripUrl(t)
+    });
+  });
   await pushTo(otherId, {
     kind: "reminder",
     title: "Safe Trip started: " + t.sender_name,
@@ -483,10 +599,10 @@ router.get("/:id", auth, wrap(async function (req, res) {
   const me = Number(req.user.id);
   const id = Number(req.params.id);
   const t = id ? await loadTrip(id) : null;
-  if (!t || (Number(t.sender_id) !== me && Number(t.receiver_id) !== me)) {
+  if (!t || (Number(t.sender_id) !== me && Number(t.receiver_id) !== me && !isBackupOf(t, me))) {
     return res.status(404).json({ error: "Trip not found" });
   }
-  if (Number(t.receiver_id) === me && (await blockedEither(me, Number(t.sender_id)))) {
+  if (Number(t.sender_id) !== me && (await blockedEither(me, Number(t.sender_id)))) {
     return res.status(403).json({ error: "Not allowed" });
   }
   res.json({ trip: tripView(t, me) });
@@ -509,6 +625,14 @@ router.post("/:id/location", auth, wrap(async function (req, res) {
   const t = await loadTrip(id);
   if (!t || Number(t.sender_id) !== me) return res.status(404).json({ error: "Trip not found" });
 
+  if (r.affectedRows && t.state === "sharing") {
+    const bl = parseBk(t);
+    for (let i = 0; i < bl.length; i++) {
+      if (!(await blockedEither(me, bl[i].id))) {
+        emitTo(bl[i].id, "safetrip_pos", { trip_id: Number(t.id), chat_id: Number(t.chat_id), lat: lat, lng: lng, last_ms: now });
+      }
+    }
+  }
   if (r.affectedRows && t.state === "sharing" && !(await blockedEither(me, Number(t.receiver_id)))) {
     emitTo(Number(t.receiver_id), "safetrip_pos", {
       trip_id: Number(t.id), chat_id: Number(t.chat_id), lat: lat, lng: lng, last_ms: now
@@ -571,24 +695,31 @@ router.post("/:id/watching", auth, wrap(async function (req, res) {
   const me = Number(req.user.id);
   const id = Number(req.params.id);
   const t = id ? await loadTrip(id) : null;
-  if (!t || Number(t.receiver_id) !== me) return res.status(404).json({ error: "Trip not found" });
+   const isPrimary = !!t && Number(t.receiver_id) === me;
+  if (!t || (!isPrimary && !isBackupOf(t, me))) return res.status(404).json({ error: "Trip not found" });
   if (t.state !== "alerting" && t.state !== "sharing") {
     return res.status(400).json({ error: "This trip is not active now", trip: tripView(t, me) });
   }
   if (await blockedEither(me, Number(t.sender_id))) return res.status(403).json({ error: "Not allowed" });
 
-  const first = !(Number(t.watching_ms) > 0);
-  await db.query(
-    "UPDATE safe_trips SET watching_ms = ? WHERE id = ? AND state IN ('alerting','sharing')",
-    [Date.now(), id]
-  );
+  const mineBk = parseBk(t).filter(function (x) { return x.id === me; })[0];
+  const who = isPrimary ? t.receiver_name : (mineBk ? mineBk.name : "");
+  const first = isPrimary ? !(Number(t.watching_ms) > 0) : !(mineBk && mineBk.watching_ms > 0);
+  if (isPrimary) {
+    await db.query(
+      "UPDATE safe_trips SET watching_ms = ? WHERE id = ? AND state IN ('alerting','sharing')",
+      [Date.now(), id]
+    );
+  } else {
+    await db.query("UPDATE safetrip_backups SET watching_ms = ? WHERE trip_id = ? AND user_id = ?", [Date.now(), id, me]);
+  }
   const t2 = await loadTrip(id);
   emitUpdate(t2, true);
   if (first) {
     await pushTo(Number(t2.sender_id), {
       kind: "reminder",
       title: "Safe Trip",
-      body: t2.receiver_name + " is watching your trip.",
+      body: who + " is watching your trip.",
       tag: "trip-w-" + t2.id,
       url: tripUrl(t2)
     });
@@ -722,7 +853,18 @@ async function stepStale() {
           [r.id]
         );
         if (c2.affectedRows) {
-          const t2 = await loadTrip(r.id);
+                 const t2 = await loadTrip(r.id);
+          if (t2) {
+            await eachBackup(t2, async function (bk) {
+              await pushTo(bk.id, {
+                kind: "reminder",
+                title: "\u26A0\uFE0F " + t2.sender_name + "'s location stopped",
+                body: "Location or internet may be off. Tap to see the last location.",
+                tag: "trip-r-" + t2.id,
+                url: tripUrl(t2)
+              });
+            });
+          }
           if (t2 && !(await blockedEither(Number(t2.sender_id), Number(t2.receiver_id)))) {
             await pushTo(Number(t2.receiver_id), {
               kind: "reminder",
