@@ -885,7 +885,7 @@ if (window.twemoji) {
   var _tp = twemoji.parse;
   twemoji.parse = function (n, o) {
     return _tp.call(twemoji, n, Object.assign({
-      callback: function (icon) { return "https://cdn.jsdelivr.net/gh/googlefonts/noto-emoji@main/svg/emoji_u" + icon.replace(/-/g, "_") + ".svg"; },
+      callback: function (icon) { return "/emoji/emoji_u" + icon.split("-").filter(function (c) { return c !== "fe0f"; }).map(function (c) { return c.length < 4 ? ("000" + c).slice(-4) : c; }).join("_") + ".png"; },
       attributes: function () { return { onerror: "this.replaceWith(document.createTextNode(this.alt))" }; }
     }, typeof o === "object" ? o : {}));
   };
@@ -2429,7 +2429,8 @@ var ak = m.client_id || m.id;
     qt.className = "qt";
     var qo = byId[m.reply_to];
     var qlabel = (qo && !qo.deleted && !qo.text) ? mediaLabel(qo) : "";
-    qt.textContent = m.reply_deleted ? "This message was deleted" : (qlabel || stPlain(String(m.reply_text || "")) || mediaLabel(qo));
+qt.textContent = m.reply_deleted ? "This message was deleted" : (qlabel || stPlain(String(m.reply_text || "")) || mediaLabel(qo));
+if (window.twemoji) twemoji.parse(qt);
     q.appendChild(qn);
     q.appendChild(qt);
     q.onclick = function (ev) {
@@ -2477,7 +2478,7 @@ var ak = m.client_id || m.id;
       tx.appendChild(ca);
         tx.appendChild(document.createTextNode(m.text + (m.callCount > 1 ? " (" + m.callCount + ")" : "")));
     }
-     else linkify(tx, stPlain(m.text));
+     else { linkify(tx, stPlain(m.text)); if (window.twemoji) twemoji.parse(tx); }
     var stc = (!m.deleted && !ckind) ? stCard(m) : null;
     var srq = (!m.deleted && !ckind) ? srCard(m) : null;
     if (srq) b.appendChild(srq);
@@ -2537,7 +2538,8 @@ var ak = m.client_id || m.id;
       }
       rc.appendChild(pill);
     });
-    col.appendChild(rc);
+if (window.twemoji) twemoji.parse(rc);
+col.appendChild(rc);
   }
 
      if (m.failed) {
