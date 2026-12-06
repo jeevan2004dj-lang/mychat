@@ -1821,7 +1821,8 @@ function buildRow(m, showName) {
     qt.className = "qt";
     var qo = byId[m.reply_to];
     var qlabel = (qo && !qo.deleted && !qo.text) ? mediaLabel(qo) : "";
-    qt.textContent = m.reply_deleted ? "This message was deleted" : (qlabel || String(m.reply_text || ""));
+ qt.textContent = m.reply_deleted ? "This message was deleted" : (qlabel || String(m.reply_text || ""));
+if (window.twemoji) twemoji.parse(qt);
     q.appendChild(qn);
     q.appendChild(qt);
     q.onclick = function (ev) {
@@ -1854,7 +1855,7 @@ function buildRow(m, showName) {
     var tx = document.createElement("span");
     tx.className = "mtext";
     if (m.deleted) tx.textContent = "\uD83D\uDEAB This message was deleted";
-    else linkify(tx, m.text);
+    else { linkify(tx, m.text); if (window.twemoji) twemoji.parse(tx); }
     b.appendChild(tx);
   }
 
