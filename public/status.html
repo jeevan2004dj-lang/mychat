@@ -564,6 +564,15 @@ var SHAPES = {
   ques: '<circle cx="50" cy="50" r="42"/><text x="50" y="72" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" font-size="64" fill="#fff" stroke="none">?</text>'
 };
 var SHAPE_IMG = {};
+function arrowImg(c, sx) {
+  var q = Math.max(0.3, Math.round((sx || 1) * 10) / 10), W = Math.round(100 * q), id = "arw" + c + q;
+  if (!SHAPE_IMG[id]) {
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="100" viewBox="0 0 ' + W + ' 100" fill="' + c + '" stroke="rgba(0,0,0,0.3)" stroke-width="2" stroke-linejoin="round"><path d="M8 40H' + (W - 42) + 'V22L' + (W - 8) + ' 50L' + (W - 42) + ' 78V60H8z"/></svg>';
+    SHAPE_IMG[id] = new Image();
+    SHAPE_IMG[id].src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  }
+  return SHAPE_IMG[id];
+}
 function shapeUrl(k, c) {
   var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" preserveAspectRatio="none" viewBox="0 0 100 100" fill="' + c + '" stroke="rgba(0,0,0,0.3)" stroke-width="2" stroke-linejoin="round">' + (SHAPES[k] || "").split("%C").join(c) + '</svg>';
   return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
@@ -1086,7 +1095,8 @@ var erasing = false, ewidth = 0.045;
       sim.style.height = (1.1 * (o.sy || 1)) + "em";
       sim.style.maxWidth = "none";
       sim.style.maxHeight = "none";
-      sim.style.objectFit = "fill";
+        sim.style.objectFit = "fill";
+      if (o.txt === "arrow") sim.src = arrowImg(o.color, o.sx).src;
       sim.style.flex = "none";
     }
     if (i === sel) syncColors();
@@ -1872,7 +1882,7 @@ window.removeEventListener("resize", layout);
         g.rotate(o.rot);
         g.font = (o.kind === "text" ? "700 " : "") + px + "px sans-serif";
         if (o.kind === "text") { g.shadowColor = "rgba(0,0,0,0.8)"; g.shadowBlur = px * 0.15; g.fillStyle = o.color; }
-                     var ei = o.kind === "emoji" ? EIMG[o.txt] : (o.kind === "shape" ? shapeImg(o.txt, o.color) : null);
+                          var ei = o.kind === "emoji" ? EIMG[o.txt] : (o.kind === "shape" ? (o.txt === "arrow" ? arrowImg(o.color, o.sx) : shapeImg(o.txt, o.color)) : null);
        var ew = o.kind === "shape" ? (o.sx || 1) : 1;
              var eh = o.kind === "shape" ? (o.sy || 1) : 1;
         if (ei && ei.complete && ei.naturalWidth) g.drawImage(ei, -px * 0.55 * ew, -px * 0.55 * eh, px * 1.1 * ew, px * 1.1 * eh);
