@@ -78,7 +78,20 @@ var moreOpen = false;
   var editing = false;
 var shown = "";
 var mapKey = "";
-var setupVals = { note: "", time: "" };
+var setupVals = { note: "", time: "", backups: [] };
+var contacts = null;
+function loadContacts() {
+  if (contacts) return Promise.resolve();
+  return fetch("/api/chats", { headers: { Authorization: "Bearer " + token } })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      var me = 0;
+      try { me = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).id; } catch (e) {}
+      contacts = (d.chats || []).filter(function (c) {
+        return Number(c.id) !== ctx.chatId && Number(c.other_id) !== Number(me);
+      });
+    }).catch(function () { contacts = []; });
+}
 
 var lastPos = null, watchId = null, sendTimer = null, wakeLock = null;
 var sending = false, sentFirst = false;
@@ -319,6 +332,32 @@ function renderSetup(main) {
   main.appendChild(el("div", "st-lbl", "Time to answer after the alert"));
   main.appendChild(graceChips());
 
+   main.appendChild(el("div", "st-lbl", "Backup people (up to 2)"));
+  main.appendChild(el("div", "st-note", "They get the same alerts and live location as " + who + ", at the same time."));
+  var bkBox = el("div", "st-chips");
+  main.appendChild(bkBox);
+  function drawBk() {
+    bkBox.innerHTML = "";
+    if (!contacts) { bkBox.appendChild(el("div", "st-note", "Loading contacts...")); return; }
+    if (!contacts.length) { bkBox.appendChild(el("div", "st-note", "No other contacts yet.")); return; }
+    contacts.forEach(function (c) {
+      var cid = Number(c.other_id);
+      var on = setupVals.backups.indexOf(cid) >= 0;
+      var b = el("button", "st-chip" + (on ? " on" : ""), (on ? "\u2713 " : "") + c.other_name);
+      b.type = "button";
+      b.onclick = function () {
+        var i = setupVals.backups.indexOf(cid);
+        if (i >= 0) setupVals.backups.splice(i, 1);
+        else if (setupVals.backups.length >= 2) { toast("Only 2 backup people"); return; }
+        else setupVals.backups.push(cid);
+        drawBk();
+      };
+      bkBox.appendChild(b);
+    });
+  }
+  drawBk();
+  loadContacts().then(drawBk);
+
   var lb = el("div", "st-locbox");
   lb.id = "locBox";
   main.appendChild(lb);
@@ -367,7 +406,8 @@ async function startTrip(b) {
     chatId: ctx.chatId,
     note: setupVals.note.trim(),
     dueMs: due,
-    graceSec: ctx.grace,
+      graceSec: ctx.grace,
+    backups: setupVals.backups,
     lat: lastPos.lat,
     lng: lastPos.lng
   });
@@ -381,6 +421,7 @@ async function startTrip(b) {
   moreOpen = false;
   setupVals.note = "";
   setupVals.time = "";
+  setupVals.backups = [];
   applyTrip(r.data.trip);
 }
 
@@ -425,11 +466,12 @@ function renderSender(main) {
   } else if (sharing) {
     card.appendChild(el("div", "st-big", "Your live location is being shared"));
     card.appendChild(el("div", "st-note", "Trip: " + t.note));
-    card.appendChild(el("div", "st-note", t.receiver_name + " can see where you are. Sharing since " + fmtWhen(t.share_ms) + "."));
+    card.appendChild(el("div", "st-note", [t.receiver_name].concat(t.backups || []).join(", ") + " can see where you are. Sharing since " + fmtWhen(t.share_ms) + "."));
     card.appendChild(el("div", "st-note", "It continues until you tap Reached safely or choose more time."));
   } else {
     card.appendChild(el("div", "st-big", t.note));
-    card.appendChild(el("div", "st-note", "Receiver: " + t.receiver_name));
+      card.appendChild(el("div", "st-note", "Receiver: " + t.receiver_name));
+    if (t.backups && t.backups.length) card.appendChild(el("div", "st-note", "Backup: " + t.backups.join(", ")));
     card.appendChild(el("div", "st-note", "Expected by " + fmtWhen(t.due_ms)));
     card.appendChild(el("div", "st-note", "Alert in"));
     c = el("div", "st-count");
@@ -437,7 +479,7 @@ function renderSender(main) {
     card.appendChild(c);
   }
   if (t.watching_ms > 0 && t.state !== "active") {
-    card.appendChild(el("div", "st-row", "\u2713 " + t.receiver_name + " is watching"));
+    card.appendChild(el("div", "st-row", "\u2713 " + ((t.backups && t.backups.length) ? "Someone" : t.receiver_name) + " is watching"));
   }
   var lu = el("div", "st-note", "Location last updated: ");
   var luv = el("b");
