@@ -213,6 +213,10 @@ try { var sb = localStorage.getItem("mychat_sb"); if (sb) document.documentEleme
 .wa .st-comp-err { color: #c0392b; }
 .wa .st-when input { background: #f0f2f5; }
 </style>
+<style>
+.ed-s { position: absolute; right: -16px; top: 50%; margin-top: -14px; width: 28px; height: 28px; border-radius: 50%; background: #fff; color: #000; font: 16px/28px sans-serif; text-align: center; display: none; cursor: ew-resize; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+.ed-el.sel .ed-s { display: block; }
+</style>
 </head>
 <body>
 <div class="st-app" id="app">
@@ -560,7 +564,7 @@ var SHAPES = {
 };
 var SHAPE_IMG = {};
 function shapeUrl(k, c) {
-  var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="' + c + '" stroke="rgba(0,0,0,0.3)" stroke-width="2" stroke-linejoin="round">' + (SHAPES[k] || "").split("%C").join(c) + '</svg>';
+  var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" preserveAspectRatio="none" viewBox="0 0 100 100" fill="' + c + '" stroke="rgba(0,0,0,0.3)" stroke-width="2" stroke-linejoin="round">' + (SHAPES[k] || "").split("%C").join(c) + '</svg>';
   return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
 }
 function shapeImg(k, c) {
@@ -1075,7 +1079,7 @@ var erasing = false, ewidth = 0.045;
     n.style.top = o.fy * 100 + "%";
     n.style.fontSize = Math.round(o.size * W) + "px";
     n.style.transform = "translate(-50%,-50%) rotate(" + o.rot + "rad)";
-    n.style.color = o.color;
+    n.style.color = o.color;     if (o.kind === "shape" && n.firstChild && n.firstChild.tagName === "IMG") n.firstChild.style.width = (1.1 * (o.sx || 1)) + "em";     if (i === sel) syncColors();
     n.style.pointerEvents = pen ? "none" : "auto";
     n.classList.toggle("sel", i === sel);
   }
@@ -1101,14 +1105,19 @@ var erasing = false, ewidth = 0.045;
       if (o.kind === "text") { n.style.fontWeight = "700"; n.style.textShadow = "0 1px 4px rgba(0,0,0,.8)"; }
       var h = mk("span", "ed-h"); h.textContent = "\u2921";
       var d = mk("span", "ed-x"); d.textContent = "\u2715";
-      n.appendChild(h); n.appendChild(d);
+      n.appendChild(h); n.appendChild(d);       if (o.kind === "shape") { var sx2 = mk("span", "ed-s"); sx2.textContent = "\u2194"; n.appendChild(sx2); }
       n.setAttribute("data-i", i);
       wrap.appendChild(n);
       return n;
     });
     nodes.forEach(function (_, i) { place(i); });
   }
-  function select(i) { sel = i; nodes.forEach(function (_, j) { place(j); }); }
+ function syncColors() {
+    if (pen || typeof colors === "undefined") return;
+    var so = S.els[sel];
+    colors.style.display = so && so.kind === "shape" ? "flex" : "none";
+  }
+  function select(i) { sel = i; nodes.forEach(function (_, j) { place(j); }); syncColors(); }
   function layout() {
     if (!isImage || !media.naturalWidth) return;
     var s = Math.min(box.clientWidth / media.naturalWidth, box.clientHeight / media.naturalHeight);
@@ -1205,14 +1214,22 @@ var erasing = false, ewidth = 0.045;
     }
     select(i);
     before = snap();
-    if (e.target.classList.contains("ed-h")) startPair("handle", center(S.els[i]), pts[e.pointerId]);
+  if (e.target.classList.contains("ed-s")) ges = { type: "stretch" };
+    else if (e.target.classList.contains("ed-h")) startPair("handle", center(S.els[i]), pts[e.pointerId]);
     else ges = { type: "move", x: e.clientX, y: e.clientY, fx: S.els[i].fx, fy: S.els[i].fy };
   });
   mid.addEventListener("pointermove", function (e) {
     if (!pts[e.pointerId]) return;
     pts[e.pointerId] = { x: e.clientX, y: e.clientY };
     if (!ges || sel < 0) return;
-    var o = S.els[sel], r = wrap.getBoundingClientRect();
+ var o = S.els[sel], r = wrap.getBoundingClientRect();
+    if (ges.type === "stretch") {
+      var cc = center(o);
+      var dd = (e.clientX - cc.x) * Math.cos(o.rot) + (e.clientY - cc.y) * Math.sin(o.rot);
+      o.sx = Math.min(8, Math.max(0.2, 2 * Math.abs(dd) / (1.1 * o.size * W)));
+      place(sel);
+      return;
+    }
     if (ges.type === "move") {
       o.fx = Math.min(1, Math.max(0, ges.fx + (e.clientX - ges.x) / r.width));
       o.fy = Math.min(1, Math.max(0, ges.fy + (e.clientY - ges.y) / r.height));
@@ -1254,7 +1271,8 @@ var erasing = false, ewidth = 0.045;
     d.onclick = function () {
       color = c;
       Array.prototype.forEach.call(colors.children, function (k) { k.classList.toggle("on", k === d); });
-      if (sel >= 0 && S.els[sel].kind === "text") { commit(); S.els[sel].color = c; place(sel); }
+    if (sel >= 0 && S.els[sel].kind === "text") { commit(); S.els[sel].color = c; place(sel); }
+      else if (sel >= 0 && S.els[sel].kind === "shape") { commit(); S.els[sel].color = c; drawEls(); }
     };
     colors.appendChild(d);
   });
@@ -1839,7 +1857,8 @@ window.removeEventListener("resize", layout);
         g.font = (o.kind === "text" ? "700 " : "") + px + "px sans-serif";
         if (o.kind === "text") { g.shadowColor = "rgba(0,0,0,0.8)"; g.shadowBlur = px * 0.15; g.fillStyle = o.color; }
                      var ei = o.kind === "emoji" ? EIMG[o.txt] : (o.kind === "shape" ? shapeImg(o.txt, o.color) : null);
-        if (ei && ei.complete && ei.naturalWidth) g.drawImage(ei, -px * 0.55, -px * 0.55, px * 1.1, px * 1.1);
+       var ew = o.kind === "shape" ? (o.sx || 1) : 1;
+        if (ei && ei.complete && ei.naturalWidth) g.drawImage(ei, -px * 0.55 * ew, -px * 0.55, px * 1.1 * ew, px * 1.1);
         else g.fillText(o.txt, 0, 0);
         g.restore();
       });
