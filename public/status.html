@@ -1425,12 +1425,115 @@ function switchTo(i) {
       send.disabled = false;
     });
   }
+var curPos = 0;
+  function stripList() { var a = queue.slice(); a.splice(curPos, 0, "CUR"); return a; }
+  function drawStrip() {
+    strip.innerHTML = "";
+    if (!isImage) return;
+    stripList().forEach(function (q, k) {
+      var t;
+      if (q === "CUR") {
+        t = mk("div", "wa-th cur");
+        t.style.backgroundImage = 'url("' + S.src + '")';
+      } else {
+        t = mk("div", "wa-th");
+        t.style.backgroundImage = 'url("' + q.thumb + '")';
+        t.style.cursor = "pointer";
+        t.onclick = function () { switchTo(k); };
+        var xx = mk("b"); xx.textContent = "\u2715";
+        xx.onclick = function (e) {
+          e.stopPropagation();
+          var qi = queue.indexOf(q);
+          queue.splice(qi, 1);
+          if (qi < curPos) curPos--;
+          drawStrip();
+        };
+        t.appendChild(xx);
+      }
+      strip.appendChild(t);
+    });
+    var ad = mk("button", "wa-add"); ad.type = "button"; ad.textContent = "+";
+    ad.onclick = function () {
+      if (queue.length >= 9) { toast("Up to 10 photos"); return; }
+      more.click();
+    };
+    strip.appendChild(ad);
+  }
+  function switchTo(k) {
+    var a = stripList(), q = a[k];
+    if (!q || q === "CUR") return;
+    getFile().then(function (fl) {
+      var me = { blob: fl, cap: cap.value.trim(), thumb: URL.createObjectURL(fl), baseSrc: S.src, strokes: S.strokes, els: S.els };
+      a[curPos] = me; a[k] = "CUR";
+      queue = a.filter(function (x) { return x !== "CUR"; });
+      curPos = k;
+      var src = q.baseSrc;
+      if (!src) { src = URL.createObjectURL(q.blob); urls.push(src); }
+      f = q.blob; url = src;
+      S = { src: src, strokes: q.strokes || [], els: q.els || [] };
+      past = []; future = []; sel = -1; cap.value = q.cap || "";
+      setPen(false);
+      apply();
+      drawStrip();
+    });
+  }
+  more.onchange = function () {
+    var nf = more.files[0];
+    more.value = "";
+    if (!nf) return;
+    if (!/^image\//.test(nf.type) || nf.size > PHOTO_MAX) { toast("Choose a photo under 15 MB"); return; }
+    getFile().then(function (fl) {
+      var me = { blob: fl, cap: cap.value.trim(), thumb: URL.createObjectURL(fl), baseSrc: S.src, strokes: S.strokes, els: S.els };
+      var a = stripList();
+      a[curPos] = me;
+      a.push("CUR");
+      queue = a.filter(function (x) { return x !== "CUR"; });
+      curPos = a.length - 1;
+      var nu = URL.createObjectURL(nf);
+      urls.push(nu);
+      f = nf; url = nu;
+      S = { src: nu, strokes: [], els: [] };
+      past = []; future = []; sel = -1; cap.value = "";
+      setPen(false);
+      apply();
+      drawStrip();
+    });
+  };
+  function sendMany(at) {
+    getFile().then(function (fl) {
+      var curItem = { blob: fl, cap: cap.value.trim() };
+      var all = stripList();
+      all[curPos] = curItem;
+      var i = 0;
+      function one() {
+        if (i >= all.length) { close(); toast(at ? "Status scheduled" : "Status posted"); loadFeed(); return; }
+        var q = all[i];
+        err.textContent = (at ? "Saving " : "Posting ") + (i + 1) + " of " + all.length + "...";
+        return uploadToCloud(q.blob, false).then(function (u) {
+          return api("POST", at ? "/scheduled" : "", { kind: "image", text: q.cap, mediaUrl: u, sendAt: at });
+        }).then(function (r) {
+          if (!r.ok) throw new Error(r.data.error || "Could not post");
+          if (q !== curItem) {
+            var qi = queue.indexOf(q);
+            if (qi >= 0) { queue.splice(qi, 1); if (qi < curPos) curPos--; }
+            drawStrip();
+          }
+          i++;
+          return one();
+        });
+      }
+      return one();
+    }).catch(function (e) {
+      err.textContent = e && e.message && e.message !== "Upload failed" ? e.message : "Upload failed. Check your internet and try again";
+      send.disabled = false;
+    });
+  }
   var brow = mk("div", "wa-bot");
   var pill = mk("div", "wa-pill"); pill.textContent = "My status";
   brow.appendChild(pill); brow.appendChild(strip); brow.appendChild(send);
 bot.appendChild(capRow); bot.appendChild(brow);
   if (rs) {
-    cap.value = rs.cap || "";
+    cap.value = rs.cap || ""; curPos = Math.min(rs.pos || 0, (rs.queue || []).length);
     (rs.queue || []).forEach(function (q) { queue.push({ blob: q.blob, cap: q.cap, thumb: URL.createObjectURL(q.blob) }); });
   }
   drawStrip();
@@ -1447,7 +1550,7 @@ window.addEventListener("resize", layout);
     if (sig === lastSig) return;
     lastSig = sig;
     var go = function () {
-      IDB.set("media", { base: curBase, strokes: S.strokes, els: S.els, cap: cap.value, queue: queue.map(function (q) { return { blob: q.blob, cap: q.cap }; }) }).catch(function () {});
+      IDB.set("media", { pos: curPos, base: curBase, strokes: S.strokes, els: S.els, cap: cap.value, queue: queue.map(function (q) { return { blob: q.blob, cap: q.cap }; }) }).catch(function () {});
     };
     if (S.src !== baseSrc) {
       var s0 = S.src;
