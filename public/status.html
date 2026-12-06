@@ -1697,7 +1697,7 @@ function openScheduled(list, max) {
     ab.textContent = "\uD83D\uDC41\uFE0F Who can see: " + (aMode === "contacts" ? "All contacts" : aMode === "except" ? "All except " + aIds.length : aMode === "only" ? "Only " + aIds.length : "My default");
   }
   ab.onclick = function () {
-    openAudience(row.closest(".st-comp") || app, aMode, aIds, function (m, ids) { aMode = m; aIds = ids; paintA(); if (row.onChange) row.onChange(); });
+    openAudience(row.closest(".st-comp, .au-page") || app, aMode, aIds, function (m, ids) { aMode = m; aIds = ids; paintA(); if (row.onChange) row.onChange(); });
   };
   paintA();
   more2.appendChild(rl); more2.appendChild(ab);
@@ -3113,6 +3113,7 @@ function openViewer(g) {
   head.appendChild(who);
   var del = null;
   if (g.mine) {
+  var edb = mk("button", "st-btn"); edb.type = "button"; edb.innerHTML = ico(P.pen); edb.setAttribute("aria-label", "Edit status"); edb.onclick = function () { editCurrent(); }; head.appendChild(edb);
     del = mk("button", "st-btn"); del.type = "button"; del.innerHTML = ico(P.trash);
     head.appendChild(del);
   }
@@ -3578,6 +3579,70 @@ function openViews() {
   }).catch(function () { note.textContent = "Cannot reach the server"; });
 }
 
+function editCurrent() {
+  var it = cur();
+  if (!viewer || !it) return;
+  viewer.sheet = true;
+  applyPause();
+  var tr = optRow(false);
+  tr.querySelector(".st-sch").style.display = "none";
+  tr.setAllow(it.allow_dl);
+  tr.setRep(it.allow_reply !== false);
+  tr.setAud(it.aud_mode || "", it.aud_ids || []);
+  var bg = it.bg;
+  var pg = mk("div", "au-page");
+  var hd = mk("div", "au-head");
+  var bk = mk("button", "au-back"); bk.type = "button"; bk.innerHTML = ico(P.back, 22); bk.setAttribute("aria-label", "Back");
+  var tt = mk("div", "au-title"); tt.textContent = "Edit status";
+  hd.appendChild(bk); hd.appendChild(tt);
+  var body = mk("div", "au-body");
+  var ta = mk("textarea");
+  ta.rows = 4; ta.maxLength = it.kind === "text" ? 700 : 300; ta.value = it.text || "";
+  ta.placeholder = it.kind === "text" ? "Type a status" : "Add a caption";
+  ta.style.cssText = "display:block;width:calc(100% - 32px);margin:0 16px 12px;box-sizing:border-box;border:1px solid var(--bd,#e3e8e5);border-radius:12px;padding:10px 12px;font-size:16px;font-family:inherit;background:var(--bar,#eef3f0);color:inherit;outline:none;resize:none;";
+  body.appendChild(ta);
+  if (it.kind === "text") {
+    var dots = mk("div", "ed-colors");
+    COLORS.forEach(function (c) {
+      var d = mk("button", "ed-dot"); d.type = "button"; d.style.background = c;
+      d.style.border = c === bg ? "3px solid #111b21" : "2px solid #cfd6da";
+      d.onclick = function () {
+        bg = c;
+        Array.prototype.forEach.call(dots.children, function (k) { k.style.border = "2px solid #cfd6da"; });
+        d.style.border = "3px solid #111b21";
+      };
+      dots.appendChild(d);
+    });
+    body.appendChild(dots);
+  }
+  body.appendChild(tr);
+  var err = mk("div", "st-comp-err"); err.style.color = "#d93025";
+  body.appendChild(err);
+  var ft = mk("div", "au-foot");
+  var sv = mk("button", "au-done"); sv.type = "button"; sv.textContent = "Save";
+  ft.appendChild(sv);
+  pg.appendChild(hd); pg.appendChild(body); pg.appendChild(ft);
+  function close() {
+    pg.remove();
+    if (viewer) { viewer.sheet = false; applyPause(); }
+  }
+  bk.onclick = close;
+  sv.onclick = function () {
+    var t = ta.value.trim();
+    if (it.kind === "text" && !t && !it.audio_url) { err.textContent = "Type something first"; return; }
+    var ex = tr.getExtra(), dl = tr.getAllow();
+    sv.disabled = true;
+    err.textContent = "";
+    api("PATCH", "/" + it.id, { text: t, bg: bg, allowDl: dl, allowReply: ex.allowReply, audMode: ex.audMode, audIds: ex.audIds }).then(function (r) {
+      if (!r.ok) { err.textContent = r.data.error || "Could not save"; sv.disabled = false; return; }
+      it.text = t; it.bg = bg; it.allow_dl = dl; it.allow_reply = ex.allowReply; it.aud_mode = ex.audMode; it.aud_ids = ex.audIds;
+      close();
+      if (viewer && cur() === it) showItem();
+      toast("Status updated");
+    }).catch(function () { err.textContent = "Cannot reach the server"; sv.disabled = false; });
+  };
+  viewer.ov.appendChild(pg);
+}
 function deleteCurrent() {
   var it = cur();
   if (!viewer || !it) return;
