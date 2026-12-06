@@ -182,7 +182,7 @@ try { var sb = localStorage.getItem("mychat_sb"); if (sb) document.documentEleme
 .wa-bot { flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid rgba(255,255,255,.08); }
 .wa-pill { border: 1px solid rgba(255,255,255,.35); border-radius: 22px; padding: 10px 16px; font-size: 14px; white-space: nowrap; }
 .wa-strip { flex: 1; min-width: 0; display: flex; gap: 10px; justify-content: center; align-items: center; overflow-x: auto; padding: 6px 4px; }
-.wa-th { position: relative; flex: none; width: 46px; height: 46px; border-radius: 6px; background: center/cover no-repeat; border: 2px solid transparent; }
+.wa-th { position: relative; flex: none; width: 46px; height: 46px; border-radius: 6px; background: center/cover no-repeat; border: 2px solid transparent; touch-action: none; -webkit-touch-callout: none; }
 .wa-th.cur { border-color: var(--accent, #4caf7a); }
 .wa-th b { position: absolute; top: -7px; right: -7px; width: 18px; height: 18px; border-radius: 50%; background: #fff; color: #000; font: 11px/18px sans-serif; text-align: center; cursor: pointer; }
 .wa-add { flex: none; width: 46px; height: 46px; border-radius: 8px; border: 1px solid rgba(255,255,255,.45); background: none; color: #fff; font-size: 24px; cursor: pointer; }
@@ -380,6 +380,72 @@ function openMention(parent, onPick) {
       sh.list.appendChild(row);
     });
   });
+}
+var VLANGS = [["English", "en-IN"], ["Telugu", "te-IN"], ["Tamil", "ta-IN"], ["Hindi", "hi-IN"]];
+function micTool(parent, getVal, setVal) {
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var wrap = mk("div");
+  wrap.style.cssText = "display:flex;align-items:center;gap:2px;flex:none;margin-left:4px;";
+  var lg = mk("button", "st-btn"); lg.type = "button";
+  lg.style.cssText = "font-size:12px;font-weight:600;padding:4px 6px;";
+  var mic = mk("button", "st-btn"); mic.type = "button"; mic.setAttribute("aria-label", "Voice");
+  wrap.appendChild(lg); wrap.appendChild(mic);
+  var li = 0, rec = null, on = false, base = "", chk = 0;
+  try { li = Number(localStorage.getItem("st_vlang")) || 0; } catch (e) {}
+  if (li < 0 || li >= VLANGS.length) li = 0;
+  function paint() {
+    mic.innerHTML = ico('<path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/>', 22);
+    mic.style.color = on ? "#e53935" : "";
+    lg.textContent = VLANGS[li][0].slice(0, 2).toUpperCase();
+  }
+  function stop() {
+    on = false;
+    clearInterval(chk);
+    var r = rec; rec = null;
+    try { if (r) r.stop(); } catch (e) {}
+    paint();
+  }
+  function begin() {
+    var r = new SR();
+    rec = r;
+    r.lang = VLANGS[li][1];
+    r.continuous = false;
+    r.interimResults = true;
+    base = getVal();
+    r.onresult = function (ev) {
+      var s = "";
+      for (var i = 0; i < ev.results.length; i++) s += ev.results[i][0].transcript;
+      setVal((base ? base + (/\s$/.test(base) ? "" : " ") : "") + s);
+    };
+    r.onerror = function (ev) {
+      if (ev.error === "no-speech" || ev.error === "aborted") return;
+      toast(ev.error === "not-allowed" ? "Allow the microphone to use voice" : "Voice stopped");
+      stop();
+    };
+    r.onend = function () {
+      if (!on || rec !== r) return;
+      try { begin(); } catch (e) { stop(); }
+    };
+    r.start();
+  }
+  mic.onclick = function () {
+    if (!SR) { toast("Voice typing is not supported in this browser"); return; }
+    if (on) { stop(); return; }
+    try { on = true; begin(); paint(); chk = setInterval(function () { if (!wrap.isConnected) stop(); }, 700); }
+    catch (e) { on = false; toast("Could not start the mic"); paint(); }
+  };
+  lg.onclick = function () {
+    openSheet(parent, "Voice language", VLANGS.map(function (l, i) {
+      return [(i === li ? "\u2713  " : "") + l[0], function () {
+        li = i;
+        try { localStorage.setItem("st_vlang", String(i)); } catch (e) {}
+        if (on) stop();
+        paint();
+      }];
+    }));
+  };
+  paint();
+  return wrap;
 }
 function openAudience(parent, mode, ids, done) {
   var m = mode, pick = ids.slice(), contacts = [], q = "";
@@ -1162,6 +1228,26 @@ function autoOpen() {
   fromChat = !restored; restored = false;
   openViewer(g);
 }
+function showMention(name, sid) {
+  var old = $("mentionBar"); if (old) old.remove();
+  var b = mk("div"); b.id = "mentionBar";
+  b.style.cssText = "position:absolute;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top, 0px));z-index:500;display:flex;align-items:center;gap:10px;background:#1f2c34;color:#fff;border-radius:14px;padding:12px 14px;box-shadow:0 4px 14px rgba(0,0,0,.35);font-size:14px;cursor:pointer;";
+  var tx = mk("div"); tx.style.cssText = "flex:1;min-width:0;";
+  tx.textContent = (name ? "@" + name : "Someone") + " tagged you in a status";
+  var vb = mk("span"); vb.textContent = "View"; vb.style.cssText = "color:#4caf7a;font-weight:600;";
+  var xb = mk("button", "st-btn"); xb.type = "button"; xb.innerHTML = ico(P.close, 18); xb.style.color = "#fff";
+  xb.onclick = function (e) { e.stopPropagation(); b.remove(); };
+  b.appendChild(tx); b.appendChild(vb); b.appendChild(xb);
+  b.onclick = function () {
+    b.remove();
+    if (!sid) return;
+    if (viewer) closeViewer();
+    openId = Number(sid); restored = true;
+    loadFeed();
+  };
+  app.appendChild(b);
+  setTimeout(function () { if (b.parentNode) b.remove(); }, 9000);
+}
 function refreshSoon() {
   if (viewer) { needRefresh = true; return; }
   loadFeed();
@@ -1359,7 +1445,8 @@ function openTextComposer() {
     });
   };
   var grp = mk("div"); grp.style.cssText = "display:flex;align-items:center;gap:4px;";
-  grp.appendChild(emb); grp.appendChild(atb);
+var vm = micTool(ov, function () { return ta.value; }, function (v) { ta.value = v.slice(0, 700); saveDraft(); });
+  grp.appendChild(emb); grp.appendChild(atb); grp.appendChild(vm);
   bot.appendChild(grp); bot.appendChild(send);
 ov.appendChild(top); ov.appendChild(mid); ov.appendChild(err);
   if (tr) ov.appendChild(tr);
@@ -1952,7 +2039,7 @@ var erasing = false, ewidth = 0.045;
   }
   function saveMediaDraft() {
     function go(b) {
-      return addDraft({ kind: isVideo ? "video" : "image", pos: curPos, base: b, strokes: S.strokes, els: S.els, cap: cap.value, dl: tr.getAllow(), queue: queue.map(function (q) { return { blob: q.blob, cap: q.cap, dl: q.dl }; }) });
+      return addDraft({ kind: isVideo ? "video" : "image", vt: isVideo ? { s: vT.s, e: vT.e, m: vT.m } : null, pos: curPos, base: b, strokes: S.strokes, els: S.els, cap: cap.value, dl: tr.getAllow(), queue: queue.map(function (q) { return { blob: q.blob, cap: q.cap, dl: q.dl }; }) });
     }
     if (isVideo) return go(f);
     if (S.src !== baseSrc) return fetch(S.src).then(function (r) { return r.blob(); }).then(go);
@@ -2204,7 +2291,7 @@ bot.className = "wa-foot";
   var capRow = mk("div", "wa-cap");
   var capBox = mk("div");
   capBox.style.cssText = "position:relative;max-width:640px;width:100%;";
-   capBox.appendChild(cap); capBox.appendChild(emo); capBox.appendChild(atc); capRow.appendChild(capBox);
+   capBox.appendChild(cap); capBox.appendChild(emo); capBox.appendChild(atc); capRow.appendChild(capBox);   capRow.appendChild(micTool(ov, function () { return cap.value; }, function (v) { cap.value = v.slice(0, 300); }));
 
   var queue = [];
   var strip = mk("div", "wa-strip");
@@ -2295,11 +2382,13 @@ var curPos = 0;
   var DRAGGING = false;
   strip.addEventListener("touchmove", function (e) { if (DRAGGING && e.cancelable) e.preventDefault(); }, { passive: false });
   function holdDrag(t, k) {
-    var timer = 0, sx = 0, sy = 0, drag = false, tgt = k;
+    var timer = 0, sx = 0, sy = 0, drag = false, tgt = k, pid = -1;
     t.style.userSelect = "none";
     t.style.webkitUserSelect = "none";
+    t.style.touchAction = "none";
     t.addEventListener("contextmenu", function (e) { e.preventDefault(); });
     function mv(e) {
+      if (e.pointerId !== pid) return;
       if (!drag) {
         if (Math.abs(e.clientX - sx) > 8 || Math.abs(e.clientY - sy) > 8) { clearTimeout(timer); off(); }
         return;
@@ -2319,13 +2408,15 @@ var curPos = 0;
       document.removeEventListener("pointerup", up);
       document.removeEventListener("pointercancel", up);
     }
-    function up() {
+    function up(e) {
+      if (e && e.pointerId !== undefined && e.pointerId !== pid) return;
       clearTimeout(timer);
       off();
+      try { t.releasePointerCapture(pid); } catch (e4) {}
       if (!drag) return;
       drag = false;
       DRAGGING = false;
-      t.style.transform = ""; t.style.opacity = ""; t.style.zIndex = ""; t.style.transition = "";
+      t.style.transform = ""; t.style.opacity = ""; t.style.zIndex = ""; t.style.transition = ""; t.style.boxShadow = ""; t.style.borderColor = "";
       var swallow = function (e) { e.stopImmediatePropagation(); e.stopPropagation(); };
       t.addEventListener("click", swallow, true);
       setTimeout(function () { t.removeEventListener("click", swallow, true); }, 80);
@@ -2340,7 +2431,8 @@ var curPos = 0;
     }
     t.addEventListener("pointerdown", function (e) {
       if (e.target.tagName === "B" || e.button > 0) return;
-      sx = e.clientX; sy = e.clientY; drag = false; tgt = k;
+      sx = e.clientX; sy = e.clientY; drag = false; tgt = k; pid = e.pointerId;
+      try { t.setPointerCapture(e.pointerId); } catch (e3) {}
       document.addEventListener("pointermove", mv);
       document.addEventListener("pointerup", up);
       document.addEventListener("pointercancel", up);
@@ -2349,7 +2441,9 @@ var curPos = 0;
         DRAGGING = true;
         t.style.transition = "none";
         t.style.zIndex = "5";
-        t.style.opacity = ".85";
+        t.style.opacity = ".92";
+        t.style.boxShadow = "0 8px 18px rgba(0,0,0,.45)";
+        t.style.borderColor = "var(--accent, #4caf7a)";
         t.style.transform = "scale(1.15)";
         if (navigator.vibrate) { try { navigator.vibrate(15); } catch (e2) {} }
       }, 450);
@@ -2551,7 +2645,13 @@ window.removeEventListener("resize", layout);
     media.onloadedmetadata = function () {
       var d = media.duration;
       if (!(d > 0)) return;
-      vT.d = d; vT.s = 0; vT.e = Math.min(d, VIDEO_SECS);
+    vT.d = d; vT.s = 0; vT.e = Math.min(d, VIDEO_SECS);
+      if (rs && rs.vt) {
+        vT.s = Math.min(Math.max(0, Number(rs.vt.s) || 0), Math.max(0, d - 0.5));
+        vT.e = Math.min(d, Math.max(Number(rs.vt.e) || d, vT.s + 0.5));
+        if (vT.e - vT.s > VIDEO_SECS) vT.e = vT.s + VIDEO_SECS;
+        vT.m = !!rs.vt.m;
+      }
       buildTrim();
     };
   }
@@ -3075,7 +3175,17 @@ document.addEventListener("keydown", function (e) {
 if (typeof io !== "undefined") {
   var socket = io({ auth: { token: token } });
   socket.on("connect_error", function (e) { if (e && e.message === "Please login again") logout(); });
-  socket.on("status_update", function () { refreshSoon(); });
+socket.on("status_update", function () { refreshSoon(); });
+  socket.on("status_mention", function (d) {
+    var nm = d && d.from;
+    if (nm && typeof nm === "object") nm = nm.username;
+    if (/^\d+$/.test(String(nm))) {
+      var idn = Number(nm); nm = "";
+      feed.contacts.forEach(function (c) { if (c.user_id === idn) nm = c.username; });
+    }
+    showMention(nm, d && d.status_id);
+    refreshSoon();
+  });
   socket.on("status_liked", function () {
     toast("\u2764\uFE0F Someone liked your status");
     if (viewer && viewer.g.mine && cur()) loadLikes(cur());
