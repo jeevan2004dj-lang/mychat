@@ -977,6 +977,6 @@
   var l = document.createElement("link");
   l.rel = "icon";
   l.type = "image/png";
-  l.href = "/icon-192.png";
+  l.href = "/mychat_logo.png";
   document.head.appendChild(l);
 })();
