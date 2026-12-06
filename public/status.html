@@ -572,6 +572,10 @@ ov.appendChild(top); ov.appendChild(mid); ov.appendChild(err);
   function close() { ov.remove(); }
   x.onclick = close;
   pal.onclick = function () { bgi = (bgi + 1) % COLORS.length; ov.style.background = COLORS[bgi]; };
+  x.onclick = function () {
+    if (ta.value.trim() && !confirm("Discard this status? What you typed will be lost.")) return;
+    close();
+  };
   send.onclick = function () {
     var t = ta.value.trim();
     if (!t) { err.textContent = "Type something first"; return; }
@@ -1087,6 +1091,11 @@ b.style.fontSize = "20px"; b.style.fontWeight = "700"; b.style.width = "40px"; b
       }
     };
   }
+  x.onclick = function () {
+    var dirty = S.strokes.length || S.els.length || S.src !== url || cap.value.trim();
+    if (dirty && !confirm("Discard this status? Your changes will be lost.")) return;
+    close();
+  };
   function getFile() {
     return new Promise(function (resolve) {
       if (!isImage || (S.src === url && !S.strokes.length && !S.els.length)) { resolve(f); return; }
