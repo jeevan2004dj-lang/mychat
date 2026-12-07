@@ -838,6 +838,80 @@ async function sendReply(me, chatId, text, notifyText) {
 }
 app.set("sendReply", sendReply);
 
+// Share a status: sends the photo, video or text itself as a forwarded message
+async function sendForward(me, chatId, text, image, media) {
+  me = Number(me);
+  chatId = Number(chatId);
+  text = String(text || "").trim();
+  image = String(image || "").trim();
+  const CLF = "https://res.cloudinary.com/t2npjdqf/";
+  let mediaUrl = null;
+  let mediaType = null;
+  let mediaName = null;
+  if (image && (image.indexOf(CLF) !== 0 || image.length > 500)) return { error: "Invalid image", status: 400 };
+  if (media && media.url) {
+    const mu = String(media.url).trim();
+    if (mu.indexOf(CLF) !== 0 || mu.length > 500 || String(media.type || "") !== "video") return { error: "Invalid file", status: 400 };
+    mediaUrl = mu;
+    mediaType = "video";
+    mediaName = String(media.name || "").slice(0, 200) || null;
+  }
+  if (!chatId || (!text && !image && !mediaUrl) || text.length > 2000) return { error: "Invalid message", status: 400 };
+
+  const chat = await getChat(chatId);
+  if (!chat) return { error: "Chat not found", status: 404 };
+  if (!isMember(chat, me)) return { error: "Not allowed", status: 403 };
+
+  const [lk] = await db.query(
+    "SELECT locked FROM chat_prefs WHERE chat_id = ? AND user_id = ? AND locked = 1",
+    [chatId, me]
+  );
+  if (lk.length) return { error: "Not allowed", status: 403 };
+
+  const blockers = await blockedBetween(me, otherOf(chat, me));
+  if (blockers.indexOf(me) >= 0) return { error: "You blocked this contact", status: 403 };
+
+  const [result] = await db.query(
+    "INSERT INTO messages (chat_id, sender_id, text, reply_to, forwarded, image_url, media_url, media_type, media_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    [chatId, me, text, null, 1, image || null, mediaUrl, mediaType, mediaName]
+  );
+  await registerFileNeeds(result.insertId, me, otherOf(chat, me), !!(image || mediaUrl));
+
+  const msg = {
+    id: result.insertId,
+    chat_id: chatId,
+    sender_id: me,
+    text: text,
+    image_url: image || null,
+    media_url: mediaUrl,
+    media_type: mediaType,
+    media_name: mediaName,
+    lat: null,
+    lng: null,
+    loc_label: "",
+    poll: null,
+    client_id: null,
+    seen: 0,
+    delivered: false,
+    edited: 0,
+    deleted: 0,
+    forwarded: 1,
+    reply_to: null,
+    reply_text: null,
+    reply_sender: null,
+    reply_deleted: 0,
+    reactions: [],
+    created_at: new Date().toISOString()
+  };
+  io.to("user:" + me).emit("new_message", msg);
+  if (blockers.length === 0) {
+    io.to("user:" + otherOf(chat, me)).emit("new_message", msg);
+    afterNew(msg, chat);
+  }
+  return { ok: true };
+}
+app.set("sendForward", sendForward);
+
 // The phone got the notification: mark the message as delivered and tell the sender
 async function markDelivered(me, messageId) {
   me = Number(me);
