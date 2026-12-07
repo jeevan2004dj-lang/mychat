@@ -346,6 +346,7 @@ try { var sb = localStorage.getItem("mychat_sb"); if (sb) document.documentEleme
 :is(.st-comp, .au-page) .st-opts .st-al { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; margin: 0; padding: 9px 12px; border: 1px solid rgba(128,128,128,.45); border-radius: 12px; font-size: 14px; white-space: nowrap; }
 :is(.st-comp, .au-page) .st-opts .st-aud { display: block; width: 100%; margin: 0; padding: 9px 12px; border: 1px solid rgba(128,128,128,.45); border-radius: 12px; font-size: 14px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .st-comp.kb .st-opts, .st-comp.cropping .st-opts { display: none !important; }
+.st-comp.editing .wa-add, .st-comp.editing .st-sch { display: none !important; }
 </style>
 </head>
 <body>
@@ -1830,7 +1831,7 @@ function uploadToCloud(file, isVideo) {
       if (!x.ok || !x.d.secure_url) throw new Error("Upload failed");
       return x.d.secure_url;
     });
-}function openMediaComposer(f, rs) {
+}function openMediaComposer(f, rs, ed) {
   var isVideo = /^video\//.test(f.type);
 var isImage = /^image\//.test(f.type);
  var tr = optRow(planning);
@@ -2919,7 +2920,16 @@ curPos = k; tr.setAllow(dlOf(q)); tr.setAud(q.am, q.ai); tr.setSch(q.sc, q.sv); 
   var pill = mk("div", "wa-pill"); pill.textContent = "My status";
   brow.appendChild(pill); brow.appendChild(strip); brow.appendChild(send);
 bot.appendChild(capRow); bot.appendChild(brow);
-  tr.onChange = function () { drawStrip(); };
+ tr.onChange = function () { drawStrip(); };
+  if (ed) {
+    ov.classList.add("editing");
+    ov.style.zIndex = "260";
+    tr.setSch(false);
+    tr.setAllow(ed.allow_dl);
+    tr.setRep(ed.allow_reply !== false);
+    tr.setAud(ed.aud_mode || "", ed.aud_ids || []);
+    cap.value = ed.text || "";
+  }
   if (rs && rs.dl !== undefined) tr.setAllow(rs.dl);
  if (rs) {
 cap.value = rs.cap || ""; curPos = Math.min(rs.pos || 0, (rs.queue || []).length); tr.setAud(rs.am, rs.ai); tr.setSch(rs.sc, rs.sv); tr.setRep(rs.rp);
@@ -2934,7 +2944,7 @@ cap.value = rs.cap || ""; curPos = Math.min(rs.pos || 0, (rs.queue || []).length
   app.appendChild(ov);
 window.addEventListener("resize", layout);   ov.insertBefore(vn.chip, err);
   var curBase = f, baseSrc = url, lastSig = "", draftTimer = 0;
-  if (isImage) draftTimer = setInterval(function () {
+ if (isImage && !ed) draftTimer = setInterval(function () {
      var sig = JSON.stringify(S.strokes) + JSON.stringify(S.els) + S.src + cap.value + queue.length + tr.getAllow() + curPos + tr.getAud().m + tr.getAud().ids.join(",") + tr.getSch().on + tr.getSch().v + tr.getRep();
     if (sig === lastSig) return;
     lastSig = sig;
@@ -2950,6 +2960,7 @@ window.addEventListener("resize", layout);   ov.insertBefore(vn.chip, err);
 
   function close() {
 window.removeEventListener("resize", layout);
+    if (ed && viewer) { viewer.sheet = false; applyPause(); }
     vn.clear();
     clearInterval(draftTimer);
     IDB.del("media");
@@ -2957,6 +2968,28 @@ window.removeEventListener("resize", layout);
     ov.remove();
   }
   x.onclick = close;
+function saveEdit() {
+    var ex = tr.getExtra(), dl = tr.getAllow(), txt = cap.value.trim(), newUrl = null;
+    var changed = S.src !== url || S.strokes.length || S.els.length;
+    var up = Promise.resolve(null);
+    if (changed) { err.textContent = "Uploading..."; up = getFile().then(function (fl) { return uploadToCloud(fl, false); }); }
+    up.then(function (u) {
+      newUrl = u;
+      var body = { text: txt, allowDl: dl, allowReply: ex.allowReply, audMode: ex.audMode, audIds: ex.audIds };
+      if (u) body.mediaUrl = u;
+      return api("PATCH", "/" + ed.id, body);
+    }).then(function (r) {
+      if (!r.ok) { err.textContent = r.data.error || "Could not save"; send.disabled = false; return; }
+      ed.text = txt; ed.allow_dl = dl; ed.allow_reply = ex.allowReply; ed.aud_mode = ex.audMode; ed.aud_ids = ex.audIds;
+      if (newUrl) ed.media_url = newUrl;
+      close();
+      if (viewer && cur() === ed) showItem();
+      toast("Status updated");
+    }).catch(function () {
+      err.textContent = "Upload failed. Check your internet and try again";
+      send.disabled = false;
+    });
+  }
   function fmt(t) { return Math.floor(t / 60) + ":" + pad(Math.floor(t % 60)); }
   function checkTrim() {
     if (vT.e - vT.s > VIDEO_SECS + 0.05) { err.textContent = "Trim to " + VIDEO_SECS + " seconds or less"; send.disabled = true; }
@@ -3019,7 +3052,7 @@ window.removeEventListener("resize", layout);
   }
   x.onclick = function () {
     var dirty = S.strokes.length || S.els.length || S.src !== url || cap.value.trim();
-    if (dirty) { leaveSheet(ov, saveMediaDraft, close); return; }
+  if (dirty && !ed) { leaveSheet(ov, saveMediaDraft, close); return; }
     close();
   };
   function getFile() {
@@ -3061,7 +3094,8 @@ window.removeEventListener("resize", layout);
    var at = tr.sched ? tr.getTime() : 0;
    if (tr.sched && !at) { err.textContent = TIME_ERR; return; }
     send.disabled = true;
-    err.textContent = tr.sched ? "Saving..." : "Posting...";
+err.textContent = tr.sched ? "Saving..." : "Posting...";
+    if (ed) { saveEdit(); return; }
 if (queue.length) {
       var badT = stripList().some(function (q) {
         var on = q === "CUR" ? tr.sched : q.sc, v = q === "CUR" ? tr.getSch().v : q.sv, t = new Date(v).getTime();
@@ -3578,7 +3612,19 @@ function openViews() {
   }).catch(function () { note.textContent = "Cannot reach the server"; });
 }
 
+function editPhoto(it) {
+  toast("Opening...");
+  if (viewer) { viewer.sheet = true; applyPause(); }
+  fetch(it.media_url).then(function (r) { return r.blob(); }).then(function (b) {
+    var file = new File([b], "status.jpg", { type: b.type || "image/jpeg" });
+    openMediaComposer(file, null, it);
+  }).catch(function () {
+    if (viewer) { viewer.sheet = false; applyPause(); }
+    toast("Could not open the photo");
+  });
+}
 function editCurrent() {
+  if (cur() && cur().kind === "image") { editPhoto(cur()); return; }
   var it = cur();
   if (!viewer || !it) return;
   viewer.sheet = true;
