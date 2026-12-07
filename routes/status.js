@@ -58,14 +58,16 @@ router.ensureTables = async function () {
       "v_end FLOAT NULL",
   "v_mute TINYINT NOT NULL DEFAULT 0",
       "audio_url VARCHAR(500) NULL",
-      "audio_secs FLOAT NULL"
+     "audio_secs FLOAT NULL",
+      "allow_share TINYINT NOT NULL DEFAULT 0"
     ];
     for (const t2 of ["status_posts", "status_scheduled"]) {
       for (const c of newCols) {
         try { await db.query("ALTER TABLE " + t2 + " ADD COLUMN " + c); } catch (e3) { /* already there */ }
       }
     }
-    try { await db.query("ALTER TABLE status_scheduled ADD COLUMN aud_ids TEXT NULL"); } catch (e4) { /* already there */ }
+  try { await db.query("ALTER TABLE status_scheduled ADD COLUMN aud_ids TEXT NULL"); } catch (e4) { /* already there */ }
+    await db.query("CREATE TABLE IF NOT EXISTS status_mutes (user_id INT NOT NULL, muted_id INT NOT NULL, PRIMARY KEY (user_id, muted_id), INDEX (muted_id))");
   } catch (e) {
     console.error("Could not set up status tables", e);
   }
@@ -245,6 +247,7 @@ async function readStatusBody(b, me) {
     kind: kind, text: text, mediaUrl: mediaUrl, bg: bg,
     allowDl: b.allowDl ? 1 : 0,
     allowReply: b.allowReply === false ? 0 : 1,
+    allowShare: b.allowShare ? 1 : 0,
    vStart: vStart, vEnd: vEnd, vMute: vMute, audioUrl: audioUrl, audioSecs: audioSecs,
     audMode: aud.mode, audIds: aud.ids
   };
@@ -287,7 +290,8 @@ function item(r, views) {
     expires_ms: Number(r.expires_ms),
        views: views || 0,
      allow_dl: Number(r.allow_dl) === 1,
-    allow_reply: r.allow_reply === undefined ? true : Number(r.allow_reply) !== 0,
+  allow_reply: r.allow_reply === undefined ? true : Number(r.allow_reply) !== 0,
+    allow_share: Number(r.allow_share) === 1,
     v_start: r.v_start === null || r.v_start === undefined ? null : Number(r.v_start),
     v_end: r.v_end === null || r.v_end === undefined ? null : Number(r.v_end),
   v_mute: Number(r.v_mute) === 1,
@@ -321,7 +325,7 @@ router.get("/feed", async function (req, res) {
     const [pd] = await db.query("SELECT allow_dl FROM status_privacy WHERE user_id = ?", [me]);
     meInfo.allow_dl = pd.length ? Number(pd[0].allow_dl) === 1 : false;
     const [mineRows] = await db.query(
-      "SELECT id, kind, text, media_url, bg, allow_dl, allow_reply, aud_mode, v_start, v_end, v_mute, audio_url, audio_secs, created_ms, expires_ms FROM status_posts WHERE user_id = ? AND expires_ms > ? ORDER BY id ASC",
+      "SELECT id, kind, text, media_url, bg, allow_dl, allow_reply, aud_mode, v_start, v_end, v_mute, audio_url, audio_secs, allow_share, created_ms, expires_ms FROM status_posts WHERE user_id = ? AND expires_ms > ? ORDER BY id ASC",
       [me, now]
     );
     const counts = {};
@@ -356,12 +360,17 @@ router.get("/feed", async function (req, res) {
 
     let ids = await contactIds(me);
     const bl = await blockedSet(me);
-    ids = ids.filter(function (id) { return !bl[id]; });
+ ids = ids.filter(function (id) { return !bl[id]; });
+    const mutedSet = {};
+    try {
+      const [mu] = await db.query("SELECT muted_id FROM status_mutes WHERE user_id = ?", [me]);
+      mu.forEach(function (r) { mutedSet[Number(r.muted_id)] = true; });
+    } catch (e9) { /* table not ready */ }
 
     const contacts = [];
     if (ids.length) {
       const [posts] = await db.query(
-        "SELECT id, user_id, kind, text, media_url, bg, allow_dl, allow_reply, aud_mode, v_start, v_end, v_mute, audio_url, audio_secs, created_ms, expires_ms FROM status_posts WHERE user_id IN (?) AND expires_ms > ? ORDER BY id ASC",
+        "SELECT id, user_id, kind, text, media_url, bg, allow_dl, allow_reply, aud_mode, v_start, v_end, v_mute, audio_url, audio_secs, allow_share, created_ms, expires_ms FROM status_posts WHERE user_id IN (?) AND expires_ms > ? ORDER BY id ASC",
         [ids, now]
       );
       if (posts.length) {
@@ -429,7 +438,8 @@ router.get("/feed", async function (req, res) {
                 username: u.username || "User",
                 avatar_url: u.id ? photoOf(u, me) : null,
                 items: [],
-                latest_ms: 0
+              latest_ms: 0,
+                muted: !!mutedSet[o]
               };
               contacts.push(by[o]);
             }
@@ -539,6 +549,7 @@ router.post("/", async function (req, res) {
       [me, p.kind, p.text, p.mediaUrl, p.bg, p.allowDl, p.allowReply, p.audMode, p.vStart, p.vEnd, p.vMute, now, now + DAY_MS]
     );
 await saveAudience(ins.insertId, p.audIds);
+    if (p.allowShare) await db.query("UPDATE status_posts SET allow_share = 1 WHERE id = ?", [ins.insertId]);
     if (p.audioUrl) await db.query("UPDATE status_posts SET audio_url = ?, audio_secs = ? WHERE id = ?", [p.audioUrl, p.audioSecs, ins.insertId]);
     tellOwnerCircle(me);
     notifyMentions(me, p.text, ins.insertId, p.audMode);
@@ -719,7 +730,8 @@ router.patch("/:id", async function (req, res) {
       [text, bg, b.allowDl ? 1 : 0, b.allowReply === false ? 0 : 1, aud.mode, id]
     );
     await db.query("DELETE FROM status_audience WHERE status_id = ?", [id]);
-     await saveAudience(id, aud.ids);
+    await saveAudience(id, aud.ids);
+    await db.query("UPDATE status_posts SET allow_share = ? WHERE id = ?", [b.allowShare ? 1 : 0, id]);
     const mu = String(b.mediaUrl || "").trim();
     if (mu) {
       if (s[0].kind !== "image" || mu.indexOf(CL) !== 0 || mu.length > 500 || mu.indexOf("/image/upload/") < 0) return res.status(400).json({ error: "Invalid file" });
@@ -728,6 +740,76 @@ router.patch("/:id", async function (req, res) {
     }
     tellOwnerCircle(me);
     res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+/* ---------- mute or unmute a contact's status (only for me) ---------- */
+router.post("/mute", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const uid = toId(req.body && req.body.userId);
+    const want = !!(req.body && req.body.muted);
+    if (!uid || uid === me) return res.status(400).json({ error: "Invalid request" });
+    const mine = await contactIds(me);
+    if (mine.indexOf(uid) < 0) return res.status(403).json({ error: "Not allowed" });
+    if (want) await db.query("INSERT IGNORE INTO status_mutes (user_id, muted_id) VALUES (?, ?)", [me, uid]);
+    else await db.query("DELETE FROM status_mutes WHERE user_id = ? AND muted_id = ?", [me, uid]);
+    tell([me], "status_update", { user_id: uid });
+    res.json({ ok: true, muted: want });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+/* ---------- share a status to my chats (sends the photo, video or text itself) ---------- */
+function shareVideoUrl(s) {
+  const url = String(s.media_url || "");
+  const o = [];
+  const a = s.v_start === null || s.v_start === undefined ? null : Number(s.v_start);
+  const b = s.v_end === null || s.v_end === undefined ? null : Number(s.v_end);
+  if (a !== null && b !== null && b > a) { o.push("so_" + a); o.push("eo_" + b); }
+  if (Number(s.v_mute) === 1) o.push("ac_none");
+  const out = o.length ? url.replace("/upload/", "/upload/" + o.join(",") + "/") : url;
+  return out.length <= 500 ? out : url;
+}
+
+router.post("/:id/share", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const id = toId(req.params.id);
+    const chatIds = cleanIds(req.body && req.body.chatIds).slice(0, 20);
+    if (!id || !chatIds.length) return res.status(400).json({ error: "Pick at least one chat" });
+    const [s] = await db.query(
+      "SELECT id, user_id, kind, text, media_url, v_start, v_end, v_mute, expires_ms, aud_mode, allow_share FROM status_posts WHERE id = ?",
+      [id]
+    );
+    if (!s.length || Number(s[0].expires_ms) <= Date.now()) return res.status(404).json({ error: "Status not found" });
+    const st = s[0];
+    if (Number(st.user_id) !== me) {
+      if (!(await canSeePost(st, me))) return res.status(403).json({ error: "Not allowed" });
+      if (Number(st.allow_share) !== 1) return res.status(403).json({ error: "Sharing is turned off for this status" });
+    }
+    const send = req.app.get("sendForward");
+    if (!send) return res.status(500).json({ error: "Server error" });
+    const text = String(st.text || "");
+    let image = "";
+    let media = null;
+    if (st.kind === "image") image = String(st.media_url || "");
+    else if (st.kind === "video") media = { url: shareVideoUrl(st), type: "video", name: "status.mp4" };
+    else if (!text) return res.status(400).json({ error: "Nothing to share" });
+    let done = 0;
+    let lastErr = "";
+    for (let i = 0; i < chatIds.length; i++) {
+      const r = await send(me, chatIds[i], text, image, media);
+      if (r && r.ok) done++;
+      else lastErr = (r && r.error) || "Could not share";
+    }
+    if (!done) return res.status(400).json({ error: lastErr || "Could not share" });
+    res.json({ ok: true, sent: done, failed: chatIds.length - done });
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: "Server error" });
@@ -822,8 +904,8 @@ router.post("/scheduled", async function (req, res) {
       return res.status(400).json({ error: "Only " + MAX_SCHEDULED + " statuses can wait at a time" });
     }
     await db.query(
-          "INSERT INTO status_scheduled (user_id, kind, text, media_url, bg, allow_dl, allow_reply, aud_mode, aud_ids, v_start, v_end, v_mute, send_ms, audio_url, audio_secs) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-      [me, p.kind, p.text, p.mediaUrl, p.bg, p.allowDl, p.allowReply, p.audMode, JSON.stringify(p.audIds), p.vStart, p.vEnd, p.vMute, at, p.audioUrl, p.audioSecs]
+          "INSERT INTO status_scheduled (user_id, kind, text, media_url, bg, allow_dl, allow_reply, aud_mode, aud_ids, v_start, v_end, v_mute, send_ms, audio_url, audio_secs, allow_share) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      [me, p.kind, p.text, p.mediaUrl, p.bg, p.allowDl, p.allowReply, p.audMode, JSON.stringify(p.audIds), p.vStart, p.vEnd, p.vMute, at, p.audioUrl, p.audioSecs, p.allowShare]
     );
     res.json({ ok: true });
   } catch (e) {
@@ -856,7 +938,7 @@ router.runScheduled = async function () {
   schedBusy = true;
   try {
     const [rows] = await db.query(
-      "SELECT id, user_id, kind, text, media_url, bg, allow_dl, allow_reply, aud_mode, aud_ids, v_start, v_end, v_mute, audio_url, audio_secs FROM status_scheduled WHERE send_ms <= ? AND claimed_ms < ? ORDER BY send_ms ASC LIMIT 50",
+      "SELECT id, user_id, kind, text, media_url, bg, allow_dl, allow_reply, aud_mode, aud_ids, v_start, v_end, v_mute, audio_url, audio_secs, allow_share FROM status_scheduled WHERE send_ms <= ? AND claimed_ms < ? ORDER BY send_ms ASC LIMIT 50",
       [Date.now(), Date.now() - 60000]
     );
     for (let i = 0; i < rows.length; i++) {
@@ -874,6 +956,7 @@ router.runScheduled = async function () {
       let aids = [];
       try { aids = JSON.parse(r.aud_ids || "[]"); } catch (e5) { aids = []; }
 await saveAudience(ins.insertId, cleanIds(aids));
+      if (Number(r.allow_share) === 1) await db.query("UPDATE status_posts SET allow_share = 1 WHERE id = ?", [ins.insertId]);
       if (r.audio_url) await db.query("UPDATE status_posts SET audio_url = ?, audio_secs = ? WHERE id = ?", [r.audio_url, r.audio_secs, ins.insertId]);
       await db.query("DELETE FROM status_scheduled WHERE id = ?", [r.id]);
       notifyMentions(Number(r.user_id), r.text, ins.insertId, r.aud_mode || "");
