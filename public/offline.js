@@ -33,6 +33,8 @@ var socket = null;
 var flushing = false;
 var seqN = 0;
 var urls = {};
+var memBlobs = {};
+var saving = {};
 var downAt = 0;
 var bc = null;
 try { bc = new BroadcastChannel("mychat-outbox"); } catch (e) { bc = null; }
@@ -212,6 +214,8 @@ async function list(kind, targetId) {
 async function removeItem(cid) {
   await idbDel("outbox", cid);
   await idbDel("blobs", cid);
+  delete memBlobs[cid];
+  delete saving[cid];
   if (urls[cid]) {
     var u = urls[cid];
     delete urls[cid];
@@ -260,9 +264,17 @@ async function enqueue(o) {
       if (old[i].coalesce === item.coalesce && old[i].status === "waiting") await removeItem(old[i].cid);
     }
   }
-  if (o.file) await idbPut("blobs", cid, o.file);
+  if (o.file) {
+    memBlobs[cid] = o.file;
+    saving[cid] = true;
+    try { urls[cid] = URL.createObjectURL(o.file); } catch (e) {}
+  }
   await idbPut("outbox", cid, item);
   changed();
+  if (o.file) {
+    await idbPut("blobs", cid, o.file);
+    delete saving[cid];
+  }
   regSync();
   flush();
   return item;
@@ -433,7 +445,7 @@ async function sendItem(item) {
   await saveItem(item);
   try {
     if (item.upload) {
-      var blob = await idbGet("blobs", item.cid);
+          var blob = memBlobs[item.cid] || await idbGet("blobs", item.cid);
       if (!blob) return failItem(item, "File is missing");
      var url = await uploadBlob(blob, item.upload.kind, item.upload.name, item.cid);
       if (!url) {
@@ -471,7 +483,8 @@ async function run() {
     if (!canSend() || !navigator.onLine) break;
     var k = it.kind + ":" + it.targetId;
     // keep the order inside one chat
-    if (blocked[k]) continue;
+     if (blocked[k]) continue;
+    if (saving[it.cid]) { blocked[k] = true; continue; }
     if (it.nextAt > Date.now()) { blocked[k] = true; continue; }
     var res = await sendItem(it);
     if (res === "net") break;
