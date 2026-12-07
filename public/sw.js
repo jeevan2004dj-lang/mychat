@@ -1,9 +1,9 @@
 // App shell cache (works offline). Not related to push.
-var SHELL = "mychat-shell-v5";
+var SHELL = "mychat-shell-v6";
 var SHELL_FILES = [
   "/swipe.js",
   "/status.html", "/status-privacy.html",
-  "/", "/index.html", "/chat.html", "/group.html", "/login.html",
+  "/", "/index.html", "/share.html", "/chat.html", "/group.html", "/login.html",
   "/settings.html", "/newgroup.html", "/tasks.html", "/entertainment.html", "/locked.html",
   "/style.css", "/offline.js", "/filestore.js", "/media.js", "/lock.js", "/panic.js",
   "/appearance.js", "/badge.js", "/backup.js", "/call.js", "/alert.js",
@@ -442,8 +442,35 @@ self.addEventListener("pushsubscriptionchange", function (event) {
 });
 
 // Pages and scripts: try the internet first, use the saved copy when offline
+// Share from other apps (web app): save the shared files, then open share.html
+function saveShare(req) {
+  return req.formData().then(function (fd) {
+    return caches.open("mychat-share").then(function (c) {
+      return c.keys().then(function (ks) {
+        return Promise.all(ks.map(function (k) { return c.delete(k); }));
+      }).then(function () {
+        var files = fd.getAll("media").filter(function (f) { return f && typeof f !== "string"; });
+        var meta = { title: String(fd.get("title") || ""), text: String(fd.get("text") || ""), url: String(fd.get("url") || ""), files: [] };
+        var jobs = files.map(function (f, i) {
+          meta.files.push({ name: f.name || ("file-" + i), type: f.type || "", size: f.size });
+          return c.put("/share-file/" + i, new Response(f, { headers: { "Content-Type": f.type || "application/octet-stream" } }));
+        });
+        return Promise.all(jobs).then(function () {
+          return c.put("/share-meta", new Response(JSON.stringify(meta), { headers: { "Content-Type": "application/json" } }));
+        });
+      });
+    });
+  }).catch(function () {}).then(function () {
+    return Response.redirect(self.location.origin + "/share.html", 303);
+  });
+}
+
 self.addEventListener("fetch", function (event) {
   var req = event.request;
+  if (req.method === "POST" && new URL(req.url).pathname === "/share-target") {
+    event.respondWith(saveShare(req));
+    return;
+  }
   if (req.method !== "GET") return;
   var url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
