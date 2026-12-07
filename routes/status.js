@@ -992,10 +992,16 @@ router.patch("/:id", async function (req, res) {
       const [vc] = await db.query("SELECT COUNT(DISTINCT user_id) AS n FROM status_poll_votes WHERE status_id = ?", [id]);
       const locked = Number(vc[0].n) > 0;
       if (locked && Date.now() - Number(s[0].created_ms) > 900000) text = String(s[0].text || "");
-      if (!locked && b.poll) {
+            if (!locked && b.poll) {
         const pc = readPollCfg(b.poll);
         if (pc.error) return res.status(400).json({ error: pc.error });
         newPoll = pc.cfg;
+      } else if (locked && b.poll) {
+        const c = b.poll;
+        await db.query(
+          "UPDATE status_polls SET color = ?, show_bars = ?, show_crown = ?, show_before = ?, allow_add = ? WHERE status_id = ?",
+          [POLL_COLORS.indexOf(c.color) >= 0 ? c.color : "blue", c.showBars === false ? 0 : 1, c.showCrown === false ? 0 : 1, c.showBefore === false ? 0 : 1, c.allowAdd ? 1 : 0, id]
+        );
       }
     }
     const bg = s[0].kind === "text" && /^#[0-9a-fA-F]{6}$/.test(String(b.bg || "")) ? String(b.bg) : null;
