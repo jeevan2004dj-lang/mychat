@@ -6,7 +6,7 @@ const router = express.Router();
 const DAY_MS = 24 * 3600000;
 const MAX_ACTIVE = 30;
 const CL = "https://res.cloudinary.com/t2npjdqf/";
-const POLL_COLORS = ["blue", "yellow", "green", "purple", "pink"];
+const POLL_COLORS = ["blue", "yellow", "green", "purple", "pink", "sky", "mint", "lemon", "lavender", "rose", "peach", "aqua", "lilac", "sand", "grey"];
 let io = null;
 let dropFiles = null;
 
