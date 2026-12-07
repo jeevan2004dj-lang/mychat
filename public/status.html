@@ -3783,15 +3783,41 @@ function paintPollFull(it) {
   }
   box.appendChild(card);
 }
+function reloadPoll(it) {
+  api("GET", "/" + it.id + "/poll").then(function (r) {
+    if (r.ok && !it.sending) { it.poll = r.data.poll; if (viewer && cur() === it) paintPoll(it); }
+  }).catch(function () {});
+}
+function sendVote(it) {
+  var mine = it.want;
+  it.sending = true;
+  it.voting = 1;
+  api("POST", "/" + it.id + "/vote", { optionIds: mine }).then(function (r) {
+    it.sending = false;
+    if (!r.ok) {
+      it.voting = 0; it.want = null;
+      toast(r.data.error || "Could not vote");
+      reloadPoll(it);
+      return;
+    }
+    if (it.want && it.want.join(",") !== mine.join(",")) { sendVote(it); return; }
+    it.voting = 0; it.want = null;
+    it.poll = r.data.poll;
+    if (viewer && cur() === it) paintPoll(it);
+  }).catch(function () {
+    it.sending = false; it.voting = 0; it.want = null;
+    toast("Cannot reach the server");
+    reloadPoll(it);
+  });
+}
 function votePoll(it, optId) {
   var p = it.poll;
   if (pollClosed(p)) { toast("This poll is closed"); return; }
   var old = p.my.slice(), my = p.my.slice(), i = my.indexOf(optId);
-  it.lastVoteAt = Date.now();
   if (p.multi) { if (i >= 0) my.splice(i, 1); else my.push(optId); }
   else my = i >= 0 ? [] : [optId];
-  var oc = p.options.map(function (o) { return Number(o.count) || 0; }), ot = Number(p.total) || 0;
   var visible = !p.hidden && !!p.show_bars;
+  var ot = Number(p.total) || 0;
   p.my = my;
   if (visible) {
     p.options.forEach(function (o) {
@@ -3802,21 +3828,11 @@ function votePoll(it, optId) {
     if (!old.length && my.length) p.total = ot + 1;
     else if (old.length && !my.length) p.total = Math.max(0, ot - 1);
   }
-  function undo() {
-    p.my = old;
-    p.options.forEach(function (o, k) { o.count = oc[k]; });
-    p.total = ot;
-  }
   paintPoll(it);
   if (viewer) viewer.elapsed = 0;
-  api("POST", "/" + it.id + "/vote", { optionIds: my }).then(function (r) {
-    if (!r.ok) { undo(); toast(r.data.error || "Could not vote"); }
-    else it.poll = r.data.poll;
-    if (viewer && cur() === it) paintPoll(it);
-  }).catch(function () {
-    undo(); toast("Cannot reach the server");
-    if (viewer && cur() === it) paintPoll(it);
-  });
+  it.want = my;
+  if (it.sending) return;
+  sendVote(it);
 }
 function votePollOld(it, optId) {
   var p = it.poll;
