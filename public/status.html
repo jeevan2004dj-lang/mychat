@@ -366,6 +366,26 @@ textarea.sv-rin { display: block; width: 100%; height: 44px; max-height: 120px; 
 textarea.st-cap { display: block; resize: none; height: 46px; max-height: 120px; overflow-y: auto; line-height: 1.35; }
 .wa-cap { align-items: flex-end; }
 </style>
+<style>
+.sv-poll { position: absolute; left: 0; right: 0; top: 70px; bottom: 96px; z-index: 2; display: flex; align-items: center; justify-content: center; padding: 0 14px; pointer-events: none; }
+.pl-card { pointer-events: auto; box-sizing: border-box; width: 100%; max-width: 480px; max-height: 100%; overflow-y: auto; background: #fff; color: #0f172a; border: 3px solid #bfdbfe; border-radius: 16px; padding: 14px; user-select: none; -webkit-user-select: none; }
+.pl-top { display: flex; flex-direction: column; gap: 6px; margin-bottom: 4px; }
+.pl-q { font-size: 18px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+.pl-tm { align-self: flex-start; font-size: 11px; font-weight: 600; background: #f8fafc; border: 1px solid #e2e8f0; color: #475569; padding: 3px 8px; border-radius: 12px; }
+.pl-sub { font-size: 12px; color: #64748b; margin: 4px 0 10px; }
+.pl-opt { position: relative; border: 1.5px solid #94a3b8; border-radius: 12px; overflow: hidden; margin-bottom: 9px; cursor: pointer; background: #fff; }
+.pl-bar { position: absolute; left: 0; top: 0; bottom: 0; width: 0; opacity: .55; }
+.pl-body { position: relative; display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+.pl-ck { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 2px solid #94a3b8; background: #fff; color: #fff; font-size: 12px; display: flex; align-items: center; justify-content: center; }
+.pl-card.multi .pl-ck { border-radius: 5px; }
+.pl-opt.on .pl-ck { background: #22c55e; border-color: #22c55e; }
+.pl-t { flex: 1; min-width: 0; font-size: 15px; overflow-wrap: anywhere; }
+.pl-crown { flex: none; font-size: 10px; font-weight: 700; background: #fef08a; border: 1px solid #fde047; color: #854d0e; padding: 1px 6px; border-radius: 10px; }
+.pl-n { flex: none; text-align: right; font-size: 14px; font-weight: 700; color: #475569; line-height: 1.2; }
+.pl-n small { display: block; font-size: 11px; font-weight: 600; color: #94a3b8; }
+.pl-add { padding: 10px; border: 1.5px dashed #3b82f6; border-radius: 12px; background: #eff6ff; color: #2563eb; font-size: 14px; font-weight: 600; text-align: center; cursor: pointer; }
+.sv-eye.sv-pv { margin-left: 10px; }
+</style>
 </head>
 <body>
 <div class="st-app" id="app">
@@ -1598,7 +1618,8 @@ function openChooser() {
   planning = false;
   openSheet(app, "Add status", [
     ["\uD83D\uDCF7  Photo or video", function () { $("fileIn").click(); }],
-    ["\u270F\uFE0F  Text", openTextComposer],
+   ["\u270F\uFE0F  Text", openTextComposer],
+    ["\uD83D\uDCCA  Poll", openPollComposer],
      ["\u23F0  Schedule", openSchedule],
     ["\uD83D\uDCDD  Drafts", openDrafts]
   ]);
@@ -1621,7 +1642,8 @@ function openSchedule() {
     }
     openSheet(app, "Schedule status (" + list.length + " / " + max + ")", [
       ["\uD83D\uDCF7  Photo or video", function () { start(function () { $("fileIn").click(); }); }],
-      ["\u270F\uFE0F  Text", function () { start(openTextComposer); }],
+    ["\u270F\uFE0F  Text", function () { start(openTextComposer); }],
+      ["\uD83D\uDCCA  Poll", function () { start(openPollComposer); }],
       ["\uD83D\uDCCB  Scheduled list", function () { openScheduled(list, max); }]
     ]);
   }).catch(function () { toast("Cannot reach the server"); });
@@ -3211,7 +3233,11 @@ function openViewer(g) {
  var heart = null, rin = null, rsend = null, dlb = null;
   if (g.mine) {
     eye = mk("button", "sv-eye"); eye.type = "button";
-    foot.appendChild(eye);
+  foot.appendChild(eye);
+    var pvb = mk("button", "sv-eye sv-pv"); pvb.type = "button"; pvb.style.display = "none";
+    pvb.textContent = "\uD83D\uDCCA Votes";
+    pvb.onclick = function () { if (viewer && cur()) openPollVotes(cur()); };
+    foot.appendChild(pvb);
   } else {
     var rb = mk("div", "sv-reply");
     rin = mk("textarea", "sv-rin");
@@ -3397,17 +3423,21 @@ viewer.vid = null;
   });
 
 viewer.tm.textContent = ago(it.created_ms);
+  var pvx = viewer.ov.querySelector(".sv-pv"); if (pvx) pvx.style.display = "none";
+  if (viewer.pollEl) { viewer.pollEl.remove(); viewer.pollEl = null; }
   try { sessionStorage.setItem("st_open", String(it.id)); } catch (e) {}
 if (viewer.heart) { paintHeart(it); viewer.rin.value = ""; growBox(viewer.rin, 44); }
   if (viewer.dlb) viewer.dlb.style.display = it.allow_dl ? "flex" : "none";
-  if (viewer.shr) viewer.shr.style.display = it.allow_share ? "flex" : "none";
+if (viewer.shr) viewer.shr.style.display = it.allow_share ? "flex" : "none";
+  if (viewer.heart) viewer.heart.style.display = it.allow_like === false ? "none" : "flex";
   if (viewer.rin) {
     var rOff = it.allow_reply === false ? "none" : "";
     viewer.rbox.style.display = rOff; viewer.rsend.style.display = rOff; viewer.cmt.style.display = it.allow_reply === false ? "none" : "flex";
   }
   viewer.stage.innerHTML = "";
  viewer.capt.style.display = "none";
-  startAud(it);
+ startAud(it);
+  if (it.kind === "poll" && it.poll) { showPollItem(it); return; }
 
   if (it.kind === "text") {
     var t = mk("div", "sv-text");
@@ -3471,7 +3501,7 @@ function tick(t) {
       if (v && v.duration > 0) setBar(v.currentTime / v.duration);
     } else if (viewer.ready && !isPaused()) {
       viewer.elapsed += dt;
-      var p = viewer.elapsed / ITEM_MS;
+      var p = viewer.elapsed / (it.kind === "poll" ? 15000 : ITEM_MS);
       setBar(p);
       if (p >= 1) { next(); }
     }
@@ -3543,7 +3573,8 @@ function textToBlob(it) {
 function downloadCurrent() {
   var it = cur();
   if (!viewer || !it || !it.allow_dl) return;
-  toast("Saving...");
+toast("Saving...");
+  if (it.kind === "poll") { pollToBlob(it).then(function (b) { saveBlob(b, "poll.png"); toast("Saved"); }).catch(function () { toast("Could not save"); }); return; }
   if (it.kind === "text") {
     textToBlob(it).then(function (b) { saveBlob(b, "status.png"); toast("Saved"); }).catch(function () { toast("Could not save"); });
     return;
@@ -3612,6 +3643,382 @@ function heartBurst() {
   }
 }
 
+var PC = { blue: ["#2f7de1", "#eff6ff", "#bfdbfe"], yellow: ["#d9a400", "#fefce8", "#fef08a"], green: ["#1f9d6b", "#f0fdf4", "#bbf7d0"], purple: ["#8f5fe0", "#faf5ff", "#e9d5ff"], pink: ["#e0457b", "#fff1f2", "#fecdd3"] };
+function pollClosed(p) { return !!(p && p.closes_ms && Number(p.closes_ms) <= Date.now()); }
+function pollTimer(it) {
+  if (pollClosed(it.poll)) return "\uD83D\uDD12 Closed";
+  var end = it.poll.closes_ms ? Math.min(Number(it.poll.closes_ms), it.expires_ms) : it.expires_ms;
+  var m = Math.max(1, Math.round((end - Date.now()) / 60000));
+  return "\u23F3 " + (m >= 60 ? Math.floor(m / 60) + "h" + (m % 60 ? " " + (m % 60) + "m" : "") : m + "m") + " left";
+}
+function showPollItem(it) {
+  var bgd = mk("div", "sv-text");
+  bgd.style.background = (PC[it.poll.color] || PC.blue)[0];
+  viewer.stage.appendChild(bgd);
+  var w = mk("div", "sv-poll");
+  viewer.ov.appendChild(w);
+  viewer.pollEl = w;
+  viewer.ready = true;
+  paintPoll(it);
+  var pv = viewer.ov.querySelector(".sv-pv"); if (pv) pv.style.display = "";
+  if (viewer.g.mine) { paintEye(it); loadLikes(it); }
+  else if (!it.viewed) { it.viewed = true; api("POST", "/" + it.id + "/view").catch(function () {}); }
+}
+function paintPoll(it) {
+  var box = viewer && viewer.pollEl;
+  if (!box || !it.poll) return;
+  var p = it.poll, col = PC[p.color] || PC.blue, closed = pollClosed(p);
+  var show = !p.hidden && !!p.show_bars;
+  var total = Number(p.total) || 0, max = 0;
+  p.options.forEach(function (o) { max = Math.max(max, Number(o.count) || 0); });
+  box.innerHTML = "";
+  var card = mk("div", "pl-card" + (p.multi ? " multi" : ""));
+  card.style.borderColor = col[2];
+  var top = mk("div", "pl-top");
+  var q = mk("div", "pl-q"); q.textContent = p.question;
+  var tm = mk("div", "pl-tm"); tm.textContent = pollTimer(it);
+  top.appendChild(q); top.appendChild(tm);
+  var sub = mk("div", "pl-sub");
+  sub.textContent = (p.multi ? "Select one or more" : "Select one") + (show ? " \u2022 " + total + (total === 1 ? " vote" : " votes") : (p.hidden ? " \u2022 Vote to see results" : ""));
+  card.appendChild(top); card.appendChild(sub);
+  p.options.forEach(function (o) {
+    var on = p.my.indexOf(o.id) >= 0, cnt = Number(o.count) || 0;
+    var pct = total ? Math.round(cnt * 100 / total) : 0;
+    var row = mk("div", "pl-opt" + (on ? " on" : ""));
+    if (on) { row.style.borderColor = col[0]; row.style.background = col[1]; }
+    var bar = mk("div", "pl-bar");
+    bar.style.background = col[2];
+    bar.style.width = show ? pct + "%" : "0";
+    var body = mk("div", "pl-body");
+    var ck = mk("span", "pl-ck"); ck.textContent = on ? "\u2713" : "";
+    var t = mk("span", "pl-t"); t.textContent = o.text;
+    body.appendChild(ck); body.appendChild(t);
+    if (show && p.show_crown && max > 0 && cnt === max) {
+      var cr = mk("span", "pl-crown"); cr.textContent = "\uD83D\uDC51 Leader"; body.appendChild(cr);
+    }
+    if (show) {
+      var n = mk("span", "pl-n");
+      n.appendChild(document.createTextNode(pct + "%"));
+      var sm = mk("small"); sm.textContent = cnt + (cnt === 1 ? " vote" : " votes");
+      n.appendChild(sm); body.appendChild(n);
+    }
+    row.appendChild(bar); row.appendChild(body);
+    row.onclick = function () { votePoll(it, o.id); };
+    card.appendChild(row);
+  });
+  if (p.allow_add && !closed && p.options.length < 6) {
+    var ad = mk("div", "pl-add"); ad.textContent = "\u2795 Add an option";
+    ad.onclick = function () { addPollOption(it); };
+    card.appendChild(ad);
+  }
+  box.appendChild(card);
+}
+function votePoll(it, optId) {
+  var p = it.poll;
+  if (pollClosed(p)) { toast("This poll is closed"); return; }
+  var my = p.my.slice(), i = my.indexOf(optId);
+  if (p.multi) { if (i >= 0) my.splice(i, 1); else my.push(optId); }
+  else my = i >= 0 ? [] : [optId];
+  var old = p.my;
+  p.my = my;
+  paintPoll(it);
+  if (viewer) viewer.elapsed = 0;
+  api("POST", "/" + it.id + "/vote", { optionIds: my }).then(function (r) {
+    if (!r.ok) { p.my = old; toast(r.data.error || "Could not vote"); }
+    else it.poll = r.data.poll;
+    if (viewer && cur() === it) paintPoll(it);
+  }).catch(function () {
+    p.my = old; toast("Cannot reach the server");
+    if (viewer && cur() === it) paintPoll(it);
+  });
+}
+function addPollOption(it) {
+  var t = (prompt("New option") || "").trim();
+  if (!t) return;
+  api("POST", "/" + it.id + "/poll-option", { text: t.slice(0, 100) }).then(function (r) {
+    if (!r.ok) { toast(r.data.error || "Could not add"); return; }
+    it.poll = r.data.poll;
+    if (viewer && cur() === it) paintPoll(it);
+  }).catch(function () { toast("Cannot reach the server"); });
+}
+function closePollNow() {
+  var it = cur();
+  if (!viewer || !it || !it.poll) return;
+  if (!confirm("Close this poll now? Nobody can vote after this.")) return;
+  api("POST", "/" + it.id + "/poll-close").then(function (r) {
+    if (!r.ok) { toast(r.data.error || "Could not close"); return; }
+    it.poll = r.data.poll || it.poll;
+    it.poll.closes_ms = it.poll.closes_ms || Date.now();
+    if (viewer && cur() === it) paintPoll(it);
+    toast("Poll closed");
+  }).catch(function () { toast("Cannot reach the server"); });
+}
+function openPollVotes(it) {
+  if (!viewer) return;
+  viewer.sheet = true; applyPause();
+  var pg = mk("div", "au-page");
+  var hd = mk("div", "au-head");
+  var bk = mk("button", "au-back"); bk.type = "button"; bk.innerHTML = ico(P.back, 22); bk.setAttribute("aria-label", "Back");
+  var tt = mk("div", "au-title"); tt.textContent = "Poll votes";
+  hd.appendChild(bk); hd.appendChild(tt);
+  var body = mk("div", "au-body");
+  var sw = mk("div", "au-search"); sw.style.margin = "0 16px 8px";
+  var si = mk("span"); si.innerHTML = ico('<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>', 18);
+  var inp = mk("input"); inp.type = "text"; inp.placeholder = "Search voters";
+  sw.appendChild(si); sw.appendChild(inp);
+  var list = mk("div");
+  body.appendChild(sw); body.appendChild(list);
+  pg.appendChild(hd); pg.appendChild(body);
+  var data = null, open = {};
+  function back() { pg.remove(); if (viewer) { viewer.sheet = false; applyPause(); } }
+  function note(t) { var n = mk("div", "st-note"); n.textContent = t; list.appendChild(n); }
+  function draw() {
+    list.innerHTML = "";
+    if (!data) { note("Loading..."); return; }
+    var q = inp.value.trim().toLowerCase();
+    data.forEach(function (o) {
+      var all = o.voters.filter(function (v) { return !q || String(v.username || "").toLowerCase().indexOf(q) >= 0; });
+      var h = mk("div", "st-sec"); h.textContent = o.text + " (" + o.voters.length + ")"; list.appendChild(h);
+      if (!all.length) { var nn = mk("div", "st-note"); nn.style.padding = "8px 16px"; nn.textContent = q ? "No match" : "No votes"; list.appendChild(nn); return; }
+      (open[o.id] ? all : all.slice(0, 10)).forEach(function (v) {
+        var row = mk("div", "vw-row");
+        row.appendChild(avatarEl(v, "", 36));
+        var nm = mk("div", "vw-nm"); nm.textContent = v.username;
+        row.appendChild(nm); list.appendChild(row);
+      });
+      if (all.length > 10) {
+        var mb = mk("div", "st-sheet-i");
+        mb.style.cssText = "text-align:center;color:var(--accent,#4caf7a);";
+        mb.textContent = open[o.id] ? "Show less" : "Show all " + all.length;
+        mb.onclick = function () { open[o.id] = !open[o.id]; draw(); };
+        list.appendChild(mb);
+      }
+    });
+  }
+  bk.onclick = back; inp.oninput = draw;
+  viewer.ov.appendChild(pg);
+  draw();
+  api("GET", "/" + it.id + "/poll-votes").then(function (r) {
+    if (!r.ok) { list.innerHTML = ""; note(r.data.error || "Could not load"); return; }
+    data = r.data.options || []; draw();
+  }).catch(function () { list.innerHTML = ""; note("Cannot reach the server"); });
+}
+function rrect(g, x, y, w, h, r) {
+  g.beginPath(); g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+}
+function pollToBlob(it) {
+  return new Promise(function (res, rej) {
+    var p = it.poll, col = PC[p.color] || PC.blue, W = 1080, H = 1920, M = 60;
+    var c = document.createElement("canvas"); c.width = W; c.height = H;
+    var g = c.getContext("2d");
+    g.fillStyle = col[0]; g.fillRect(0, 0, W, H);
+    var CW = W - 2 * M, IN = 44;
+    g.font = "700 54px sans-serif";
+    var ql = [], line = "";
+    String(p.question).split(" ").forEach(function (w) {
+      var t = line ? line + " " + w : w;
+      if (line && g.measureText(t).width > CW - 2 * IN) { ql.push(line); line = w; } else line = t;
+    });
+    ql.push(line);
+    var RH = 110, GAP = 18;
+    var CH = IN + ql.length * 68 + 30 + p.options.length * (RH + GAP) + IN - GAP;
+    var y0 = Math.max(60, Math.round((H - CH) / 2));
+    g.fillStyle = "#fff"; rrect(g, M, y0, CW, CH, 40); g.fill();
+    g.lineWidth = 8; g.strokeStyle = col[2]; g.stroke();
+    g.fillStyle = "#0f172a"; g.font = "700 54px sans-serif"; g.textBaseline = "middle"; g.textAlign = "left";
+    var y = y0 + IN;
+    ql.forEach(function (l) { g.fillText(l, M + IN, y + 34); y += 68; });
+    y += 30;
+    var show = !p.hidden && !!p.show_bars, total = Number(p.total) || 0, max = 0;
+    p.options.forEach(function (o) { max = Math.max(max, Number(o.count) || 0); });
+    p.options.forEach(function (o) {
+      var cnt = Number(o.count) || 0, pct = total ? Math.round(cnt * 100 / total) : 0;
+      var x = M + IN, w = CW - 2 * IN;
+      g.save();
+      rrect(g, x, y, w, RH, 26); g.clip();
+      g.fillStyle = "#fff"; g.fillRect(x, y, w, RH);
+      if (show) { g.fillStyle = col[2]; g.fillRect(x, y, w * pct / 100, RH); }
+      g.restore();
+      g.lineWidth = 4; g.strokeStyle = "#94a3b8"; rrect(g, x, y, w, RH, 26); g.stroke();
+      g.fillStyle = "#000"; g.font = "400 40px sans-serif"; g.textAlign = "left";
+      var label = o.text, maxT = w - 60 - (show ? 150 : 0);
+      while (label.length > 1 && g.measureText(label).width > maxT) label = label.slice(0, -1);
+      if (label !== o.text) label += "...";
+      g.fillText((show && p.show_crown && max > 0 && cnt === max ? "\u2605 " : "") + label, x + 24, y + RH / 2);
+      if (show) {
+        g.textAlign = "right"; g.font = "700 40px sans-serif"; g.fillStyle = "#475569";
+        g.fillText(pct + "%", x + w - 24, y + RH / 2); g.textAlign = "left";
+      }
+      y += RH + GAP;
+    });
+    c.toBlob(function (b) { if (b) res(b); else rej(); }, "image/png");
+  });
+}
+function openPollComposer(ed) {
+  var ep = ed ? ed.poll : null;
+  var locked = !!(ed && Number(ep.total) > 0);
+  var qLocked = !!(locked && Date.now() - ed.created_ms > 900000);
+  var tr = optRow(planning && !ed);
+  planning = false;
+  if (ed) {
+    tr.querySelector(".st-sch").style.display = "none";
+    tr.setAllow(ed.allow_dl);
+    tr.setAllowShare(ed.allow_share);
+    tr.setRep(ed.allow_reply !== false);
+    tr.setAud(ed.aud_mode || "", ed.aud_ids || []);
+    if (viewer) { viewer.sheet = true; applyPause(); }
+  }
+  var S = ep
+    ? { multi: !!ep.multi, bars: !!ep.show_bars, crown: !!ep.show_crown, before: !!ep.show_before, add: !!ep.allow_add, like: ed.allow_like !== false }
+    : { multi: false, bars: true, crown: true, before: true, add: false, like: true };
+  var color = ep ? ep.color : "blue";
+  var cMode = ep && ep.closes_ms ? "keep" : "end";
+  var pg = mk("div", "au-page");
+  var hd = mk("div", "au-head");
+  var bk = mk("button", "au-back"); bk.type = "button"; bk.innerHTML = ico(P.back, 22); bk.setAttribute("aria-label", "Back");
+  var tt = mk("div", "au-title"); tt.textContent = ed ? "Edit poll" : "Create poll";
+  hd.appendChild(bk); hd.appendChild(tt);
+  var body = mk("div", "au-body");
+  function lbl(t) { var d = mk("div", "au-label"); d.textContent = t; d.style.padding = "14px 16px 0"; body.appendChild(d); }
+  if (locked) {
+    var nt = mk("div", "st-note"); nt.style.padding = "4px 16px";
+    nt.textContent = qLocked ? "Voting has started. Only the status settings can be changed now." : "Voting has started. You can change the question (for 15 minutes) and the status settings.";
+    body.appendChild(nt);
+  }
+  lbl("Question");
+  var ta = mk("textarea");
+  ta.rows = 2; ta.maxLength = 200; ta.placeholder = "Ask a question"; ta.value = ed ? ed.text : ""; ta.disabled = qLocked;
+  ta.style.cssText = "display:block;width:calc(100% - 32px);margin:0 16px;box-sizing:border-box;border:1px solid var(--bd,#e3e8e5);border-radius:12px;padding:10px 12px;font-size:16px;font-family:inherit;background:var(--bar,#eef3f0);color:inherit;outline:none;resize:none;";
+  body.appendChild(ta);
+
+  lbl("Options");
+  var optBox = mk("div"); optBox.style.cssText = "padding:0 16px;";
+  body.appendChild(optBox);
+  var opts = [];
+  function renum() { opts.forEach(function (o, n) { o.inp.placeholder = "Option " + (n + 1); }); }
+  function addBox(v) {
+    var row = mk("div"); row.style.cssText = "display:flex;gap:8px;align-items:center;margin-bottom:8px;";
+    var i = mk("input"); i.type = "text"; i.maxLength = 100; i.value = v || ""; i.disabled = locked;
+    i.style.cssText = "flex:1;min-width:0;box-sizing:border-box;border:1px solid var(--bd,#e3e8e5);border-radius:12px;padding:11px 12px;font-size:16px;font-family:inherit;background:var(--bar,#eef3f0);color:inherit;outline:none;";
+    var x = mk("button", "st-btn"); x.type = "button"; x.innerHTML = ico(P.close, 16); x.style.visibility = locked ? "hidden" : "visible";
+    var item = { row: row, inp: i };
+    i.oninput = function () {
+      if (opts[opts.length - 1] === item && i.value.trim() && opts.length < 6) addBox("");
+      renum();
+    };
+    x.onclick = function () {
+      if (opts.length <= 2) { i.value = ""; return; }
+      opts.splice(opts.indexOf(item), 1); row.remove();
+      if (opts.length < 6 && opts[opts.length - 1].inp.value.trim()) addBox("");
+      renum();
+    };
+    row.appendChild(i); row.appendChild(x); optBox.appendChild(row); opts.push(item); renum();
+  }
+  if (ep) ep.options.forEach(function (o) { addBox(o.text); });
+  else { addBox(""); addBox(""); }
+  if (!locked && opts.length < 6 && opts[opts.length - 1].inp.value.trim()) addBox("");
+
+  lbl("Colour");
+  var dots = mk("div"); dots.style.cssText = "display:flex;gap:12px;padding:0 16px;";
+  function drawDots() {
+    dots.innerHTML = "";
+    Object.keys(PC).forEach(function (k) {
+      var d = mk("button", "ed-dot"); d.type = "button"; d.style.background = PC[k][0];
+      d.style.border = k === color ? "3px solid #111b21" : "2px solid #cfd6da";
+      d.style.opacity = locked ? ".5" : "1";
+      d.onclick = function () { if (locked) return; color = k; drawDots(); };
+      dots.appendChild(d);
+    });
+  }
+  drawDots();
+  body.appendChild(dots);
+
+  lbl("Poll settings");
+  function swRow(label, key, off) {
+    var r = mk("div", "st-al");
+    r.style.cssText = "margin:0 16px 8px;border:1px solid var(--bd,#e3e8e5);border-radius:12px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;" + (off ? "opacity:.5;" : "");
+    var l = mk("span"); l.textContent = label;
+    var b = mk("button", "st-sw"); b.type = "button"; b.setAttribute("role", "switch");
+    function paint() { b.classList.toggle("on", !!S[key]); }
+    r.onclick = function () { if (off) return; S[key] = !S[key]; paint(); };
+    r.appendChild(l); r.appendChild(b); paint();
+    body.appendChild(r);
+  }
+  swRow("Allow multiple answers", "multi", locked);
+  swRow("Show % bars and vote counts", "bars", locked);
+  swRow("Show crown on the leader", "crown", locked);
+  swRow("Show results before voting", "before", locked);
+  swRow("Viewers can add options", "add", locked);
+  swRow("Allow likes", "like", false);
+
+  lbl("Poll closes");
+  var chips = mk("div"); chips.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;padding:0 16px;";
+  var CHS = [["Until status ends", "end"], ["1 hour", "1h"], ["6 hours", "6h"]];
+  if (ep && ep.closes_ms) CHS.push(["Keep current", "keep"]);
+  function drawChips() {
+    chips.innerHTML = "";
+    CHS.forEach(function (c) {
+      var b = mk("button", "st-aud"); b.type = "button"; b.textContent = c[0];
+      if (cMode === c[1]) { b.style.borderColor = "var(--accent,#4caf7a)"; b.style.background = "rgba(76,175,122,.15)"; }
+      if (locked) b.style.opacity = ".5";
+      b.onclick = function () { if (locked) return; cMode = c[1]; drawChips(); };
+      chips.appendChild(b);
+    });
+  }
+  drawChips();
+  body.appendChild(chips);
+
+  lbl("Status settings");
+  body.appendChild(tr);
+  var err = mk("div", "st-comp-err"); err.style.color = "#d93025";
+  body.appendChild(err);
+  var ft = mk("div", "au-foot");
+  var send = mk("button", "au-done"); send.type = "button"; send.textContent = ed ? "Save" : "Post poll";
+  ft.appendChild(send);
+  pg.appendChild(hd); pg.appendChild(body); pg.appendChild(ft);
+
+  function close() { pg.remove(); if (ed && viewer) { viewer.sheet = false; applyPause(); } }
+  bk.onclick = function () {
+    if (!ed && (ta.value.trim() || opts.some(function (o) { return o.inp.value.trim(); })) && !confirm("Discard this poll?")) return;
+    close();
+  };
+  send.onclick = function () {
+    var q = ta.value.trim();
+    var list = opts.map(function (o) { return o.inp.value.trim(); }).filter(Boolean);
+    if (!q) { err.textContent = "Type a question"; return; }
+    if (list.length < 2) { err.textContent = "Add at least 2 options"; return; }
+    var seen = {};
+    for (var k = 0; k < list.length; k++) {
+      var key = list[k].toLowerCase();
+      if (seen[key]) { err.textContent = "Option \"" + list[k] + "\" is repeated"; return; }
+      seen[key] = 1;
+    }
+    var at = !ed && tr.sched ? tr.getTime() : 0;
+    if (!ed && tr.sched && !at) { err.textContent = TIME_ERR; return; }
+    var closesAt = cMode === "1h" ? Date.now() + 3600000 : cMode === "6h" ? Date.now() + 21600000 : cMode === "keep" ? Number(ep.closes_ms) : 0;
+    var cfg = { options: list, multi: S.multi, color: color, showBars: S.bars, showCrown: S.crown, showBefore: S.before, allowAdd: S.add, closesAt: closesAt };
+    var ex = tr.getExtra();
+    if (!ed) {
+      sendStatus({ kind: "poll", text: q, poll: cfg, allowLike: S.like, sendAt: at, allowDl: tr.getAllow() }, send, err, close);
+      return;
+    }
+    var pb = { text: q, allowDl: tr.getAllow(), allowShare: ex.allowShare, allowReply: ex.allowReply, audMode: ex.audMode, audIds: ex.audIds, allowLike: S.like };
+    if (!locked) pb.poll = cfg;
+    send.disabled = true; err.textContent = "";
+    api("PATCH", "/" + ed.id, pb).then(function (r) {
+      if (!r.ok) { err.textContent = r.data.error || "Could not save"; send.disabled = false; return; }
+      ed.text = q; ed.allow_dl = tr.getAllow(); ed.allow_share = !!ex.allowShare; ed.allow_reply = ex.allowReply;
+      ed.aud_mode = ex.audMode; ed.aud_ids = ex.audIds; ed.allow_like = S.like;
+      if (r.data.poll) ed.poll = r.data.poll;
+      close();
+      if (viewer && cur() === ed) showItem();
+      toast("Poll updated");
+    }).catch(function () { err.textContent = "Cannot reach the server"; send.disabled = false; });
+  };
+  (ed && viewer ? viewer.ov : app).appendChild(pg);
+}
 function openViewerMenu() {
   if (!viewer) return;
   var g = viewer.g;
@@ -3630,7 +4037,11 @@ function openViewerMenu() {
   if (g.mine) {
     add("Edit", editCurrent);
     add("Delete", deleteCurrent);
-    add("Who viewed", openViews);
+   add("Who viewed", openViews);
+    if (cur() && cur().kind === "poll") {
+      add("Poll votes", function () { openPollVotes(cur()); });
+      if (!pollClosed(cur().poll)) add("Close poll now", closePollNow);
+    }
   } else {
     var c = null;
     feed.contacts.forEach(function (k) { if (k.user_id === g.user_id) c = k; });
@@ -3735,7 +4146,7 @@ function shareOther(it) {
   function done() { if (viewer) { viewer.sheet = false; applyPause(); } }
   function fail(e) { if (!e || e.name !== "AbortError") toast("Could not share"); done(); }
   if (!navigator.share) { toast("Sharing is not supported in this browser"); done(); return; }
-  if (it.kind === "text") { navigator.share({ text: it.text || "" }).then(done, fail); return; }
+if (it.kind === "text" || it.kind === "poll") { navigator.share({ text: it.text || "" }).then(done, fail); return; }
   toast("Preparing...");
   function linkShare() { return navigator.share({ text: it.text || "", url: it.media_url }); }
   fetch(it.kind === "video" ? vidSrc(it) : it.media_url).then(function (r) { return r.blob(); }).then(function (b) {
@@ -3828,7 +4239,8 @@ function editPhoto(it) {
   });
 }
 function editCurrent() {
-  if (cur() && cur().kind === "image") { editPhoto(cur()); return; }
+if (cur() && cur().kind === "image") { editPhoto(cur()); return; }
+  if (cur() && cur().kind === "poll") { openPollComposer(cur()); return; }
   var it = cur();
   if (!viewer || !it) return;
   viewer.sheet = true;
@@ -3942,6 +4354,13 @@ socket.on("status_update", function () { refreshSoon(); });
     if (!hit) return;
     hit.views++;
     paintEye(hit);
+  });
+ socket.on("status_poll", function (d) {
+    var it = viewer && cur();
+    if (!it || it.kind !== "poll" || it.id !== Number(d.status_id)) return;
+    api("GET", "/" + it.id + "/poll").then(function (r) {
+      if (r.ok && viewer && cur() === it) { it.poll = r.data.poll; paintPoll(it); }
+    }).catch(function () {});
   });
   socket.on("connect", function () { if (feed.me.id) refreshSoon(); });
 }
