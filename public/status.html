@@ -2489,7 +2489,8 @@ var erasing = false, ewidth = 0.045;
       top.style.visibility = "";
       layout();
     }
-    abtn("Cancel", "ed-chip", function () { restore(); end(); });
+  abtn("Cancel", "ed-chip", function () { restore(); end(); });
+    acts.lastChild.style.cssText = "background:none;color:#d93025;border:1.5px solid #d93025;border-radius:18px;padding:8px 14px;font-size:14px;cursor:pointer;";
     abtn("\uD83D\uDD04 Rotate", "ed-chip", function () {
       if (!okToClear()) return;
       afterLoad();
