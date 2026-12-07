@@ -348,6 +348,24 @@ try { var sb = localStorage.getItem("mychat_sb"); if (sb) document.documentEleme
 .st-comp.kb .st-opts, .st-comp.cropping .st-opts { display: none !important; }
 .st-comp.editing .wa-add, .st-comp.editing .st-sch { display: none !important; }
 </style>
+<style>
+.sv input, .sv textarea { user-select: text; -webkit-user-select: text; }
+.sv-side { position: absolute; right: 10px; bottom: 100px; z-index: 4; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.sv-ib { width: 46px; height: 46px; border: 0; border-radius: 50%; padding: 0; background: rgba(0,0,0,.45); color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.sv-ib svg { display: block; }
+.sv-ib.on { color: #ff3b5c; }
+.sv-menu-ov { position: absolute; inset: 0; z-index: 8; }
+.sv-menu { position: absolute; top: 66px; right: 10px; min-width: 190px; background: #fff; color: #111b21; border-radius: 12px; box-shadow: 0 6px 22px rgba(0,0,0,.4); padding: 6px 0; }
+.sv-menu div { padding: 13px 18px; font-size: 15px; cursor: pointer; }
+.sv-menu div:active { background: rgba(128,128,128,.15); }
+.sv-reply { align-items: flex-end; }
+.sv-rbox { position: relative; flex: 1; min-width: 0; display: flex; }
+textarea.sv-rin { display: block; width: 100%; height: 44px; max-height: 120px; resize: none; overflow-y: auto; line-height: 1.35; padding: 11px 46px 11px 16px; }
+.sv-remo { position: absolute; right: 4px; bottom: 4px; width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; color: #fff; font-size: 22px; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
+.sv-sh-cancel { color: #d93025 !important; border: 1.5px solid #d93025; border-radius: 12px; background: none; margin: 8px 16px 4px; text-align: center; font-weight: 600; }
+textarea.st-cap { display: block; resize: none; height: 46px; max-height: 120px; overflow-y: auto; line-height: 1.35; }
+.wa-cap { align-items: flex-end; }
+</style>
 </head>
 <body>
 <div class="st-app" id="app">
@@ -980,6 +998,18 @@ var P = {
 P.heart = '<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>';
 P.download = '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>';
 P.dloff = P.download + '<line x1="3" y1="3" x2="21" y2="21"/>';
+P.share = '<path d="M14 9V5l7 7-7 7v-4.1c-5 0-8.5 1.6-11 5.1 1-5 4-10 11-11z"/>';
+P.comment = '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>';
+P.heartR = '<path d="M12 21l-1.4-1.3C5.4 15.1 2 12 2 8.4 2 5.4 4.4 3 7.4 3c1.7 0 3.4.8 4.6 2.1C13.2 3.8 14.9 3 16.6 3 19.6 3 22 5.4 22 8.4c0 3.6-3.4 6.7-8.6 11.3L12 21z"/>';
+P.dl2 = '<path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>';
+P.dots = '<circle cx="12" cy="5" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="19" r="1.8" fill="currentColor"/>';
+function sideIco(p, filled) { return ico(p, 26).replace('fill="none"', filled ? 'fill="currentColor"' : 'fill="none"'); }
+function growBox(t, min) {
+  if (!t) return;
+  t.style.height = "auto";
+  var h = t.scrollHeight + (t.offsetHeight - t.clientHeight);
+  t.style.height = Math.max(min, Math.min(120, h)) + "px";
+}
 $("backBtn").innerHTML = ico(P.back);
 $("privBtn").innerHTML = ico(P.lock);
 $("fabText").innerHTML = ico(P.pen);
@@ -1480,8 +1510,10 @@ function drawList() {
   myRow.appendChild(plus);
   box.appendChild(myRow);
 
-  var fresh = feed.contacts.filter(function (c) { return !allViewed(c); });
-  var seen = feed.contacts.filter(function (c) { return allViewed(c); });
+  var muted = feed.contacts.filter(function (c) { return !!c.muted; });
+  var live = feed.contacts.filter(function (c) { return !c.muted; });
+  var fresh = live.filter(function (c) { return !allViewed(c); });
+  var seen = live.filter(function (c) { return allViewed(c); });
 
   function addGroup(c, ring) {
     var r = mkRow(avatarEl(c, ring, 54), c.username, ago(c.latest_ms));
@@ -1492,7 +1524,8 @@ function drawList() {
   }
   if (fresh.length) { sec(box, "Recent updates"); fresh.forEach(function (c) { addGroup(c, "new"); }); }
   if (seen.length) { sec(box, "Viewed updates"); seen.forEach(function (c) { addGroup(c, "seen"); }); }
-  if (!fresh.length && !seen.length) {
+  if (muted.length) { sec(box, "Muted updates"); muted.forEach(function (c) { addGroup(c, "seen"); }); }
+  if (!fresh.length && !seen.length && !muted.length) {
     var n = mk("div", "st-note");
     n.textContent = "No status updates from your contacts yet. Updates disappear after 24 hours.";
     box.appendChild(n);
@@ -1679,6 +1712,15 @@ function openScheduled(list, max) {
   row.appendChild(al);
   function paint() { sw.classList.toggle("on", on); sw.setAttribute("aria-checked", on ? "true" : "false"); }
   al.onclick = function () { on = !on; paint(); if (row.onChange) row.onChange(); };
+  var shOn = false;
+  var shl = mk("div", "st-al");
+  var shlab = mk("span"); shlab.innerHTML = ico(P.share, 16) + "Allow share";
+  var shsw = mk("button", "st-sw"); shsw.type = "button"; shsw.setAttribute("role", "switch");
+  shl.appendChild(shlab); shl.appendChild(shsw);
+  row.appendChild(shl);
+  function paintSh() { shsw.classList.toggle("on", shOn); shsw.setAttribute("aria-checked", shOn ? "true" : "false"); }
+  shl.onclick = function () { shOn = !shOn; paintSh(); if (row.onChange) row.onChange(); };
+  paintSh();
   paint();
 
   var rep = true, aMode = "", aIds = [];
@@ -1700,7 +1742,9 @@ function openScheduled(list, max) {
   paintA();
   more2.appendChild(rl); more2.appendChild(ab);
   row.appendChild(more2);
-  row.getExtra = function () { return { allowReply: rep, audMode: aMode, audIds: aIds }; };
+  row.getExtra = function () { return { allowReply: rep, audMode: aMode, audIds: aIds, allowShare: shOn }; };
+  row.getAllowShare = function () { return shOn; };
+  row.setAllowShare = function (v) { shOn = !!v; paintSh(); };
   XB = function () { return row.getExtra(); };
   row.getAllow = function () { return on; };
 row.setAllow = function (v) { on = !!v; paint(); };
@@ -2376,7 +2420,7 @@ var erasing = false, ewidth = 0.045;
   }
   function saveMediaDraft() {
     function go(b) {
-      return addDraft({ kind: isVideo ? "video" : "image", vt: isVideo ? { s: vT.s, e: vT.e, m: vT.m } : null, pos: curPos, base: b, strokes: S.strokes, els: S.els, cap: cap.value, dl: tr.getAllow(), am: tr.getAud().m, ai: tr.getAud().ids, sc: tr.getSch().on, sv: tr.getSch().v, rp: tr.getRep(), queue: queue.map(function (q) { return { blob: q.blob, cap: q.cap, dl: q.dl, am: q.am, ai: q.ai, sc: q.sc, sv: q.sv, rp: q.rp }; }) });
+      return addDraft({ kind: isVideo ? "video" : "image", vt: isVideo ? { s: vT.s, e: vT.e, m: vT.m } : null, pos: curPos, base: b, strokes: S.strokes, els: S.els, cap: cap.value, dl: tr.getAllow(), sh: tr.getAllowShare(), am: tr.getAud().m, ai: tr.getAud().ids, sc: tr.getSch().on, sv: tr.getSch().v, rp: tr.getRep(), queue: queue.map(function (q) { return { blob: q.blob, cap: q.cap, dl: q.dl, am: q.am, ai: q.ai, sc: q.sc, sv: q.sv, rp: q.rp, sh: q.sh }; }) });
     }
     if (isVideo) return go(f);
     if (S.src !== baseSrc) return fetch(S.src).then(function (r) { return r.blob(); }).then(go);
@@ -2611,8 +2655,9 @@ b.style.fontSize = "20px"; b.style.fontWeight = "700"; b.style.width = "40px"; b
   var err = mk("div", "st-comp-err");
   var bot = mk("div", "st-comp-bot");
   var emo = mk("button", "st-btn"); emo.type = "button"; emo.textContent = "\uD83D\uDE0A"; emo.style.fontSize = "24px";
-  var cap = mk("input", "st-cap");
-  cap.type = "text"; cap.placeholder = "Add a caption"; cap.maxLength = 300;
+  var cap = mk("textarea", "st-cap");
+  cap.rows = 1; cap.placeholder = "Add a caption"; cap.maxLength = 300;
+  cap.addEventListener("input", function () { growBox(cap, 46); });
   emo.onclick = function () {
     var sh = openEmoji(ov, function (em) { cap.value = (cap.value + em).slice(0, 300); sh.close(); });
   };
@@ -2620,9 +2665,9 @@ b.style.fontSize = "20px"; b.style.fontWeight = "700"; b.style.width = "40px"; b
 bot.className = "wa-foot";
   cap.style.width = "100%";
   cap.style.paddingRight = "84px";
-  emo.style.cssText = "position:absolute;right:6px;top:50%;transform:translateY(-50%);font-size:22px;";
+  emo.style.cssText = "position:absolute;right:6px;bottom:4px;font-size:22px;";
   var atc = mk("button", "st-btn"); atc.type = "button"; atc.textContent = "@";
-  atc.style.cssText = "position:absolute;right:40px;top:50%;transform:translateY(-50%);font-size:20px;padding:6px;";
+  atc.style.cssText = "position:absolute;right:40px;bottom:5px;font-size:20px;padding:6px;";
   atc.onclick = function () {
     openMention(ov, function (nm) { cap.value = (cap.value + "@" + nm + " ").slice(0, 300); });
   };
@@ -2789,7 +2834,7 @@ var curPos = 0;
   }
 function dlOf(q) { return q.dl === undefined ? !!feed.me.allow_dl : !!q.dl; }
 function dlBadge() {}
-function cardIcons(t, dlOn, aud, sch, rep) {
+function cardIcons(t, dlOn, aud, sch, rep, sh) {
     var pic = mk("div", "wa-pic");
     pic.style.backgroundImage = t.style.backgroundImage;
     t.style.backgroundImage = "";
@@ -2800,6 +2845,7 @@ function cardIcons(t, dlOn, aud, sch, rep) {
     if (sch) add('<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>', "#25a36a");
     if (!rep) add('<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/><line x1="3" y1="3" x2="21" y2="21"/>', "#d93025");
    if (aud) add(P.eye, "#185FA5");
+    if (sh) add(P.share, "#25a36a");
     t.classList.add("wa-card");
     t.insertBefore(ic, t.firstChild);
     t.insertBefore(pic, t.firstChild);
@@ -2808,6 +2854,7 @@ function cardIcons(t, dlOn, aud, sch, rep) {
   function drawStrip() {
     strip.innerHTML = "";
     if (!isImage) return;
+    growBox(cap, 46);
     stripList().forEach(function (q, k) {
       var t;
       if (q === "CUR") {
@@ -2828,7 +2875,7 @@ function cardIcons(t, dlOn, aud, sch, rep) {
         };
         t.appendChild(xx);
       }
-   cardIcons(t, q === "CUR" ? tr.getAllow() : dlOf(q), q === "CUR" ? tr.getAud().m : q.am, q === "CUR" ? tr.getSch().on : q.sc, q === "CUR" ? tr.getRep() : q.rp !== false);
+   cardIcons(t, q === "CUR" ? tr.getAllow() : dlOf(q), q === "CUR" ? tr.getAud().m : q.am, q === "CUR" ? tr.getSch().on : q.sc, q === "CUR" ? tr.getRep() : q.rp !== false, q === "CUR" ? tr.getAllowShare() : !!q.sh);
           holdDrag(t, k);
       strip.appendChild(t);
     });
@@ -2844,9 +2891,9 @@ function cardIcons(t, dlOn, aud, sch, rep) {
     if (!q || q === "CUR") return;
     getFile().then(function (fl) {
       var me = { blob: fl, cap: cap.value.trim(), thumb: URL.createObjectURL(fl), baseSrc: S.src, strokes: S.strokes, els: S.els };
-     me.dl = tr.getAllow(); me.am = tr.getAud().m; me.ai = tr.getAud().ids; me.sc = tr.getSch().on; me.sv = tr.getSch().v; me.rp = tr.getRep(); a[curPos] = me; a[k] = "CUR";
+     me.dl = tr.getAllow(); me.am = tr.getAud().m; me.ai = tr.getAud().ids; me.sc = tr.getSch().on; me.sv = tr.getSch().v; me.rp = tr.getRep(); me.sh = tr.getAllowShare(); a[curPos] = me; a[k] = "CUR";
       queue = a.filter(function (x) { return x !== "CUR"; });
-curPos = k; tr.setAllow(dlOf(q)); tr.setAud(q.am, q.ai); tr.setSch(q.sc, q.sv); tr.setRep(q.rp);
+curPos = k; tr.setAllow(dlOf(q)); tr.setAllowShare(q.sh); tr.setAud(q.am, q.ai); tr.setSch(q.sc, q.sv); tr.setRep(q.rp);
       var src = q.baseSrc;
       if (!src) { src = URL.createObjectURL(q.blob); urls.push(src); }
       f = q.blob; url = src;
@@ -2866,9 +2913,9 @@ curPos = k; tr.setAllow(dlOf(q)); tr.setAud(q.am, q.ai); tr.setSch(q.sc, q.sv); 
       var me = { blob: fl, cap: cap.value.trim(), thumb: URL.createObjectURL(fl), baseSrc: S.src, strokes: S.strokes, els: S.els };
       var a = stripList();
       a[curPos] = me;
-     me.dl = tr.getAllow(); me.am = tr.getAud().m; me.ai = tr.getAud().ids; me.sc = tr.getSch().on; me.sv = tr.getSch().v; me.rp = tr.getRep(); a.push("CUR");
+     me.dl = tr.getAllow(); me.am = tr.getAud().m; me.ai = tr.getAud().ids; me.sc = tr.getSch().on; me.sv = tr.getSch().v; me.rp = tr.getRep(); me.sh = tr.getAllowShare(); a.push("CUR");
       queue = a.filter(function (x) { return x !== "CUR"; });
-   curPos = a.length - 1; tr.setAllow(!!feed.me.allow_dl); tr.setAud("", []); tr.setRep(true);
+   curPos = a.length - 1; tr.setAllow(!!feed.me.allow_dl); tr.setAllowShare(false); tr.setAud("", []); tr.setRep(true);
       var nu = URL.createObjectURL(nf);
       urls.push(nu);
       f = nf; url = nu;
@@ -2883,7 +2930,7 @@ curPos = k; tr.setAllow(dlOf(q)); tr.setAud(q.am, q.ai); tr.setSch(q.sc, q.sv); 
     getFile().then(function (fl) {
       var curItem = { blob: fl, cap: cap.value.trim() };
       var all = stripList();
-  curItem.dl = tr.getAllow(); curItem.am = tr.getAud().m; curItem.ai = tr.getAud().ids; curItem.sc = tr.getSch().on; curItem.sv = tr.getSch().v; curItem.rp = tr.getRep(); all[curPos] = curItem;
+  curItem.dl = tr.getAllow(); curItem.am = tr.getAud().m; curItem.ai = tr.getAud().ids; curItem.sc = tr.getSch().on; curItem.sv = tr.getSch().v; curItem.rp = tr.getRep(); curItem.sh = tr.getAllowShare(); all[curPos] = curItem;
       var i = 0;
       function one() {
         if (i >= all.length) { close(); toast(at ? "Status scheduled" : "Status posted"); loadFeed(); return; }
@@ -2892,7 +2939,7 @@ curPos = k; tr.setAllow(dlOf(q)); tr.setAud(q.am, q.ai); tr.setSch(q.sc, q.sv); 
         return uploadToCloud(q.blob, false).then(function (u) {
    at = q.sc ? new Date(q.sv).getTime() : 0;
           var body = withX({ kind: "image", text: q.cap, mediaUrl: u, sendAt: at, allowDl: dlOf(q) });
-        body.audMode = q.am || ""; body.audIds = q.ai || []; body.allowReply = q.rp !== false;
+        body.audMode = q.am || ""; body.audIds = q.ai || []; body.allowReply = q.rp !== false; body.allowShare = !!q.sh;
           if (q !== curItem || !vn.has()) return api("POST", at ? "/scheduled" : "", body);
           err.textContent = "Uploading voice...";
           return vn.upload().then(function (a) {
@@ -2926,14 +2973,16 @@ bot.appendChild(capRow); bot.appendChild(brow);
     ov.style.zIndex = "260";
     tr.setSch(false);
     tr.setAllow(ed.allow_dl);
+    tr.setAllowShare(ed.allow_share);
     tr.setRep(ed.allow_reply !== false);
     tr.setAud(ed.aud_mode || "", ed.aud_ids || []);
     cap.value = ed.text || "";
   }
   if (rs && rs.dl !== undefined) tr.setAllow(rs.dl);
+  if (rs) tr.setAllowShare(rs.sh);
  if (rs) {
 cap.value = rs.cap || ""; curPos = Math.min(rs.pos || 0, (rs.queue || []).length); tr.setAud(rs.am, rs.ai); tr.setSch(rs.sc, rs.sv); tr.setRep(rs.rp);
-    (rs.queue || []).forEach(function (q) { queue.push({ blob: q.blob, cap: q.cap, dl: q.dl, am: q.am, ai: q.ai, sc: q.sc, sv: q.sv, rp: q.rp, thumb: URL.createObjectURL(q.blob) }); });
+    (rs.queue || []).forEach(function (q) { queue.push({ blob: q.blob, cap: q.cap, dl: q.dl, sh: q.sh, am: q.am, ai: q.ai, sc: q.sc, sv: q.sv, rp: q.rp, thumb: URL.createObjectURL(q.blob) }); });
   }
   drawStrip();
   ov.appendChild(top); ov.appendChild(mid);
@@ -2945,11 +2994,11 @@ cap.value = rs.cap || ""; curPos = Math.min(rs.pos || 0, (rs.queue || []).length
 window.addEventListener("resize", layout);   ov.insertBefore(vn.chip, err);
   var curBase = f, baseSrc = url, lastSig = "", draftTimer = 0;
  if (isImage && !ed) draftTimer = setInterval(function () {
-     var sig = JSON.stringify(S.strokes) + JSON.stringify(S.els) + S.src + cap.value + queue.length + tr.getAllow() + curPos + tr.getAud().m + tr.getAud().ids.join(",") + tr.getSch().on + tr.getSch().v + tr.getRep();
+     var sig = JSON.stringify(S.strokes) + JSON.stringify(S.els) + S.src + cap.value + queue.length + tr.getAllow() + tr.getAllowShare() + curPos + tr.getAud().m + tr.getAud().ids.join(",") + tr.getSch().on + tr.getSch().v + tr.getRep();
     if (sig === lastSig) return;
     lastSig = sig;
     var go = function () {
-      IDB.set("media", { pos: curPos, base: curBase, strokes: S.strokes, els: S.els, cap: cap.value, dl: tr.getAllow(), am: tr.getAud().m, ai: tr.getAud().ids, sc: tr.getSch().on, sv: tr.getSch().v, rp: tr.getRep(), queue: queue.map(function (q) { return { blob: q.blob, cap: q.cap, dl: q.dl, am: q.am, ai: q.ai, sc: q.sc, sv: q.sv, rp: q.rp }; }) }).catch(function () {});
+      IDB.set("media", { pos: curPos, base: curBase, strokes: S.strokes, els: S.els, cap: cap.value, dl: tr.getAllow(), sh: tr.getAllowShare(), am: tr.getAud().m, ai: tr.getAud().ids, sc: tr.getSch().on, sv: tr.getSch().v, rp: tr.getRep(), queue: queue.map(function (q) { return { blob: q.blob, cap: q.cap, dl: q.dl, am: q.am, ai: q.ai, sc: q.sc, sv: q.sv, rp: q.rp, sh: q.sh }; }) }).catch(function () {});
     };
     if (S.src !== baseSrc) {
       var s0 = S.src;
@@ -2975,12 +3024,12 @@ function saveEdit() {
     if (changed) { err.textContent = "Uploading..."; up = getFile().then(function (fl) { return uploadToCloud(fl, false); }); }
     up.then(function (u) {
       newUrl = u;
-      var body = { text: txt, allowDl: dl, allowReply: ex.allowReply, audMode: ex.audMode, audIds: ex.audIds };
+      var body = { text: txt, allowDl: dl, allowShare: ex.allowShare, allowReply: ex.allowReply, audMode: ex.audMode, audIds: ex.audIds };
       if (u) body.mediaUrl = u;
       return api("PATCH", "/" + ed.id, body);
     }).then(function (r) {
       if (!r.ok) { err.textContent = r.data.error || "Could not save"; send.disabled = false; return; }
-      ed.text = txt; ed.allow_dl = dl; ed.allow_reply = ex.allowReply; ed.aud_mode = ex.audMode; ed.aud_ids = ex.audIds;
+      ed.text = txt; ed.allow_share = !!ex.allowShare; ed.allow_dl = dl; ed.allow_reply = ex.allowReply; ed.aud_mode = ex.audMode; ed.aud_ids = ex.audIds;
       if (newUrl) ed.media_url = newUrl;
       close();
       if (viewer && cur() === ed) showItem();
@@ -3150,7 +3199,13 @@ function openViewer(g) {
     del = mk("button", "st-btn"); del.type = "button"; del.innerHTML = ico(P.trash);
     head.appendChild(del);
   }
-  head.appendChild(x);
+  if (edb) edb.remove();
+  if (del) { del.remove(); del = null; }
+  x.innerHTML = ico(P.back);
+  head.insertBefore(x, head.firstChild);
+  var more3 = mk("button", "st-btn"); more3.type = "button"; more3.innerHTML = ico(P.dots, 24); more3.setAttribute("aria-label", "Menu");
+  more3.onclick = function () { openViewerMenu(); };
+  head.appendChild(more3);
 
   var eye = null;
  var heart = null, rin = null, rsend = null, dlb = null;
@@ -3159,16 +3214,17 @@ function openViewer(g) {
     foot.appendChild(eye);
   } else {
     var rb = mk("div", "sv-reply");
-    rin = mk("input", "sv-rin");
-    rin.type = "text"; rin.placeholder = "Reply..."; rin.maxLength = 500;
+    rin = mk("textarea", "sv-rin");
+    rin.rows = 1; rin.placeholder = "Reply..."; rin.maxLength = 500;
+    rin.addEventListener("input", function () { growBox(rin, 44); });
     rsend = mk("button", "sv-heart"); rsend.type = "button"; rsend.innerHTML = ico(P.send, 20);
-    heart = mk("button", "sv-heart"); heart.type = "button"; heart.innerHTML = ico(P.heart, 24);
-      var remo = mk("button", "sv-heart"); remo.type = "button"; remo.textContent = "\uD83D\uDE0A";
+    heart = mk("button", "sv-ib"); heart.type = "button"; heart.setAttribute("aria-label", "Like");
+      var remo = mk("button", "sv-remo"); remo.type = "button"; remo.textContent = "\uD83D\uDE0A";
     remo.onclick = function () {
       viewer.sheet = true;
       applyPause();
       var sh = openEmoji(viewer.ov, function (em) {
-        if ((rin.value + em).length <= 500) rin.value += em;
+        if ((rin.value + em).length <= 500) { rin.value += em; growBox(rin, 44); }
       });
       sh.ov.onclick = function (e) {
         if (e.target !== sh.ov) return;
@@ -3176,10 +3232,18 @@ function openViewer(g) {
         if (viewer) { viewer.sheet = false; applyPause(); }
       };
     };
-   dlb = mk("button", "sv-dl"); dlb.type = "button"; dlb.innerHTML = ico(P.download, 24);
+   dlb = mk("button", "sv-ib"); dlb.type = "button"; dlb.innerHTML = sideIco(P.dl2, false);
     dlb.setAttribute("aria-label", "Download");
     dlb.onclick = downloadCurrent;
-    rb.appendChild(remo); rb.appendChild(rin); rb.appendChild(rsend); rb.appendChild(heart); rb.appendChild(dlb);
+    var rbox = mk("div", "sv-rbox"); rbox.appendChild(rin); rbox.appendChild(remo);
+    rb.appendChild(rbox); rb.appendChild(rsend);
+    var cmt = mk("button", "sv-ib"); cmt.type = "button"; cmt.setAttribute("aria-label", "Reply"); cmt.innerHTML = sideIco(P.comment, false);
+    cmt.onclick = function () { rin.focus(); };
+    var shr = mk("button", "sv-ib"); shr.type = "button"; shr.setAttribute("aria-label", "Share"); shr.innerHTML = sideIco(P.share, false);
+    shr.style.display = "none"; shr.onclick = openShare;
+    var side = mk("div", "sv-side");
+    side.appendChild(heart); side.appendChild(cmt); side.appendChild(shr); side.appendChild(dlb);
+    ov.appendChild(side);
     foot.appendChild(rb);
   }
 
@@ -3192,11 +3256,14 @@ function openViewer(g) {
   x.onclick = closeViewer;
   if (heart) {
 viewer.heart = heart; viewer.dlb = dlb; viewer.rsend = rsend; viewer.remo = remo;
+viewer.cmt = cmt; viewer.shr = shr; viewer.rbox = rbox;
     viewer.rin = rin;
     heart.onclick = toggleLike;
     heart.onmousedown = rsend.onmousedown = function (e) { e.preventDefault(); };
     rsend.onclick = sendReply;
-    rin.onkeydown = function (e) { if (e.key === "Enter") sendReply(); };
+    rin.onkeydown = function (e) {
+      if (e.key === "Enter" && !e.shiftKey && !(window.matchMedia && matchMedia("(pointer: coarse)").matches)) { e.preventDefault(); sendReply(); }
+    };
     rin.onfocus = function () { if (viewer) { viewer.sheet = true; applyPause(); } };
     rin.onblur = function () { if (viewer) { viewer.sheet = false; applyPause(); } };
   }
@@ -3331,11 +3398,12 @@ viewer.vid = null;
 
 viewer.tm.textContent = ago(it.created_ms);
   try { sessionStorage.setItem("st_open", String(it.id)); } catch (e) {}
-if (viewer.heart) { paintHeart(it); viewer.rin.value = ""; }
+if (viewer.heart) { paintHeart(it); viewer.rin.value = ""; growBox(viewer.rin, 44); }
   if (viewer.dlb) viewer.dlb.style.display = it.allow_dl ? "flex" : "none";
+  if (viewer.shr) viewer.shr.style.display = it.allow_share ? "flex" : "none";
   if (viewer.rin) {
     var rOff = it.allow_reply === false ? "none" : "";
-    viewer.rin.style.display = rOff; viewer.rsend.style.display = rOff; viewer.remo.style.display = rOff;
+    viewer.rbox.style.display = rOff; viewer.rsend.style.display = rOff; viewer.cmt.style.display = it.allow_reply === false ? "none" : "flex";
   }
   viewer.stage.innerHTML = "";
  viewer.capt.style.display = "none";
@@ -3492,8 +3560,8 @@ function downloadCurrent() {
   });
 }
 function paintHeart(it) {
-  viewer.heart.innerHTML = ico(P.heart, 24).replace('fill="none"', it.liked ? 'fill="currentColor"' : 'fill="none"');
-  viewer.heart.className = "sv-heart" + (it.liked ? " on" : "");
+  viewer.heart.innerHTML = sideIco(P.heartR, !!it.liked);
+  viewer.heart.className = "sv-ib" + (it.liked ? " on" : "");
 }
 function toggleLike() {
   var it = cur();
@@ -3520,7 +3588,7 @@ function sendReply() {
     viewer.rin.disabled = false;
     if (!r.ok) { toast(r.data.error || "Could not send"); return; }
     viewer.rin.value = "";
-    viewer.rin.blur();
+    viewer.rin.blur(); growBox(viewer.rin, 44);
     toast("Reply sent");
   }).catch(function () {
     if (viewer) viewer.rin.disabled = false;
@@ -3544,6 +3612,142 @@ function heartBurst() {
   }
 }
 
+function openViewerMenu() {
+  if (!viewer) return;
+  var g = viewer.g;
+  var ov2 = mk("div", "sv-menu-ov");
+  var menu = mk("div", "sv-menu");
+  ov2.appendChild(menu);
+  viewer.sheet = true;
+  applyPause();
+  function closeM() { ov2.remove(); if (viewer) { viewer.sheet = false; applyPause(); } }
+  ov2.onclick = function (e) { if (e.target === ov2) closeM(); };
+  function add(label, fn) {
+    var d = mk("div"); d.textContent = label;
+    d.onclick = function () { closeM(); fn(); };
+    menu.appendChild(d);
+  }
+  if (g.mine) {
+    add("Edit", editCurrent);
+    add("Delete", deleteCurrent);
+    add("Who viewed", openViews);
+  } else {
+    var c = null;
+    feed.contacts.forEach(function (k) { if (k.user_id === g.user_id) c = k; });
+    var isMuted = !!(c && c.muted);
+    add(isMuted ? "Unmute status" : "Mute status", function () {
+      api("POST", "/mute", { userId: g.user_id, muted: !isMuted }).then(function (r) {
+        if (!r.ok) { toast(r.data.error || "Could not change mute"); return; }
+        if (c) c.muted = !isMuted;
+        toast(isMuted ? "Status unmuted" : "Status muted");
+      }).catch(function () { toast("Cannot reach the server"); });
+    });
+  }
+  viewer.ov.appendChild(ov2);
+}
+function openShare() {
+  var it = cur();
+  if (!viewer || !it) return;
+  viewer.sheet = true;
+  applyPause();
+  var sh = openSheet(viewer.ov, "Share status", [
+    ["MyChat", function () { shareToChats(it); }],
+    ["Other", function () { shareOther(it); }]
+  ]);
+  function closeAll() { sh.close(); if (viewer) { viewer.sheet = false; applyPause(); } }
+  sh.ov.onclick = function (e) { if (e.target === sh.ov) closeAll(); };
+  var cn = mk("div", "st-sheet-i sv-sh-cancel");
+  cn.textContent = "Cancel";
+  cn.onclick = closeAll;
+  sh.ov.firstChild.appendChild(cn);
+}
+function shareToChats(it) {
+  var pick = [], chats = [], q = "", loaded = false;
+  var pg = mk("div", "au-page");
+  var hd = mk("div", "au-head");
+  var bk = mk("button", "au-back"); bk.type = "button"; bk.innerHTML = ico(P.back, 22); bk.setAttribute("aria-label", "Back");
+  var tt = mk("div", "au-title"); tt.textContent = "Share to chats";
+  hd.appendChild(bk); hd.appendChild(tt);
+  var body = mk("div", "au-body");
+  var box = mk("div", "au-sec"); box.style.paddingTop = "0";
+  var sw = mk("div", "au-search");
+  var si = mk("span"); si.innerHTML = ico('<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>', 18);
+  var inp = mk("input"); inp.type = "text"; inp.placeholder = "Search chats";
+  sw.appendChild(si); sw.appendChild(inp);
+  var list = mk("div");
+  box.appendChild(sw); box.appendChild(list); body.appendChild(box);
+  var ft = mk("div", "au-foot");
+  var dn = mk("button", "au-done"); dn.type = "button";
+  ft.appendChild(dn);
+  pg.appendChild(hd); pg.appendChild(body); pg.appendChild(ft);
+  function paintDn() { dn.textContent = pick.length ? "Send (" + pick.length + ")" : "Send"; }
+  function back() { pg.remove(); if (viewer) { viewer.sheet = false; applyPause(); } }
+  function draw() {
+    list.innerHTML = "";
+    var s = q.trim().toLowerCase();
+    var shown = chats.filter(function (c) { return !s || String(c.other_name || "").toLowerCase().indexOf(s) >= 0; });
+    if (!shown.length) {
+      var nt = mk("div", "st-note"); nt.textContent = loaded ? (s ? "No match" : "No chats yet") : "Loading...";
+      list.appendChild(nt);
+      return;
+    }
+    shown.forEach(function (c) {
+      var row = mk("div", "au-row");
+      row.appendChild(avatarEl({ username: c.other_name, avatar_url: c.other_avatar }, "", 40));
+      var n = mk("div", "au-nm"); n.textContent = c.other_name;
+      var on = pick.indexOf(c.id) >= 0;
+      var t = mk("span", "au-tick" + (on ? " on" : "")); t.textContent = on ? "✓" : "";
+      row.appendChild(n); row.appendChild(t);
+      row.onclick = function () {
+        var i = pick.indexOf(c.id);
+        if (i >= 0) pick.splice(i, 1);
+        else {
+          if (pick.length >= 20) { toast("Up to 20 chats"); return; }
+          pick.push(c.id);
+        }
+        t.className = "au-tick" + (i >= 0 ? "" : " on");
+        t.textContent = i >= 0 ? "" : "✓";
+        paintDn();
+      };
+      list.appendChild(row);
+    });
+  }
+  inp.oninput = function () { q = inp.value; draw(); };
+  bk.onclick = back;
+  dn.onclick = function () {
+    if (!pick.length) { toast("Pick at least one chat"); return; }
+    dn.disabled = true; dn.textContent = "Sending...";
+    api("POST", "/" + it.id + "/share", { chatIds: pick }).then(function (r) {
+      dn.disabled = false; paintDn();
+      if (!r.ok) { toast(r.data.error || "Could not share"); return; }
+      back();
+      toast(r.data.failed ? "Shared (" + r.data.sent + " sent, " + r.data.failed + " failed)" : "Shared");
+    }).catch(function () { dn.disabled = false; paintDn(); toast("Cannot reach the server"); });
+  };
+  paintDn(); draw();
+  viewer.ov.appendChild(pg);
+  fetch("/api/chats", { headers: { Authorization: "Bearer " + token } })
+    .then(function (r) { return r.json(); })
+    .then(function (d) { chats = d.chats || []; loaded = true; draw(); })
+    .catch(function () { loaded = true; toast("Could not load chats"); draw(); });
+}
+function shareOther(it) {
+  function done() { if (viewer) { viewer.sheet = false; applyPause(); } }
+  function fail(e) { if (!e || e.name !== "AbortError") toast("Could not share"); done(); }
+  if (!navigator.share) { toast("Sharing is not supported in this browser"); done(); return; }
+  if (it.kind === "text") { navigator.share({ text: it.text || "" }).then(done, fail); return; }
+  toast("Preparing...");
+  function linkShare() { return navigator.share({ text: it.text || "", url: it.media_url }); }
+  fetch(it.kind === "video" ? vidSrc(it) : it.media_url).then(function (r) { return r.blob(); }).then(function (b) {
+    var ext = (b.type.split("/")[1] || (it.kind === "video" ? "mp4" : "jpg")).replace("jpeg", "jpg").replace("quicktime", "mov");
+    var file = new File([b], "status." + ext, { type: b.type });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file], text: it.text || "" });
+    return linkShare();
+  }).catch(function (e) {
+    if (e && e.name === "AbortError") throw e;
+    return linkShare();
+  }).then(done, fail);
+}
 function openViews() {
   var it = cur();
   if (!viewer || !it) return;
@@ -3632,6 +3836,7 @@ function editCurrent() {
   var tr = optRow(false);
   tr.querySelector(".st-sch").style.display = "none";
   tr.setAllow(it.allow_dl);
+  tr.setAllowShare(it.allow_share);
   tr.setRep(it.allow_reply !== false);
   tr.setAud(it.aud_mode || "", it.aud_ids || []);
   var bg = it.bg;
@@ -3678,9 +3883,9 @@ function editCurrent() {
     var ex = tr.getExtra(), dl = tr.getAllow();
     sv.disabled = true;
     err.textContent = "";
-    api("PATCH", "/" + it.id, { text: t, bg: bg, allowDl: dl, allowReply: ex.allowReply, audMode: ex.audMode, audIds: ex.audIds }).then(function (r) {
+    api("PATCH", "/" + it.id, { text: t, bg: bg, allowDl: dl, allowShare: ex.allowShare, allowReply: ex.allowReply, audMode: ex.audMode, audIds: ex.audIds }).then(function (r) {
       if (!r.ok) { err.textContent = r.data.error || "Could not save"; sv.disabled = false; return; }
-      it.text = t; it.bg = bg; it.allow_dl = dl; it.allow_reply = ex.allowReply; it.aud_mode = ex.audMode; it.aud_ids = ex.audIds;
+      it.text = t; it.bg = bg; it.allow_share = !!ex.allowShare; it.allow_dl = dl; it.allow_reply = ex.allowReply; it.aud_mode = ex.audMode; it.aud_ids = ex.audIds;
       close();
       if (viewer && cur() === it) showItem();
       toast("Status updated");
