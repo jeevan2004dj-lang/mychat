@@ -362,7 +362,37 @@ function emitAck(event, payload) {
   });
 }
 
-async function uploadBlob(blob, kind, name) {
+var prog = {};
+function setProg(cid, p) {
+  prog[cid] = p;
+  var els = document.querySelectorAll('[data-pcid="' + cid + '"]');
+  for (var i = 0; i < els.length; i++) {
+    var c = els[i].querySelector(".pr-c"), t = els[i].querySelector(".pr-t");
+    if (c) c.style.strokeDashoffset = String(144.5 - 144.5 * p / 100);
+    if (t) t.textContent = p + "%";
+  }
+}
+function uploadBlob(blob, kind, name, cid) {
+  return new Promise(function (resolve) {
+    try {
+      var fd = new FormData();
+      fd.append("file", blob, name);
+      fd.append("upload_preset", PRESET);
+      var x = new XMLHttpRequest();
+      x.open("POST", "https://api.cloudinary.com/v1_1/" + CLOUD + "/" + (kind === "image" ? "image" : (kind === "file" ? "raw" : "video")) + "/upload");
+      if (x.upload && cid) x.upload.onprogress = function (e) { if (e.lengthComputable) setProg(cid, Math.min(99, Math.round(e.loaded * 100 / e.total))); };
+      x.onload = function () {
+        var d = {};
+        try { d = JSON.parse(x.responseText); } catch (e) {}
+        if (x.status >= 200 && x.status < 300 && d.secure_url) { if (cid) setProg(cid, 100); resolve(d.secure_url); }
+        else resolve(null);
+      };
+      x.onerror = function () { resolve(null); };
+      x.send(fd);
+    } catch (e) { resolve(null); }
+  });
+}
+async function uploadBlobOld(blob, kind, name) {
   try {
     var fd = new FormData();
     fd.append("file", blob, name);
@@ -405,7 +435,7 @@ async function sendItem(item) {
     if (item.upload) {
       var blob = await idbGet("blobs", item.cid);
       if (!blob) return failItem(item, "File is missing");
-      var url = await uploadBlob(blob, item.upload.kind, item.upload.name);
+     var url = await uploadBlob(blob, item.upload.kind, item.upload.name, item.cid);
       if (!url) {
         if (!navigator.onLine) { item.status = "waiting"; await saveItem(item); return "net"; }
         return retryItem(item, "Upload failed");
@@ -577,6 +607,7 @@ window.MyChatOffline = {
     sentListeners.push(fn);
     return function () { sentListeners = sentListeners.filter(function (x) { return x !== fn; }); };
   },
+  progress: function (cid) { return prog[cid] || 0; },
   pendingCount: async function () {
     return (await list()).filter(function (x) { return x.status !== "failed"; }).length;
   }
