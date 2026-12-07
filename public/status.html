@@ -399,6 +399,12 @@ textarea.st-cap { display: block; resize: none; height: 46px; max-height: 120px;
 .pl-drag.pl-off { opacity: .35; pointer-events: none; }
 .pl-row.drag { opacity: .6; }
 .sch-off { opacity: .45; pointer-events: none; }
+.wa .ed-size.on { background: #d9fdd3; }
+.st-comp.wa:not(.cropping) .st-comp-mid { padding: 4px 6px 2px !important; }
+.st-comp.wa.mo-hide .st-opts { display: none !important; }
+.mo-btn { flex: none; align-self: center; margin: 4px auto; border: 1px solid #d1d7db; background: #fff; color: #111b21; border-radius: 18px; padding: 7px 16px; font-size: 14px; font-family: inherit; cursor: pointer; }
+.mo-btn.on { background: #d9fdd3; border-color: transparent; }
+.st-comp.cropping .mo-btn, .st-comp.kb .mo-btn { display: none !important; }
 </style>
 </head>
 <body>
@@ -3028,6 +3034,15 @@ cap.value = rs.cap || ""; curPos = Math.min(rs.pos || 0, (rs.queue || []).length
   ov.appendChild(bot);
   app.appendChild(ov);
 window.addEventListener("resize", layout);   ov.insertBefore(vn.chip, err);
+  ov.classList.add("mo-hide");
+  var mob = mk("button", "mo-btn"); mob.type = "button"; mob.textContent = "More options \u25BE";
+  mob.onclick = function () {
+    var h = ov.classList.toggle("mo-hide");
+    mob.textContent = h ? "More options \u25BE" : "Hide options \u25B4";
+    mob.classList.toggle("on", !h);
+    layout();
+  };
+  ov.insertBefore(mob, tr);
   var curBase = f, baseSrc = url, lastSig = "", draftTimer = 0;
  if (isImage && !ed) draftTimer = setInterval(function () {
      var sig = JSON.stringify(S.strokes) + JSON.stringify(S.els) + S.src + cap.value + queue.length + tr.getAllow() + tr.getAllowShare() + curPos + tr.getAud().m + tr.getAud().ids.join(",") + tr.getSch().on + tr.getSch().v + tr.getRep();
