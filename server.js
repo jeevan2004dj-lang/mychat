@@ -1631,14 +1631,15 @@ io.on("connection", function (socket) {
         if (dup.length) return ack && ack({ ok: true, duplicate: true });
       }
       const [result] = await db.query(
-        "INSERT INTO messages (chat_id, sender_id, text, reply_to, forwarded, image_url, media_url, media_type, media_name, lat, lng, loc_label, client_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+               "INSERT INTO messages (chat_id, sender_id, text, reply_to, forwarded, image_url, media_url, media_type, media_name, lat, lng, loc_label, client_id, view_once) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, " + (data && data.once && (image || mediaUrl) && mediaType !== "file" ? 1 : 0) + ")",
         [chatId, me, text, replyTo, forwarded, image || null, mediaUrl, mediaType, mediaName,
           loc ? loc.lat : null, loc ? loc.lng : null, loc ? loc.label : null, cid]
       );
 
       const otherId = otherOf(chat, me);
 
-            await registerFileNeeds(result.insertId, Number(me), otherId, !!(image || mediaUrl));
+        const once = !!(data && data.once && (image || mediaUrl) && mediaType !== "file");
+      if (!once) await registerFileNeeds(result.insertId, Number(me), otherId, !!(image || mediaUrl));
 
       // delivered stays false until the other phone says "I got it"
       const msg = {
@@ -1668,6 +1669,14 @@ io.on("connection", function (socket) {
         created_at: new Date().toISOString()
       };
 
+           if (once) {
+        msg.view_once = 1;
+        msg.once_opened = 0;
+        msg.once_kind = image ? "image" : mediaType;
+        msg.image_url = null;
+        msg.media_url = null;
+        msg.media_name = null;
+      }
       io.to("user:" + me).emit("new_message", msg);
       if (!blockedMe) {
         io.to("user:" + otherId).emit("new_message", msg);
@@ -2734,6 +2743,47 @@ io.on("connection", function (socket) {
       if (ack) ack({ error: "Server error" });
     }
   });
+   // VIEW ONCE: the receiver opens it and gets the link one time only
+  socket.on("once_open", async function (data, ack) {
+    try {
+      const chatId = Number(data && data.chatId);
+      const mid = Number(data && data.messageId);
+      const chat = chatId ? await getChat(chatId) : null;
+      if (!chat || !isMember(chat, Number(me)) || !mid) return ack && ack({ error: "Not allowed" });
+      const [rows] = await db.query(
+        "SELECT id, sender_id, image_url, media_url, media_type FROM messages WHERE id = ? AND chat_id = ? AND view_once = 1 AND deleted = 0",
+        [mid, chatId]
+      );
+      if (!rows.length) return ack && ack({ error: "Not available" });
+      const r = rows[0];
+      if (Number(r.sender_id) === Number(me)) return ack && ack({ error: "Only the receiver can open this" });
+      const url = r.image_url || r.media_url;
+      if (!url) return ack && ack({ error: "Already opened" });
+      const [up] = await db.query(
+        "UPDATE messages SET once_opened = 1, once_at = ? WHERE id = ? AND once_opened = 0",
+        [Date.now(), mid]
+      );
+      if (!up.affectedRows) return ack && ack({ error: "Already opened" });
+      const pl = { chat_id: chatId, message_id: mid };
+      io.to("user:" + me).emit("once_opened", pl);
+      io.to("user:" + otherOf(chat, Number(me))).emit("once_opened", pl);
+      if (ack) ack({ ok: true, url: url, kind: r.image_url ? "image" : r.media_type });
+      // the file is deleted 10 minutes later (time to watch or listen)
+      setTimeout(async function () {
+        try {
+          if (await cloudDelete(url)) {
+            await db.query("UPDATE messages SET image_url = NULL, media_url = NULL WHERE id = ?", [mid]);
+          }
+        } catch (e2) {
+          console.error(e2);
+        }
+      }, 10 * 60000);
+    } catch (e) {
+      console.error(e);
+      if (ack) ack({ error: "Server error" });
+    }
+  });
+
   // Edit my own message
   socket.on("edit_message", async function (data, ack) {
     try {
@@ -3909,7 +3959,10 @@ async function ensureChatExtras() {
     await addColTo("users", "profile_cfg", "TEXT NULL");
         await addColTo("messages", "file_removed", "TINYINT NOT NULL DEFAULT 0");
     await addColTo("messages", "files_saved_at", "BIGINT NULL");
-    await addColTo("messages", "file_sent_at", "BIGINT NULL");
+       await addColTo("messages", "file_sent_at", "BIGINT NULL");
+    await addColTo("messages", "view_once", "TINYINT NOT NULL DEFAULT 0");
+    await addColTo("messages", "once_opened", "TINYINT NOT NULL DEFAULT 0");
+    await addColTo("messages", "once_at", "BIGINT NULL");
     await db.query("CREATE TABLE IF NOT EXISTS user_devices (user_id INT NOT NULL, device_id VARCHAR(64) NOT NULL, first_seen BIGINT NOT NULL, PRIMARY KEY (user_id, device_id))");
     await db.query("CREATE TABLE IF NOT EXISTS file_saves (message_id INT NOT NULL, user_id INT NOT NULL, device_id VARCHAR(64) NOT NULL, saved TINYINT NOT NULL DEFAULT 0, PRIMARY KEY (message_id, user_id, device_id), INDEX (message_id))");
       await addColTo("messages", "lng", "DOUBLE NULL");
