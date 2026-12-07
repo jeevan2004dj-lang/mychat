@@ -1215,8 +1215,12 @@ function addMessages(list) {
     if (byId[m.id]) return;
     byId[m.id] = m;
     messages.push(m);
+   });
+  messages.sort(function (a, b) {
+    var ta = new Date(a.created_at).getTime() || 0;
+    var tb = new Date(b.created_at).getTime() || 0;
+    return (ta - tb) || (a.id - b.id);
   });
-  messages.sort(function (a, b) { return a.id - b.id; });
 }
 function readPerms(p) {
   p = p || {};
@@ -5789,7 +5793,11 @@ function loadQueue(redraw) {
       byId[m.id] = m;
       messages.push(m);
     });
-    messages.sort(function (a, b) { return a.id - b.id; });
+    messages.sort(function (a, b) {
+      var ta = new Date(a.created_at).getTime() || 0;
+      var tb = new Date(b.created_at).getTime() || 0;
+      return (ta - tb) || (a.id - b.id);
+    });
       var after = Object.keys(qIds).length;
     if (redraw !== false && (after !== before || after > 0)) render(after > before ? "bottom" : "keep");
   });
