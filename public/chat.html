@@ -1276,6 +1276,7 @@ function mapsUrl(m) { return "https://www.google.com/maps?q=" + m.lat + "," + m.
 function mediaLabel(m) {
   if (!m) return "";
   if (m.poll) return "\uD83D\uDCCA Poll: " + m.poll.question;
+  if (m.view_once) return "\uD83D\uDD12 View once";
   if (hasLoc(m)) return "\uD83D\uDCCD Location";
   if (m.image_url) return "\uD83D\uDCF7 Photo";
   if (m.media_url) {
@@ -1599,6 +1600,9 @@ function norm(m) {
   m.auto_reply = !!Number(m.auto_reply);
     m.file_removed = !!Number(m.file_removed);
   m.busy_pic = Number(m.busy_pic) || 0;
+  m.view_once = !!Number(m.view_once);
+  m.once_opened = !!Number(m.once_opened);
+  m.once_kind = m.once_kind || null;
   m.lat = (m.lat === null || m.lat === undefined || m.lat === "") ? null : Number(m.lat);
   m.lng = (m.lng === null || m.lng === undefined || m.lng === "") ? null : Number(m.lng);
   m.loc_label = m.loc_label || "";
@@ -2246,7 +2250,7 @@ function liveMark() {
 window.__liveRefresh = function () { selected = {}; render("bottom"); updateSelUI(); };
 var rowCache = {};
 function rowSig(m) {
-  return JSON.stringify([m.text, m.seen, m.delivered, m.deleted, m.edited, m.starred, m.pending, m.failed, m.fail_error, m.reactions, m.poll, m.lat, m.lng, m.loc_label, m.image_url, m.media_url, m.file_removed, m.forwarded, m.reply_text, m.reply_deleted, m.auto_reply, m.busy_pic, liveMap[m.id] || null, otherName, busyPic, m.callCount]);
+  return JSON.stringify([m.text, m.seen, m.delivered, m.deleted, m.edited, m.starred, m.pending, m.failed, m.fail_error, m.reactions, m.poll, m.lat, m.lng, m.loc_label, m.image_url, m.media_url, m.file_removed, m.forwarded, m.reply_text, m.reply_deleted, m.auto_reply, m.busy_pic, m.view_once, m.once_opened, liveMap[m.id] || null, otherName, busyPic, m.callCount]);
 }
 function getRow(m) {
   var sig = rowSig(m);
@@ -2468,7 +2472,19 @@ if (window.twemoji) twemoji.parse(qt);
     b.appendChild(q);
   }
 
-  if (m.file_removed && !m.deleted && (m.image_url || m.media_url)) {
+  if (m.view_once && !m.deleted && m.once_kind === "image") {
+    var oc = document.createElement("div");
+    oc.className = "mm-oc" + (m.once_opened ? " done" : "");
+    oc.innerHTML = '<div class="mm-oi">1</div><div class="mm-fm"><b></b><span></span></div>';
+    oc.querySelector("b").textContent = m.once_opened ? "Opened" : "Photo";
+    oc.querySelector("span").textContent = m.once_opened ? "" : "Tap to view once";
+    oc.onclick = function (ev) {
+      if (selCount() > 0 || m.once_opened) return;
+      ev.stopPropagation();
+      openOnce(m);
+    };
+    b.appendChild(oc);
+  } else if (m.file_removed && !m.deleted && (m.image_url || m.media_url)) {
     var fr0 = document.createElement("div");
     fr0.className = "mtext";
     fr0.style.cssText = "font-style:italic;color:var(--sub)";
@@ -2488,7 +2504,7 @@ if (window.twemoji) twemoji.parse(qt);
     };
     b.appendChild(im);
   }
-  if (m.media_url && !m.deleted && !m.file_removed && window.MyChatMedia) {
+  if ((m.media_url || (m.view_once && m.once_kind !== "image")) && !m.deleted && !m.file_removed && window.MyChatMedia) {
     window.MyChatMedia.bubble(b, m, selCount);
   }
   if (m.poll && !m.deleted) b.appendChild(buildPoll(m));
@@ -3042,7 +3058,10 @@ function updateSelUI() {
   $("selDown").style.display = onePhoto ? "block" : "none";
   $("selFwd").style.display = (n > 0 && !anyDeleted) ? "block" : "none";
   $("selDel").style.display = n > 0 ? "block" : "none";
-  $("selRemind").style.display = (one && !one.deleted) ? "block" : "none";
+   $("selRemind").style.display = (one && !one.deleted) ? "block" : "none";
+  if (sel.some(function (x) { return x.view_once; })) {
+    ["selStar", "selPin", "selCopy", "selDown", "selFwd"].forEach(function (k) { $(k).style.display = "none"; });
+  }
 
   if (one && !one.deleted && pickMode !== "react") showReactBar(one);
   else if (!(pickMode === "react" && n > 0)) $("reactbar").style.display = "none";
@@ -5192,6 +5211,13 @@ function connectSocket() {
   socket.on("messages_seen", function (d) {
     if (Number(d.chat_id) === chatId) markMineSeen();
   });
+   socket.on("once_opened", function (d) {
+    if (Number(d.chat_id) !== chatId) return;
+    var m = byId[Number(d.message_id)];
+    if (!m) return;
+    m.once_opened = true;
+    redrawRow(m);
+  });
   socket.on("files_removed", function (d) {
     if (Number(d.chat_id) !== chatId) return;
     (d.ids || []).forEach(function (id) { var m = byId[Number(id)]; if (m) m.file_removed = true; });
@@ -5603,11 +5629,13 @@ function mediaEmit(extra) {
   var payload = { chatId: chatId, text: String((extra && extra.text) || "") };
   if (extra && extra.image) payload.image = extra.image;
   if (extra && extra.media) payload.media = extra.media;
+  if (extra && extra.once) payload.once = true;
   return qSend("send_message", payload, { meta: takeReply(payload) }).then(function () { return true; });
 }
 // no internet: keep the file on the phone, upload later
 function mediaQueue(o) {
-  var payload = { chatId: chatId, text: o.caption || "" };
+   var payload = { chatId: chatId, text: o.caption || "" };
+  if (o.once) payload.once = true;
   var tr = "";
   if (o.trim && o.trim.dur > 0) {
     var parts = [];
@@ -5620,7 +5648,7 @@ function mediaQueue(o) {
     file: o.blob, uploadKind: o.kind, name: o.name, trim: tr, meta: takeReply(payload)
   }).then(function () { return true; });
 }
-if (window.MyChatMedia) window.MyChatMedia.setup({ app: app, emit: mediaEmit, queue: mediaQueue, onSave: markSavedUrl });
+if (window.MyChatMedia) window.MyChatMedia.setup({ app: app, emit: mediaEmit, queue: mediaQueue, onSave: markSavedUrl, openOnce: openOnce });
 /* ---------- Voice message ---------- */
 var rec = { mr: null, chunks: [], stream: null, t0: 0, tm: null, cancel: false };
 $("micBtn").innerHTML = icon('<path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/>');
@@ -5728,16 +5756,29 @@ function recPreview(file, nm) {
   s.className = "send";
   s.setAttribute("aria-label", "Send voice");
   s.innerHTML = smallIcon(P.send, 20);
+   var once = false;
+  var o1 = document.createElement("button");
+  o1.type = "button";
+  o1.setAttribute("aria-label", "View once");
+  o1.textContent = "1";
+  o1.style.cssText = "flex:none;width:32px;height:32px;padding:0;border-radius:50%;border:2px solid var(--txt);background:transparent;color:var(--txt);font-weight:700;cursor:pointer";
+  o1.onclick = function () {
+    once = !once;
+    o1.style.background = once ? "var(--accent)" : "transparent";
+    o1.style.color = once ? "#fff" : "var(--txt)";
+    if (once) toast("View once is on");
+  };
   d.onclick = recAskDiscard;
   s.onclick = function () {
     if (s.busy) return;
     s.busy = true;
     recPvClose();
-    mediaQueue({ blob: file, kind: "audio", name: nm, caption: "", trim: null })
+       mediaQueue({ blob: file, kind: "audio", name: nm, caption: "", trim: null, once: once })
       .catch(function () { toast("Could not send voice message"); });
   };
   bar.appendChild(d);
-  bar.appendChild(au);
+   bar.appendChild(au);
+  bar.appendChild(o1);
   bar.appendChild(s);
   $("inputbar").appendChild(bar);
   recPv = bar;
@@ -5746,6 +5787,57 @@ $("micBtn").onclick = recStart;
 $("recSend").onclick = function () { recStop(true); };
 $("recDel").onclick = function () { recStop(false); };
 
+function openOnce(m) {
+  if (m.sender_id === myId) { toast("Only " + otherName + " can open this"); return; }
+  emitRes("once_open", { chatId: chatId, messageId: m.id }).then(function (r) {
+    if (!r || r.error || !r.url) { toast((r && r.error) || "Could not open"); return; }
+    m.once_opened = true;
+    redrawRow(m);
+    var ov = document.createElement("div");
+    ov.style.cssText = "position:absolute;inset:0;z-index:95;background:#000;display:flex;flex-direction:column;color:#fff";
+    var top = document.createElement("div");
+    top.style.cssText = "flex:none;display:flex;align-items:center;padding:8px";
+    var xb = document.createElement("button");
+    xb.type = "button";
+    xb.style.cssText = "border:0;background:none;color:#fff;padding:9px;display:flex";
+    xb.innerHTML = icon(P.close);
+    var tt = document.createElement("div");
+    tt.style.cssText = "flex:1;padding:0 8px;font-size:15px";
+    tt.textContent = "View once";
+    top.appendChild(xb);
+    top.appendChild(tt);
+    var stg = document.createElement("div");
+    stg.style.cssText = "flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:8px";
+    var el;
+    if (r.kind === "image") {
+      el = document.createElement("img");
+      el.style.cssText = "max-width:100%;max-height:100%";
+    } else if (r.kind === "video") {
+      el = document.createElement("video");
+      el.controls = true;
+      el.autoplay = true;
+      el.setAttribute("playsinline", "");
+      el.style.cssText = "max-width:100%;max-height:100%";
+    } else {
+      el = document.createElement("audio");
+      el.controls = true;
+      el.autoplay = true;
+      el.style.width = "90%";
+    }
+    el.setAttribute("controlsList", "nodownload noremoteplayback");
+    el.oncontextmenu = function (e) { e.preventDefault(); };
+    el.src = r.url;
+    stg.appendChild(el);
+    ov.appendChild(top);
+    ov.appendChild(stg);
+    xb.onclick = function () {
+      try { if (el.pause) el.pause(); } catch (e) {}
+      el.removeAttribute("src");
+      ov.remove();
+    };
+    app.appendChild(ov);
+  });
+}
 function openPreview(files) {
   if (!files || !files.length) return;
   if (!window.MyChatMedia) { toast("Media tools did not load. Refresh the page"); return; }
