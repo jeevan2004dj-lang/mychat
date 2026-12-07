@@ -660,10 +660,10 @@ router.get("/:id/messages", async (req, res) => {
     }
     params.push(limit);
 
-    const [msgs] = await db.query(
+        const [msgs] = await db.query(
       `SELECT * FROM (
          SELECT m.id, m.sender_id, m.text, m.seen, m.delivered, m.created_at,
-                              m.edited, m.deleted, m.forwarded, m.reply_to, m.image_url, m.media_url, m.media_type, m.media_name, m.auto_reply, m.file_removed, m.busy_pic, m.lat, m.lng, m.loc_label, m.poll_id,
+                m.edited, m.deleted, m.forwarded, m.reply_to, IF(m.view_once = 1, NULL, m.image_url) AS image_url, IF(m.view_once = 1, NULL, m.media_url) AS media_url, m.media_type, IF(m.view_once = 1, NULL, m.media_name) AS media_name, m.view_once, m.once_opened, IF(m.view_once = 1, IF(m.media_type IS NULL, 'image', m.media_type), NULL) AS once_kind, m.auto_reply, m.file_removed, m.busy_pic, m.lat, m.lng, m.loc_label, m.poll_id,
              IF(r.lat IS NOT NULL, '📍 Location', IF(r.poll_id IS NOT NULL, CONCAT('📊 ', LEFT(r.text, 150)), IF(r.image_url IS NOT NULL AND r.text = '', '📷 Photo', LEFT(r.text, 200)))) AS reply_text,
                 r.sender_id AS reply_sender,
                 r.deleted AS reply_deleted
@@ -1459,7 +1459,7 @@ router.get("/:id/starred", async (req, res) => {
       "SELECT m.id, m.sender_id, m.text, m.created_at, m.edited, m.deleted, m.forwarded, m.reply_to, " +
       "m.image_url, m.media_url, m.media_type, m.media_name, m.lat, m.lng, m.loc_label, m.poll_id " +
       "FROM chat_stars s JOIN messages m ON m.id = s.message_id " +
-      "WHERE s.user_id = ? AND m.chat_id = ? AND m.deleted = 0 AND m.id > ? " +
+      "WHERE s.user_id = ? AND m.chat_id = ? AND m.deleted = 0 AND m.view_once = 0 AND m.id > ? " +
       "AND NOT EXISTS (SELECT 1 FROM message_hidden h WHERE h.message_id = m.id AND h.user_id = ?) " +
             "ORDER BY m.created_at DESC, m.id DESC LIMIT 200",
       [me, chatId, cleared, me]
@@ -1544,7 +1544,7 @@ router.get("/:id/media", async (req, res) => {
     const params = [chatId, cleared, me];
     let sql =
           "SELECT m.id, m.sender_id, m.text, m.created_at, m.image_url, m.media_url, m.media_type, m.media_name, m.file_removed " +
-      "FROM messages m WHERE m.chat_id = ? AND m.deleted = 0 AND m.id > ? " +
+     "FROM messages m WHERE m.chat_id = ? AND m.deleted = 0 AND m.view_once = 0 AND m.id > ? " +
       "AND NOT EXISTS (SELECT 1 FROM message_hidden h WHERE h.message_id = m.id AND h.user_id = ?)" + typeCond;
     const before = Number(req.query.before) || 0;
         if (before) {
@@ -1577,9 +1577,9 @@ router.get("/:id/export", async (req, res) => {
     const [rows] = await db.query(
           "SELECT m.id, m.text, m.created_at, m.image_url, m.media_url, m.file_removed, m.lat, m.lng, m.poll_id, u.username " +
       "FROM messages m JOIN users u ON u.id = m.sender_id " +
-      "WHERE m.chat_id = ? AND m.id > ? AND m.deleted = 0 " +
+           "WHERE m.chat_id = ? AND m.id > ? AND m.deleted = 0 AND m.view_once = 0 " +
       "AND NOT EXISTS (SELECT 1 FROM message_hidden h WHERE h.message_id = m.id AND h.user_id = ?) " +
-            "ORDER BY m.created_at ASC, m.id ASC LIMIT 20000",
+      "ORDER BY m.created_at ASC, m.id ASC LIMIT 20000",
       [chatId, cleared, me]
     );
     const p2 = function (n) { return n < 10 ? "0" + n : "" + n; };
