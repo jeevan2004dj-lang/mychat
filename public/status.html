@@ -3692,9 +3692,11 @@ function paintPoll(it) {
   if (!box || !it.poll) return;
   var p = it.poll;
   var sig = [p.options.map(function (o) { return o.id; }).join(","), p.multi, p.color, p.show_bars, p.show_crown, p.allow_add, pollClosed(p), p.hidden].join("|");
-  if (box._sig === sig && box.firstChild) { pollUpdate(it); return; }
+   if (box._sig === sig && box.firstChild) { pollUpdate(it); return; }
+  var firstDraw = !box.firstChild;
   paintPollFull(it);
   box._sig = sig;
+  if (!firstDraw) return;
   var bs = box.querySelectorAll(".pl-bar"), ws = [];
   Array.prototype.forEach.call(bs, function (b) { ws.push(b.style.width); b.style.transition = "none"; b.style.width = "0"; });
   void box.offsetWidth;
@@ -3785,6 +3787,7 @@ function votePoll(it, optId) {
   var p = it.poll;
   if (pollClosed(p)) { toast("This poll is closed"); return; }
   var old = p.my.slice(), my = p.my.slice(), i = my.indexOf(optId);
+  it.lastVoteAt = Date.now();
   if (p.multi) { if (i >= 0) my.splice(i, 1); else my.push(optId); }
   else my = i >= 0 ? [] : [optId];
   var oc = p.options.map(function (o) { return Number(o.count) || 0; }), ot = Number(p.total) || 0;
@@ -4499,7 +4502,8 @@ socket.on("status_update", function () { refreshSoon(); });
   });
  socket.on("status_poll", function (d) {
     var it = viewer && cur();
-    if (!it || it.kind !== "poll" || it.id !== Number(d.status_id)) return;
+       if (!it || it.kind !== "poll" || it.id !== Number(d.status_id)) return;
+    if (it.lastVoteAt && Date.now() - it.lastVoteAt < 1500) return;
     api("GET", "/" + it.id + "/poll").then(function (r) {
       if (r.ok && viewer && cur() === it) { it.poll = r.data.poll; paintPoll(it); }
     }).catch(function () {});
