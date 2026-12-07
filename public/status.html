@@ -3268,7 +3268,7 @@ function openViewer(g) {
     var shr = mk("button", "sv-ib"); shr.type = "button"; shr.setAttribute("aria-label", "Share"); shr.innerHTML = sideIco(P.share, false);
     shr.style.display = "none"; shr.onclick = openShare;
     var side = mk("div", "sv-side");
-    side.appendChild(heart); side.appendChild(cmt); side.appendChild(shr); side.appendChild(dlb);
+      side.appendChild(heart); side.appendChild(shr); side.appendChild(dlb);
     ov.appendChild(side);
     foot.appendChild(rb);
   }
@@ -3884,7 +3884,7 @@ function openPollComposer(ed) {
   function lbl(t) { var d = mk("div", "au-label"); d.textContent = t; d.style.padding = "14px 16px 0"; body.appendChild(d); }
   if (locked) {
     var nt = mk("div", "st-note"); nt.style.padding = "4px 16px";
-    nt.textContent = qLocked ? "Voting has started. Only the status settings can be changed now." : "Voting has started. You can change the question (for 15 minutes) and the status settings.";
+      nt.textContent = qLocked ? "Voting has started. Options and multiple answers are locked. The question is locked too." : "Voting has started. Options and multiple answers are locked. The question can change for 15 minutes.";
     body.appendChild(nt);
   }
   lbl("Question");
@@ -3927,8 +3927,7 @@ function openPollComposer(ed) {
     Object.keys(PC).forEach(function (k) {
       var d = mk("button", "ed-dot"); d.type = "button"; d.style.background = PC[k][0];
       d.style.border = k === color ? "3px solid #111b21" : "2px solid #cfd6da";
-      d.style.opacity = locked ? ".5" : "1";
-      d.onclick = function () { if (locked) return; color = k; drawDots(); };
+          d.onclick = function () { color = k; drawDots(); };
       dots.appendChild(d);
     });
   }
@@ -3946,11 +3945,11 @@ function openPollComposer(ed) {
     r.appendChild(l); r.appendChild(b); paint();
     body.appendChild(r);
   }
-  swRow("Allow multiple answers", "multi", locked);
-  swRow("Show % bars and vote counts", "bars", locked);
-  swRow("Show crown on the leader", "crown", locked);
-  swRow("Show results before voting", "before", locked);
-  swRow("Viewers can add options", "add", locked);
+   swRow("Allow multiple answers", "multi", locked);
+  swRow("Show % bars and vote counts", "bars", false);
+  swRow("Show crown on the leader", "crown", false);
+  swRow("Show results before voting", "before", false);
+  swRow("Viewers can add options", "add", false);
   swRow("Allow likes", "like", false);
 
   lbl("Poll closes");
@@ -4005,7 +4004,7 @@ function openPollComposer(ed) {
       return;
     }
     var pb = { text: q, allowDl: tr.getAllow(), allowShare: ex.allowShare, allowReply: ex.allowReply, audMode: ex.audMode, audIds: ex.audIds, allowLike: S.like };
-    if (!locked) pb.poll = cfg;
+     pb.poll = cfg;
     send.disabled = true; err.textContent = "";
     api("PATCH", "/" + ed.id, pb).then(function (r) {
       if (!r.ok) { err.textContent = r.data.error || "Could not save"; send.disabled = false; return; }
