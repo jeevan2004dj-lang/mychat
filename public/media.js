@@ -117,6 +117,11 @@ function addCss() {
     ".mm-send{flex:none;display:flex;align-items:center;gap:8px;padding:8px 10px;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}",
     ".mm-cap{flex:1;min-width:0;border:0;outline:0;border-radius:20px;background:#2a2a2a;color:#fff;font-size:16px;padding:10px 14px;font-family:inherit}",
     ".mm-go{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:var(--accent,#4caf7a);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}",
+  ".mm-once{flex:none;width:36px;height:36px;border-radius:50%;border:2px solid #fff;background:none;color:#fff;font-size:15px;font-weight:700;cursor:pointer;padding:0}",
+    ".mm-once.on{background:var(--accent,#4caf7a);border-color:var(--accent,#4caf7a)}",
+    ".mm-oc{display:flex;align-items:center;gap:10px;min-width:190px;padding:8px 10px;margin-bottom:3px;border-radius:8px;background:rgba(128,128,128,0.15);cursor:pointer;line-height:1.3}",
+    ".mm-oc.done{opacity:.6;cursor:default}",
+    ".mm-oi{flex:none;width:34px;height:34px;border-radius:50%;border:2px dashed var(--accent,#4caf7a);color:var(--accent,#4caf7a);font-weight:700;display:flex;align-items:center;justify-content:center}",
     ".mm-trim{flex:none;display:none;padding:8px 18px 4px}",
     ".mm-tl{display:flex;justify-content:space-between;font-size:12px;color:#ccc;margin-bottom:8px}",
     ".mm-track{position:relative;height:40px;background:#333;border-radius:6px;touch-action:none}",
@@ -264,7 +269,17 @@ function ensureDom() {
   goBtn.type = "button";
   goBtn.setAttribute("aria-label", "Send");
   goBtn.onclick = sendAll;
-  sendRow.appendChild(capInp);
+   sendRow.appendChild(capInp);
+  var ob = el("button", "mm-once", "1");
+  ob.type = "button";
+  ob.setAttribute("aria-label", "View once");
+  ob.onclick = function () {
+    if (!S) return;
+    cur().once = !cur().once;
+    paintTop();
+    if (cur().once) say("View once is on");
+  };
+  sendRow.appendChild(ob);
   sendRow.appendChild(goBtn);
   root.appendChild(sendRow);
 
@@ -369,7 +384,9 @@ function paintTop() {
   var dots = colRow.children;
   for (var i = 0; i < dots.length; i++) dots[i].classList.toggle("on", dots[i].getAttribute("data-c") === S.color);
   cropRow.style.display = crop ? "flex" : "none";
-  sendRow.style.display = crop ? "none" : "flex";
+   sendRow.style.display = crop ? "none" : "flex";
+  var ob = sendRow.querySelector(".mm-once");
+  if (ob) { ob.style.display = it.kind === "file" ? "none" : "block"; ob.classList.toggle("on", !!it.once); }
 }
 
 function paintStage() {
@@ -705,7 +722,7 @@ async function sendOne(it) {
   }
     function qIt() {
     return cfg.queue({
-      blob: blob, kind: it.kind, name: name, caption: it.caption || "",
+          blob: blob, kind: it.kind, name: name, caption: it.caption || "", once: !!it.once,
       trim: (it.kind === "video" && it.dur > 0) ? { start: it.start, end: it.end, dur: it.dur } : null
     });
   }
@@ -722,7 +739,8 @@ async function sendOne(it) {
   if (url.length > 500) { say("Link is too long: " + name); return false; }
   var extra = it.kind === "image"
     ? { text: it.caption || "", image: url }
-    : { text: it.caption || "", media: { url: url, type: it.kind, name: name } };
+     : { text: it.caption || "", media: { url: url, type: it.kind, name: name } };
+  if (it.once) extra.once = true;
   return cfg.emit(extra);
 }
 async function sendAll() {
@@ -859,9 +877,30 @@ function closeViewer() {
 
 /* ---------- Media inside a chat bubble (video, audio, file) ---------- */
 function bubble(b, m, sel) {
-  if (!m || !m.media_url) return;
+  if (!m || (!m.media_url && !m.view_once)) return;
   addCss();
   function selecting() { return sel ? sel() > 0 : false; }
+  if (m.view_once && (m.media_type === "video" || m.media_type === "audio")) {
+    var oc = el("div", "mm-oc" + (m.once_opened ? " done" : ""));
+    var oi = el("div", "mm-oi");
+    oi.textContent = "1";
+    var ot = el("div", "mm-fm");
+    var ob2 = el("b");
+    ob2.textContent = m.once_opened ? "Opened" : (m.media_type === "video" ? "Video" : "Voice message");
+    var os = el("span");
+    os.textContent = m.once_opened ? "" : "Tap to view once";
+    ot.appendChild(ob2);
+    ot.appendChild(os);
+    oc.appendChild(oi);
+    oc.appendChild(ot);
+    oc.onclick = function (ev) {
+      if (selecting() || m.once_opened) return;
+      ev.stopPropagation();
+      if (cfg.openOnce) cfg.openOnce(m);
+    };
+    b.appendChild(oc);
+    return;
+  }
 
   if (m.media_type === "video") {
     var w = el("div", "mm-vt");
@@ -917,6 +956,7 @@ window.MyChatMedia = {
     cfg.emit = o.emit;
         cfg.queue = o.queue || null;
     cfg.onSave = o.onSave || null;
+    cfg.openOnce = o.openOnce || null;
     addCss();
   },
   preview: preview,
