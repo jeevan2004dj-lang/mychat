@@ -3825,14 +3825,22 @@ function votePollOld(it, optId) {
   if (p.multi) { if (i >= 0) my.splice(i, 1); else my.push(optId); }
   else my = i >= 0 ? [] : [optId];
   var old = p.my;
+    var old = p.my;
   p.my = my;
   paintPoll(it);
   if (viewer) viewer.elapsed = 0;
+  var seq = (it.voteSeq || 0) + 1;
+  it.voteSeq = seq;
+  it.voting = (it.voting || 0) + 1;
   api("POST", "/" + it.id + "/vote", { optionIds: my }).then(function (r) {
+    it.voting--;
+    if (seq !== it.voteSeq) return;
     if (!r.ok) { p.my = old; toast(r.data.error || "Could not vote"); }
     else it.poll = r.data.poll;
     if (viewer && cur() === it) paintPoll(it);
   }).catch(function () {
+    it.voting--;
+    if (seq !== it.voteSeq) return;
     p.my = old; toast("Cannot reach the server");
     if (viewer && cur() === it) paintPoll(it);
   });
@@ -4502,10 +4510,10 @@ socket.on("status_update", function () { refreshSoon(); });
   });
  socket.on("status_poll", function (d) {
     var it = viewer && cur();
-       if (!it || it.kind !== "poll" || it.id !== Number(d.status_id)) return;
-    if (it.lastVoteAt && Date.now() - it.lastVoteAt < 1500) return;
+    if (!it || it.kind !== "poll" || it.id !== Number(d.status_id)) return;
+    if (it.voting > 0) return;
     api("GET", "/" + it.id + "/poll").then(function (r) {
-      if (r.ok && viewer && cur() === it) { it.poll = r.data.poll; paintPoll(it); }
+      if (r.ok && viewer && cur() === it && !it.voting) { it.poll = r.data.poll; paintPoll(it); }
     }).catch(function () {});
   });
   socket.on("connect", function () { if (feed.me.id) refreshSoon(); });
