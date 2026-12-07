@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Send to - MyChat</title>
+<link rel="manifest" href="/manifest.json">
+<script src="lock.js"></script>
+<script src="appearance.js"></script>
+<style>
+  :root {
+    --bg: #f1f5f1; --bar: #dff3e4; --txt: #1c2a21; --sub: #3f7a57;
+    --inb: #ffffff; --bd: #e2e9e2; --accent: #4caf7a;
+    --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; }
+  body { font-family: var(--font); font-size: 15px; background: var(--bg); color: var(--txt); }
+  button, input, textarea { font-family: inherit; }
+
+  .app { position: relative; height: 100%; max-width: 760px; margin: 0 auto; background: var(--inb); overflow: hidden; }
+  @media (min-width: 900px) {
+    .app { height: 96%; margin: 2% auto; border-radius: 12px; box-shadow: 0 4px 24px rgba(0,0,0,0.15); }
+  }
+  .step { position: absolute; inset: 0; display: none; flex-direction: column; background: var(--inb); }
+
+  .hd { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 12px; min-height: 56px; background: var(--bar); color: var(--txt); font-size: 17px; font-weight: 600; }
+  .hd button { border: 0; background: none; color: var(--txt); display: flex; padding: 6px; cursor: pointer; }
+  .hd svg { display: block; }
+  .hd .t { flex: 1; min-width: 0; }
+  .hd .s { font-size: 12px; font-weight: 400; color: var(--sub); margin-top: 1px; }
+
+  .sb { flex: none; padding: 10px 12px; border-bottom: 1px solid var(--bd); }
+  .sbox { position: relative; }
+  .sbox svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--sub); pointer-events: none; }
+  .sbox input { width: 100%; padding: 10px 14px 10px 42px; border: 1px solid var(--bd); border-radius: 22px; font-size: 15px; background: var(--inb); color: var(--txt); outline: none; }
+  .sbox input:focus { border-color: var(--accent); }
+
+  .list { flex: 1; min-height: 0; overflow-y: auto; }
+  .sec { padding: 12px 14px 4px; font-size: 12px; font-weight: 600; color: var(--sub); }
+  .row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  .row.on { background: rgba(128,128,128,0.15); }
+  .av { width: 44px; height: 44px; border-radius: 50%; background: var(--accent) center/cover no-repeat; color: #fff; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center; flex: none; }
+  .nm { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nm small { display: block; font-weight: 400; font-size: 12px; color: var(--sub); }
+  .ck { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--bd); flex: none; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 14px; }
+  .row.on .ck { background: var(--accent); border-color: var(--accent); }
+  .empty { padding: 30px 16px; text-align: center; color: var(--sub); font-size: 14px; }
+
+  .bot { flex: none; display: none; align-items: center; gap: 10px; padding: 10px 12px; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--bd); background: var(--bar); }
+  .bot .names { flex: 1; min-width: 0; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .go { flex: none; width: 50px; height: 50px; border-radius: 50%; border: 0; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .go:disabled { opacity: 0.5; cursor: default; }
+  .go svg { display: block; }
+
+  .pv { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; display: flex; flex-wrap: wrap; gap: 8px; align-content: flex-start; background: var(--bg); }
+  .pi { width: 100px; height: 100px; border-radius: 10px; overflow: hidden; background: var(--inb); display: flex; align-items: center; justify-content: center; text-align: center; font-size: 11px; padding: 4px; word-break: break-word; color: var(--txt); }
+  .pi img, .pi video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .pv.one { display: block; padding: 0; background: #000; }
+  .pv.one .pi { width: 100%; height: 100%; border-radius: 0; background: #000; color: #fff; font-size: 14px; padding: 16px; }
+  .pv.one .pi img, .pv.one .pi video { object-fit: contain; }
+  .pv.txt { display: flex; align-items: center; justify-content: center; color: var(--sub); font-size: 14px; flex: 0 0 auto; padding: 18px; }
+
+  .capbar { flex: none; padding: 8px 12px 10px; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--bd); background: var(--inb); }
+  .to { font-size: 13px; color: var(--sub); padding: 2px 4px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .crow { display: flex; align-items: flex-end; gap: 10px; }
+  .cap { flex: 1; min-width: 0; border: 1px solid var(--bd); border-radius: 20px; padding: 10px 14px; font-size: 16px; line-height: 1.35; resize: none; max-height: 140px; background: var(--inb); color: var(--txt); outline: none; }
+  .cap:focus { border-color: var(--accent); }
+
+  #load { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: var(--inb); text-align: center; padding: 20px; color: var(--sub); }
+  #load button { padding: 10px 22px; border: 0; border-radius: 22px; background: var(--accent); color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: rgba(30,40,35,.92); color: #fff; font-size: 13px; padding: 8px 14px; border-radius: 16px; z-index: 60; display: none; max-width: 90%; text-align: center; }
+</style>
+</head>
+<body>
+
+<div class="app" id="app">
+  <div id="load"><div id="loadMsg">Loading...</div></div>
+
+  <section class="step" id="pick">
+    <header class="hd">
+      <button type="button" id="pickBack" aria-label="Back"></button>
+      <div class="t">Send to<div class="s" id="pickSub"></div></div>
+    </header>
+    <div class="sb">
+      <div class="sbox">
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input id="searchInp" type="text" placeholder="Search chats and groups" autocomplete="off">
+      </div>
+    </div>
+    <main class="list" id="list"></main>
+    <div class="bot" id="bot">
+      <div class="names" id="botNames"></div>
+      <button type="button" class="go" id="nextBtn" aria-label="Next"></button>
+    </div>
+  </section>
+
+  <section class="step" id="cap">
+    <header class="hd">
+      <button type="button" id="capBack" aria-label="Back"></button>
+      <div class="t" id="capTitle">Send</div>
+    </header>
+    <div class="pv" id="pv"></div>
+    <div class="capbar">
+      <div class="to" id="toLine"></div>
+      <div class="crow">
+        <textarea class="cap" id="capInp" rows="1" maxlength="2000"></textarea>
+        <button type="button" class="go" id="sendBtn" aria-label="Send"></button>
+      </div>
+    </div>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="offline.js"></script>
+<script>
+(function () {
+var token = localStorage.getItem("mychat_token");
+if (!token) { window.location.href = "login.html"; return; }
+
+function $(id) { return document.getElementById(id); }
+
+var IC_BACK = '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>';
+var IC_NEXT = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>';
+var IC_SEND = '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>';
+$("pickBack").innerHTML = IC_BACK;
+$("capBack").innerHTML = IC_BACK;
+$("nextBtn").innerHTML = IC_NEXT;
+$("sendBtn").innerHTML = IC_SEND;
+
+var MAXB = 100 * 1024 * 1024;
+var items = [];      // { name, type, blob, size }
+var text = "";
+var all = [];        // chats and groups
+var sel = {};        // "c12" or "g5"
+var step = 1;
+var busy = false;
+var socket = null;
+var q = "";
+var urls = [];
+var toastTimer = null;
+
+function toast(t) {
+  var el = $("toast");
+  el.textContent = t;
+  el.style.display = "block";
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { el.style.display = "none"; }, 2600);
+}
+function initials(n) {
+  return window.MyChatInitials ? window.MyChatInitials(n) : String(n || "").slice(0, 2).toUpperCase();
+}
+function setAv(el, url, name) {
+  if (url) {
+    el.style.backgroundImage = 'url("' + String(url).replace("/upload/", "/upload/w_100,h_100,c_fill,g_face/") + '")';
+    el.textContent = "";
+  } else {
+    el.textContent = initials(name);
+  }
+}
+function kindOf(it) {
+  var t = String(it.type || "").toLowerCase();
+  var e = String(it.name || "").split(".").pop().toLowerCase();
+  if (t.indexOf("image/") === 0 || ["jpg", "jpeg", "png", "gif", "webp", "heic"].indexOf(e) >= 0) return "image";
+  if (t.indexOf("video/") === 0 || ["mp4", "mov", "3gp", "mkv", "webm"].indexOf(e) >= 0) return "video";
+  if (t.indexOf("audio/") === 0 || ["opus", "ogg", "mp3", "m4a", "aac", "amr", "wav"].indexOf(e) >= 0) return "audio";
+  return "file";
+}
+function fmtSize(n) {
+  if (n >= 1048576) return (n / 1048576).toFixed(1) + " MB";
+  if (n >= 1024) return Math.round(n / 1024) + " KB";
+  return n + " B";
+}
+
+/* ---------- clean up what was shared to us ---------- */
+function cleanup() {
+  try { if (window.MCShare) window.MCShare.done(); } catch (e) {}
+  try { if (window.caches) caches.delete("mychat-share"); } catch (e) {}
+  urls.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) {} });
+  urls = [];
+}
+function cancelShare() {
+  cleanup();
+  window.location.replace("index.html");
+}
+window.__mcBack = function () {
+  if (busy) return "handled";
+  if (step === 2) { showStep(1); return "handled"; }
+  if (q) { $("searchInp").value = ""; q = ""; renderList(); return "handled"; }
+  cancelShare();
+  return "handled";
+};
+$("pickBack").onclick = function () { window.__mcBack(); };
+$("capBack").onclick = function () { window.__mcBack(); };
+
+/* ---------- read the shared files ---------- */
+function b64ToBytes(b) {
+  var s = atob(b), n = s.length, a = new Uint8Array(n);
+  for (var i = 0; i < n; i++) a[i] = s.charCodeAt(i);
+  return a;
+}
+// Android app: the phone gives the files piece by piece
+async function readNative() {
+  var info = JSON.parse(window.MCShare.info());
+  text = String(info.text || "");
+  var fl = info.files || [];
+  for (var i = 0; i < fl.length; i++) {
+    var f = fl[i], parts = [], off = 0;
+    while (true) {
+      var b = window.MCShare.chunk(i, off, 786432);
+      if (!b) break;
+      var a = b64ToBytes(b);
+      parts.push(a);
+      off += a.length;
+      $("loadMsg").textContent = "Loading file " + (i + 1) + " of " + fl.length +
+        (f.size > 0 ? " (" + Math.min(100, Math.round(off * 100 / f.size)) + "%)" : "");
+      await new Promise(function (r) { setTimeout(r, 0); });
+      if (f.size > 0 && off >= f.size) break;
+    }
+    if (off > 0) items.push({ name: f.name || "file", type: f.type || "", blob: new Blob(parts, { type: f.type || "" }), size: off });
+  }
+  return true;
+}
+// Web app: the service worker saved the files in a cache
+async function readWeb() {
+  if (!window.caches) return false;
+  var c = await caches.open("mychat-share");
+  var m = await c.match("/share-meta");
+  if (!m) return false;
+  var meta = await m.json();
+  var parts = [];
+  [meta.text, meta.url].forEach(function (x) {
+    x = String(x || "").trim();
+    if (x && parts.join("\n").indexOf(x) < 0) parts.push(x);
+  });
+  text = parts.length ? parts.join("\n") : String(meta.title || "");
+  var fl = meta.files || [];
+  for (var i = 0; i < fl.length; i++) {
+    var r = await c.match("/share-file/" + i);
+    if (!r) continue;
+    var blob = await r.blob();
+    items.push({ name: fl[i].name || "file", type: fl[i].type || blob.type || "", blob: blob, size: blob.size });
+  }
+  return true;
+}
+
+/* ---------- chat and group list ---------- */
+async function loadList() {
+  $("list").innerHTML = '<div class="empty">Loading...</div>';
+  var h = { Authorization: "Bearer " + token };
+  try {
+    var res = await Promise.all([fetch("/api/chats", { headers: h }), fetch("/api/groups", { headers: h })]);
+    if (res[0].status === 401) {
+      try { localStorage.removeItem("mychat_token"); } catch (e) {}
+      window.location.href = "login.html";
+      return;
+    }
+    var dc = res[0].ok ? await res[0].json() : {};
+    var dg = res[1].ok ? await res[1].json() : {};
+    all = [];
+    (dc.chats || []).forEach(function (c) {
+      all.push({ t: "c", id: c.id, name: String(c.other_name || ""), av: c.other_avatar || "",
+        pin: Number(c.pinned) || 0, time: new Date(c.last_time || c.created_at).getTime() || 0 });
+    });
+    (dg.groups || []).forEach(function (g) {
+      if (Number(g.locked) === 1) return;
+      all.push({ t: "g", id: g.id, name: String(g.name || ""), av: g.avatar_url || "",
+        pin: Number(g.pinned) || 0, time: new Date(g.last_time || g.created_at).getTime() || 0 });
+    });
+    all.sort(function (a, b) { return (b.pin - a.pin) || (b.time - a.time); });
+    renderList();
+  } catch (e) {
+    $("list").innerHTML = '<div class="empty">Cannot reach the server</div>';
+  }
+}
+
+function selected() {
+  return all.filter(function (x) { return sel[x.t + x.id]; });
+}
+function updateBot() {
+  var s = selected();
+  $("bot").style.display = s.length ? "flex" : "none";
+  $("botNames").textContent = s.map(function (x) { return x.name; }).join(", ");
+  $("pickSub").textContent = s.length ? s.length + " selected" : "Tap to choose";
+}
+function makeRow(x) {
+  var key = x.t + x.id;
+  var r = document.createElement("div");
+  r.className = "row" + (sel[key] ? " on" : "");
+  var av = document.createElement("div");
+  av.className = "av";
+  setAv(av, x.av, x.name);
+  var nm = document.createElement("div");
+  nm.className = "nm";
+  nm.textContent = (x.t === "g" ? "\uD83D\uDC65 " : "") + x.name;
+  var ck = document.createElement("div");
+  ck.className = "ck";
+  ck.textContent = sel[key] ? "\u2713" : "";
+  r.appendChild(av);
+  r.appendChild(nm);
+  r.appendChild(ck);
+  r.onclick = function () {
+    if (sel[key]) delete sel[key]; else sel[key] = true;
+    r.classList.toggle("on", !!sel[key]);
+    ck.textContent = sel[key] ? "\u2713" : "";
+    updateBot();
+  };
+  return r;
+}
+function sec(t) {
+  var d = document.createElement("div");
+  d.className = "sec";
+  d.textContent = t;
+  return d;
+}
+function renderList() {
+  var box = $("list");
+  box.innerHTML = "";
+  var s = q.trim().toLowerCase();
+  var shown = all.filter(function (x) { return !s || x.name.toLowerCase().indexOf(s) >= 0; });
+  if (!shown.length) {
+    var e = document.createElement("div");
+    e.className = "empty";
+    e.textContent = all.length ? "No chats found" : "No chats yet";
+    box.appendChild(e);
+    updateBot();
+    return;
+  }
+  var cs = shown.filter(function (x) { return x.t === "c"; });
+  var gs = shown.filter(function (x) { return x.t === "g"; });
+  if (cs.length) { box.appendChild(sec("Chats")); cs.forEach(function (x) { box.appendChild(makeRow(x)); }); }
+  if (gs.length) { box.appendChild(sec("Groups")); gs.forEach(function (x) { box.appendChild(makeRow(x)); }); }
+  updateBot();
+}
+$("searchInp").oninput = function () { q = this.value; renderList(); };
+
+/* ---------- steps ---------- */
+function pvItem(it) {
+  var d = document.createElement("div");
+  d.className = "pi";
+  var k = kindOf(it);
+  function plain() {
+    d.innerHTML = "";
+    d.textContent = (k === "audio" ? "\uD83C\uDFA4 " : k === "video" ? "\uD83C\uDFA5 " : k === "image" ? "\uD83D\uDDBC\uFE0F " : "\uD83D\uDCCE ") + it.name + " (" + fmtSize(it.size) + ")";
+  }
+  if (k === "image" || k === "video") {
+    var u = URL.createObjectURL(it.blob);
+    urls.push(u);
+    var el = document.createElement(k === "image" ? "img" : "video");
+    el.src = u;
+    el.onerror = plain;
+    if (k === "video") {
+      el.muted = true;
+      el.setAttribute("playsinline", "");
+      el.preload = "metadata";
+      if (items.length === 1) el.controls = true;
+    }
+    d.appendChild(el);
+  } else {
+    plain();
+  }
+  return d;
+}
+function buildCap() {
+  var pv = $("pv");
+  pv.innerHTML = "";
+  if (items.length === 0) {
+    pv.className = "pv txt";
+    pv.textContent = "Message to send";
+    $("capTitle").textContent = "Send message";
+    $("capInp").placeholder = "Message";
+    $("capInp").rows = 4;
+  } else {
+    pv.className = "pv" + (items.length === 1 ? " one" : "");
+    items.forEach(function (it) { pv.appendChild(pvItem(it)); });
+    $("capTitle").textContent = items.length === 1 ? "Send 1 file" : "Send " + items.length + " files";
+    $("capInp").placeholder = "Add a caption";
+    $("capInp").rows = 1;
+  }
+  if (!$("capInp").value) $("capInp").value = text;
+  $("toLine").textContent = "To: " + selected().map(function (x) { return x.name; }).join(", ");
+}
+function showStep(n) {
+  step = n;
+  $("pick").style.display = n === 1 ? "flex" : "none";
+  $("cap").style.display = n === 2 ? "flex" : "none";
+  if (n === 2) buildCap();
+}
+$("nextBtn").onclick = function () {
+  if (!selected().length) { toast("Choose at least one chat"); return; }
+  showStep(2);
+};
+
+/* ---------- groups: keep the share for the group page ---------- */
+function idb() {
+  return new Promise(function (res, rej) {
+    var r = indexedDB.open("mychat_share_db", 1);
+    r.onupgradeneeded = function () { r.result.createObjectStore("s"); };
+    r.onsuccess = function () { res(r.result); };
+    r.onerror = function () { rej(r.error); };
+  });
+}
+function putShare(obj) {
+  return idb().then(function (db) {
+    return new Promise(function (res, rej) {
+      var tx = db.transaction("s", "readwrite");
+      tx.objectStore("s").put(obj, "pending");
+      tx.oncomplete = function () { res(); };
+      tx.onerror = function () { rej(tx.error); };
+    });
+  });
+}
+
+/* ---------- send ---------- */
+async function sendToChat(c, cap, st) {
+  var first = true;
+  for (var i = 0; i < items.length; i++) {
+    var it = items[i];
+    if (it.size > MAXB) { st.skipped++; continue; }
+    await MyChatOffline.enqueue({
+      kind: "chat", targetId: c.id, event: "send_message",
+      payload: { chatId: c.id, text: first ? cap : "" },
+      file: it.blob, uploadKind: kindOf(it), name: it.name, trim: "", meta: {}
+    });
+    first = false;
+    st.sent++;
+  }
+  if (first && cap) {
+    await MyChatOffline.enqueue({ kind: "chat", targetId: c.id, event: "send_message", payload: { chatId: c.id, text: cap }, meta: {} });
+    st.sent++;
+  }
+}
+async function doSend() {
+  if (busy) return;
+  var s = selected();
+  if (!s.length) { toast("Choose at least one chat"); return; }
+  var cap = $("capInp").value.trim();
+  if (!items.length && !cap) { toast("Type a message first"); return; }
+  if (!window.MyChatOffline || !MyChatOffline.enqueue) { toast("Sending is not ready. Refresh the page"); return; }
+  busy = true;
+  $("sendBtn").disabled = true;
+  var cs = s.filter(function (x) { return x.t === "c"; });
+  var gs = s.filter(function (x) { return x.t === "g"; });
+  var st = { sent: 0, skipped: 0 };
+  try {
+    for (var i = 0; i < cs.length; i++) await sendToChat(cs[i], cap, st);
+    if (gs.length) {
+      await putShare({
+        groups: gs.map(function (g) { return { id: g.id, name: g.name }; }),
+        caption: cap,
+        text: text,
+        items: items.filter(function (it) { return it.size <= MAXB; }).map(function (it) {
+          return { name: it.name, type: it.type, kind: kindOf(it), blob: it.blob, size: it.size };
+        }),
+        at: Date.now()
+      });
+    }
+  } catch (e) {
+    busy = false;
+    $("sendBtn").disabled = false;
+    toast("Could not send. Try again");
+    return;
+  }
+  if (st.skipped) toast(st.skipped + " file(s) skipped: bigger than 100 MB");
+  cleanup();
+  var wait = st.skipped ? 1400 : 250;
+  setTimeout(function () {
+    if (gs.length) window.location.replace("group.html?id=" + gs[0].id + "&name=" + encodeURIComponent(gs[0].name) + "&share=1");
+    else if (cs.length === 1) window.location.replace("chat.html?id=" + cs[0].id + "&name=" + encodeURIComponent(cs[0].name));
+    else window.location.replace("index.html");
+  }, wait);
+}
+$("sendBtn").onclick = doSend;
+$("capInp").oninput = function () {
+  this.style.height = "auto";
+  this.style.height = Math.min(this.scrollHeight + 2, 140) + "px";
+};
+
+/* ---------- start ---------- */
+function connect() {
+  if (typeof io === "undefined" || !window.MyChatOffline) return;
+  try {
+    socket = io({ auth: { token: token } });
+    MyChatOffline.setSocket(socket);
+    socket.on("connect_error", function (e) {
+      if (e && e.message === "Please login again") {
+        try { localStorage.removeItem("mychat_token"); } catch (x) {}
+        window.location.href = "login.html";
+      }
+    });
+    window.addEventListener("pagehide", function () { try { socket.disconnect(); } catch (x) {} });
+  } catch (e) {}
+}
+async function init() {
+  var ok = false;
+  try { ok = window.MCShare ? await readNative() : await readWeb(); } catch (e) { ok = false; }
+  if (!ok || (!items.length && !text)) {
+    $("load").innerHTML = '<div>Nothing to share</div><button type="button" id="loadBack">Go to chats</button>';
+    $("loadBack").onclick = function () { window.location.replace("index.html"); };
+    return;
+  }
+  $("load").style.display = "none";
+  connect();
+  loadList();
+  showStep(1);
+  updateBot();
+}
+init();
+})();
+</script>
+</body>
+</html>
