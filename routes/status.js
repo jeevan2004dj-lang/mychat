@@ -705,7 +705,7 @@ router.patch("/:id", async function (req, res) {
     const id = toId(req.params.id);
     if (!id) return res.status(400).json({ error: "Invalid request" });
     const b = req.body || {};
-    const [s] = await db.query("SELECT id, user_id, kind, audio_url, expires_ms FROM status_posts WHERE id = ?", [id]);
+    const [s] = await db.query("SELECT id, user_id, kind, media_url, audio_url, expires_ms FROM status_posts WHERE id = ?", [id]);
     if (!s.length || Number(s[0].expires_ms) <= Date.now()) return res.status(404).json({ error: "Status not found" });
     if (Number(s[0].user_id) !== me) return res.status(403).json({ error: "Not allowed" });
     const text = String(b.text || "").trim().slice(0, 700);
@@ -719,7 +719,13 @@ router.patch("/:id", async function (req, res) {
       [text, bg, b.allowDl ? 1 : 0, b.allowReply === false ? 0 : 1, aud.mode, id]
     );
     await db.query("DELETE FROM status_audience WHERE status_id = ?", [id]);
-    await saveAudience(id, aud.ids);
+     await saveAudience(id, aud.ids);
+    const mu = String(b.mediaUrl || "").trim();
+    if (mu) {
+      if (s[0].kind !== "image" || mu.indexOf(CL) !== 0 || mu.length > 500 || mu.indexOf("/image/upload/") < 0) return res.status(400).json({ error: "Invalid file" });
+      await db.query("UPDATE status_posts SET media_url = ? WHERE id = ?", [mu, id]);
+      if (s[0].media_url && s[0].media_url !== mu && dropFiles) dropFiles([s[0].media_url]).catch(function (e) { console.error(e); });
+    }
     tellOwnerCircle(me);
     res.json({ ok: true });
   } catch (e) {
