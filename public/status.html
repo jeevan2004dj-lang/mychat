@@ -346,7 +346,7 @@ try { var sb = localStorage.getItem("mychat_sb"); if (sb) document.documentEleme
 :is(.st-comp, .au-page) .st-opts .st-al { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; margin: 0; padding: 9px 12px; border: 1px solid rgba(128,128,128,.45); border-radius: 12px; font-size: 14px; white-space: nowrap; }
 :is(.st-comp, .au-page) .st-opts .st-aud { display: block; width: 100%; margin: 0; padding: 9px 12px; border: 1px solid rgba(128,128,128,.45); border-radius: 12px; font-size: 14px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .st-comp.kb .st-opts, .st-comp.cropping .st-opts { display: none !important; }
-.st-comp.editing .wa-add, .st-comp.editing .st-sch { display: none !important; }
+.st-comp.editing .wa-add, .st-comp.editing .st-sch { opacity: .4; pointer-events: none; }
 </style>
 <style>
 .sv input, .sv textarea { user-select: text; -webkit-user-select: text; }
@@ -385,6 +385,13 @@ textarea.st-cap { display: block; resize: none; height: 46px; max-height: 120px;
 .pl-n small { display: block; font-size: 11px; font-weight: 600; color: #94a3b8; }
 .pl-add { padding: 10px; border: 1.5px dashed #3b82f6; border-radius: 12px; background: #eff6ff; color: #2563eb; font-size: 14px; font-weight: 600; text-align: center; cursor: pointer; }
 .sv-eye.sv-pv { margin-left: 10px; }
+.pl-page .au-head { padding: env(safe-area-inset-top, 0px) 8px 0; min-height: 46px; }
+.pl-page .au-title { font-size: 18px; }
+.pl-box { background: #fff !important; color: #111b21 !important; border: 1.5px solid #cbd5e1 !important; }
+.pl-drag { flex: none; width: 28px; height: 36px; border: 0; background: none; color: #94a3b8; font-size: 18px; line-height: 1; cursor: grab; touch-action: none; padding: 0; }
+.pl-drag.pl-off { opacity: .35; pointer-events: none; }
+.pl-row.drag { opacity: .6; }
+.sch-off { opacity: .45; pointer-events: none; }
 </style>
 </head>
 <body>
@@ -3643,7 +3650,20 @@ function heartBurst() {
   }
 }
 
-var PC = { blue: ["#2f7de1", "#eff6ff", "#bfdbfe"], yellow: ["#d9a400", "#fefce8", "#fef08a"], green: ["#1f9d6b", "#f0fdf4", "#bbf7d0"], purple: ["#8f5fe0", "#faf5ff", "#e9d5ff"], pink: ["#e0457b", "#fff1f2", "#fecdd3"] };
+var PC = {
+  sky: ["#3b82f6", "#eff6ff", "#93c5fd", "#dbeafe"],
+  mint: ["#10b981", "#ecfdf5", "#6ee7b7", "#d1fae5"],
+  lemon: ["#eab308", "#fefce8", "#fde047", "#fef9c3"],
+  lavender: ["#8b5cf6", "#f5f3ff", "#c4b5fd", "#ede9fe"],
+  rose: ["#f43f5e", "#fff1f2", "#fda4af", "#ffe4e6"],
+  peach: ["#f97316", "#fff7ed", "#fdba74", "#ffedd5"],
+  aqua: ["#06b6d4", "#ecfeff", "#67e8f9", "#cffafe"],
+  lilac: ["#d946ef", "#fdf4ff", "#f0abfc", "#fae8ff"],
+  sand: ["#a8845a", "#faf6f0", "#e0cfb4", "#f3ead9"],
+  grey: ["#64748b", "#f8fafc", "#cbd5e1", "#e2e8f0"]
+};
+PC.blue = PC.sky; PC.yellow = PC.lemon; PC.green = PC.mint; PC.purple = PC.lavender; PC.pink = PC.rose;
+var PCK = ["sky", "mint", "lemon", "lavender", "rose", "peach", "aqua", "lilac", "sand", "grey"];
 function pollClosed(p) { return !!(p && p.closes_ms && Number(p.closes_ms) <= Date.now()); }
 function pollTimer(it) {
   if (pollClosed(it.poll)) return "\uD83D\uDD12 Closed";
@@ -3653,7 +3673,7 @@ function pollTimer(it) {
 }
 function showPollItem(it) {
   var bgd = mk("div", "sv-text");
-  bgd.style.background = (PC[it.poll.color] || PC.blue)[0];
+   bgd.style.background = (PC[it.poll.color] || PC.blue)[3];
   viewer.stage.appendChild(bgd);
   var w = mk("div", "sv-poll");
   viewer.ov.appendChild(w);
@@ -3813,7 +3833,7 @@ function pollToBlob(it) {
     var p = it.poll, col = PC[p.color] || PC.blue, W = 1080, H = 1920, M = 60;
     var c = document.createElement("canvas"); c.width = W; c.height = H;
     var g = c.getContext("2d");
-    g.fillStyle = col[0]; g.fillRect(0, 0, W, H);
+       g.fillStyle = col[3]; g.fillRect(0, 0, W, H);
     var CW = W - 2 * M, IN = 44;
     g.font = "700 54px sans-serif";
     var ql = [], line = "";
@@ -3870,6 +3890,7 @@ function openPollComposer(ed) {
     tr.setAud(ed.aud_mode || "", ed.aud_ids || []);
     if (viewer) { viewer.sheet = true; applyPause(); }
   }
+  if (ed) { var sc = tr.querySelector(".st-sch"); sc.style.removeProperty("display"); sc.classList.add("sch-off"); }
   var S = ep
     ? { multi: !!ep.multi, bars: !!ep.show_bars, crown: !!ep.show_crown, before: !!ep.show_before, add: !!ep.allow_add, like: ed.allow_like !== false }
     : { multi: false, bars: true, crown: true, before: true, add: false, like: true };
@@ -3878,7 +3899,8 @@ function openPollComposer(ed) {
   var pg = mk("div", "au-page");
   var hd = mk("div", "au-head");
   var bk = mk("button", "au-back"); bk.type = "button"; bk.innerHTML = ico(P.back, 22); bk.setAttribute("aria-label", "Back");
-  var tt = mk("div", "au-title"); tt.textContent = ed ? "Edit poll" : "Create poll";
+   var tt = mk("div", "au-title"); tt.textContent = ed ? "Edit poll" : "Create poll";
+  pg.classList.add("pl-page");
   hd.appendChild(bk); hd.appendChild(tt);
   var body = mk("div", "au-body");
   function lbl(t) { var d = mk("div", "au-label"); d.textContent = t; d.style.padding = "14px 16px 0"; body.appendChild(d); }
@@ -3893,40 +3915,79 @@ function openPollComposer(ed) {
   ta.style.cssText = "display:block;width:calc(100% - 32px);margin:0 16px;box-sizing:border-box;border:1px solid var(--bd,#e3e8e5);border-radius:12px;padding:10px 12px;font-size:16px;font-family:inherit;background:var(--bar,#eef3f0);color:inherit;outline:none;resize:none;";
   body.appendChild(ta);
 
+   ta.classList.add("pl-box");
   lbl("Options");
   var optBox = mk("div"); optBox.style.cssText = "padding:0 16px;";
   body.appendChild(optBox);
   var opts = [];
   function renum() { opts.forEach(function (o, n) { o.inp.placeholder = "Option " + (n + 1); }); }
+   function dragOpt(h, item) {
+    h.addEventListener("pointerdown", function (e) {
+      if (!item.inp.value.trim()) return;
+      e.preventDefault();
+      try { h.setPointerCapture(e.pointerId); } catch (x) {}
+      item.row.classList.add("drag");
+      function mv(ev) {
+        var i = opts.indexOf(item), j = i;
+        for (var n = 0; n < opts.length; n++) {
+          var o = opts[n];
+          if (o === item || !o.inp.value.trim()) continue;
+          var r = o.row.getBoundingClientRect(), mid = r.top + r.height / 2;
+          if (n < i && ev.clientY < mid) j = Math.min(j, n);
+          if (n > i && ev.clientY > mid) j = Math.max(j, n);
+        }
+        if (j !== i) {
+          opts.splice(i, 1); opts.splice(j, 0, item);
+          opts.forEach(function (o2) { optBox.appendChild(o2.row); });
+          renum();
+        }
+      }
+      function up() {
+        item.row.classList.remove("drag");
+        h.removeEventListener("pointermove", mv);
+        h.removeEventListener("pointerup", up);
+        h.removeEventListener("pointercancel", up);
+      }
+      h.addEventListener("pointermove", mv);
+      h.addEventListener("pointerup", up);
+      h.addEventListener("pointercancel", up);
+    });
+  }
   function addBox(v) {
-    var row = mk("div"); row.style.cssText = "display:flex;gap:8px;align-items:center;margin-bottom:8px;";
+    var row = mk("div", "pl-row"); row.style.cssText = "display:flex;gap:6px;align-items:center;margin-bottom:8px;";
     var i = mk("input"); i.type = "text"; i.maxLength = 100; i.value = v || ""; i.disabled = locked;
-    i.style.cssText = "flex:1;min-width:0;box-sizing:border-box;border:1px solid var(--bd,#e3e8e5);border-radius:12px;padding:11px 12px;font-size:16px;font-family:inherit;background:var(--bar,#eef3f0);color:inherit;outline:none;";
-    var x = mk("button", "st-btn"); x.type = "button"; x.innerHTML = ico(P.close, 16); x.style.visibility = locked ? "hidden" : "visible";
+    i.style.cssText = "flex:1;min-width:0;box-sizing:border-box;border-radius:12px;padding:11px 12px;font-size:16px;font-family:inherit;outline:none;";
+    i.classList.add("pl-box");
+    var x = mk("button", "st-btn"); x.type = "button"; x.innerHTML = ico(P.close, 16);
+    x.disabled = locked; x.style.opacity = locked ? ".35" : "1";
     var item = { row: row, inp: i };
+    var hdl = mk("button", "pl-drag"); hdl.type = "button"; hdl.textContent = "\u22EE\u22EE"; hdl.setAttribute("aria-label", "Drag to reorder");
+    if (locked) hdl.classList.add("pl-off"); else dragOpt(hdl, item);
     i.oninput = function () {
       if (opts[opts.length - 1] === item && i.value.trim() && opts.length < 6) addBox("");
       renum();
     };
     x.onclick = function () {
+      if (locked) return;
       if (opts.length <= 2) { i.value = ""; return; }
       opts.splice(opts.indexOf(item), 1); row.remove();
       if (opts.length < 6 && opts[opts.length - 1].inp.value.trim()) addBox("");
       renum();
     };
-    row.appendChild(i); row.appendChild(x); optBox.appendChild(row); opts.push(item); renum();
+    row.appendChild(hdl); row.appendChild(i); row.appendChild(x); optBox.appendChild(row); opts.push(item); renum();
   }
   if (ep) ep.options.forEach(function (o) { addBox(o.text); });
   else { addBox(""); addBox(""); }
   if (!locked && opts.length < 6 && opts[opts.length - 1].inp.value.trim()) addBox("");
 
   lbl("Colour");
-  var dots = mk("div"); dots.style.cssText = "display:flex;gap:12px;padding:0 16px;";
+    var dots = mk("div"); dots.style.cssText = "display:flex;flex-wrap:wrap;gap:12px;padding:0 16px;";
   function drawDots() {
     dots.innerHTML = "";
-    Object.keys(PC).forEach(function (k) {
-      var d = mk("button", "ed-dot"); d.type = "button"; d.style.background = PC[k][0];
-      d.style.border = k === color ? "3px solid #111b21" : "2px solid #cfd6da";
+    var cur = { blue: "sky", yellow: "lemon", green: "mint", purple: "lavender", pink: "rose" }[color] || color;
+    PCK.forEach(function (k) {
+      var d = mk("button", "ed-dot"); d.type = "button"; d.style.background = PC[k][2];
+      d.style.border = k === cur ? "3px solid #111b21" : "2px solid #cfd6da";
           d.onclick = function () { color = k; drawDots(); };
       dots.appendChild(d);
     });
@@ -4246,6 +4307,7 @@ if (cur() && cur().kind === "image") { editPhoto(cur()); return; }
   applyPause();
     var tr = optRow(false);
   tr.querySelector(".st-sch").style.setProperty("display", "none", "important");
+  var sc = tr.querySelector(".st-sch"); sc.style.removeProperty("display"); sc.classList.add("sch-off");
   tr.setAllow(it.allow_dl);
   tr.setAllowShare(it.allow_share);
   tr.setRep(it.allow_reply !== false);
