@@ -3862,8 +3862,8 @@ function openPollComposer(ed) {
   var qLocked = !!(locked && Date.now() - ed.created_ms > 900000);
   var tr = optRow(planning && !ed);
   planning = false;
-  if (ed) {
-    tr.querySelector(".st-sch").style.display = "none";
+    if (ed) {
+    tr.querySelector(".st-sch").style.setProperty("display", "none", "important");
     tr.setAllow(ed.allow_dl);
     tr.setAllowShare(ed.allow_share);
     tr.setRep(ed.allow_reply !== false);
@@ -4244,8 +4244,8 @@ if (cur() && cur().kind === "image") { editPhoto(cur()); return; }
   if (!viewer || !it) return;
   viewer.sheet = true;
   applyPause();
-  var tr = optRow(false);
-  tr.querySelector(".st-sch").style.display = "none";
+    var tr = optRow(false);
+  tr.querySelector(".st-sch").style.setProperty("display", "none", "important");
   tr.setAllow(it.allow_dl);
   tr.setAllowShare(it.allow_share);
   tr.setRep(it.allow_reply !== false);
