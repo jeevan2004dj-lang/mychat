@@ -717,16 +717,16 @@
     ov.style.overflow = "hidden";
     ov.style.display = "flex";
     ov.style.flexDirection = wide ? "row" : "column";
-    var panel = el("div", "box-sizing:border-box;flex:none;overflow:auto;background:#fff;padding:14px 16px;font:15px Arial,sans-serif;color:#1c2a21;display:flex;flex-direction:column;gap:14px;" +
-      (wide ? "width:50%;height:100%;" : "width:100%;height:50%;"));
+     var panel = el("div", "box-sizing:border-box;flex:1;min-width:0;min-height:0;overflow:auto;background:#fff;padding:14px 16px;font:15px Arial,sans-serif;color:#1c2a21;display:flex;flex-direction:column;gap:10px;");
     var bar = el("div", "flex:none;background:#9fc7ab;position:relative;touch-action:none;" +
       (wide ? "cursor:col-resize;width:10px;height:100%;" : "cursor:row-resize;height:10px;width:100%;"));
     bar.appendChild(el("div", "position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#1f5a36;border-radius:3px;" +
       (wide ? "width:4px;height:40px;" : "width:40px;height:4px;")));
-    var holder = el("div", "box-sizing:border-box;flex:1;min-width:0;min-height:0;overflow:auto;background:#fff;");
-    ov.appendChild(panel);
-    ov.appendChild(bar);
+    var holder = el("div", "box-sizing:border-box;flex:none;overflow:auto;background:#fff;" +
+      (wide ? "width:55%;height:100%;" : "width:100%;height:42%;"));
     ov.appendChild(holder);
+    ov.appendChild(bar);
+    ov.appendChild(panel);
     bar.addEventListener("pointerdown", function (e) {
       e.preventDefault();
       try { bar.setPointerCapture(e.pointerId); } catch (x) {}
@@ -734,8 +734,8 @@
         var r = ov.getBoundingClientRect();
         var p = wide ? (ev.clientX - r.left) / r.width : (ev.clientY - r.top) / r.height;
         p = Math.max(0.2, Math.min(0.8, p));
-        if (wide) panel.style.width = (p * 100) + "%";
-        else panel.style.height = (p * 100) + "%";
+              if (wide) holder.style.width = (p * 100) + "%";
+        else holder.style.height = (p * 100) + "%";
       }
       function stop() {
         bar.removeEventListener("pointermove", move);
@@ -785,67 +785,69 @@
       marks();
     }
 
-    function drawPanel() {
+      function drawPanel() {
       panel.innerHTML = "";
       if (m === "hold" && num > 5) num = 5;
+      var max = m === "tap" ? 7 : 5;
+      var warned = !!note;
 
-      var hd = el("div", "display:flex;align-items:center;gap:10px;margin-bottom:10px;");
+      function lab(t) { return T("div", "font-size:13px;color:#3f7a57;margin-top:4px;", t); }
+
+      var hd = el("div", "display:flex;align-items:center;gap:10px;");
       hd.appendChild(btn("\u2190 Back", "background:#eaf7ee;color:#1f5a36;", function () { ov.remove(); }));
       hd.appendChild(T("b", "font-size:16px;color:#1f5a36;", "Hidden lock setup"));
       panel.appendChild(hd);
 
-      var r1 = el("div", "display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px;");
-      r1.appendChild(T("b", "", "Page:"));
+      panel.appendChild(lab("1. Page"));
+      var ps = el("select", "width:100%;padding:10px;border:1px solid #d5ded5;border-radius:10px;font-size:15px;background:#fff;");
       PAGES.forEach(function (name, i) {
-        r1.appendChild(btn(name, c.page === i + 1 ? ON : OFF, function () {
-          if (c.page === i + 1) return;
-          if (c.spots.length && !confirm("Changing the page clears all spots. Continue?")) return;
-          c.page = i + 1;
-          c.spots = [];
-          sel = null;
-          save(c);
-          drawPage();
-          drawPanel();
-        }));
+        var o = document.createElement("option");
+        o.value = String(i + 1);
+        o.textContent = name;
+        ps.appendChild(o);
       });
-      panel.appendChild(r1);
+      ps.value = String(c.page);
+      ps.onchange = function () {
+        var np = Number(ps.value);
+        if (np === c.page) return;
+        if (c.spots.length && !confirm("Changing the page clears all spots. Continue?")) { ps.value = String(c.page); return; }
+        c.page = np;
+        c.spots = [];
+        sel = null;
+        save(c);
+        drawPage();
+        drawPanel();
+      };
+      panel.appendChild(ps);
 
-      panel.appendChild(T("div", "margin-bottom:8px;color:#3f7a57;", sel ? "Selected: " + sel.l : "Tap a word or the icon on the page above"));
+      panel.appendChild(lab("2. Tap a word or the icon on the page"));
+      panel.appendChild(T("div", "padding:8px 10px;border-radius:8px;font-size:14px;" + (sel ? "background:#fff3cf;color:#6b5210;" : "background:#f1f5f1;color:#6b7b71;"), sel ? "Selected: " + sel.l : "Nothing selected yet"));
 
-      var r3 = el("div", "display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px;");
+      panel.appendChild(lab("3. Choose what to do"));
+      var r3 = el("div", "display:flex;gap:6px;flex-wrap:wrap;align-items:center;");
       r3.appendChild(btn("Tap", m === "tap" ? ON : OFF, function () { m = "tap"; drawPanel(); }));
       r3.appendChild(btn("Hold", m === "hold" ? ON : OFF, function () { m = "hold"; drawPanel(); }));
-      var s = el("select", "padding:8px;border:1px solid #d5ded5;border-radius:10px;font-size:14px;");
-      var max = m === "tap" ? 7 : 5;
-      for (var i = 1; i <= max; i++) {
-        var o = document.createElement("option");
-        o.value = String(i);
-        o.textContent = String(i);
-        s.appendChild(o);
-      }
-      s.value = String(num);
-      s.onchange = function () { num = Number(s.value); };
-      r3.appendChild(s);
+      r3.appendChild(btn("\u2212", OFF + "width:38px;padding:8px 0;font-size:18px;", function () { if (num > 1) { num--; drawPanel(); } }));
+      r3.appendChild(T("b", "min-width:18px;text-align:center;font-size:16px;", String(num)));
+      r3.appendChild(btn("+", OFF + "width:38px;padding:8px 0;font-size:18px;", function () { if (num < max) { num++; drawPanel(); } }));
       r3.appendChild(T("span", "", m === "tap" ? "times" : "seconds"));
-      r3.appendChild(btn("Add spot", "background:#1f5a36;color:#fff;", function () {
-        if (!sel) { note = "Select a word or the icon first"; drawPanel(); return; }
+      panel.appendChild(r3);
+
+      panel.appendChild(btn("Add spot", "background:#1f5a36;color:#fff;width:100%;padding:11px;font-size:15px;", function () {
+        if (!sel) { note = "Tap a word or the icon on the page first"; drawPanel(); return; }
         var dup = c.spots.some(function (x) { return x.k === sel.k && x.m === m && x.n === num; });
         if (dup) { note = "This spot is already added"; drawPanel(); return; }
         c.spots.push({ k: sel.k, l: sel.l, m: m, n: num });
+        sel = null;
         markUnlocked();
         save(c);
         marks();
         drawPanel();
       }));
-      panel.appendChild(r3);
 
-      if (note) {
-        panel.appendChild(T("div", "color:#b3402f;margin-bottom:8px;", note));
-        note = "";
-      }
-
-      var r4 = el("div", "display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;");
-      if (!c.spots.length) r4.appendChild(T("span", "color:#6b7b71;", "No spots yet. Lock stays off until you add one."));
+      panel.appendChild(lab("Your spots"));
+      var r4 = el("div", "display:flex;gap:6px;flex-wrap:wrap;");
+      if (!c.spots.length) r4.appendChild(T("span", "color:#6b7b71;font-size:13px;", "No spots yet. Lock stays off until you add one."));
       c.spots.forEach(function (sp, idx) {
         var label = sp.l + " - " + (sp.m === "tap" ? sp.n + (sp.n > 1 ? " taps" : " tap") : sp.n + " sec hold") + "  \u2715";
         r4.appendChild(btn(label, "background:#f1f5f1;color:#1c2a21;", function () {
@@ -857,10 +859,19 @@
       });
       panel.appendChild(r4);
 
-      var r5 = el("div", "display:flex;gap:8px;");
+      if (note) {
+        panel.appendChild(T("div", "color:#b3402f;font-size:13px;", note));
+        note = "";
+      }
+
+      var r5 = el("div", "display:flex;gap:8px;margin-top:auto;padding-top:6px;");
       r5.appendChild(btn("Test lock", "background:#e8f0fe;color:#1a56c4;", testLock));
-      r5.appendChild(btn("Done", "background:#4caf7a;color:#fff;", function () { ov.remove(); }));
+      r5.appendChild(btn("Done", "background:#4caf7a;color:#fff;", function () {
+        if (!c.spots.length) { note = "Add at least 1 spot to turn the lock on"; drawPanel(); return; }
+        ov.remove();
+      }));
       panel.appendChild(r5);
+      if (warned) panel.scrollTop = panel.scrollHeight;
     }
 
     function testLock() {
