@@ -726,9 +726,8 @@ async function sendOne(it) {
       trim: (it.kind === "video" && it.dur > 0) ? { start: it.start, end: it.end, dur: it.dur } : null
     });
   }
-  if (cfg.queue && !navigator.onLine) return qIt();
+  if (cfg.queue) return qIt();
   var url = await upload(blob, it.kind, name);
-  if (!url && cfg.queue) return qIt();
   if (!url) { say("Upload failed: " + name); return false; }
   if (it.kind === "video" && it.dur > 0) {
     var tr = [];
