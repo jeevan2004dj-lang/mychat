@@ -126,7 +126,10 @@
   .rp.mine { border-color: var(--accent); background: var(--bar); }
   .rp .rpn { font-size: 11px; font-weight: 600; margin-left: 3px; color: var(--sub); }
   .meta .tick { width: 18px; height: 11px; overflow: visible; justify-content: flex-end; }
-  .mrow.flash .msg { animation: flashbox 1.4s ease-out; }
+   .mrow.flash .msg { animation: flashbox 1.4s ease-out; }
+  .pend-ov { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.35); border-radius: 12px; z-index: 2; }
+  .pend-ring { position: relative; display: flex; align-items: center; justify-content: center; }
+  .pend-ring .pr-t { position: absolute; font-size: 13px; font-weight: 600; color: #1c2a21; }
   @keyframes flashbox {
     0%, 55% { box-shadow: 0 0 0 4px rgba(76,175,122,0.6); }
     100% { box-shadow: 0 1px 0.5px rgba(0,0,0,0.08); }
@@ -2403,6 +2406,14 @@ function linkify(el, text) {
   }
   if (last < text.length) el.appendChild(document.createTextNode(text.slice(last)));
 }
+function pendRing(m) {
+  var p = (window.MyChatOffline && MyChatOffline.progress) ? MyChatOffline.progress(m.client_id) : 0;
+  var o = document.createElement("div");
+  o.className = "pend-ov";
+  o.setAttribute("data-pcid", m.client_id);
+  o.innerHTML = '<div class="pend-ring"><svg width="56" height="56" viewBox="0 0 56 56"><circle cx="28" cy="28" r="23" fill="rgba(255,255,255,0.92)" stroke="rgba(128,128,128,0.4)" stroke-width="3"/><circle class="pr-c" cx="28" cy="28" r="23" fill="none" stroke="#4caf7a" stroke-width="3" stroke-linecap="round" stroke-dasharray="144.5" stroke-dashoffset="' + (144.5 - 144.5 * p / 100) + '" transform="rotate(-90 28 28)"/></svg><span class="pr-t">' + p + '%</span></div>';
+  return o;
+}
 function buildRow(m) {
   function callKind(m) {
   if (m.deleted) return "";
@@ -2507,6 +2518,7 @@ if (window.twemoji) twemoji.parse(qt);
   if ((m.media_url || (m.view_once && m.once_kind !== "image")) && !m.deleted && !m.file_removed && window.MyChatMedia) {
     window.MyChatMedia.bubble(b, m, selCount);
   }
+  if (m.pending && m.client_id && (m.image_url || m.media_url) && !m.deleted) b.appendChild(pendRing(m));
   if (m.poll && !m.deleted) b.appendChild(buildPoll(m));
   else if (hasLoc(m) && !m.deleted) b.appendChild(buildLoc(m));
   if (!(m.poll && !m.deleted)) {
@@ -6512,4 +6524,4 @@ loadOld();
   <script src="alert.js"></script>
   <script src="miniplayer.js"></script>
 </body>
-</html>
+</html> 
