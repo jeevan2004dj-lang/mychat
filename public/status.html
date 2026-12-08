@@ -443,27 +443,25 @@ textarea.st-cap { display: block; resize: none; height: 46px; max-height: 120px;
 .lv-dots i.new { background: #34c46e; }
 .lv-dots i.seen { background: #c9ccd1; }
 .lv-meta { min-width: 0; font-size: 10.5px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lv-dots, .lv-meta { background: rgba(0,0,0,.55); border-radius: 10px; padding: 2px 8px; }
+.lv-shade { display: none; }
 .lv-body { display: flex; align-items: center; gap: 8px; padding: 8px; }
 .lv-info { flex: 1; min-width: 0; }
 .lv-top { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
 .lv-nm { font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lv-tm { flex: none; font-size: 11px; color: #7a7388; }
 .lv-cap { font-size: 13px; color: #3b3646; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 1px; }
-.lv-mh { display: flex; align-items: center; gap: 10px; padding: 13px 14px; margin: 4px 0 12px; background: #efe9fb; border: 1.5px solid #d3c6f3; border-radius: 14px; color: #4527a0; font-size: 15px; font-weight: 600; cursor: pointer; }
+.lv-mh { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; margin: 2px 0 12px; background: #efe9fb; border: 1px solid #d3c6f3; border-radius: 16px; color: #4527a0; font-size: 12px; font-weight: 600; cursor: pointer; }
+.lv-mh svg { width: 15px; height: 15px; }
 
 @media (min-width: 900px) {
-  .lv-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; }
-  .lv-card { position: relative; aspect-ratio: 1 / 1; }
-  .lv-prev { position: absolute; inset: 0; aspect-ratio: auto; height: 100%; }
-  .lv-prev.lv-txt { padding: 28px 8px 40px; }
-  .lv-shade { display: none; }
-  .lv-bar { top: 6px; bottom: auto; flex-wrap: wrap; gap: 2px 6px; }
-  .lv-body { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,.5); padding: 5px 6px; gap: 6px; }
-  .lv-body .st-av { width: 22px !important; height: 22px !important; font-size: 8px !important; }
-  .lv-nm, .lv-tm, .lv-cap { color: #fff; }
-  .lv-nm { font-size: 12px; }
-  .lv-tm { font-size: 10px; }
-  .lv-cap { font-size: 11px; }
+  .lv-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+  .lv-prev { aspect-ratio: 1 / 1; }
+  .lv-bar { flex-wrap: wrap; gap: 2px 6px; }
+  .lv-meta { font-size: 10px; }
+  .lv-body .st-av { width: 28px !important; height: 28px !important; font-size: 9px !important; }
+  .lv-nm { font-size: 13px; }
+  .lv-cap { font-size: 12px; }
 }
 .st-app .st-gbar { background: #f3eefc; border-top: 0; }
 .st-app .st-gbar button.on { color: #3a2a78; }
@@ -1640,6 +1638,7 @@ function drawList() {
   /* ===== new look: grid of cards ===== */
 var q = "";
 var mutedOpen = false;
+var playOrder = [];
 
 $("searchBtn").onclick = function () {
   var b = $("searchBar");
@@ -1708,7 +1707,7 @@ function makeCard(c, muted) {
   if (seenN) { var sn = mk("b"); sn.textContent = seenN; dots.appendChild(sn); dots.appendChild(mk("i", "seen")); }
   if (newN) { dots.appendChild(mk("i", "new")); var nn = mk("b"); nn.textContent = newN; dots.appendChild(nn); }
   var meta = mk("div", "lv-meta");
-  meta.textContent = nUp(items.length) + " \u2022 " + leftS(items[0].expires_ms);
+   meta.textContent = leftS(items[0].expires_ms);
   bar.appendChild(dots); bar.appendChild(meta);
   prev.appendChild(bar);
 
@@ -1725,7 +1724,9 @@ function makeCard(c, muted) {
 
   card.appendChild(prev); card.appendChild(body);
   card.onclick = function () {
-    openViewer({ user_id: c.user_id, username: c.username, avatar_url: c.avatar_url, items: c.items, mine: false });
+    var g = { user_id: c.user_id, username: c.username, avatar_url: c.avatar_url, items: c.items, mine: false };
+    if (!muted && playOrder.indexOf(c) >= 0) { g.order = playOrder.slice(); g.pos = playOrder.indexOf(c); }
+    openViewer(g);
   };
   return card;
 }
@@ -1778,6 +1779,7 @@ function drawList() {
   live.sort(function (a, b) {
     return (allViewed(a) ? 1 : 0) - (allViewed(b) ? 1 : 0) || b.latest_ms - a.latest_ms;
   });
+  playOrder = live;
 
   if (live.length) {
     var g = mk("div", "lv-grid");
@@ -3460,9 +3462,10 @@ function openViewer(g) {
   if (!g.mine) {
     for (var i = 0; i < g.items.length; i++) { if (!g.items[i].viewed) { start = i; break; } }
   }
-  if (g.startId) {
+   if (g.startId) {
     for (var j = 0; j < g.items.length; j++) { if (g.items[j].id === g.startId) { start = j; break; } }
   }
+  if (g.startLast) start = g.items.length - 1;
   var ov = mk("div", "sv");
   var stage = mk("div", "sv-stage");
   var zl = mk("div", "sv-zl");
@@ -3778,12 +3781,28 @@ function tick(t) {
 function next() {
   if (!viewer) return;
   if (viewer.idx < viewer.g.items.length - 1) { viewer.idx++; showItem(); }
-  else closeViewer();
+  else if (!jumpPerson(1)) closeViewer();
 }
 function prev() {
   if (!viewer) return;
-  if (viewer.idx > 0) viewer.idx--;
-  showItem();
+  if (viewer.idx > 0) { viewer.idx--; showItem(); }
+  else if (!jumpPerson(-1)) showItem();
+}
+function jumpPerson(dir) {
+  var old = viewer;
+  if (!old || !old.g.order) return false;
+  var ni = old.g.pos + dir;
+  if (ni < 0 || ni >= old.g.order.length) return false;
+  var c = old.g.order[ni];
+  var ng = { user_id: c.user_id, username: c.username, avatar_url: c.avatar_url, items: c.items, mine: false, order: old.g.order, pos: ni };
+  if (dir < 0) ng.startLast = true;
+  cancelAnimationFrame(old.raf);
+  clearTimeout(old.holdTimer);
+  if (old.vid) { try { old.vid.pause(); old.vid.removeAttribute("src"); old.vid.load(); } catch (e) {} }
+  stopAud();
+  viewer = null;
+  setTimeout(function () { old.ov.remove(); openViewer(ng); }, 0);
+  return true;
 }
 function closeViewer() {
   if (!viewer) return;
