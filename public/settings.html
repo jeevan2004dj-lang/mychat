@@ -296,7 +296,18 @@
   .lt .pmc { background: #f7f7f9; }
   .lt .pin { background: #fff; border-color: #ececf2; }
   .lt .pout { background: #EEEDFE; }
-  .lt .pcap { background: #fff; color: #777; }
+    .lt .pcap { background: #fff; color: #777; }
+  .lt .rd { border-color: #77778a; }
+  .lo-ic.red { background: #FCEBEB; color: #A32D2D; }
+  .pp-kv { background: #f7f7f9; border-radius: 12px; padding: 10px 12px; text-align: left; margin: 12px 0 16px; }
+  .pp-kv .k { font-size: 11px; color: #777; margin-top: 8px; }
+  .pp-kv .k:first-child { margin-top: 0; }
+  .pp-kv .v { font-size: 14px; color: #222; margin-top: 2px; line-height: 1.35; }
+  .pp-warn { font-size: 12px; color: #777; text-align: left; margin: -6px 0 16px; }
+  .pp-in { display: block; width: 100%; margin: 14px 0 6px; padding: 10px 12px; border: 1px solid #ececf2; border-radius: 12px; font-size: 14px; background: #fff; color: #222; }
+  .pp-err { font-size: 12px; color: #A32D2D; text-align: left; min-height: 16px; margin: 0 0 12px; }
+  .lo-row button.lo-save { background: #534AB7; color: #fff; }
+  .lo-row button.lo-red { background: #A32D2D; color: #fff; }
 </style>
 </head>
 <body>
@@ -820,7 +831,7 @@ var lastLockCount = -1;
 function lockCount() { return window.MyChatLock ? window.MyChatLock.count() : 0; }
 
 /* ---------- App lock: 3 options + Lock again ---------- */
-var LP = { loaded: false, on: false, kind: "num", kindNew: "num", old: "", p1: "", p2: "" };
+var LP = { loaded: false, on: false, kind: "num", kindNew: "num", old: "", p1: "", p2: "", view: "menu" };
 var LOCK_AGAIN = { close: "Every time the app is closed", leave: "Every time I leave the app", idle: "After no activity", logout: "Only after log out" };
 var PIN_KINDS = [
   ["num", "Numbers", "Digits only, 3 to 12"],
@@ -922,8 +933,112 @@ function pageLock(b) {
 }
 
 /* PIN or password page */
+function saveDialog(title, rows, warn, okLabel) {
+  return new Promise(function (resolve) {
+    var ov = mk("div", "ov lo-ov");
+    var box = mk("div", "lo-box");
+    var ic = mk("div", "lo-ic");
+    ic.innerHTML = svg("lock", 24);
+    box.appendChild(ic);
+    box.appendChild(mk("div", "lo-t", title));
+    var kv = mk("div", "pp-kv");
+    rows.forEach(function (x) {
+      kv.appendChild(mk("div", "k", x[0]));
+      kv.appendChild(mk("div", "v", x[1]));
+    });
+    box.appendChild(kv);
+    if (warn) box.appendChild(mk("div", "pp-warn", warn));
+    var r = mk("div", "lo-row");
+    var no = mk("button", "", "Cancel");
+    var yes = mk("button", "lo-save", okLabel || "Save");
+    no.type = yes.type = "button";
+    function done(v) { ov.remove(); resolve(v); }
+    no.onclick = function () { done(false); };
+    yes.onclick = function () { done(true); };
+    ov.onclick = function (e) { if (e.target === ov) done(false); };
+    r.appendChild(no);
+    r.appendChild(yes);
+    box.appendChild(r);
+    ov.appendChild(box);
+    document.body.appendChild(ov);
+  });
+}
+
+function pinOffDialog(kind, onOff) {
+  var ov = mk("div", "ov lo-ov");
+  var box = mk("div", "lo-box");
+  var ic = mk("div", "lo-ic red");
+  ic.innerHTML = svg("lock", 24);
+  box.appendChild(ic);
+  box.appendChild(mk("div", "lo-t", "Turn off PIN lock?"));
+  box.appendChild(mk("div", "lo-s", "Your app will open without a PIN."));
+  var inp = mk("input", "pp-in");
+  inp.type = "password";
+  inp.placeholder = "Enter your current PIN";
+  inp.maxLength = 30;
+  inp.autocomplete = "off";
+  if (kind === "num") inp.inputMode = "numeric";
+  var err = mk("div", "pp-err");
+  inp.oninput = function () { err.textContent = ""; };
+  box.appendChild(inp);
+  box.appendChild(err);
+  var r = mk("div", "lo-row");
+  var no = mk("button", "", "Cancel");
+  var yes = mk("button", "lo-red", "Turn off");
+  no.type = yes.type = "button";
+  no.onclick = function () { ov.remove(); };
+  ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
+  yes.onclick = async function () {
+    if (yes.busy) return;
+    var v = inp.value;
+    if (!v) { err.textContent = "Enter your current PIN or password"; return; }
+    yes.busy = true;
+    yes.style.opacity = ".6";
+    try {
+      await onOff(v);
+      ov.remove();
+    } catch (e) {
+      err.textContent = e.message || "Could not turn off";
+    }
+    yes.busy = false;
+    yes.style.opacity = "";
+  };
+  r.appendChild(no);
+  r.appendChild(yes);
+  box.appendChild(r);
+  ov.appendChild(box);
+  document.body.appendChild(ov);
+  inp.focus();
+}
+
 function pagePin(b) {
   if (!LP.loaded) { b.appendChild(mk("div", "hint", "Loading...")); return; }
+
+  /* PIN is on: show only two rows */
+  if (LP.on && LP.view !== "change") {
+    b.appendChild(mk("div", "note", "PIN lock is on."));
+    b.appendChild(card([
+      row({ icon: "lock", title: "Change PIN", sub: "Choose a new PIN or password", chev: true, onclick: function () {
+        LP.view = "change";
+        LP.kindNew = LP.kind;
+        LP.old = LP.p1 = LP.p2 = "";
+        render();
+      } }),
+      row({ icon: "trash", title: "Turn off PIN lock", sub: "Your app will open without a PIN", red: true, chev: true, onclick: function () {
+        pinOffDialog(LP.kind, async function (v) {
+          await api("POST", "/api/lock/pin/off", { pin: v });
+          LP.on = false;
+          LP.old = "";
+          LP.view = "menu";
+          if (window.MyChatLock && window.MyChatLock.pinChanged) window.MyChatLock.pinChanged(false);
+          toast("PIN lock is off");
+          render();
+        });
+      } })
+    ]));
+    return;
+  }
+
   function field(ph, val) {
     var i = mk("input", "field");
     i.type = "password";
@@ -933,7 +1048,7 @@ function pagePin(b) {
     i.value = val;
     return i;
   }
-  b.appendChild(mk("div", "note", LP.on ? "PIN lock is on. To change it, type your current one first." : "Choose a PIN or password to open the app."));
+  b.appendChild(mk("div", "note", LP.on ? "Enter your current PIN, then choose a new one." : "Choose a PIN or password to open the app."));
   b.appendChild(mk("div", "sec", "Type"));
   b.appendChild(card(PIN_KINDS.map(function (k) {
     return radioRow(k[1], k[2], LP.kindNew === k[0], function () { LP.kindNew = k[0]; render(); });
@@ -971,15 +1086,15 @@ function pagePin(b) {
     if (er) { msg.textContent = er; return; }
     if (LP.p1 !== LP.p2) { msg.textContent = "The two entries do not match"; return; }
     var kindName = PIN_KINDS.filter(function (k) { return k[0] === LP.kindNew; })[0][1];
-    var txt = "PIN lock: " + kindName + "\nLock again: " + lockAgainText();
-    if (locksOn().length + (LP.on ? 0 : 1) >= 3) txt += "\n\nEach lock adds one more step every time you open the app.";
-    if (!(await ask("Save PIN lock?", txt, "Save", false))) return;
+    var warn = (locksOn().length + (LP.on ? 0 : 1) >= 3) ? "Each lock adds one more step every time you open the app." : "";
+    if (!(await saveDialog("Save PIN lock?", [["PIN type", kindName], ["Lock again", lockAgainText()]], warn, "Save"))) return;
     save.busy = true;
     try {
       await api("POST", "/api/lock/pin/set", { kind: LP.kindNew, pin: LP.p1, oldPin: LP.old });
       LP.on = true;
       LP.kind = LP.kindNew;
-    LP.old = LP.p1 = LP.p2 = "";
+      LP.old = LP.p1 = LP.p2 = "";
+      LP.view = "menu";
       if (window.MyChatLock && window.MyChatLock.pinChanged) window.MyChatLock.pinChanged(true, LP.kind);
       toast("PIN lock saved");
       render();
@@ -989,28 +1104,7 @@ function pagePin(b) {
     save.busy = false;
   };
   b.appendChild(save);
-
-  if (LP.on) {
-    b.appendChild(card([row({
-      icon: "trash", title: "Turn off PIN lock", sub: "Type your current PIN above first", red: true,
-      onclick: async function () {
-        if (!LP.old) { msg.textContent = "Enter your current PIN or password above"; return; }
-        if (!(await ask("Turn off PIN lock?", "The app will open without a PIN.", "Turn off", true))) return;
-        try {
-          await api("POST", "/api/lock/pin/off", { pin: LP.old });
-          LP.on = false;
-         LP.old = "";
-          if (window.MyChatLock && window.MyChatLock.pinChanged) window.MyChatLock.pinChanged(false);
-          toast("PIN lock is off");
-          render();
-        } catch (e) {
-          msg.textContent = e.message || "Could not turn off";
-        }
-      }
-    })]));
-  }
 }
-
 /* App icon page (the content comes from icon.js) */
 function pageIconLock(b) {
   var host = mk("div");
@@ -1018,7 +1112,8 @@ function pageIconLock(b) {
   var I = window.MyChatIcon;
   if (!I || !I.mount) { host.appendChild(mk("div", "hint", "App icon page is not ready yet.")); return; }
   I.mount(host, {
-    ask: ask,
+       ask: ask,
+    askRows: saveDialog,
     toast: toast,
     lockAgain: lockAgainText,
     lockCount: function () { return locksOn().length; },
@@ -3659,7 +3754,7 @@ function renderDetail() {
   var d = $("detail");
    var keep = d.scrollTop;
   d.innerHTML = "";
-  d.className = "detail" + (["alerts", "privacy", "lock", "lockpin", "lockdummy", "secret", "busy"].indexOf(S.page) >= 0 ? " lt" : "");
+   d.className = "detail" + (["alerts", "privacy", "lock", "lockpin", "lockicon", "lockdummy", "secret", "busy"].indexOf(S.page) >= 0 ? " lt" : "");
 
   var hd = mk("div", "hd");
   var back = mk("button", "backbtn");
@@ -3706,7 +3801,8 @@ function openPage(p, push) {
   S.page = p;
   if (push && !wide()) history.pushState({ p: p }, "");
   if (p === "privacy" && !S.privLoaded) loadPrivacy();
-  if (p === "busy") loadBusy();
+   if (p === "busy") loadBusy();
+  if (p === "lockpin") { LP.view = "menu"; LP.old = LP.p1 = LP.p2 = ""; }
   if (p === "export") { EXP.q = ""; loadExportList(); }
   render();
 }
