@@ -629,11 +629,26 @@ async function stopAlerts() {
     }
   } catch (e) {}
 }
-  var on = supported && (ALV !== null ? ALV : isOn());
-  var sub = !supported ? "Not supported on this browser"
-    : ALB ? "Please wait..."
-    : denied ? "Blocked in browser settings"
-    : on ? "On for this device" : "Off for this device";
+  var ALB = false;
+var ALV = null;
+async function toggleAlerts(v) {
+  if (ALB) return;
+  ALB = true;
+  ALV = v;
+  render();
+  try {
+    if (v) {
+      localStorage.removeItem("mychat_alerts_off");
+      var ok = await allowAlerts();
+      if (ok && !getTap()) setTap("home");
+    } else {
+      await stopAlerts();
+    }
+  } catch (e) {}
+  ALB = false;
+  ALV = null;
+  render();
+}
 
 /* ---------- Message notifications (saved on your account) ---------- */
 // Save login for the notification Reply button
