@@ -131,7 +131,7 @@
   .sv-zr { left: 30%; right: 0; }
   .sv-shade { position: absolute; left: 0; right: 0; top: 0; height: 120px; background: linear-gradient(to bottom, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0)); pointer-events: none; }
   .sv-bars { position: absolute; left: 8px; right: 8px; top: 16px; display: flex; gap: 4px; z-index: 3; }
-  .sv-bar { flex: 1; height: 2px; border-radius: 2px; background: rgba(255, 255, 255, 0.35); overflow: hidden; }
+.sv-bar { flex: 1; height: 2px; border-radius: 2px; background: rgba(255, 255, 255, 0.35); overflow: hidden; }
   .sv-bar i { display: block; height: 100%; width: 0; background: #fff; }
   .sv-head { position: absolute; left: 0; right: 0; top: 22px; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; z-index: 3; }
   .sv-head .st-btn { color: #fff; }
@@ -452,16 +452,15 @@ textarea.st-cap { display: block; resize: none; height: 46px; max-height: 120px;
 .lv-mh { display: flex; align-items: center; gap: 10px; padding: 13px 14px; margin: 4px 0 12px; background: #efe9fb; border: 1.5px solid #d3c6f3; border-radius: 14px; color: #4527a0; font-size: 15px; font-weight: 600; cursor: pointer; }
 
 @media (min-width: 900px) {
-  .lv-grid { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 10px; }
-  .lv-card { border-radius: 12px; }
-  .lv-bar { left: 6px; right: 6px; bottom: 4px; flex-wrap: wrap; gap: 1px 6px; }
-  .lv-meta { font-size: 9.5px; }
-  .lv-body { gap: 5px; padding: 6px; }
-  .lv-body .st-av { width: 24px !important; height: 24px !important; }
-  .lv-top { flex-direction: column; align-items: stretch; gap: 0; }
-  .lv-nm { font-size: 12px; }
-  .lv-tm { font-size: 10px; }
-  .lv-cap { font-size: 11px; }
+  .st-list { container-type: inline-size; }
+  .lv-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .lv-prev { aspect-ratio: auto; height: 110px; }
+  @container (min-width: 300px) {
+    .lv-grid:has(> :nth-child(2)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @container (min-width: 430px) {
+    .lv-grid:has(> :nth-child(3)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
 }
 .st-app .st-gbar { background: #f3eefc; border-top: 0; }
 .st-app .st-gbar button.on { color: #3a2a78; }
@@ -471,7 +470,6 @@ textarea.st-cap { display: block; resize: none; height: 46px; max-height: 120px;
 <body>
 <div class="st-app" id="app">
   <header class="st-top">
-    <span class="st-logo" id="logo"></span>
     <div class="st-title">MyChat</div>
     <button class="st-btn" id="searchBtn" type="button" aria-label="Search"></button>
     <button class="st-btn" id="privBtn" type="button" aria-label="Status privacy"></button>
@@ -1115,7 +1113,6 @@ function growBox(t, min) {
   var h = t.scrollHeight + (t.offsetHeight - t.clientHeight);
   t.style.height = Math.max(min, Math.min(120, h)) + "px";
 }
-$("logo").innerHTML = ico(P.comment, 28);
 $("searchBtn").innerHTML = ico('<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>', 22);
 $("privBtn").innerHTML = ico(P.lock);
 $("fabText").innerHTML = ico(P.pen, 18);
@@ -1703,7 +1700,7 @@ function makeCard(c, muted) {
   prev.appendChild(mk("div", "lv-shade"));
   var bar = mk("div", "lv-bar");
   var dots = mk("div", "lv-dots");
-   var seenN = items.filter(function (x) { return x.viewed; }).length;
+  var seenN = items.filter(function (x) { return x.viewed; }).length;
   var newN = items.length - seenN;
   if (seenN) { var sn = mk("b"); sn.textContent = seenN; dots.appendChild(sn); dots.appendChild(mk("i", "seen")); }
   if (newN) { dots.appendChild(mk("i", "new")); var nn = mk("b"); nn.textContent = newN; dots.appendChild(nn); }
@@ -3545,7 +3542,8 @@ function openViewer(g) {
   };
   app.appendChild(ov);
 
-  x.onclick = closeViewer;
+    x.onclick = closeViewer;
+  if (!(history.state && history.state.sv)) history.pushState({ sv: 1 }, "");
   if (heart) {
 viewer.heart = heart; viewer.dlb = dlb; viewer.rsend = rsend; viewer.remo = remo;
 viewer.cmt = cmt; viewer.shr = shr; viewer.rbox = rbox;
@@ -3795,11 +3793,12 @@ viewer.ov.remove();
   viewer = null;
   drawList();
   if (needRefresh) { needRefresh = false; loadFeed(); }
+  var pushed = !!(history.state && history.state.sv);
   if (fromChat) {
     fromChat = false;
-    if (history.length > 1) history.back();
+    if (history.length > (pushed ? 2 : 1)) history.go(pushed ? -2 : -1);
     else window.location.href = "index.html";
-  }
+  } else if (pushed) history.back();
 }
 
 function saveBlob(b, name) {
@@ -4754,6 +4753,8 @@ document.addEventListener("keydown", function (e) {
   else if (e.key === "ArrowLeft") prev();
 });
 
+window.addEventListener("popstate", function () { if (viewer) closeViewer(); });
+
 /* ---------- live updates ---------- */
 if (typeof io !== "undefined") {
   var socket = io({ auth: { token: token } });
@@ -4968,7 +4969,7 @@ loadFeed();
 (function () {
   var d = document.getElementById("sbDrag"), on = false;
   function setW(x) {
-    var w = Math.max(280, Math.min(x,Math.min(520, window.innerWidth - 420)));
+    var w = Math.max(280, Math.min(x, Math.min(520, window.innerWidth - 420)));
     document.documentElement.style.setProperty("--sb", w + "px");
     try { localStorage.setItem("mychat_sb", String(w)); } catch (e) {}
     window.dispatchEvent(new Event("resize"));
