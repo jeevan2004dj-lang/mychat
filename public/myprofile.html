@@ -187,6 +187,16 @@ body { overflow-x: hidden; }
 .pp-photo { background-color: #6dbf8e; }
 .pp-in { border: 1.5px solid #8fb39d; }
 .pp-lab { color: #1f5a3a; }
+  .pp-ecard { background: #fff; border-radius: 20px; margin: 18px 14px 0; padding: 16px; box-shadow: 0 6px 20px rgba(0,0,0,.10); }
+.pp-erow { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+.pp-ecol { flex: 1; min-width: 0; }
+.pp-elab { font-size: 15px; font-weight: 600; color: #1c2a21; margin-top: 2px; }
+.pp-ecol .pp-in { width: 100%; margin: 6px 0 0; }
+.pp-erow .pp-ric { margin-top: 18px; }
+.pp-prow { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--bd); border-radius: 14px; cursor: pointer; }
+.pp-prow .pp-ric { background: #ece8ff; color: #5b3db5; margin: 0; }
+.pp-wide { display: flex; align-items: center; justify-content: center; gap: 8px; width: calc(100% - 28px); margin: 18px 14px 0; padding: 14px; font-size: 18px; }
+.pp-rm { border: none; background: none; color: #b3402f; font-size: 14px; font-weight: 600; margin-top: 8px; cursor: pointer; font-family: inherit; }
 </style>
 </head>
 <body>
@@ -612,49 +622,53 @@ function viewEdit() {
   cam.onclick = changePhoto;
   ph.appendChild(cam);
   top.appendChild(ph);
+  if (S.avatar) {
+    var rm = mk("button", "pp-rm", "Remove photo");
+    rm.type = "button";
+    rm.onclick = removePhoto;
+    top.appendChild(rm);
+  }
   app.appendChild(top);
 
-  var cb = mk("button", "pp-big", "Change photo");
-  cb.type = "button";
-  cb.onclick = changePhoto;
-  app.appendChild(cb);
-  if (S.avatar) {
-    var rb = mk("button", "pp-big pp-soft pp-red", "Remove photo");
-    rb.type = "button";
-    rb.onclick = removePhoto;
-    app.appendChild(rb);
+  function field(icon, label, input) {
+    var r = mk("div", "pp-erow");
+    var ic = mk("div", "pp-ric");
+    ic.innerHTML = icon;
+    var col = mk("div", "pp-ecol");
+    col.appendChild(mk("div", "pp-elab", label));
+    col.appendChild(input);
+    r.appendChild(ic);
+    r.appendChild(col);
+    return r;
   }
-
-  var l1 = mk("div", "pp-lab");
-  l1.innerHTML = IC.user + " Your name";
-  app.appendChild(l1);
   var ni = mk("input", "pp-in");
   ni.type = "text";
   ni.maxLength = 30;
   ni.value = ed.name;
   ni.oninput = function () { ed.name = ni.value; };
-  app.appendChild(ni);
-
-   var l2 = mk("div", "pp-lab");
-  l2.innerHTML = IC.pen + " About (one short line)";
-  app.appendChild(l2);
   var ai = mk("input", "pp-in");
   ai.type = "text";
   ai.maxLength = 80;
   ai.placeholder = "Example: Dream, build, grow";
   ai.value = ed.about;
   ai.oninput = function () { ed.about = ai.value; };
-  app.appendChild(ai);
 
-  var pvb = mk("button", "pp-big pp-soft", "Who can see my profile");
-  pvb.type = "button";
-  pvb.onclick = function () { S.draftPriv = privCopy(S.cfg.priv); S.pvTab = "all"; S.view = "priv"; render(); };
-  app.appendChild(pvb);
+  var box = mk("div", "pp-ecard");
+  box.appendChild(field(IC.user, "Your name", ni));
+  box.appendChild(field(IC.pen, "About (one short line)", ai));
+
+  var pr = mk("div", "pp-prow");
+  pr.innerHTML = '<div class="pp-ric">' + IC.all + '</div><div class="pp-grow"><div class="pp-tt">Who can see my profile</div><div class="pp-ss">Control who can view your details</div></div><div style="color:var(--sub);display:flex">' + CHEV_SVG + '</div>';
+  pr.onclick = function () { S.draftPriv = privCopy(S.cfg.priv); S.pvTab = "all"; S.view = "priv"; render(); };
+  box.appendChild(pr);
+  app.appendChild(box);
+
   var msg = mk("div", "pp-msg");
   app.appendChild(msg);
 
-  var sv = mk("button", "pp-big", "Save");
+  var sv = mk("button", "pp-big pp-wide");
   sv.type = "button";
+  sv.innerHTML = svg('<polyline points="20 6 9 17 4 12"/>') + " Save";
   sv.onclick = async function () {
     if (sv.busy) return;
     sv.busy = true;
