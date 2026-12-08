@@ -260,6 +260,39 @@
   .lo-row { display: flex; gap: 10px; }
   .lo-row button { flex: 1; padding: 11px; border: 0; border-radius: 22px; background: #f2f2f6; color: #222; font-size: 14px; font-weight: 600; cursor: pointer; }
   .lo-row button.lo-yes { background: #FCEBEB; color: #A32D2D; }
+  .detail.lt, .detail.lt .hd { background: #f7f7f9; color: #222; }
+  .detail.lt .hd { font-size: 18px; }
+  .detail.lt .hd button { color: #222; }
+  .lt .card { background: #fff; border: 1px solid #ececf2; border-radius: 14px; margin: 0 12px 10px; }
+  .lt .it { padding: 11px 0; border-bottom-color: #f1f1f5; }
+  .lt .it:last-child { border-bottom: none; }
+  .lt .tt { color: #222; }
+  .lt .ss { color: #777; }
+  .lt .ch { color: #aaa; }
+  .lt .sec { color: #777; margin: 14px 16px 6px; }
+  .lt .note { margin: 10px 16px 0; color: #999; }
+  .lt .note:first-child { margin: 0 12px 10px; padding: 9px 12px; background: #EEEDFE; color: #3C3489; border-radius: 12px; }
+  .lt .hint { margin: 10px 12px; background: #EEEDFE; color: #3C3489; }
+  .lt .ic { border-radius: 50%; background: #EEEDFE; color: #534AB7; }
+  .lt .sw { background: #d9d9e0; }
+  .lt .sw.on { background: #534AB7; }
+  .lt .rd { border-color: #c9c9d3; }
+  .lt .rd.on { border-color: #534AB7; background: radial-gradient(#534AB7 45%, #fff 50%); }
+  .lt .btn { background: #534AB7; color: #fff; border-radius: 22px; }
+  .lt .btn.soft { background: #EEEDFE; color: #534AB7; }
+  .lt .field { background: #fff; border: 1px solid #ececf2; border-radius: 12px; color: #222; }
+  .lt .chip { background: #f2f2f6; border-color: #f2f2f6; color: #222; }
+  .lt .chip.on { background: #534AB7; border-color: #534AB7; color: #fff; }
+  .lt .dialbtn { background: #fff; border-color: #ececf2; color: #222; }
+  .lt .pill { flex: none; font-size: 12px; border-radius: 12px; padding: 3px 10px; background: #f2f2f6; color: #777; }
+  .lt .pill.on { background: #EEEDFE; color: #534AB7; }
+  .lt .pvl { flex: none; border: 0; background: #EEEDFE; color: #534AB7; font-size: 12px; border-radius: 12px; padding: 3px 10px; cursor: pointer; }
+  .lt .pm { margin: 0 0 12px; border: 1px dashed #d9d9e0; border-radius: 12px; overflow: hidden; }
+  .lt .pmh { background: #EEEDFE; }
+  .lt .pmc { background: #f7f7f9; }
+  .lt .pin { background: #fff; border-color: #ececf2; }
+  .lt .pout { background: #EEEDFE; }
+  .lt .pcap { background: #fff; color: #777; }
 </style>
 </head>
 <body>
@@ -686,17 +719,12 @@ async function saveLs(v) {
   }
 }
 function privLastSeen(b) {
-  var h = mk("div", "ph");
-  var pi = mk("div", "pi");
-  pi.innerHTML = svg("clock", 17);
-  h.appendChild(pi);
-  h.appendChild(mk("div", "", "Last seen and online"));
-  b.appendChild(h);
-  var c = mk("div", "pc");
-    c.appendChild(radioRow("Hide mine only", "Others cannot see mine, I still see theirs", S.priv.ls === 2, function () { saveLs(2); }));
-  c.appendChild(radioRow("Show to everyone", "Everyone sees each other", S.priv.ls === 1, function () { saveLs(1); }));
-  c.appendChild(radioRow("Hide both", "Others cannot see mine, I cannot see theirs", S.priv.ls === 0, function () { saveLs(0); }));
-  b.appendChild(c);
+  b.appendChild(mk("div", "sec", "Last seen and online"));
+  b.appendChild(card([
+    radioRow("Show to everyone", "Everyone sees each other", S.priv.ls === 1, function () { saveLs(1); }),
+    radioRow("Hide mine only", "Others cannot see mine, I still see theirs", S.priv.ls === 2, function () { saveLs(2); }),
+    radioRow("Hide both", "Others cannot see mine, I cannot see theirs", S.priv.ls === 0, function () { saveLs(0); })
+  ]));
 }
 function avatarHtml(dot, showPhoto) {
   var has = showPhoto && S.avatar;
@@ -709,38 +737,28 @@ function previewHead(dot, showPhoto, sub) {
     '<div><div class="tt">' + esc(myName || "You") + '</div><div class="ss">' + sub + '</div></div></div>';
 }
 
-/* One privacy section: green heading, one toggle, "Show preview" button, preview inside the same card */
-function privSection(b, key, icon, title, tTitle, tSub, pvHtml, cap) {
-  var h = mk("div", "ph");
-  var pi = mk("div", "pi");
-  pi.innerHTML = svg(icon, 17);
-  h.appendChild(pi);
-  h.appendChild(mk("div", "", title));
-  b.appendChild(h);
-
-  var c = mk("div", "pc");
-  var r = mk("div", "pr");
+function privRow(c, key, icon, tTitle, tSub, pvHtml, cap) {
+  var r = mk("div", "it");
+  var ic = mk("div", "ic");
+  ic.innerHTML = svg(icon, 17);
   var g = mk("div", "grow");
   g.appendChild(mk("div", "tt", tTitle));
   g.appendChild(mk("div", "ss", tSub));
+  var open = !!S.pvOpen[key];
+  var pv = mk("button", "pvl", open ? "Hide" : "Preview");
+  pv.type = "button";
+  pv.onclick = function () { S.pvOpen[key] = !open; render(); };
+  r.appendChild(ic);
   r.appendChild(g);
+  r.appendChild(pv);
   r.appendChild(switchEl(S.priv[key], function (v) { savePriv(key, v); }));
   c.appendChild(r);
-
-  var open = !!S.pvOpen[key];
-  var btn = mk("button", "pb");
-  btn.type = "button";
-  btn.innerHTML = svg(open ? "eyeoff" : "eye", 15) + (open ? "Hide preview" : "Show preview");
-  btn.onclick = function () { S.pvOpen[key] = !open; render(); };
-  c.appendChild(btn);
-
   if (open) {
     var m = mk("div", "pm");
     m.innerHTML = pvHtml;
     m.appendChild(mk("div", "pcap", cap));
     c.appendChild(m);
   }
-  b.appendChild(c);
 }
 
 function pagePrivacy(b) {
@@ -755,9 +773,10 @@ function pagePrivacy(b) {
     return;
   }
   var p = S.priv;
-  b.appendChild(mk("div", "note", "Saved on your account. Applies on all your devices."));
+  b.appendChild(mk("div", "sec", "Chat privacy"));
+  var c = mk("div", "card");
 
-  privSection(b, "receipts", "checks", "Read receipts", "Blue ticks", "Show when messages are read",
+  privRow(c, "receipts", "checks", "Read receipts", "Show blue ticks when read",
     previewHead(false, true, "") +
     '<div class="pmc"><div class="pbl pin">Are you coming today?</div>' +
     '<div class="pbl pout">Yes, on my way<div class="pmt">10:42 <span style="color:' + (p.receipts ? "#34b7f1" : "#8696a0") + '">' + TWO_TICKS + '</span> ' + (p.receipts ? "Seen" : "Delivered") + '</div></div></div>',
@@ -765,9 +784,7 @@ function pagePrivacy(b) {
       ? "Ticks turn blue when they read your message. You also see when they read yours."
       : "Ticks stay grey. You will not see blue ticks on others either. Grey ticks (delivered) always stay.");
 
-  privLastSeen(b);
-
-  privSection(b, "typing", "kb", "Typing", "Typing indicator", "Show when you are typing",
+  privRow(c, "typing", "kb", "Typing indicator", "Show when you are typing",
     previewHead(false, true, p.typing ? "typing..." : "") +
     '<div class="pmc"><div class="pbl pout">Where are you?</div>' +
     (p.typing ? '<div class="pbl pin pdots"><span></span><span></span><span></span></div>' : "") + '</div>',
@@ -775,16 +792,17 @@ function pagePrivacy(b) {
       ? "Others see typing... while you type."
       : "Others see your message only after you send it.");
 
-  privSection(b, "photo", "user", "Profile photo", "Profile photo", "Off shows your initials only",
+  privRow(c, "photo", "user", "Profile photo", "Off shows initials only",
     previewHead(false, p.photo, "") +
     '<div class="pmc"><div class="pbl pin">Send me the photo</div><div class="pbl pout">Sending now</div></div>',
     p.photo
       ? (S.avatar ? "Others see your profile photo." : "Others see your profile photo. You have not added one yet.")
       : "Your photo is hidden. Others see your initials.");
 
-  b.appendChild(mk("div", "note", " "));
+  b.appendChild(c);
+  privLastSeen(b);
+  b.appendChild(mk("div", "note", "Saved on your account. Applies on all your devices."));
 }
-
 /* ---------- App lock (saved on this device, set up in lock.js) ---------- */
 var lastLockCount = -1;
 function lockCount() { return window.MyChatLock ? window.MyChatLock.count() : 0; }
@@ -844,11 +862,13 @@ function pageLock(b) {
   function has(k) { return on.some(function (x) { return x[0] === k; }); }
   var n = lockCount();
 
-  b.appendChild(mk("div", "note", "Choose how to lock your app. Each lock works on its own."));
+   b.appendChild(mk("div", "note", "Each lock works on its own. Each lock adds one more step when you open the app."));
+  b.appendChild(mk("div", "sec", "Ways to lock"));
+  var iconOn = iconLockOn() || (iconName() && iconName() !== "default");
   b.appendChild(card([
-    row({ icon: "lock", title: "PIN or password", sub: LP.on ? "On" : "Off", chev: true, onclick: function () { openPage("lockpin", true); } }),
-    row({ icon: "globe", title: "App icon", sub: iconLockOn() ? "Icon + secret lock" : (iconName() && iconName() !== "default" ? "Icon only" : "Default icon"), chev: true, onclick: function () { openPage("lockicon", true); } }),
-    row({ icon: "file", title: "Dummy pages", sub: n > 0 ? "On. " + n + (n === 1 ? " spot" : " spots") + " added" : "Off", chev: true, onclick: function () { openPage("lockdummy", true); } })
+    row({ icon: "lock", title: "PIN or password", sub: "Ask for a code to open", right: mk("span", "pill" + (LP.on ? " on" : ""), LP.on ? "On" : "Off"), chev: true, onclick: function () { openPage("lockpin", true); } }),
+    row({ icon: "globe", title: "App icon", sub: "Change the icon and name", right: mk("span", "pill" + (iconOn ? " on" : ""), iconOn ? "On" : "Default"), chev: true, onclick: function () { openPage("lockicon", true); } }),
+    row({ icon: "file", title: "Dummy pages", sub: "Hidden page with secret spots", right: mk("span", "pill" + (n > 0 ? " on" : ""), n > 0 ? "On" : "Off"), chev: true, onclick: function () { openPage("lockdummy", true); } })
   ]));
   if (on.length >= 3) {
     b.appendChild(mk("div", "hint", "3 locks are on. Each lock adds one more step every time you open the app."));
@@ -865,9 +885,14 @@ function pageLock(b) {
   if (mode === "idle") {
     b.appendChild(mk("div", "sec", "Lock after no activity for"));
     var idleNow = L.getIdle();
-    b.appendChild(card([1, 2, 5, 10, 30].map(function (mins) {
-      return radioRow(mins + (mins === 1 ? " minute" : " minutes"), "", idleNow === mins, function () { L.setIdle(mins); render(); });
-    })));
+      var cw = mk("div", "chips");
+    [1, 2, 5, 10, 30].forEach(function (mins) {
+      var ch = mk("button", "chip" + (idleNow === mins ? " on" : ""), mins + " min");
+      ch.type = "button";
+      ch.onclick = function () { L.setIdle(mins); render(); };
+      cw.appendChild(ch);
+    });
+    b.appendChild(cw);
   }
 
   if (on.length >= 2) {
@@ -3620,8 +3645,9 @@ function renderMenu() {
 
 function renderDetail() {
   var d = $("detail");
-  var keep = d.scrollTop;
+   var keep = d.scrollTop;
   d.innerHTML = "";
+  d.className = "detail" + (["alerts", "privacy", "lock", "lockpin", "lockdummy", "secret", "busy"].indexOf(S.page) >= 0 ? " lt" : "");
 
   var hd = mk("div", "hd");
   var back = mk("button", "backbtn");
