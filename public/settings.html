@@ -2774,8 +2774,8 @@ function pageBusy(b) {
     : BUSY.enabled ? (BUSY.paused ? "Turned off for now. Comes back at the next start time" : "On. Waits for the start time")
     : shown ? "Not saved yet" : "Off";
   b.appendChild(card([toggleRow("Busy mode", sub, shown, function (v) {
-    BUSY.msg = "";
-    if (v && f.gender) { busySave(true); return; }
+        BUSY.msg = "";
+    if (v && f.gender && String(f.message || "").trim()) { busySave(true); return; }
     BUSY.open = v;
     if (!v && BUSY.enabled) busySave(false); else render();
   })]));
