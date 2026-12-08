@@ -456,7 +456,9 @@ textarea.st-cap { display: block; resize: none; height: 46px; max-height: 120px;
 
 @media (min-width: 900px) {
   .lv-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
-  .lv-prev { aspect-ratio: 1 / 1; }
+    .lv-card { aspect-ratio: 1 / 1; display: flex; flex-direction: column; }
+  .lv-prev { flex: 1; min-height: 0; aspect-ratio: auto; }
+  .lv-body { flex: none; }
   .lv-bar { flex-wrap: wrap; gap: 2px 6px; }
   .lv-meta { font-size: 10px; }
   .lv-body .st-av { width: 28px !important; height: 28px !important; font-size: 9px !important; }
