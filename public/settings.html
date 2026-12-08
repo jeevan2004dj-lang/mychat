@@ -275,7 +275,7 @@
   .lt .hint { margin: 10px 12px; background: #EEEDFE; color: #3C3489; }
   .lt .ic { border-radius: 50%; background: #EEEDFE; color: #534AB7; }
   .lt .sw { background: #d9d9e0; }
-  .lt .sw.on { background: #534AB7; }
+   .lt .sw.on { background: #8B84E0; }
   .lt .rd { border-color: #c9c9d3; }
   .lt .rd.on { border-color: #534AB7; background: radial-gradient(#534AB7 45%, #fff 50%); }
   .lt .btn { background: #534AB7; color: #fff; border-radius: 22px; }
@@ -286,7 +286,11 @@
   .lt .dialbtn { background: #fff; border-color: #ececf2; color: #222; }
   .lt .pill { flex: none; font-size: 12px; border-radius: 12px; padding: 3px 10px; background: #f2f2f6; color: #777; }
   .lt .pill.on { background: #EEEDFE; color: #534AB7; }
-  .lt .pvl { flex: none; border: 0; background: #EEEDFE; color: #534AB7; font-size: 12px; border-radius: 12px; padding: 3px 10px; cursor: pointer; }
+   .lt .pvl { flex: none; border: 0; background: #EEEDFE; color: #534AB7; font-size: 12px; border-radius: 12px; padding: 3px 10px; cursor: pointer; }
+  .lt .pvl.open { background: #DFF3E4; color: #0F6E56; }
+  .lt .card.pcard { margin: 0 12px 12px; }
+  .lt .pcard .it { border-bottom: none; }
+  .lt .pvpage .sec + .card .it { padding: 14px 0; }
   .lt .pm { margin: 0 0 12px; border: 1px dashed #d9d9e0; border-radius: 12px; overflow: hidden; }
   .lt .pmh { background: #EEEDFE; }
   .lt .pmc { background: #f7f7f9; }
@@ -745,20 +749,22 @@ function privRow(c, key, icon, tTitle, tSub, pvHtml, cap) {
   g.appendChild(mk("div", "tt", tTitle));
   g.appendChild(mk("div", "ss", tSub));
   var open = !!S.pvOpen[key];
-  var pv = mk("button", "pvl", open ? "Hide" : "Preview");
+    var pv = mk("button", "pvl" + (open ? " open" : ""), open ? "Hide" : "Preview");
   pv.type = "button";
   pv.onclick = function () { S.pvOpen[key] = !open; render(); };
   r.appendChild(ic);
   r.appendChild(g);
   r.appendChild(pv);
   r.appendChild(switchEl(S.priv[key], function (v) { savePriv(key, v); }));
-  c.appendChild(r);
+  var cc = mk("div", "card pcard");
+  cc.appendChild(r);
   if (open) {
     var m = mk("div", "pm");
     m.innerHTML = pvHtml;
     m.appendChild(mk("div", "pcap", cap));
-    c.appendChild(m);
+    cc.appendChild(m);
   }
+  c.appendChild(cc);
 }
 
 function pagePrivacy(b) {
@@ -773,8 +779,9 @@ function pagePrivacy(b) {
     return;
   }
   var p = S.priv;
+  b.className = "pvpage";
   b.appendChild(mk("div", "sec", "Chat privacy"));
-  var c = mk("div", "card");
+  var c = mk("div");
 
   privRow(c, "receipts", "checks", "Read receipts", "Show blue ticks when read",
     previewHead(false, true, "") +
