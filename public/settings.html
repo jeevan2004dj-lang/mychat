@@ -3531,6 +3531,28 @@ function changeName() {
 }
 
 /* ---------- Drawing the page ---------- */
+function askLogout() {
+  var ov = mk("div", "ov lo-ov");
+  var box = mk("div", "lo-box");
+  var ic = mk("div", "lo-ic");
+  ic.innerHTML = svg("logout", 24);
+  var r = mk("div", "lo-row");
+  var no = mk("button", "", "Cancel");
+  var yes = mk("button", "lo-yes", "Log out");
+  no.type = yes.type = "button";
+  no.onclick = function () { ov.remove(); };
+  yes.onclick = function () { ov.remove(); logout(); };
+  ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
+  r.appendChild(no);
+  r.appendChild(yes);
+  box.appendChild(ic);
+  box.appendChild(mk("div", "lo-t", "Log out?"));
+  box.appendChild(mk("div", "lo-s", "You will need to log in again."));
+  box.appendChild(r);
+  ov.appendChild(box);
+  document.body.appendChild(ov);
+}
+
 function renderMenu() {
   var m = $("menu");
   m.innerHTML = "";
@@ -3556,11 +3578,15 @@ function renderMenu() {
   av.textContent = String(myName || "").slice(0, 2).toUpperCase();
   var who = mk("div", "grow");
   who.appendChild(mk("div", "tt", myName || "You"));
-  var chg = mk("div", "ss", "View and edit my profile");
-  chg.style.color = "#1f8a4c";
-  who.appendChild(chg);
+  who.appendChild(mk("div", "ss", "View my profile"));
+  var pen = mk("button", "so-pen");
+  pen.type = "button";
+  pen.setAttribute("aria-label", "Change name");
+  pen.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/></svg>';
+  pen.onclick = function (e) { e.stopPropagation(); changeName(); };
   pc.appendChild(av);
   pc.appendChild(who);
+  pc.appendChild(pen);
   pc.onclick = function () {
     try {
       if (window.parent !== window && window.parent.openProfileRight) { window.parent.openProfileRight(); return; }
@@ -3568,24 +3594,28 @@ function renderMenu() {
     window.location.href = "myprofile.html";
   };
   m.appendChild(pc);
-  m.appendChild(card([row({ icon: "user", title: "Change name", sub: "The name others see", chev: true, onclick: changeName })]));
 
-  var list = NAV.map(function (n) {
-    return row({
-      icon: n[1], title: n[2], sub: n[3], chev: true,
-      cls: (S.page === n[0] && wide()) ? "act" : "",
-      onclick: function () { openPage(n[0], true); }
-    });
+  [
+    ["Privacy and security", ["privacy", "lock", "secret", "panic"]],
+    ["Chats", ["look", "impexp"]],
+    ["Notifications", ["alerts", "busy"]]
+  ].forEach(function (g) {
+    m.appendChild(mk("div", "sec", g[0]));
+    m.appendChild(card(g[1].map(function (key) {
+      var n = NAV.filter(function (x) { return x[0] === key; })[0];
+      return row({
+        icon: n[1], title: n[2], chev: true,
+        cls: (S.page === key && wide()) ? "act" : "",
+        onclick: function () { openPage(key, true); }
+      });
+    })));
   });
-  m.appendChild(card(list));
 
-  m.appendChild(card([row({
-    icon: "logout", title: "Log out", red: true,
-    onclick: async function () {
-      var ok = await ask("Log out?", "You will need to log in again.", "Log out", true);
-      if (ok) logout();
-    }
-  })]));
+  var out = mk("button", "so-out");
+  out.type = "button";
+  out.innerHTML = svg("logout", 18) + "<span>Log out</span>";
+  out.onclick = askLogout;
+  m.appendChild(out);
 }
 
 function renderDetail() {
