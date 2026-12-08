@@ -389,6 +389,29 @@
 .detail.lt.pvg .rd.on { border-color: #1f9a22; background: radial-gradient(#1f9a22 45%, #fff 50%); }
 .detail.lt.pvg .note.pvnote { display: flex; align-items: center; gap: 10px; margin: 4px 18px 20px; color: #666b75; }
 .detail.lt.pvg .pvnote svg { flex: none; }
+/* ===== privacy page: top wave (taller, fades into the page) ===== */
+.detail.lt.pvg .hd {
+  height: 110px;
+  min-height: 110px;
+  padding: 0 14px 40px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 340 110' preserveAspectRatio='none'%3E%3Cpath d='M0 78C60 62 120 92 200 80S300 52 340 62V110H0Z' fill='%23c6efc2' fill-opacity='.75'/%3E%3Cpath d='M0 90C80 78 150 100 230 92S310 84 340 88V110H0Z' fill='%23f7faf7' fill-opacity='.85'/%3E%3C/svg%3E") center / 100% 100% no-repeat,
+    linear-gradient(180deg, #e3f7e0 0%, #eefaec 55%, #f7faf7 100%);
+}
+
+/* ===== privacy page: bottom wave (stays at the bottom of the screen) ===== */
+.detail.lt.pvg::after {
+  content: "";
+  display: block;
+  flex: none;
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  height: 90px;
+  width: 100%;
+  pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 340 90' preserveAspectRatio='none'%3E%3Cpath d='M0 40C70 22 130 56 210 42S300 24 340 34V90H0Z' fill='%23d6f1d3' fill-opacity='.7'/%3E%3Cpath d='M0 58C80 44 150 72 230 60S310 50 340 56V90H0Z' fill='%23c6efc2' fill-opacity='.8'/%3E%3C/svg%3E") center bottom / 100% 100% no-repeat;
+}
 </style>
 </head>
 <body>
