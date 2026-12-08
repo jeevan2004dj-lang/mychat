@@ -308,6 +308,21 @@
   .pp-err { font-size: 12px; color: #A32D2D; text-align: left; min-height: 16px; margin: 0 0 12px; }
   .lo-row button.lo-save { background: #534AB7; color: #fff; }
   .lo-row button.lo-red { background: #A32D2D; color: #fff; }
+  .lt { --bg:#f7f7f9; --bar:#EEEDFE; --inb:#fff; --bd:#ececf2; --txt:#222; --sub:#777; --accent:#534AB7; --out:#EEEDFE; }
+  .sh { display:flex; gap:10px; margin:20px 14px 8px; font-size:16px; font-weight:600; color:#222; }
+  .sh b { width:24px; height:24px; border-radius:50%; background:#534AB7; color:#fff; font-size:13px; display:flex; align-items:center; justify-content:center; flex:none; }
+  .sh small { display:block; font-size:12px; font-weight:400; color:#777; }
+  .lt .lqpv { background:#f7f7f9; }
+  .lt .lqban { background:#EEEDFE; color:#3C3489; }
+  .lt .ap-tab.on, .lt .ap-th.on, .lt .ap-chip.on, .lt .btn.soft.on, .lt .prow2 button.pick { background:#DFF3E4; color:#0F6E56; border:2px solid #0F6E56; }
+  .lt .ap-dot.on { box-shadow:0 0 0 3px #0F6E56; }
+  .lt .lqpr.on .lqck { background:#0F6E56; border-color:#0F6E56; }
+  .dg { background:#fff; color:#222; border-radius:20px; text-align:center; }
+  .dg .tt { color:#222; }
+  .dg .ss { color:#777; }
+  .dg .btn { background:#534AB7; color:#fff; border-radius:22px; }
+  .dg .btn.soft { background:#f2f2f6; color:#222; }
+  .dg .btn.danger { background:#C94A4A; }
 </style>
 </head>
 <body>
@@ -472,7 +487,14 @@ function card(list) {
   list.forEach(function (x) { c.appendChild(x); });
   return c;
 }
-
+function stepHead(n, title, sub) {
+  var h = mk("div", "sh");
+  h.appendChild(mk("b", "", String(n)));
+  var t = mk("div", "", title);
+  t.appendChild(mk("small", "", sub));
+  h.appendChild(t);
+  return h;
+}
 /* Yes / No question box. Returns a promise: true or false */
 function ask(title, text, okLabel, danger) {
   return new Promise(function (resolve) {
@@ -1573,7 +1595,7 @@ function pageLook(b) {
 
   /* ----- Colours tab: theme + bubble colour ----- */
   var pc = panels.colors;
-  pc.appendChild(mk("div", "ap-lbl", "Theme"));
+ pc.appendChild(stepHead(1, "Theme", "Colours of the page"));
   var grid = mk("div", "ap-grid");
   var swBtns = {};
   K.THEME_NAMES.forEach(function (n) {
@@ -1587,7 +1609,7 @@ function pageLook(b) {
   });
   pc.appendChild(grid);
 
-   pc.appendChild(mk("div", "ap-lbl", "Your message colour (chats only)"));
+  pc.appendChild(stepHead(2, "Your message colour", "Chats only"));
   var bc = mk("div", "ap-row");
   var auto = mk("button", "ap-chip", "Auto");
   auto.type = "button";
@@ -1607,7 +1629,7 @@ function pageLook(b) {
 
   /* ----- Text tab: size + font ----- */
   var px = panels.text;
-  px.appendChild(mk("div", "ap-lbl", "Text size (ticked pages and chats)"));
+px.appendChild(stepHead(1, "Text size", "Ticked pages and chats"));
   var sr = mk("div", "ap-size");
   var mi = mk("button", "lkb", "-");
   var pl = mk("button", "lkb", "+");
@@ -1659,7 +1681,7 @@ function pageLook(b) {
     else if (e.key === "Enter") { e.preventDefault(); setSize(ni.value); }
   };
 
-  px.appendChild(mk("div", "ap-lbl", "Font style"));
+ px.appendChild(stepHead(2, "Font style", "How letters look"));
   var fw = mk("div", "ap-row");
   var fbtns = {};
   K.FONTS.forEach(function (f) {
@@ -1674,7 +1696,7 @@ function pageLook(b) {
 
   /* ----- Wallpaper tab ----- */
   var pw = panels.wall;
-  pw.appendChild(mk("div", "ap-lbl", "Chat wallpaper (chats only)"));
+ pw.appendChild(stepHead(1, "Chat wallpaper", "Chats only"));
   var wc = mk("div", "ap-row");
   var wchips = {};
   K.WALL_NAMES.forEach(function (w) {
@@ -1716,7 +1738,7 @@ function pageLook(b) {
   pw.appendChild(gf);
 
   var dr = mk("div");
-  dr.appendChild(mk("div", "ap-lbl", "Wallpaper strength (dimming)"));
+ dr.appendChild(stepHead(2, "Wallpaper strength", "Dimming"));
   var dv = document.createElement("input");
   dv.type = "range";
   dv.min = "0";
@@ -1768,7 +1790,7 @@ function pageLook(b) {
 
   var pgt = null, prs = {};
   if (!chat) {
-    mbody.appendChild(mk("div", "ap-lbl", "Apply on pages"));
+  mbody.appendChild(stepHead("A", "Apply on pages", "Choose the pages"));
     var pgb = mk("button", "field lqsel");
     pgb.type = "button";
     pgt = mk("span");
@@ -1800,7 +1822,7 @@ function pageLook(b) {
     mbody.appendChild(pgl);
     mbody.appendChild(mk("div", "note", "Pages that are not ticked use the default look."));
 
-    mbody.appendChild(mk("div", "ap-lbl", "Chats with their own look"));
+   mbody.appendChild(stepHead("B", "Chats with their own look", "Change them or keep them"));
     mbody.appendChild(card([toggleRow(
       "Also change them",
       LK.ovr ? "Every chat's own look is removed" : "Chats with their own look keep it",
@@ -1823,7 +1845,7 @@ function pageLook(b) {
     )]));
     lookReset(mbody);
   } else if (LKGRP && LK.gd && LK.gd.isAdmin) {
-    mbody.appendChild(mk("div", "ap-lbl", "For everyone in this group (admin)"));
+  mbody.appendChild(stepHead("A", "For everyone in this group", "Admin only"));
     var apAll = mk("button", "btn soft", "Apply my look to everyone in this group");
     apAll.type = "button";
     apAll.onclick = async function () {
@@ -2274,15 +2296,43 @@ function pageLookOld(b) {
   sync(false);
 }
 
+function resetDialog() {
+  return new Promise(function (resolve) {
+    var ov = mk("div", "ov lo-ov");
+    var box = mk("div", "lo-box");
+    var ic = mk("div", "lo-ic red");
+    ic.innerHTML = svg("alert", 24);
+    box.appendChild(ic);
+    box.appendChild(mk("div", "lo-t", "Reset appearance?"));
+    var kv = mk("div", "pp-kv");
+    ["Theme and message colour", "Wallpaper", "Font style and size", "All chats, even own looks"].forEach(function (x) {
+      kv.appendChild(mk("div", "v", "• " + x));
+    });
+    box.appendChild(kv);
+    box.appendChild(mk("div", "lo-s", "This cannot be undone."));
+    var r = mk("div", "lo-row");
+    var no = mk("button", "", "Cancel");
+    var yes = mk("button", "lo-red", "Reset");
+    no.type = yes.type = "button";
+    yes.style.background = "#C94A4A";
+    function done(v) { ov.remove(); resolve(v); }
+    no.onclick = function () { done(false); };
+    yes.onclick = function () { done(true); };
+    ov.onclick = function (e) { if (e.target === ov) done(false); };
+    r.appendChild(no);
+    r.appendChild(yes);
+    box.appendChild(r);
+    ov.appendChild(box);
+    document.body.appendChild(ov);
+  });
+}
 function lookReset(b) {
-  b.appendChild(mk("div", "sec", "Reset"));
+  b.appendChild(stepHead("C", "Reset", "Back to default"));
   var rb = mk("button", "btn soft", "Reset all appearance to default");
   rb.type = "button";
+  rb.style.cssText = "background:#FCEBEB;color:#A32D2D";
   rb.onclick = async function () {
-    var ok = await ask("Reset appearance?",
-      "This will reset ALL appearance to default: theme colours, bubbles, wallpaper, font and font size. It applies to all chats and to every chat's own look. This cannot be undone.",
-      "Reset", true);
-    if (!ok) return;
+    if (!(await resetDialog())) return;
     try {
       clearTimeout(LK.timer);
       await api("POST", "/api/chats/me/appearance/reset");
@@ -2298,7 +2348,6 @@ function lookReset(b) {
   b.appendChild(rb);
   b.appendChild(mk("div", "note", "This resets all colours, bubbles, wallpapers, fonts and sizes, including every chat's own look."));
 }
-
 // Opened from a chat menu: show only this page, for that chat
 if (LKCHAT || LKGRP) S.page = "look";
 /* ---------- Busy mode (auto-reply, saved on your account) ---------- */
@@ -2719,12 +2768,24 @@ function pageBusy(b) {
   }
   var f = BUSY.form;
   if (f.repeat === "once" && !f.date) f.date = istDate(0);
+  if (BUSY.enabled) BUSY.open = false;
+  var shown = BUSY.enabled || !!BUSY.open;
   var sub = BUSY.active ? "On now. Auto-replying until " + untilText(BUSY.until)
     : BUSY.enabled ? (BUSY.paused ? "Turned off for now. Comes back at the next start time" : "On. Waits for the start time")
-    : "Off";
-  b.appendChild(card([toggleRow("Busy mode", sub, BUSY.enabled, function (v) { busySave(v); })]));
+    : shown ? "Not saved yet" : "Off";
+  b.appendChild(card([toggleRow("Busy mode", sub, shown, function (v) {
+    BUSY.msg = "";
+    if (v && f.gender) { busySave(true); return; }
+    BUSY.open = v;
+    if (!v && BUSY.enabled) busySave(false); else render();
+  })]));
+  if (!shown) { b.appendChild(mk("div", "hint", "To use Busy mode, turn on the toggle.")); return; }
+  if (BUSY.open) setTimeout(function () {
+    var s = b.querySelector("button.btn");
+    if (s) s.onclick = function () { busySave(true); };
+  }, 0);
 
-  b.appendChild(mk("div", "sec", "Gender (required)"));
+  b.appendChild(stepHead(1, "Gender", "Required"));
   var gw = mk("div", "chips");
   [["girl", "Girl"], ["boy", "Boy"]].forEach(function (g) {
     var gb = mk("button", "chip" + (f.gender === g[0] ? " on" : ""), g[1]);
@@ -2734,7 +2795,7 @@ function pageBusy(b) {
   });
   b.appendChild(gw);
 
-  b.appendChild(mk("div", "sec", "Auto-reply message"));
+  b.appendChild(stepHead(2, "Auto-reply message", "What people receive"));
   var ta = mk("textarea", "field");
   ta.maxLength = 500;
   ta.placeholder = "Example: I am busy right now. I will reply later.";
@@ -2753,10 +2814,11 @@ function pageBusy(b) {
     w.appendChild(x);
     b.appendChild(w);
   }
+  b.appendChild(stepHead(3, "Time", "Start and end"));
   timeBtn("Start time", "start");
   timeBtn("End time", "end");
 
-  b.appendChild(mk("div", "sec", "Repeat"));
+  b.appendChild(stepHead(4, "Repeat", "How often"));
   function setRepeat(v) { f.repeat = v; BUSY.dirty = true; render(); }
   b.appendChild(card([
     radioRow("Only once", "Runs one time, then turns itself off", f.repeat === "once", function () { setRepeat("once"); }),
@@ -2940,8 +3002,28 @@ function pagePanic(b) {
     '<div class="pis">A normal tap works as usual.</div>';
   b.appendChild(info);
 
+   function dropdown(label, key) {
+    b.appendChild(mk("div", "sec", label));
+    var s = mk("select", "field");
+    PAN_OPTS.forEach(function (o) {
+      var op = document.createElement("option");
+      op.value = o[0];
+      op.textContent = o[1];
+      s.appendChild(op);
+    });
+    s.value = c[key];
+    s.onchange = function () { c[key] = s.value; panSaveSoon(); render(); };
+    b.appendChild(s);
+  }
+  b.appendChild(stepHead(1, "Choose what each drag does", "One action for each"));
+  dropdown("When I drag up", "up");
+  dropdown("When I drag left", "down");
+  var needUrl = [c.up, c.down].some(function (v) { return v === "url" || v === "both"; });
+  var main = b;
+  b = mk("div");
+  if (needUrl) main.appendChild(b); else need.style.display = "none";
   /* URLs */
-    b.appendChild(mk("div", "sec", "Your slots (up to 5). Each one opens a website or an app"));
+  b.appendChild(stepHead(2, "Add your websites or apps", "Up to 5"));
   var uc = mk("div", "card");
   var uerr = mk("div", "perr");
   var staticSel = null;
@@ -3070,7 +3152,7 @@ function pagePanic(b) {
   b.appendChild(uerr);
 
   /* Mode */
-  b.appendChild(mk("div", "sec", "Mode"));
+ b.appendChild(stepHead(3, "Choose which one opens", "Same one or different"));
   b.appendChild(card([
     radioRow("Static", "The same URL opens every time", c.mode === "static", function () { c.mode = "static"; panSaveSoon(); render(); }),
     radioRow("Dynamic", "A different URL each time: 1, 2, 3, then back to 1", c.mode === "dynamic", function () { c.mode = "dynamic"; panSaveSoon(); render(); })
@@ -3084,32 +3166,11 @@ function pagePanic(b) {
   }
   refreshBits();
 
-  /* Drag up and down */
-  function dropdown(label, key) {
-    b.appendChild(mk("div", "sec", label));
-    var s = mk("select", "field");
-    PAN_OPTS.forEach(function (o) {
-      var op = document.createElement("option");
-      op.value = o[0];
-      op.textContent = o[1];
-      s.appendChild(op);
-    });
-    s.value = c[key];
-    s.onchange = function () { c[key] = s.value; panSaveSoon(); };
-    b.appendChild(s);
-  }
-  dropdown("When I drag up", "up");
-  dropdown("When I drag left", "down");
+  b = main;
+  b.appendChild(stepHead(needUrl ? 4 : 2, "Try it", "See your choices"));
+  panGuide(b);
   b.appendChild(mk("div", "note", "Your choices stay saved, even if you turn the switch off and on."));
-
-  /* How it works */
-  b.appendChild(card([row({
-    icon: "touch", title: "How it works", sub: "See the drag with your own choices", chev: true,
-    onclick: function () { PAN.guide = !PAN.guide; render(); }
-  })]));
-  if (PAN.guide) panGuide(b);
 }
-
 function panGuide(b) {
   var c = PAN.cfg;
   var minis = [];
@@ -3200,11 +3261,11 @@ function panGuide(b) {
   var bu = mk("button");
   bu.type = "button";
   bu.innerHTML = svg("up", 16) + " Play drag up";
-  bu.onclick = function () { play("up"); };
+bu.onclick = function () { bu.className = "pick"; bd.className = ""; play("up"); };
   var bd = mk("button");
   bd.type = "button";
   bd.innerHTML = svg("down", 16) + " Play drag left";
-  bd.onclick = function () { play("down"); };
+ bd.onclick = function () { bd.className = "pick"; bu.className = ""; play("down"); };
   rowEl.appendChild(bu);
   rowEl.appendChild(bd);
   b.appendChild(rowEl);
@@ -3215,11 +3276,9 @@ function panGuide(b) {
   tI.type = tN.type = "button";
   tI.textContent = "App installed";
   tN.textContent = "App not installed";
-  function tPaint() {
-    tI.style.background = PAN.inst ? "var(--accent)" : "var(--inb)";
-    tI.style.color = PAN.inst ? "#fff" : "var(--txt)";
-    tN.style.background = PAN.inst ? "var(--inb)" : "var(--accent)";
-    tN.style.color = PAN.inst ? "var(--txt)" : "#fff";
+   function tPaint() {
+    tI.className = PAN.inst ? "pick" : "";
+    tN.className = PAN.inst ? "" : "pick";
   }
   tI.onclick = function () { PAN.inst = true; tPaint(); };
   tN.onclick = function () { PAN.inst = false; tPaint(); };
@@ -3328,7 +3387,7 @@ function pageExport(b) {
       var ic = mk("div", "ch");
       ic.innerHTML = svg("download", 16);
       r.appendChild(ic);
-      r.onclick = function () { exportOne(c); };
+     r.onclick = function () { r.style.background = "#DFF3E4"; r.style.color = "#0F6E56"; exportOne(c); };
       box.appendChild(r);
     });
     holder.appendChild(box);
@@ -3420,15 +3479,10 @@ function parseWhatsApp(text) {
 function pageImport(b) {
   var data = null, files = {}, busy = false;
 
-   b.appendChild(mk("div", "note", "Bring your chat Memories into MyChat in 3 steps."));
-  b.appendChild(card([
-    row({ icon: "upload", title: "1. Export the chat" }),
-    row({ icon: "file", title: "2. Choose the file" }),
-    row({ icon: "lock", title: "3. Check and import" })
-  ]));
-
-  var fi = document.createElement("input");
-  fi.type = "file";
+    b.appendChild(stepHead(1, "Export the chat", "Save it from your other chat app"));
+  b.appendChild(stepHead(2, "Choose the file", "A .zip or .txt file"));
+  var fi = document.createElement("input");  
+fi.type = "file";
   fi.accept = ".zip,.txt,text/plain,application/zip";
   fi.hidden = true;
   var pick = mk("button", "btn", "Choose chat file");
@@ -3446,7 +3500,8 @@ function pageImport(b) {
 
   var form = mk("div");
   form.style.display = "none";
-  form.appendChild(mk("div", "sec", "Which name is you?"));
+form.appendChild(stepHead(3, "Check and import", "Tell us who is who"));
+form.appendChild(mk("div", "sec", "Which name is you?"));
   var sel = mk("select", "field");
   form.appendChild(sel);
   form.appendChild(mk("div", "sec", "Their mobile number"));
@@ -3754,7 +3809,7 @@ function renderDetail() {
   var d = $("detail");
    var keep = d.scrollTop;
   d.innerHTML = "";
-   d.className = "detail" + (["alerts", "privacy", "lock", "lockpin", "lockicon", "lockdummy", "secret", "busy"].indexOf(S.page) >= 0 ? " lt" : "");
+   d.className = "detail" + (["alerts", "privacy", "lock", "lockpin", "lockicon", "lockdummy", "secret", "busy", "look", "panic", "import", "impexp", "export"].indexOf(S.page) >= 0 ? " lt" : "");
 
   var hd = mk("div", "hd");
   var back = mk("button", "backbtn");
