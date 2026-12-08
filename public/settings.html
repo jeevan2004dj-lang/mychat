@@ -629,16 +629,11 @@ async function stopAlerts() {
     }
   } catch (e) {}
 }
-async function toggleAlerts(v) {
-  if (v) {
-    localStorage.removeItem("mychat_alerts_off");
-    var ok = await allowAlerts();
-    if (ok && !getTap()) setTap("home");
-  } else {
-    await stopAlerts();
-  }
-  render();
-}
+  var on = supported && (ALV !== null ? ALV : isOn());
+  var sub = !supported ? "Not supported on this browser"
+    : ALB ? "Please wait..."
+    : denied ? "Blocked in browser settings"
+    : on ? "On for this device" : "Off for this device";
 
 /* ---------- Message notifications (saved on your account) ---------- */
 // Save login for the notification Reply button
