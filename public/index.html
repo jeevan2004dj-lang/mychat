@@ -170,11 +170,11 @@
   /* bottom bar: Chats | Tasks */
   .gbar {
     position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; display: flex;
-    border-top: 1px solid var(--bd); background: var(--bar);
+    border-top: 1px solid #d9d6f7; background: #EEEDFE;
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
   .gbar button {
-    flex: 1; min-height: 52px; padding: 6px 0; border: 0; background: none; color: var(--sub);
+    flex: 1; min-height: 52px; padding: 6px 0; border: 0; background: none; color: #534AB7;
     font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
     position: relative; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
   }
@@ -183,12 +183,15 @@
   margin: 0 auto 2px; box-sizing: border-box;
   font-size: 18px; border-radius: 15px; border: 1px solid transparent;
 }
-  .gbar button.on { color: var(--txt); }
+  .gbar button.on { color: #534AB7; }
 .gbar button.on b {
-  background: #c7dcff;
-  border-color: #f97316;
+  background: #DFF3E4;
+  border-color: #0F6E56;
 }
-  .tdot { display: none; position: absolute; top: 6px; left: 55%; width: 10px; height: 10px; border-radius: 50%; background: #d23b3b; border: 2px solid var(--bar); }
+  .tdot { display: none; position: absolute; top: 6px; left: 55%; width: 10px; height: 10px; border-radius: 50%; background: #d23b3b; border: 2px solid #EEEDFE; }
+  #selbar { background: #EEEDFE; color: #534AB7; }
+  #selbar h1 { color: #534AB7; }
+  #selbar .iconbtn { color: #534AB7; background: none; border: 0; box-shadow: none; }
   .cbdg { display: none; position: absolute; top: 3px; left: 55%; background: #d23b3b; color: #fff; font-size: 10px; font-weight: 600; line-height: 16px; min-width: 6px; text-align: center; border-radius: 9px; padding: 0 5px; }
    .fab { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
   #callsBtn { position: relative; }
