@@ -3460,6 +3460,14 @@ if (queue.length) {
 function cur() { return viewer ? viewer.g.items[viewer.idx] : null; }
 
 function openViewer(g) {
+    if (viewer) {
+    cancelAnimationFrame(viewer.raf);
+    clearTimeout(viewer.holdTimer);
+    if (viewer.vid) { try { viewer.vid.pause(); viewer.vid.removeAttribute("src"); viewer.vid.load(); } catch (e) {} }
+    stopAud();
+    viewer.ov.remove();
+    viewer = null;
+  }
   var start = 0;
   if (!g.mine) {
     for (var i = 0; i < g.items.length; i++) { if (!g.items[i].viewed) { start = i; break; } }
