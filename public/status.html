@@ -406,14 +406,63 @@ textarea.st-cap { display: block; resize: none; height: 46px; max-height: 120px;
 .mo-btn.on { background: #d9fdd3; border-color: transparent; }
 .st-comp.cropping .mo-btn, .st-comp.kb .mo-btn { display: none !important; }
 </style>
+  <style>
+.st-top, .st-list { background: #fff; color: #1c1b22; }
+.st-top { height: 64px; border-bottom: 0; padding: 0 10px 0 16px; gap: 4px; }
+.st-top .st-btn { color: #4a4458; }
+.st-logo { display: flex; color: #7c5cd6; margin-right: 6px; }
+.st-title { font-size: 26px; font-weight: 700; letter-spacing: -.3px; }
+.st-searchbar { flex: none; display: flex; padding: 0 16px 8px; background: #fff; }
+.st-searchbar input { width: 100%; box-sizing: border-box; border: 1.5px solid #cdbff0; border-radius: 22px; padding: 10px 16px; font-size: 16px; font-family: inherit; background: #f6f2fd; color: #1c1b22; outline: none; }
+.st-list { padding: 8px 14px 24px; }
+.st-fabs { display: none; }
+
+.lv-my { display: flex; align-items: center; gap: 12px; padding: 14px; margin-bottom: 16px; background: #efe9fb; border: 1.5px solid #d3c6f3; border-radius: 18px; cursor: pointer; }
+.lv-myinfo { flex: 1; min-width: 0; }
+.lv-mynm { font-size: 17px; font-weight: 700; }
+.lv-mysub { font-size: 13px; color: #5b5568; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lv-add { flex: none; display: flex; align-items: center; gap: 6px; border: 0; border-radius: 22px; padding: 10px 18px; background: #d3eedf; color: #1e7a4d; font-size: 16px; font-weight: 600; font-family: inherit; cursor: pointer; }
+.lv-pen { flex: none; }
+
+.lv-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
+.lv-card { background: #fff; border-radius: 16px; box-shadow: 0 2px 10px rgba(60, 40, 110, .16); overflow: hidden; cursor: pointer; }
+.lv-card:active { transform: scale(.98); }
+.lv-card.dim { opacity: .6; }
+.lv-prev { position: relative; aspect-ratio: 16 / 10; background: #b9aee0 center / cover no-repeat; overflow: hidden; }
+.lv-prev.lv-txt { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 8px 8px 26px; text-align: center; color: #fff; box-sizing: border-box; }
+.lv-t { font-size: 13px; font-weight: 600; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.lv-tag { font-size: 11px; margin-top: 3px; opacity: .9; }
+.lv-shade { position: absolute; left: 0; right: 0; bottom: 0; height: 44px; background: linear-gradient(to top, rgba(0,0,0,.55), rgba(0,0,0,0)); pointer-events: none; }
+.lv-bar { position: absolute; left: 8px; right: 8px; bottom: 6px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.lv-dots { flex: none; display: flex; gap: 3px; }
+.lv-dots i { display: block; width: 8px; height: 8px; border-radius: 50%; }
+.lv-dots i.new { background: #34c46e; }
+.lv-dots i.seen { background: #c9ccd1; }
+.lv-meta { min-width: 0; font-size: 10.5px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lv-body { display: flex; align-items: center; gap: 8px; padding: 8px; }
+.lv-info { flex: 1; min-width: 0; }
+.lv-top { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+.lv-nm { font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lv-tm { flex: none; font-size: 11px; color: #7a7388; }
+.lv-cap { font-size: 13px; color: #3b3646; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 1px; }
+.lv-mh { display: flex; align-items: center; gap: 10px; padding: 13px 14px; margin: 4px 0 12px; background: #efe9fb; border: 1.5px solid #d3c6f3; border-radius: 14px; color: #4527a0; font-size: 15px; font-weight: 600; cursor: pointer; }
+
+.st-gbar { background: #f3eefc; border-top: 0; }
+.st-gbar button.on { color: #3a2a78; }
+.st-gbar button.on b { background: #e0d4f8; border-color: transparent; }
+</style>
 </head>
 <body>
 <div class="st-app" id="app">
   <header class="st-top">
-    <a class="st-btn" id="backBtn" href="index.html" aria-label="Back"></a>
-    <div class="st-title">Status</div>
+    <span class="st-logo" id="logo"></span>
+    <div class="st-title">MyChat</div>
+    <button class="st-btn" id="searchBtn" type="button" aria-label="Search"></button>
     <button class="st-btn" id="privBtn" type="button" aria-label="Status privacy"></button>
   </header>
+  <div class="st-searchbar" id="searchBar" style="display:none">
+    <input id="searchIn" type="text" placeholder="Search by name" autocomplete="off">
+  </div>
   <main class="st-list" id="list"></main>
   <div class="st-fabs">
     <button class="st-fab small" id="fabText" type="button" aria-label="Text status"></button>
@@ -1050,7 +1099,8 @@ function growBox(t, min) {
   var h = t.scrollHeight + (t.offsetHeight - t.clientHeight);
   t.style.height = Math.max(min, Math.min(120, h)) + "px";
 }
-$("backBtn").innerHTML = ico(P.back);
+$("logo").innerHTML = ico(P.comment, 28);
+$("searchBtn").innerHTML = ico('<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>', 22);
 $("privBtn").innerHTML = ico(P.lock);
 $("fabText").innerHTML = ico(P.pen, 18);
 $("fabCam").innerHTML = ico(P.cam, 22);
@@ -1569,6 +1619,174 @@ function drawList() {
     var n = mk("div", "st-note");
     n.textContent = "No status updates from your contacts yet. Updates disappear after 24 hours.";
     box.appendChild(n);
+  }
+}
+  /* ===== new look: grid of cards ===== */
+var q = "";
+var mutedOpen = false;
+
+$("searchBtn").onclick = function () {
+  var b = $("searchBar");
+  var on = b.style.display === "none";
+  b.style.display = on ? "flex" : "none";
+  if (on) { $("searchIn").focus(); }
+  else { $("searchIn").value = ""; q = ""; drawList(); }
+};
+$("searchIn").oninput = function () { q = this.value.trim().toLowerCase(); drawList(); };
+
+function agoS(ms) {
+  var d = Date.now() - ms;
+  if (d < 60000) return "Just now";
+  if (d < 3600000) return Math.floor(d / 60000) + "m ago";
+  if (d < 86400000) return Math.floor(d / 3600000) + "h ago";
+  return "Yesterday";
+}
+function leftS(ms) {
+  var m = Math.max(1, Math.round((ms - Date.now()) / 60000));
+  return (m >= 60 ? Math.floor(m / 60) + "h" : m + "m") + " left";
+}
+function nUp(n) { return n + (n === 1 ? " update" : " updates"); }
+function thumbOf(it) {
+  if (it.kind === "image") return it.media_url.replace("/upload/", "/upload/w_400,q_auto/");
+  if (it.kind === "video") return it.media_url.replace("/upload/", "/upload/so_0,w_400/").replace(/\.[a-z0-9]+$/i, ".jpg");
+  return "";
+}
+function capOf(it) {
+  if (it.kind === "poll") return it.poll ? it.poll.question : it.text;
+  if (it.text) return it.text;
+  return it.kind === "image" ? "Photo" : it.kind === "video" ? "Video" : "Voice note";
+}
+// first update not watched yet, else the newest
+function previewOf(items) {
+  for (var i = 0; i < items.length; i++) if (!items[i].viewed) return items[i];
+  return items[items.length - 1];
+}
+function makePrev(it) {
+  var p = mk("div", "lv-prev");
+  if (it.kind === "image" || it.kind === "video") {
+    p.style.backgroundImage = 'url("' + thumbOf(it) + '")';
+    return p;
+  }
+  var isPoll = it.kind === "poll";
+  p.classList.add("lv-txt");
+  p.style.background = isPoll ? (PC[it.poll && it.poll.color] || PC.blue)[0] : (it.bg || "#2f7de1");
+  var t = mk("div", "lv-t");
+  t.textContent = isPoll && it.poll ? it.poll.question : (it.text || "Voice note");
+  p.appendChild(t);
+  if (isPoll) {
+    var tag = mk("div", "lv-tag");
+    tag.textContent = "(Poll)";
+    p.appendChild(tag);
+  }
+  return p;
+}
+function makeCard(c, muted) {
+  var items = c.items, it = previewOf(items);
+  var card = mk("div", "lv-card" + (muted ? " dim" : ""));
+  var prev = makePrev(it);
+  prev.appendChild(mk("div", "lv-shade"));
+  var bar = mk("div", "lv-bar");
+  var dots = mk("div", "lv-dots");
+  items.slice(0, 5).forEach(function (x) { dots.appendChild(mk("i", x.viewed ? "seen" : "new")); });
+  var meta = mk("div", "lv-meta");
+  meta.textContent = nUp(items.length) + " \u2022 " + leftS(items[0].expires_ms);
+  bar.appendChild(dots); bar.appendChild(meta);
+  prev.appendChild(bar);
+
+  var body = mk("div", "lv-body");
+  body.appendChild(avatarEl(c, "", 32));
+  var info = mk("div", "lv-info");
+  var top = mk("div", "lv-top");
+  var nm = mk("span", "lv-nm"); nm.textContent = c.username;
+  var tm = mk("span", "lv-tm"); tm.textContent = agoS(c.latest_ms);
+  top.appendChild(nm); top.appendChild(tm);
+  var cp = mk("div", "lv-cap"); cp.textContent = capOf(it);
+  info.appendChild(top); info.appendChild(cp);
+  body.appendChild(info);
+
+  card.appendChild(prev); card.appendChild(body);
+  card.onclick = function () {
+    openViewer({ user_id: c.user_id, username: c.username, avatar_url: c.avatar_url, items: c.items, mine: false });
+  };
+  return card;
+}
+// pencil: pick which of my updates to edit
+function pickEdit() {
+  var mine = feed.mine;
+  openSheet(app, "Edit which update?", mine.map(function (it) {
+    var ic = it.kind === "image" ? "\uD83D\uDCF7 " : it.kind === "video" ? "\uD83C\uDFAC " : it.kind === "poll" ? "\uD83D\uDCCA " : "\u270F\uFE0F ";
+    return [ic + String(capOf(it)).slice(0, 30) + "  \u00B7  " + agoS(it.created_ms), function () {
+      openViewer({ user_id: feed.me.id, username: "My status", avatar_url: feed.me.avatar_url, items: mine, mine: true, startId: it.id });
+      editCurrent();
+    }];
+  }));
+}
+function drawList() {
+  var box = $("list");
+  box.innerHTML = "";
+
+  /* my status card */
+  var mine = feed.mine;
+  var my = mk("div", "lv-my");
+  my.appendChild(avatarEl(feed.me, "", 54));
+  var mi = mk("div", "lv-myinfo");
+  var mn = mk("div", "lv-mynm"); mn.textContent = "My Status";
+  var ms = mk("div", "lv-mysub");
+  ms.textContent = mine.length ? nUp(mine.length) + " \u2022 " + leftS(mine[0].expires_ms) : "Tap Add to post a status";
+  mi.appendChild(mn); mi.appendChild(ms);
+  my.appendChild(mi);
+  var add = mk("button", "lv-add"); add.type = "button";
+  add.innerHTML = ico(P.plus, 18) + "<span>Add</span>";
+  add.onclick = function (e) { e.stopPropagation(); openChooser(); };
+  my.appendChild(add);
+  if (mine.length) {
+    var pen = mk("button", "st-btn lv-pen"); pen.type = "button";
+    pen.setAttribute("aria-label", "Edit status");
+    pen.innerHTML = ico(P.pen, 22);
+    pen.onclick = function (e) { e.stopPropagation(); pickEdit(); };
+    my.appendChild(pen);
+  }
+  my.onclick = function () {
+    if (mine.length) openViewer({ user_id: feed.me.id, username: "My status", avatar_url: feed.me.avatar_url, items: mine, mine: true });
+    else openChooser();
+  };
+  box.appendChild(my);
+
+  /* contacts (search by name) */
+  function hit(c) { return !q || String(c.username || "").toLowerCase().indexOf(q) >= 0; }
+  var live = feed.contacts.filter(function (c) { return !c.muted && hit(c); });
+  var muted = feed.contacts.filter(function (c) { return !!c.muted && hit(c); });
+  live.sort(function (a, b) {
+    return (allViewed(a) ? 1 : 0) - (allViewed(b) ? 1 : 0) || b.latest_ms - a.latest_ms;
+  });
+
+  if (live.length) {
+    var g = mk("div", "lv-grid");
+    live.forEach(function (c) { g.appendChild(makeCard(c, false)); });
+    box.appendChild(g);
+  } else if (!muted.length) {
+    var nt = mk("div", "st-note");
+    nt.textContent = q ? "No match" : "No status updates from your contacts yet";
+    box.appendChild(nt);
+  }
+
+  /* muted card: hidden until tapped */
+  if (muted.length) {
+    var mh = mk("div", "lv-mh");
+    mh.innerHTML = ico('<path d="M13.73 21a2 2 0 0 1-3.46 0"/><path d="M18.63 13A17.89 17.89 0 0 1 18 8"/><path d="M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h14"/><path d="M18 8a6 6 0 0 0-9.33-5"/><line x1="1" y1="1" x2="23" y2="23"/>', 20);
+    var lb = mk("span"); lb.style.flex = "1";
+    lb.textContent = "Muted updates (" + muted.length + ")";
+    var ch = mk("span");
+    ch.style.display = "flex";
+    ch.innerHTML = ico(mutedOpen ? '<polyline points="18 15 12 9 6 15"/>' : '<polyline points="6 9 12 15 18 9"/>', 20);
+    mh.appendChild(lb); mh.appendChild(ch);
+    mh.onclick = function () { mutedOpen = !mutedOpen; drawList(); };
+    box.appendChild(mh);
+    if (mutedOpen) {
+      var mg = mk("div", "lv-grid");
+      muted.forEach(function (c) { mg.appendChild(makeCard(c, true)); });
+      box.appendChild(mg);
+    }
   }
 }
 function loadFeed() {
