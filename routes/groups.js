@@ -629,7 +629,7 @@ async function buildList(me, lockedFlag) {
   // messages with id <= LOW are not for me (joined later, or I deleted the chat for me)
   const LOW = "GREATEST(m.visible_from - 1, COALESCE(p.cleared_upto, 0))";
   const [rows] = await db.query(
-    "SELECT g.id, g.name, g.avatar_url, g.created_by AS creator_id, g.created_at, m.is_admin AS my_admin, " +
+    "SELECT g.id, g.name, g.avatar_url, g.created_by AS creator_id, g.created_at, m.is_admin AS my_admin, g.only_admins_send, " +
     "COALESCE(p.pinned, 0) AS pinned, COALESCE(p.muted, 0) AS muted, p.muted_until AS muted_until, COALESCE(p.locked, 0) AS locked, " +
     "(SELECT COUNT(*) FROM group_members m2 WHERE m2.group_id = g.id) AS member_count, " +
     "(SELECT " + LASTTXT + " FROM group_messages gm WHERE gm.group_id = g.id AND gm.id > " + LOW + notHidden("gm") + " ORDER BY gm.id DESC LIMIT 1) AS last_text, " +
@@ -659,7 +659,8 @@ async function buildList(me, lockedFlag) {
       last_text: r.last_text || "",
       last_sender: r.last_sender || "",
       last_at: r.last_at || r.created_at,
-      is_group: true
+        is_group: true,
+      can_send: Number(r.only_admins_send) !== 1 || Number(r.creator_id) === me || Number(r.my_admin) === 1
     };
   });
   groups.sort(function (a, b) {
