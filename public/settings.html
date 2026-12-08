@@ -2449,7 +2449,7 @@ function pageBusy(b) {
   [["girl", "Girl"], ["boy", "Boy"]].forEach(function (g) {
     var gb = mk("button", "chip" + (f.gender === g[0] ? " on" : ""), g[1]);
     gb.type = "button";
-    gb.onclick = function () { f.gender = g[0]; BUSY.msg = ""; busySave(BUSY.enabled); };
+    gb.onclick = function () { f.gender = g[0]; BUSY.msg = ""; BUSY.dirty = true; if (BUSY.enabled) busySave(true); else render(); };
     gw.appendChild(gb);
   });
   b.appendChild(gw);
@@ -2754,12 +2754,14 @@ async function busySave(enabled) {
   try {
     var d = await api("POST", "/api/busy", {
       enabled: enabled, message: f.message, start: f.start, end: f.end, repeat: f.repeat, days: f.days, gender: f.gender,
-      date: f.repeat === "once" ? (f.date || istDate(0)) : ""
+          date: f.repeat === "once" ? (f.date || istDate(0)) : ""
     });
     applyBusy(d, true);
     toast(enabled ? "Busy mode saved" : "Busy mode is off");
   } catch (e) {
     BUSY.msg = e.message || "Could not save";
+    BUSY.open = true;
+    toast(BUSY.msg);
   }
   BUSY.saving = false;
   render();
@@ -2777,7 +2779,7 @@ function pageBusy(b) {
     return;
   }
   var f = BUSY.form;
-  if (f.repeat === "once" && !f.date) f.date = istDate(0);
+  if (f.repeat === "once" && (!f.date || f.date < istDate(0))) f.date = istDate(0);
   if (BUSY.enabled) BUSY.open = false;
   var shown = BUSY.enabled || !!BUSY.open;
   var sub = BUSY.active ? "On now. Auto-replying until " + untilText(BUSY.until)
@@ -2800,7 +2802,7 @@ function pageBusy(b) {
   [["girl", "Girl"], ["boy", "Boy"]].forEach(function (g) {
     var gb = mk("button", "chip" + (f.gender === g[0] ? " on" : ""), g[1]);
     gb.type = "button";
-    gb.onclick = function () { f.gender = g[0]; BUSY.msg = ""; busySave(BUSY.enabled); };
+    gb.onclick = function () { f.gender = g[0]; BUSY.msg = ""; BUSY.dirty = true; if (BUSY.enabled) busySave(true); else render(); };
     gw.appendChild(gb);
   });
   b.appendChild(gw);
