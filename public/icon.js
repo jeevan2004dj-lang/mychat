@@ -25,7 +25,7 @@
   }
   apply();
 
-   function mk(tag, cls, text) {
+  function mk(tag, cls, text) {
     var e = document.createElement(tag);
     if (cls) e.className = cls;
     if (text != null) e.textContent = text;
@@ -67,21 +67,42 @@
     function changed() { return JSON.stringify(norm(P)) !== JSON.stringify(norm(saved)); }
     function upd() { if (save) { save.classList.toggle("off", !changed()); save.disabled = !changed(); } }
 
+    function stepHead(n, title) {
+      var h = mk("div");
+      h.style.cssText = "display:flex;align-items:center;gap:8px;margin:16px 16px 6px";
+      var c = mk("div", null, String(n));
+      c.style.cssText = "width:20px;height:20px;border-radius:50%;background:#534AB7;color:#fff;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none";
+      var t = mk("div", null, title);
+      t.style.cssText = "font-size:13px;font-weight:600;color:#555";
+      h.appendChild(c);
+      h.appendChild(t);
+      host.appendChild(h);
+    }
+    function liveBox() {
+      var d = mk("div", "note");
+      d.style.cssText = "margin:8px 12px 0;padding:9px 12px;background:#EEEDFE;color:#3C3489;border-radius:12px;font-size:12px;line-height:1.5";
+      return d;
+    }
+
     function draw() {
       host.innerHTML = "";
-      host.appendChild(mk("div", "note", "Choose the icon for your app. Nothing changes until you tap Save changes."));
+      host.appendChild(mk("div", "note", "Choose how the app looks on your phone. Nothing changes until you tap Save changes."));
 
+      stepHead(1, "Choose an icon");
       var tiles = mk("div");
-      tiles.style.cssText = "display:flex;gap:10px;margin:12px 14px 0";
+      tiles.style.cssText = "display:flex;gap:10px;margin:0 12px";
       ["def", "calc", "weather"].forEach(function (k) {
         var t = mk("button");
         t.type = "button";
-        t.style.cssText = "flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;background:var(--inb);color:var(--txt);border-radius:12px;font-size:13px;cursor:pointer;border:" + (P.icon === k ? "2px solid var(--accent)" : "1px solid var(--bd)");
+        var sel = P.icon === k;
+        t.style.cssText = "flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;color:#222;border-radius:14px;font-size:13px;cursor:pointer;border:2px solid " + (sel ? "#534AB7" : "#ececf2") + ";background:" + (sel ? "#EEEDFE" : "#fff");
         var lg = mk("div");
         lg.style.cssText = "width:56px;height:56px";
         lg.innerHTML = LOGO[k];
         t.appendChild(lg);
-        t.appendChild(mk("span", null, NAMES[k]));
+        var nm = mk("span", null, NAMES[k]);
+        if (sel) nm.style.cssText = "font-weight:600;color:#3C3489";
+        t.appendChild(nm);
         t.onclick = function () {
           if (P.icon === k) return;
           P.icon = k;
@@ -95,10 +116,10 @@
       if (P.icon === "def") {
         host.appendChild(mk("div", "note", "Normal MyChat icon. The app opens normally."));
       } else {
-        host.appendChild(mk("div", "sec", "How should it work?"));
+        stepHead(2, "How should it open?");
         var c = mk("div", "card");
         [["only", "Only change the icon", "The app opens normally. No fake page, no secret."],
-         ["lock", "Icon + secret lock", "A fake " + NAMES[P.icon].toLowerCase() + " page shows first. You must do your secret to open the app."]
+         ["lock", "Add a secret", "A fake " + NAMES[P.icon].toLowerCase() + " page shows first. You must do your secret to open MyChat."]
         ].forEach(function (o) {
           var r = mk("div", "it");
           var g = mk("div", "grow");
@@ -111,6 +132,7 @@
         });
         host.appendChild(c);
         if (P.mode === "lock") {
+          stepHead(3, "Your secret");
           if (P.icon === "calc") drawCalc(); else drawWeather();
         }
       }
@@ -127,24 +149,36 @@
     }
 
     function drawCalc() {
-      host.appendChild(mk("div", "sec", "Calculator secret number"));
       var ci = mk("input", "field");
+      ci.style.marginTop = "0";
       ci.type = "tel";
       ci.inputMode = "numeric";
       ci.maxLength = 12;
-      ci.placeholder = "Example: 1234";
+      ci.placeholder = "Secret number, example: 1234";
       ci.autocomplete = "off";
       ci.value = P.calc;
-      ci.oninput = function () { ci.value = ci.value.replace(/\D/g, ""); P.calc = ci.value; upd(); };
       host.appendChild(ci);
-      host.appendChild(mk("div", "note", "Type this number, then = , to open the app. Use at least 3 digits."));
+      var live = liveBox();
+      host.appendChild(live);
+      function sum() {
+        live.textContent = P.calc.length >= 3
+          ? "To open MyChat: type " + P.calc + " then press ="
+          : "Use at least 3 digits. Example: type 1234 then press =";
+      }
+      ci.oninput = function () { ci.value = ci.value.replace(/\D/g, ""); P.calc = ci.value; sum(); upd(); };
+      sum();
     }
 
     function drawWeather() {
-      host.appendChild(mk("div", "sec", "Weather secret"));
       var w = P.w;
+      var box = mk("div");
+      box.style.cssText = "display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 16px;font-size:14px;color:#222";
+      var unit = mk("span", null, w.m === "tap" ? "times" : "seconds");
+      var live = liveBox();
       var pv = mk("div");
       pv.style.cssText = "background:linear-gradient(180deg,#2f6fb5,#6aa7e0);color:#fff;border-radius:14px;padding:12px;margin:10px 16px;text-align:center";
+
+      function sum() { live.textContent = "Your secret: " + wText(w) + ". Do this on the fake weather page."; }
       function preview() {
         var items = [["city", "Chennai"], ["temp", "30\u00B0"], ["cond", "Partly cloudy"], ["humid", "Humidity 68%"], ["wind", "Wind 12 km/h"]];
         pv.innerHTML = "";
@@ -165,6 +199,7 @@
       }
       function sel(list, val, fn) {
         var s = mk("select", "field");
+        s.style.cssText = "width:auto;margin:0;padding:8px 10px";
         list.forEach(function (x) {
           var o = document.createElement("option");
           o.value = x[0];
@@ -172,16 +207,22 @@
           s.appendChild(o);
         });
         s.value = String(val);
-        s.onchange = function () { fn(s.value); preview(); upd(); };
+        s.onchange = function () { fn(s.value); preview(); sum(); upd(); };
         return s;
       }
-      host.appendChild(sel([["city", "City name"], ["temp", "Temperature"], ["cond", "Condition"], ["humid", "Humidity"], ["wind", "Wind"]], w.k, function (v) { w.k = v; }));
-      host.appendChild(sel([["tap", "Tap"], ["hold", "Hold"]], w.m, function (v) { w.m = v; }));
       var nums = [];
       for (var i = 1; i <= 9; i++) nums.push([String(i), String(i)]);
-      host.appendChild(sel(nums, w.n, function (v) { w.n = Number(v); }));
-      host.appendChild(mk("div", "note", "Choose the word, tap or hold, and how many times (or seconds)."));
+
+      box.appendChild(sel([["tap", "Tap"], ["hold", "Hold"]], w.m, function (v) { w.m = v; unit.textContent = v === "tap" ? "times" : "seconds"; }));
+      box.appendChild(mk("span", null, "the"));
+      box.appendChild(sel([["city", "City name"], ["temp", "Temperature"], ["cond", "Condition"], ["humid", "Humidity"], ["wind", "Wind"]], w.k, function (v) { w.k = v; }));
+      box.appendChild(sel(nums, w.n, function (v) { w.n = Number(v); }));
+      box.appendChild(unit);
+      host.appendChild(box);
+      host.appendChild(live);
+      host.appendChild(mk("div", "note", "Live preview. The dashed box shows where to do it."));
       host.appendChild(pv);
+      sum();
       preview();
     }
 
@@ -193,21 +234,28 @@
         return;
       }
       var iconChanged = P.icon !== saved.icon;
-      var lines = ["Icon: " + NAMES[P.icon]];
+      var rows = [["Icon", NAMES[P.icon]]];
       if (P.icon !== "def") {
         if (P.mode === "lock") {
-          lines.push("Secret: " + (P.icon === "calc" ? "number " + P.calc : wText(P.w)));
-          lines.push("Lock again: " + ctx.lockAgain());
+          rows.push(["Secret", P.icon === "calc" ? "Number " + P.calc + ", then press =" : wText(P.w)]);
+          rows.push(["Lock again", ctx.lockAgain()]);
         } else {
-          lines.push("No secret. The app opens normally.");
+          rows.push(["Secret", "None. The app opens normally."]);
         }
       }
-      var txt = lines.join("\n");
+      var warn = [];
       if (P.mode === "lock" && P.icon !== "def" && saved.mode !== "lock" && ctx.lockCount() >= 2) {
-        txt += "\n\nEach lock adds one more step every time you open the app.";
+        warn.push("Each lock adds one more step every time you open the app.");
       }
-      if (iconChanged) txt += "\n\nThe app will close to change the icon. Open it again from your home screen. Your chats and settings stay safe.";
-      var ok = await ctx.ask("Save app icon settings?", txt, "Save", false);
+      if (iconChanged) warn.push("The app will close to change the icon. Open it again from your home screen. Your chats and settings stay safe.");
+      var ok;
+      if (ctx.askRows) {
+        ok = await ctx.askRows("Save app icon settings?", rows, warn.join(" "), "Save");
+      } else {
+        var txt = rows.map(function (r) { return r[0] + ": " + r[1]; }).join("\n");
+        if (warn.length) txt += "\n\n" + warn.join("\n\n");
+        ok = await ctx.ask("Save app icon settings?", txt, "Save", false);
+      }
       if (!ok) return;
 
       var lock = P.icon !== "def" && P.mode === "lock";
@@ -216,7 +264,7 @@
       set("mychat_weather_secret", (lock && P.icon === "weather") ? JSON.stringify(P.w) : "");
       apply();
       saved = readSaved();
-          if (iconChanged) {
+      if (iconChanged) {
         try {
           var C = window.Capacitor;
           if (!C || !C.Plugins || !C.Plugins.AppIcon) {
@@ -229,12 +277,12 @@
           ctx.toast("setIcon error: " + (e && e.message ? e.message : e));
         }
       }
-     try { localStorage.setItem("mychat_icon_lock", lock ? "1" : "0"); window.MyChatLock.markAll(); } catch (e) {}
+      try { localStorage.setItem("mychat_icon_lock", lock ? "1" : "0"); window.MyChatLock.markAll(); } catch (e) {}
       ctx.toast("Saved");
       ctx.done();
     }
 
-      draw();
+    draw();
 
     /* ask Android which icon is really on, and fix the saved value if it differs */
     try {
