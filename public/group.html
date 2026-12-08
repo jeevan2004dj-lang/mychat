@@ -5940,7 +5940,7 @@ function mediaQueue(o) {
   }
   return qSend("group_send", payload, { file: o.blob, uploadKind: o.kind, name: o.name, trim: tr, meta: takeReply(payload) }).then(function () { return true; });
 }
-if (window.MyChatMedia) window.MyChatMedia.setup({ app: app, emit: mediaEmit, queue: mediaQueue, onSave: markSavedUrl });
+if (window.MyChatMedia) window.MyChatMedia.setup({ app: app, emit: mediaEmit, queue: mediaQueue, onSave: markSavedUrl, noOnce: true });
 
 function openPreview(files) {
   if (!files || !files.length) return;
