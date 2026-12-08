@@ -677,9 +677,10 @@ function pageAlerts(b) {
 async function loadPrivacy() {
   try {
     var d = await api("GET", "/api/chats/me/privacy");
+    if (Date.now() - (S.privAt || 0) < 1500) return;
     S.priv = {
       receipts: !!d.receipts,
-           lastseen: !!d.lastseen,
+      lastseen: !!d.lastseen,
       ls: d.ls !== undefined ? Number(d.ls) : (d.lastseen ? 1 : 0),
       typing: !!d.typing,
       photo: !!d.photo
@@ -699,7 +700,9 @@ async function savePriv(key, val) {
   try {
     var body = {};
     body[key] = val;
+    S.privAt = Date.now();
     await api("POST", "/api/chats/me/privacy", body);
+    S.privAt = Date.now();
     tell("privacy_changed");
   } catch (e) {
     S.priv[key] = old;
@@ -713,7 +716,9 @@ async function saveLs(v) {
   S.priv.lastseen = v === 1;
   render();
   try {
+    S.privAt = Date.now();
     await api("POST", "/api/chats/me/privacy", { ls: v });
+    S.privAt = Date.now();
     tell("privacy_changed");
   } catch (e) {
     S.priv.ls = old;
