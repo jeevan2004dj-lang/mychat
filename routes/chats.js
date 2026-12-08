@@ -893,11 +893,12 @@ function readProfile(v) {
 
 router.get("/me/profile", async (req, res) => {
   try {
-    const [r] = await db.query("SELECT username, mobile, avatar_url, profile_cfg FROM users WHERE id = ?", [req.user.id]);
+      const [r] = await db.query("SELECT username, mobile, email, avatar_url, profile_cfg FROM users WHERE id = ?", [req.user.id]);
     if (!r.length) return res.status(404).json({ error: "User not found" });
     res.json({
       username: r[0].username,
       mobile: r[0].mobile || "",
+      email: r[0].email || "",
       avatar_url: r[0].avatar_url || null,
       profile: readProfile(r[0].profile_cfg)
     });
