@@ -416,16 +416,15 @@ textarea.st-cap { display: block; resize: none; height: 46px; max-height: 120px;
 .st-searchbar input { width: 100%; box-sizing: border-box; border: 1.5px solid #cdbff0; border-radius: 22px; padding: 10px 16px; font-size: 16px; font-family: inherit; background: #f6f2fd; color: #1c1b22; outline: none; }
 .st-list { padding: 8px 14px 24px; }
 .st-fabs { display: none; }
-
-.lv-my { display: flex; align-items: center; gap: 12px; padding: 14px; margin-bottom: 16px; background: #efe9fb; border: 1.5px solid #d3c6f3; border-radius: 18px; cursor: pointer; }
+.lv-my { display: flex; align-items: center; gap: 10px; padding: 8px 12px; margin-bottom: 12px; background: #efe9fb; border: 1.5px solid #d3c6f3; border-radius: 14px; cursor: pointer; }
 .lv-myinfo { flex: 1; min-width: 0; }
-.lv-mynm { font-size: 17px; font-weight: 700; }
-.lv-mysub { font-size: 13px; color: #5b5568; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lv-add { flex: none; display: flex; align-items: center; gap: 6px; border: 0; border-radius: 22px; padding: 10px 18px; background: #d3eedf; color: #1e7a4d; font-size: 16px; font-weight: 600; font-family: inherit; cursor: pointer; }
+.lv-mynm { font-size: 15px; font-weight: 700; }
+.lv-mysub { font-size: 12px; color: #5b5568; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lv-add { flex: none; display: flex; align-items: center; gap: 5px; border: 0; border-radius: 18px; padding: 6px 14px; background: #d3eedf; color: #1e7a4d; font-size: 14px; font-weight: 600; font-family: inherit; cursor: pointer; }
 .lv-pen { flex: none; }
 
 .lv-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
-.lv-card { background: #fff; border-radius: 16px; box-shadow: 0 2px 10px rgba(60, 40, 110, .16); overflow: hidden; cursor: pointer; }
+.lv-card { background: #fff; border-radius: 16px; box-shadow: 0 4px 14px rgba(60, 40, 110, .28), 0 1px 3px rgba(60, 40, 110, .18); overflow: hidden; cursor: pointer; }
 .lv-card:active { transform: scale(.98); }
 .lv-card.dim { opacity: .6; }
 .lv-prev { position: relative; aspect-ratio: 16 / 10; background: #b9aee0 center / cover no-repeat; overflow: hidden; }
@@ -1728,7 +1727,7 @@ function drawList() {
   /* my status card */
   var mine = feed.mine;
   var my = mk("div", "lv-my");
-  my.appendChild(avatarEl(feed.me, "", 54));
+  my.appendChild(avatarEl(feed.me, "", 42));
   var mi = mk("div", "lv-myinfo");
   var mn = mk("div", "lv-mynm"); mn.textContent = "My Status";
   var ms = mk("div", "lv-mysub");
