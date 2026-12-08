@@ -323,6 +323,24 @@
   .dg .btn { background:#534AB7; color:#fff; border-radius:22px; }
   .dg .btn.soft { background:#f2f2f6; color:#222; }
   .dg .btn.danger { background:#C94A4A; }
+/* ===== settings home: green look ===== */
+.menu { background: #f1f5f1; }
+.menu .hd { height: 84px; min-height: 84px; padding: 0 14px 26px; box-sizing: border-box; color: #1c2a21; font-size: 22px; font-weight: 700;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 340 84' preserveAspectRatio='none'%3E%3Cpath d='M0 66C70 56 130 82 210 72S300 60 340 68V84H0Z' fill='%23c6efc2'/%3E%3Cpath d='M0 77C80 70 150 84 230 78S310 75 340 77V84H0Z' fill='%23f1f5f1'/%3E%3C/svg%3E") center / 100% 100% no-repeat, #e3f7e0; }
+.menu .hd button { color: #1f9d55; }
+.menu .card { background: #fff; border: 1px solid #dcebe0; border-radius: 16px; margin: 0 14px; box-shadow: 0 3px 10px rgba(0,0,0,.07); }
+.menu .card.profile { margin-top: 6px; }
+.menu .profile .av { background-color: #6dbf8e; color: #fff; border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+.menu .tt { font-size: 16px; color: #1c2a21; }
+.menu .ss { color: #6b7b71; }
+.so-pen { color: #1f9d55; }
+.menu .sec { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 500; color: #1c2a21; margin: 20px 16px 8px; }
+.menu .sec::before { content: ""; width: 5px; height: 20px; border-radius: 3px; background: #1fb35a; }
+.menu .ic { background: transparent; color: #1f9d55; }
+.menu .it { border-bottom-color: #e6efe8; }
+.menu .it.act { background: #f0fcf0; }
+.menu .ch { color: #666; }
+.so-out { margin: 22px 14px 24px; background: #fdecee; border: 1px solid #f3c4ca; color: #e02424; font-size: 17px; }
 </style>
 </head>
 <body>
@@ -532,13 +550,13 @@ var NAV = [
   ["alerts", "bell", "Alerts", "Get a notification for new messages"],
   ["privacy", "eye", "Privacy", "Choose what others can see"],
   ["lock", "lock", "App lock", "Keep your chats private"],
-  ["secret", "eyeoff", "Secret code", "Change or reset your hidden chats code"],
- ["impexp", "upload", "Import and export", "Bring in or save a chat"],
-  ["look", "type", "Appearance", "Themes, font and size"],
+  ["secret", "code", "Secret code", "Change or reset your hidden chats code"],
+  ["impexp", "upload", "Import and export", "Bring in or save a chat"],
+  ["look", "palette", "Customize look", "Themes, font and size"],
   ["busy", "moon", "Busy mode", "Auto-reply when you are busy"],
   ["panic", "alert", "Panic button", "Quick exit with a drag"]
 ];
-var TITLES = { alerts: "Alerts", privacy: "Privacy", lock: "App lock", lockpin: "PIN or password", lockicon: "App icon", lockdummy: "Dummy pages", secret: "Secret code", import: "Import chat", impexp: "Import and export", export: "Export chat",look: "Appearance", busy: "Busy mode", panic: "Panic button" };
+var TITLES = { alerts: "Alerts", privacy: "Privacy", lock: "App lock", lockpin: "PIN or password", lockicon: "App icon", lockdummy: "Dummy pages", secret: "Secret code", import: "Import chat", impexp: "Import and export", export: "Export chat",look: "Customize look", busy: "Busy mode", panic: "Panic button" };
 
 /* ---------- Alerts (saved on this device) ---------- */
 function b64(s) {
@@ -3313,6 +3331,8 @@ bu.onclick = function () { bu.className = "pick"; bd.className = ""; play("up");
 
 /* ---------- Import and export: choose page ---------- */
 ICONS.download = '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>';
+  ICONS.code = '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>';
+ICONS.palette = '<path d="M12 22a10 10 0 1 1 10-10c0 3-2 4-4 4h-2a2 2 0 0 0-1 3.7c.6.5.4 2.3-3 2.3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7" r="1"/><circle cx="15.5" cy="7" r="1"/>';
 
 function pageImpExp(b) {
   b.appendChild(mk("div", "note", "Choose what you want to do."));
@@ -3805,7 +3825,7 @@ function renderMenu() {
   m.appendChild(pc);
 
   [
-    ["Privacy and security", ["privacy", "lock", "secret", "panic"]],
+    ["Privacy & Security", ["privacy", "lock", "secret", "panic"]],
     ["Chats", ["look", "impexp"]],
     ["Notifications", ["alerts", "busy"]]
   ].forEach(function (g) {
