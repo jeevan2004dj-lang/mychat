@@ -131,7 +131,7 @@
   .sv-zr { left: 30%; right: 0; }
   .sv-shade { position: absolute; left: 0; right: 0; top: 0; height: 120px; background: linear-gradient(to bottom, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0)); pointer-events: none; }
   .sv-bars { position: absolute; left: 8px; right: 8px; top: 16px; display: flex; gap: 4px; z-index: 3; }
-  .sv-bar { flex: 1; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.35); overflow: hidden; }
+  .sv-bar { flex: 1; height: 2px; border-radius: 2px; background: rgba(255, 255, 255, 0.35); overflow: hidden; }
   .sv-bar i { display: block; height: 100%; width: 0; background: #fff; }
   .sv-head { position: absolute; left: 0; right: 0; top: 22px; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; z-index: 3; }
   .sv-head .st-btn { color: #fff; }
@@ -166,6 +166,9 @@
   .st-comp .st-sheet-ov, .sv .st-sheet-ov { position: absolute; inset: 0; }
   .st-sheet { max-width: 480px; border-radius: 14px; }
   .st-toast { left: calc(var(--sb, 380px) / 2); }
+}
+@media (min-width: 1100px) {
+  .sv, .st-comp { width: min(860px, calc(100vw - var(--sb, 380px) - 64px)); }
 }
 </style>
 <script>
@@ -411,7 +414,7 @@ textarea.st-cap { display: block; resize: none; height: 46px; max-height: 120px;
 .st-top { height: 64px; border-bottom: 0; padding: 0 10px 0 16px; gap: 4px; }
 .st-top .st-btn { color: #4a4458; }
 .st-logo { display: flex; color: #7c5cd6; margin-right: 6px; }
-.st-title { font-size: 26px; font-weight: 700; letter-spacing: -.3px; }
+.st-title { font-size: 23px; font-weight: 700; letter-spacing: -.3px; }
 .st-searchbar { flex: none; display: flex; padding: 0 16px 8px; background: #fff; }
 .st-searchbar input { width: 100%; box-sizing: border-box; border: 1.5px solid #cdbff0; border-radius: 22px; padding: 10px 16px; font-size: 16px; font-family: inherit; background: #f6f2fd; color: #1c1b22; outline: none; }
 .st-list { padding: 8px 14px 24px; }
@@ -433,7 +436,9 @@ textarea.st-cap { display: block; resize: none; height: 46px; max-height: 120px;
 .lv-tag { font-size: 11px; margin-top: 3px; opacity: .9; }
 .lv-shade { position: absolute; left: 0; right: 0; bottom: 0; height: 44px; background: linear-gradient(to top, rgba(0,0,0,.55), rgba(0,0,0,0)); pointer-events: none; }
 .lv-bar { position: absolute; left: 8px; right: 8px; bottom: 6px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.lv-dots { flex: none; display: flex; gap: 3px; }
+.lv-dots { flex: none; display: flex; align-items: center; gap: 3px; }
+.lv-dots b { font-size: 11px; font-weight: 700; color: #fff; }
+.lv-dots i.new:not(:first-child) { margin-left: 5px; }
 .lv-dots i { display: block; width: 8px; height: 8px; border-radius: 50%; }
 .lv-dots i.new { background: #34c46e; }
 .lv-dots i.seen { background: #c9ccd1; }
@@ -446,6 +451,18 @@ textarea.st-cap { display: block; resize: none; height: 46px; max-height: 120px;
 .lv-cap { font-size: 13px; color: #3b3646; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 1px; }
 .lv-mh { display: flex; align-items: center; gap: 10px; padding: 13px 14px; margin: 4px 0 12px; background: #efe9fb; border: 1.5px solid #d3c6f3; border-radius: 14px; color: #4527a0; font-size: 15px; font-weight: 600; cursor: pointer; }
 
+@media (min-width: 900px) {
+  .lv-grid { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 10px; }
+  .lv-card { border-radius: 12px; }
+  .lv-bar { left: 6px; right: 6px; bottom: 4px; flex-wrap: wrap; gap: 1px 6px; }
+  .lv-meta { font-size: 9.5px; }
+  .lv-body { gap: 5px; padding: 6px; }
+  .lv-body .st-av { width: 24px !important; height: 24px !important; }
+  .lv-top { flex-direction: column; align-items: stretch; gap: 0; }
+  .lv-nm { font-size: 12px; }
+  .lv-tm { font-size: 10px; }
+  .lv-cap { font-size: 11px; }
+}
 .st-app .st-gbar { background: #f3eefc; border-top: 0; }
 .st-app .st-gbar button.on { color: #3a2a78; }
 .st-app .st-gbar button.on b { background: #e0d4f8; border-color: transparent; }
@@ -1686,7 +1703,10 @@ function makeCard(c, muted) {
   prev.appendChild(mk("div", "lv-shade"));
   var bar = mk("div", "lv-bar");
   var dots = mk("div", "lv-dots");
-  items.slice(0, 5).forEach(function (x) { dots.appendChild(mk("i", x.viewed ? "seen" : "new")); });
+   var seenN = items.filter(function (x) { return x.viewed; }).length;
+  var newN = items.length - seenN;
+  if (seenN) { var sn = mk("b"); sn.textContent = seenN; dots.appendChild(sn); dots.appendChild(mk("i", "seen")); }
+  if (newN) { dots.appendChild(mk("i", "new")); var nn = mk("b"); nn.textContent = newN; dots.appendChild(nn); }
   var meta = mk("div", "lv-meta");
   meta.textContent = nUp(items.length) + " \u2022 " + leftS(items[0].expires_ms);
   bar.appendChild(dots); bar.appendChild(meta);
@@ -3471,7 +3491,7 @@ function openViewer(g) {
   if (del) { del.remove(); del = null; }
   x.innerHTML = ico(P.back);
   head.insertBefore(x, head.firstChild);
-  var more3 = mk("button", "st-btn"); more3.type = "button"; more3.innerHTML = ico(P.dots, 24); more3.setAttribute("aria-label", "Menu");
+  var more3 = mk("button", "st-btn"); more3.type = "button"; more3.innerHTML = ico(P.dots, 20); more3.setAttribute("aria-label", "Menu");
   more3.onclick = function () { openViewerMenu(); };
   head.appendChild(more3);
 
@@ -4948,7 +4968,7 @@ loadFeed();
 (function () {
   var d = document.getElementById("sbDrag"), on = false;
   function setW(x) {
-    var w = Math.max(280, Math.min(x, Math.min(640, window.innerWidth - 420)));
+    var w = Math.max(280, Math.min(x,Math.min(520, window.innerWidth - 420)));
     document.documentElement.style.setProperty("--sb", w + "px");
     try { localStorage.setItem("mychat_sb", String(w)); } catch (e) {}
     window.dispatchEvent(new Event("resize"));
