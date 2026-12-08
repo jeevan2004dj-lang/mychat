@@ -452,15 +452,8 @@ textarea.st-cap { display: block; resize: none; height: 46px; max-height: 120px;
 .lv-mh { display: flex; align-items: center; gap: 10px; padding: 13px 14px; margin: 4px 0 12px; background: #efe9fb; border: 1.5px solid #d3c6f3; border-radius: 14px; color: #4527a0; font-size: 15px; font-weight: 600; cursor: pointer; }
 
 @media (min-width: 900px) {
-  .st-list { container-type: inline-size; }
-  .lv-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-  .lv-prev { aspect-ratio: auto; height: 110px; }
-  @container (min-width: 300px) {
-    .lv-grid:has(> :nth-child(2)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-  @container (min-width: 430px) {
-    .lv-grid:has(> :nth-child(3)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  }
+  .lv-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .lv-prev { aspect-ratio: 4 / 5; height: auto; }
 }
 .st-app .st-gbar { background: #f3eefc; border-top: 0; }
 .st-app .st-gbar button.on { color: #3a2a78; }
