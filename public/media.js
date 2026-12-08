@@ -386,7 +386,9 @@ function paintTop() {
   cropRow.style.display = crop ? "flex" : "none";
    sendRow.style.display = crop ? "none" : "flex";
   var ob = sendRow.querySelector(".mm-once");
-  if (ob) { ob.style.display = it.kind === "file" ? "none" : "block"; ob.classList.toggle("on", !!it.once); }
+   var noOnce = typeof cfg.noOnce === "function" ? cfg.noOnce() : !!cfg.noOnce;
+  if (noOnce) it.once = false;
+  if (ob) { ob.style.display = (noOnce || it.kind === "file") ? "none" : "block"; ob.classList.toggle("on", !!it.once); }
 }
 
 function paintStage() {
@@ -955,7 +957,8 @@ window.MyChatMedia = {
     cfg.emit = o.emit;
         cfg.queue = o.queue || null;
     cfg.onSave = o.onSave || null;
-    cfg.openOnce = o.openOnce || null;
+       cfg.openOnce = o.openOnce || null;
+    cfg.noOnce = o.noOnce || null;
     addCss();
   },
   preview: preview,
