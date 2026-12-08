@@ -230,6 +230,26 @@
 .menu { right: 4px; }          /* dropdown lines up with the dots */
 body.dark #topbar #moreBtn,
 body.dark #topbar #callsBtn { color: #fff; }  /* keep visible in dark theme */
+/* purple design */
+#topbar { background: #f7f7f9; }
+#myAv { background-color: #EEEDFE; color: #534AB7; }
+#topbar #siteName { font-size: 20px; font-weight: 500; }
+.mbdg { background: #534AB7; }
+.busybanner { background: #EEEDFE; border: 0; }
+.bbdot { background: #534AB7; }
+.bbt, .bbu { color: #3C3489; }
+.bboff { border: 0; background: #fff; color: #534AB7; }
+.newbar .gbtn { border: 0; background: #EEEDFE; color: #534AB7; font-weight: 500; }
+.chips button { border: 2px solid #f2f2f6; background: #f2f2f6; color: #222; font-weight: 400; }
+.chips button.on { background: #DFF3E4; border-color: #0F6E56; color: #0F6E56; }
+.row.sel { background: #DFF3E4; }
+.chk { background: #0F6E56; border-color: #fff; }
+.startrow .avatar { background: #534AB7; }
+.badge { background: #534AB7; color: #fff; }
+.badge.muted { background: #b7b7c4; }
+.draftlabel { color: #534AB7; }
+.last.typingtxt { color: #0F6E56; }
+.time.unread { color: #0F6E56; font-weight: 600; }
   </style>
 </head>
 <body>
@@ -733,7 +753,8 @@ function groupRow(g) {
   rt.className = "right";
   var tm = document.createElement("span");
   tm.className = "time";
-  tm.textContent = fmtDay(g.last_time || g.created_at);
+   tm.textContent = fmtDay(g.last_time || g.created_at);
+  if (unread > 0) tm.className = "time unread";
   rt.appendChild(tm);
 
   var ic = document.createElement("div");
@@ -1198,7 +1219,8 @@ function render() {
     rt.className = "right";
     var tm = document.createElement("span");
     tm.className = "time";
-    tm.textContent = fmtDay(c.last_time || c.created_at);
+      tm.textContent = fmtDay(c.last_time || c.created_at);
+    if (unread > 0) tm.className = "time unread";
     rt.appendChild(tm);
 
     var ic = document.createElement("div");
