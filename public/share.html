@@ -177,10 +177,10 @@ function refreshNodes() {
   });
 }
 window.__mcBack = function () {
-  refreshNodes();
-  var live = pvNodes.filter(isAlive);
-  if (live.length && cbCount === 0) {
-    live.forEach(function (n) { try { n.remove(); } catch (e) {} });
+  var pv = document.querySelector(".mm-pv");
+  if (pv && isAlive(pv)) {
+    var x = pv.querySelector('button[aria-label="Close"]');
+    if (x) x.click();
     return "handled";
   }
   if (busy || cbCount > 0) return "handled";
@@ -262,7 +262,7 @@ async function loadList() {
         pin: Number(c.pinned) || 0, time: new Date(c.last_time || c.created_at).getTime() || 0 });
     });
     (dg.groups || []).forEach(function (g) {
-      if (Number(g.locked) === 1) return;
+      if (Number(g.locked) === 1 || g.can_send === false) return;
       all.push({ t: "g", id: g.id, name: String(g.name || ""), av: g.avatar_url || "",
         pin: Number(g.pinned) || 0, time: new Date(g.last_time || g.created_at).getTime() || 0 });
     });
@@ -423,7 +423,8 @@ function openMediaPreview() {
   }
   if (!mediaReady) {
     mediaReady = true;
-    window.MyChatMedia.setup({ app: $("app"), emit: mediaEmit, queue: mediaQueue, onSave: function () {}, openOnce: function () {} });
+     window.MyChatMedia.setup({ app: $("app"), emit: mediaEmit, queue: mediaQueue, onSave: function () {}, openOnce: function () {},
+      noOnce: function () { return selected().some(function (x) { return x.t === "g"; }); } });
   }
   pvBefore = snapshotNodes();
   pvNodes = [];
