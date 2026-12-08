@@ -3167,8 +3167,18 @@ function pagePanic(b) {
   refreshBits();
 
   b = main;
-  b.appendChild(stepHead(needUrl ? 4 : 2, "Try it", "See your choices"));
-  panGuide(b);
+    var th = stepHead(needUrl ? 4 : 2, "Try it", PAN.guide ? "Tap to close" : "Tap to open");
+  th.style.cursor = "pointer";
+  var tbody = mk("div");
+  tbody.style.display = PAN.guide ? "block" : "none";
+  th.onclick = function () {
+    PAN.guide = !PAN.guide;
+    tbody.style.display = PAN.guide ? "block" : "none";
+    th.querySelector("small").textContent = PAN.guide ? "Tap to close" : "Tap to open";
+  };
+  b.appendChild(th);
+  b.appendChild(tbody);
+  panGuide(tbody);
   b.appendChild(mk("div", "note", "Your choices stay saved, even if you turn the switch off and on."));
 }
 function panGuide(b) {
