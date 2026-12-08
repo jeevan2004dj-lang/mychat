@@ -452,8 +452,18 @@ textarea.st-cap { display: block; resize: none; height: 46px; max-height: 120px;
 .lv-mh { display: flex; align-items: center; gap: 10px; padding: 13px 14px; margin: 4px 0 12px; background: #efe9fb; border: 1.5px solid #d3c6f3; border-radius: 14px; color: #4527a0; font-size: 15px; font-weight: 600; cursor: pointer; }
 
 @media (min-width: 900px) {
-  .lv-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
-  .lv-prev { aspect-ratio: 4 / 5; height: auto; }
+  .lv-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; }
+  .lv-card { position: relative; aspect-ratio: 1 / 1; }
+  .lv-prev { position: absolute; inset: 0; aspect-ratio: auto; height: 100%; }
+  .lv-prev.lv-txt { padding: 28px 8px 40px; }
+  .lv-shade { display: none; }
+  .lv-bar { top: 6px; bottom: auto; flex-wrap: wrap; gap: 2px 6px; }
+  .lv-body { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,.5); padding: 5px 6px; gap: 6px; }
+  .lv-body .st-av { width: 22px !important; height: 22px !important; font-size: 8px !important; }
+  .lv-nm, .lv-tm, .lv-cap { color: #fff; }
+  .lv-nm { font-size: 12px; }
+  .lv-tm { font-size: 10px; }
+  .lv-cap { font-size: 11px; }
 }
 .st-app .st-gbar { background: #f3eefc; border-top: 0; }
 .st-app .st-gbar button.on { color: #3a2a78; }
