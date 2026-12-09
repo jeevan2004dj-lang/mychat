@@ -437,6 +437,24 @@
 .detail.lt.pvg.bzg .bzd .bzch { margin-left: auto; }
 .detail.lt.pvg.bzg .bzd input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .detail.lt.pvg.bzg .btn { background: #3d9a34; border-radius: 30px; font-size: 20px; padding: 16px; margin: 20px 12px 24px; width: calc(100% - 24px); }
+/* ===== import chat page: green look ===== */
+.detail.lt.pvg.ipg::after { display: none; }
+.detail.lt.pvg.ipg .imc { padding: 16px; margin: 12px 12px 0; border-radius: 18px; }
+.detail.lt.pvg.ipg .imh { display: flex; align-items: center; gap: 14px; }
+.detail.lt.pvg.ipg .imh b { width: 40px; height: 40px; border-radius: 50%; background: #1f8a1f; color: #fff; font-size: 20px; display: flex; align-items: center; justify-content: center; flex: none; }
+.detail.lt.pvg.ipg .imt { flex: 1; min-width: 0; }
+.detail.lt.pvg.ipg .imt div { font-size: 18px; font-weight: 700; color: #111; }
+.detail.lt.pvg.ipg .imt small { display: block; font-size: 14px; color: #555; margin-top: 2px; }
+.detail.lt.pvg.ipg .imill { flex: none; display: flex; }
+.detail.lt.pvg.ipg .imbtn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; margin: 16px 0 0; padding: 14px; border: 2px solid #7fd07a; border-radius: 14px; background: linear-gradient(#f4fcf2, #e3f6e0); color: #167a16; font-size: 19px; font-weight: 600; cursor: pointer; }
+.detail.lt.pvg.ipg .msgline { margin: 10px 4px 0; font-size: 15px; }
+.detail.lt.pvg.ipg .imlbl { font-size: 16px; color: #444; margin: 18px 4px 8px; }
+.detail.lt.pvg.ipg .imsel { display: block; width: 100%; margin: 0; padding: 14px; font-size: 16px; border: 1.5px solid #cfd6cf; border-radius: 14px; background: #fff; color: #111; }
+.detail.lt.pvg.ipg .imph { display: flex; align-items: center; gap: 12px; padding: 0 14px; border: 1.5px solid #cfd6cf; border-radius: 14px; background: #fff; }
+.detail.lt.pvg.ipg .imph svg { color: #1f9a22; flex: none; }
+.detail.lt.pvg.ipg .imph input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; padding: 14px 0; font-size: 17px; color: #111; }
+.detail.lt.pvg.ipg .imgo { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; margin: 22px 0 0; padding: 16px; border-radius: 30px; background: #2e8b1f; color: #fff; font-size: 20px; font-weight: 600; }
+.detail.lt.pvg.ipg .bar { margin: 14px 0 0; }
 </style>
 </head>
 <body>
@@ -4037,7 +4055,206 @@ form.appendChild(mk("div", "sec", "Which name is you?"));
     go.classList.remove("off");
   };
 }
+ICONS.phone = '<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/>';
 
+var IMP_ILLU = '<svg xmlns="http://www.w3.org/2000/svg" width="130" height="68" viewBox="0 0 150 78" fill="none" stroke-linecap="round" stroke-linejoin="round">' +
+  '<rect x="3" y="3" width="36" height="62" rx="9" fill="#f3fbf1" stroke="#1f8a1f" stroke-width="3"/>' +
+  '<rect x="9" y="17" width="24" height="17" rx="5" fill="#4caf50"/>' +
+  '<path d="M14 34l-1 7 7-6z" fill="#4caf50"/>' +
+  '<line x1="14" y1="23" x2="28" y2="23" stroke="#fff" stroke-width="2.5"/>' +
+  '<line x1="14" y1="28" x2="24" y2="28" stroke="#fff" stroke-width="2.5"/>' +
+  '<line x1="52" y1="34" x2="82" y2="34" stroke="#1f8a1f" stroke-width="3"/>' +
+  '<polyline points="75 27 82 34 75 41" stroke="#1f8a1f" stroke-width="3"/>' +
+  '<path d="M97 4h20l12 12v32a3 3 0 0 1-3 3H97a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z" fill="#fff" stroke="#4caf50" stroke-width="3"/>' +
+  '<path d="M117 4v12h12z" fill="#c8efc4" stroke="#4caf50" stroke-width="2"/>' +
+  '<rect x="89" y="56" width="58" height="19" rx="9" fill="#e4f6e1" stroke="none"/>' +
+  '<text x="118" y="70" text-anchor="middle" font-size="12" font-weight="600" fill="#1f8a1f" stroke="none" font-family="sans-serif">.zip / .txt</text>' +
+  '</svg>';
+
+function pageImport(b) {
+  var data = null, files = {}, busy = false;
+
+  function stepCard(n, title, sub, right) {
+    var c = mk("div", "card imc");
+    var h = mk("div", "imh");
+    h.appendChild(mk("b", "", String(n)));
+    var t = mk("div", "imt");
+    t.appendChild(mk("div", "", title));
+    t.appendChild(mk("small", "", sub));
+    h.appendChild(t);
+    if (right) { var r = mk("div", "imill"); r.innerHTML = right; h.appendChild(r); }
+    c.appendChild(h);
+    return c;
+  }
+
+  /* Step 1 */
+  b.appendChild(stepCard(1, "Export the chat", "Save it from your other chat app", IMP_ILLU));
+
+  /* Step 2 */
+  var c2 = stepCard(2, "Choose the file", "A .zip or .txt file");
+  var fi = document.createElement("input");
+  fi.type = "file";
+  fi.accept = ".zip,.txt,text/plain,application/zip";
+  fi.hidden = true;
+  var pick = mk("button", "imbtn");
+  pick.type = "button";
+  pick.innerHTML = svg("upload", 26) + "<span>Choose chat file</span>";
+  pick.onclick = function () { if (!busy) fi.click(); };
+  c2.appendChild(pick);
+  c2.appendChild(fi);
+  var msg = mk("div", "msgline");
+  c2.appendChild(msg);
+  function say(t, ok) {
+    msg.style.color = ok ? "#333" : "#b3402f";
+    if (ok) msg.innerHTML = esc(t).replace(/^(\d+)/, '<span style="color:#1f8a1f;font-weight:600">$1</span>');
+    else msg.textContent = t;
+  }
+  b.appendChild(c2);
+
+  /* Step 3 (shows after a file is chosen) */
+  var form = stepCard(3, "Check and import", "Tell us who is who");
+  form.style.display = "none";
+  form.appendChild(mk("div", "imlbl", "Which name is you?"));
+  var sel = mk("select", "imsel");
+  form.appendChild(sel);
+  form.appendChild(mk("div", "imlbl", "Their mobile number"));
+  var ph = mk("div", "imph");
+  ph.innerHTML = svg("phone", 24);
+  var num = document.createElement("input");
+  num.type = "tel";
+  num.inputMode = "numeric";
+  num.maxLength = 10;
+  num.placeholder = "10-digit mobile number";
+  ph.appendChild(num);
+  form.appendChild(ph);
+  var go = mk("button", "btn imgo");
+  go.type = "button";
+  go.innerHTML = svg("upload", 26) + "<span>Check and import</span>";
+  form.appendChild(go);
+  var bar = mk("div", "bar");
+  var fill = mk("div");
+  bar.appendChild(fill);
+  form.appendChild(bar);
+  b.appendChild(form);
+  b.appendChild(mk("div", "imgap"));
+  b.lastChild.style.height = "24px";
+
+  fi.onchange = async function () {
+    data = null;
+    files = {};
+    form.style.display = "none";
+    var f = fi.files[0];
+    if (!f) return;
+    var txt = "";
+    try {
+      if (/\.zip$/i.test(f.name)) {
+        say("Reading zip...", true);
+        await impLoadZip();
+        var zip = await JSZip.loadAsync(f);
+        var txtEntry = null;
+        zip.forEach(function (path, ent) {
+          if (ent.dir) return;
+          var base = path.split("/").pop();
+          if (/\.txt$/i.test(base)) {
+            if (!txtEntry || /chat/i.test(base)) txtEntry = ent;
+          } else {
+            files[base.toLowerCase()] = ent;
+          }
+        });
+        if (!txtEntry) { say("No chat .txt found in the zip"); return; }
+        txt = await txtEntry.async("string");
+      } else {
+        if (f.size > 8 * 1024 * 1024) { say("File is too big"); return; }
+        txt = await f.text();
+      }
+    } catch (e) {
+      say("Could not read this file");
+      return;
+    }
+    var d = parseWhatsApp(txt);
+    if (d.names.length !== 2) {
+      say(d.names.length ? "This looks like a group chat. Only chats between 2 people can be imported" : "No messages found in this file");
+      return;
+    }
+    data = d;
+    sel.innerHTML = "";
+    d.names.forEach(function (n) {
+      var o = document.createElement("option");
+      o.value = n;
+      o.textContent = n;
+      sel.appendChild(o);
+    });
+    var guess = d.names.filter(function (n) { return n.toLowerCase() === myName.toLowerCase(); });
+    if (guess.length) sel.value = guess[0];
+    form.style.display = "block";
+    var withMedia = d.msgs.filter(function (m) { return m.file && files[m.file.toLowerCase()]; }).length;
+    say(d.msgs.length + " messages found, " + withMedia + " with photos, videos, voice or files", true);
+  };
+
+  go.onclick = async function () {
+    if (busy) return;
+    if (!data) { say("Choose the chat file first"); return; }
+    var number = num.value.trim();
+    if (!/^[6-9][0-9]{9}$/.test(number)) { say("Enter a 10-digit mobile number"); return; }
+    busy = true;
+    go.classList.add("off");
+    say("Checking number...", true);
+    try {
+      var cd = await api("POST", "/api/chats/import-check", { mobile: number });
+      var meName = sel.value;
+      var total = data.msgs.length;
+      var okAsk = await ask("Import " + total + " messages?",
+        "The number matches user \"" + cd.name + "\".\nMessages from \"" + meName + "\" will show as yours.", "Import", false);
+      if (!okAsk) { say(""); busy = false; go.classList.remove("off"); return; }
+
+      bar.style.display = "block";
+      var added = 0, failed = 0, part = [];
+      var flush = async function () {
+        if (!part.length) return true;
+        try {
+          var d = await api("POST", "/api/chats/import", { mobile: number, messages: part });
+          added += d.added;
+          part = [];
+          return true;
+        } catch (e) {
+          say(e.message || "Import failed");
+          return false;
+        }
+      };
+      for (var i = 0; i < total; i++) {
+        var m = data.msgs[i];
+        var o = { mine: m.name === meName, text: m.text.slice(0, 4000), at: m.at };
+        if (m.file) {
+          var ent = files[m.file.toLowerCase()];
+          if (ent) {
+            say("Message " + (i + 1) + " of " + total + ": uploading " + m.file + "...", true);
+            var up = await impUpload(ent, m.file);
+            if (up) {
+              o.name = m.file;
+              if (up.kind === "image") o.image = up.url;
+              else o.media = { url: up.url, type: up.kind, name: m.file };
+            } else {
+              failed++;
+            }
+          }
+        }
+        fill.style.width = Math.round(((i + 1) / total) * 100) + "%";
+        if (!o.text && !o.image && !o.media) continue;
+        part.push(o);
+        if (part.length >= 100) {
+          say("Saving messages... " + (i + 1) + " of " + total, true);
+          if (!(await flush())) { busy = false; go.classList.remove("off"); return; }
+        }
+      }
+      if (!(await flush())) { busy = false; go.classList.remove("off"); return; }
+      say("Done. " + added + " messages added" + (failed ? ". " + failed + " files could not be uploaded" : ""), true);
+    } catch (e) {
+      say(e.message || "Something went wrong. Try again");
+    }
+    busy = false;
+    go.classList.remove("off");
+  };
+}
 /* ---------- Profile photo ---------- */
 async function loadMe() {
   try {
@@ -4213,9 +4430,10 @@ function renderDetail() {
    d.className = "detail" + (["alerts", "privacy", "lock", "lockpin", "lockicon", "lockdummy", "secret", "busy", "look", "panic", "import", "impexp", "export"].indexOf(S.page) >= 0 ? " lt" : "");
 
   var hd = mk("div", "hd");
-if (S.page === "privacy" || S.page === "alerts" || S.page === "busy") d.classList.add("pvg");
+if (S.page === "privacy" || S.page === "alerts" || S.page === "busy" || S.page === "import") d.classList.add("pvg");
 if (S.page === "alerts") d.classList.add("alg");
 if (S.page === "busy") d.classList.add("bzg");
+if (S.page === "import") d.classList.add("ipg");
   var back = mk("button", "backbtn");
   back.type = "button";
   back.setAttribute("aria-label", "Back");
