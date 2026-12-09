@@ -494,45 +494,25 @@ html.live.shorts .rp .rpn { font-size: 9px !important; margin-left: 2px !importa
 html.live.shorts .msg .meta { display: none !important; }
 html.live.shorts .sname { display: inline !important; margin: 0 5px 0 0 !important; font-size: 12px !important; color: #9fd8ff !important; }
 html.live.shorts .msg .mtext { display: inline; }
-  /* ===== group top bar: green look (default theme only) ===== */
-html:not([data-theme]) #normalbar,
-html[data-theme="light"] #normalbar {
-  height: 76px;
-  border-bottom: 0;
+/* ===== group top bar: same green look as chat page (Light theme) ===== */
+html[data-theme="light"]:not(.live) #normalbar {
+  position: relative; z-index: 3; border-bottom: 0;
   background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 340 76' preserveAspectRatio='none'%3E%3Cpath d='M0 0H340V54C280 66 220 42 150 52S50 64 0 52Z' fill='%23e3f7e0'/%3E%3Cpath d='M0 52C50 64 100 46 150 52S280 66 340 54V60C280 72 220 48 150 58S50 70 0 58Z' fill='%23c6efc2'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
-  padding-bottom: 14px;
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 340 80' preserveAspectRatio='none'%3E%3Cpath d='M0 62C70 52 130 78 210 68S300 56 340 64V80H0Z' fill='%23c6efc2'/%3E%3Cpath d='M0 73C80 66 150 80 230 74S310 71 340 73V80H0Z' fill='%23fff'/%3E%3C/svg%3E") center / 100% 100% no-repeat,
+    linear-gradient(180deg, #f3fcf1, #e3f7e0);
 }
-html:not([data-theme]) #normalbar .back,
-html[data-theme="light"] #normalbar .back {
-  width: auto; height: auto; padding: 4px;
-  border: 0; border-radius: 0;
-  background: none; box-shadow: none;
-  color: #0f4d12;
-  display: flex; align-items: center; justify-content: center; flex: none;
+html[data-theme="light"]:not(.live):not(.mini) #normalbar { height: 80px; padding: 8px 6px 20px 8px; box-sizing: border-box; }
+html[data-theme="light"]:not(.live):not(.mini) .gmenu { top: 72px; }
+html[data-theme="light"]:not(.live):not(.embed) #backBtn { display: flex; }
+html[data-theme="light"]:not(.live) #backBtn {
+  padding: 4px 6px; flex: none; align-items: center; margin-right: 12px;
+  background: none; border: 0; box-shadow: none; color: #0a5d10;
 }
-html:not([data-theme]) #normalbar .back svg,
-html[data-theme="light"] #normalbar .back svg {
-  stroke-width: 2.8;
-}
-html:not([data-theme]) #normalbar .avatar,
-html[data-theme="light"] #normalbar .avatar {
-  background-color: #e6f2fb; color: #1c2a21;
-  border: 2px solid #cfe3f3; box-sizing: border-box;
-  font-weight: 600;
-}
-html:not([data-theme]) #normalbar .who p.name,
-html[data-theme="light"] #normalbar .who p.name {
-  color: #146317; font-size: 20px; font-weight: 700;
-}
-html:not([data-theme]) #normalbar .who p.status,
-html[data-theme="light"] #normalbar .who p.status {
-  color: #1f9a22; font-size: 14px;
-}
-html:not([data-theme]) #normalbar .iconbtn,
-html[data-theme="light"] #normalbar .iconbtn {
-  color: #1f9a22;
-}
+html[data-theme="light"]:not(.live) #av:not(.img) { background: #e4f1fb; color: #1c2a21; border: 1.5px solid #a9d9bd; }
+html[data-theme="light"]:not(.live) #nm { color: #0a5d10; font-weight: 700; }
+html[data-theme="light"]:not(.live) #st { color: #4b2a8c; font-weight: 400; }
+html[data-theme="light"]:not(.live) #normalbar .iconbtn { color: #0a9d12; }
+html[data-theme="light"]:not(.live) .inputbar .send { background: #0a9d12 !important; }
 </style>
 </head>
 <body>
