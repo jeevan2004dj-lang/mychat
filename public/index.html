@@ -328,6 +328,8 @@ html[data-theme="light"] .menu { top: 76px; }
   mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); }
 .avring.new { background: conic-gradient(#E24B4A, #EF9F27, #97C459, #1D9E75, #378ADD, #7F77DD, #D4537E, #E24B4A); animation: avspin 8s linear infinite; }
 .avring.seen { background: #b7bfba; }
+.avatar .dot { z-index: 3; }
+.avatar:has(.avring) .dot { right: -3px; bottom: -3px; width: 14px; height: 14px; }
 @keyframes avspin { to { transform: rotate(360deg); } }
   </style>
 </head>
