@@ -322,6 +322,13 @@ html[data-theme="light"] #topbar {
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 340 84' preserveAspectRatio='none'%3E%3Cpath d='M0 66C70 56 130 82 210 72S300 60 340 68V84H0Z' fill='%23c6efc2'/%3E%3Cpath d='M0 77C80 70 150 84 230 78S310 75 340 77V84H0Z' fill='%23fff'/%3E%3C/svg%3E") center / 100% 100% no-repeat, #e3f7e0;
 }
 html[data-theme="light"] .menu { top: 76px; }
+/* status ring */
+.avring { position: absolute; inset: -5px; border-radius: 50%; pointer-events: none;
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); }
+.avring.new { background: conic-gradient(#E24B4A, #EF9F27, #97C459, #1D9E75, #378ADD, #7F77DD, #D4537E, #E24B4A); animation: avspin 8s linear infinite; }
+.avring.seen { background: #b7bfba; }
+@keyframes avspin { to { transform: rotate(360deg); } }
   </style>
 </head>
 <body>
@@ -1241,7 +1248,7 @@ function render() {
       if (selectedIds().length > 0 || Date.now() < ignoreClickUntil) return;
       ev.preventDefault();
       ev.stopPropagation();
-      openAv(c.other_avatar, c.other_name, false);
+      openAvCard(c);
     };
     if (isSel) {
       var ck = document.createElement("span");
@@ -1318,6 +1325,7 @@ function render() {
     a.appendChild(av);
     a.appendChild(mid);
     a.appendChild(rt);
+       ringAv(av, c.other_id);
     list.appendChild(a);
   });
 
@@ -1869,6 +1877,90 @@ function openAv(url, name, mine) {
   document.getElementById("avRemove").style.display = (mine && url) ? "block" : "none";
   document.getElementById("avView").style.display = "flex";
 }
+/* ---------- Status ring ---------- */
+var stMap = {}; // user_id -> "new" or "seen"
+async function loadStatusRing() {
+  try {
+    var r = await fetch("/api/status/feed", { headers: { Authorization: "Bearer " + token } });
+    if (!r.ok) return;
+    var d = await r.json();
+    var m = {};
+    (d.contacts || []).forEach(function (u) {
+      if (u.muted || !u.items || !u.items.length) return;
+      m[Number(u.user_id)] = u.items.every(function (it) { return it.viewed; }) ? "seen" : "new";
+    });
+    if (JSON.stringify(m) !== JSON.stringify(stMap)) { stMap = m; render(); }
+  } catch (e) {}
+}
+function ringAv(av, uid) {
+  var s = stMap[Number(uid)];
+  if (!s) return;
+  var rg = document.createElement("span");
+  rg.className = "avring " + s;
+  av.appendChild(rg);
+}
+
+/* ---------- Info: opens Contact info inside chat.html ---------- */
+function openChatInfo(c) {
+  var base = "chat.html?id=" + encodeURIComponent(c.id) + "&name=" + encodeURIComponent(c.other_name);
+  if (isWide()) {
+    openChatId = Number(c.id);
+    openGroupId = null;
+    frame.setAttribute("data-id", String(c.id));
+    frame.src = base + "&embed=1&info=1";
+    frame.style.display = "block";
+    placeholder.style.display = "none";
+    render();
+  } else {
+    window.location.href = base + "&info=1";
+  }
+}
+
+/* ---------- Small card when tapping a profile photo ---------- */
+function openAvCard(c) {
+  var old = document.getElementById("avCard");
+  if (old) old.remove();
+  var ov = document.createElement("div");
+  ov.id = "avCard";
+  ov.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:250;display:flex;align-items:center;justify-content:center;padding:16px";
+  ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
+  var box = document.createElement("div");
+  box.style.cssText = "width:min(80vw,320px);background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 8px 30px rgba(0,0,0,.35)";
+
+  var pic = document.createElement("div");
+  pic.style.cssText = "position:relative;width:100%;aspect-ratio:1/1;background:#cfd8dc center/cover no-repeat;display:flex;align-items:center;justify-content:center;font-size:72px;font-weight:600;color:#fff;cursor:pointer";
+  if (c.other_avatar) pic.style.backgroundImage = 'url("' + c.other_avatar.replace("/upload/", "/upload/w_600,q_auto/") + '")';
+  else pic.textContent = String(c.other_name || "").slice(0, 2).toUpperCase();
+  var nm = document.createElement("div");
+  nm.textContent = c.other_name;
+  nm.style.cssText = "position:absolute;left:0;right:0;top:0;padding:12px 14px;background:rgba(0,0,0,.35);color:#fff;font-size:20px;font-weight:500;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
+  pic.appendChild(nm);
+  pic.onclick = function () { ov.remove(); openAv(c.other_avatar, c.other_name, false); };
+
+  var bar = document.createElement("div");
+  bar.style.cssText = "display:flex;border-top:1px solid #e6e6e6";
+  var items = [
+    ["Message", '<path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.6A8.4 8.4 0 1 1 21 11.5z"/>', function () { openChat(c.id, c.other_name); }],
+    ["Video call", '<rect x="2" y="6" width="14" height="12" rx="2"/><polygon points="22 8 16 12 22 16 22 8"/>', function () { if (window.MyChatCall) window.MyChatCall.start(c.id, c.other_name, true, c.other_avatar); }],
+    ["Info", '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>', function () { openChatInfo(c); }]
+  ];
+  if (Number(c.other_id) === Number(myId)) items.splice(1, 1);
+  items.forEach(function (it) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.setAttribute("aria-label", it[0]);
+    b.style.cssText = "flex:1;padding:14px 0;border:0;background:#fff;color:#0a9d12;cursor:pointer;display:flex;align-items:center;justify-content:center";
+    b.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + it[1] + '</svg>';
+    b.onclick = function () { ov.remove(); it[2](); };
+    bar.appendChild(b);
+  });
+
+  box.appendChild(pic);
+  box.appendChild(bar);
+  ov.appendChild(box);
+  document.body.appendChild(ov);
+}
+
 function makeZoomable(el) {
   var scale = 1, tx = 0, ty = 0;
   var pts = {}, startDist = 0, startScale = 1, lastTap = 0;
@@ -2238,6 +2330,8 @@ window.addEventListener("storage", function () { render(); });
 var mcLast = 0;
 window.__mcBack = function () {
   var av = document.getElementById("avView");
+  var cd = document.getElementById("avCard");
+  if (cd) { cd.remove(); return "handled"; }
   if (av && av.style.display === "flex") { closeAv(); return "handled"; }
   if (selectedIds().length > 0) { clearSelection(); return "handled"; }
   if (searchInp.value) { searchInp.value = ""; searchQuery = ""; render(); return "handled"; }
@@ -2257,6 +2351,17 @@ window.__mcBack = function () {
 connectSocket();
 loadChats();
 loadGroups();
+
+loadStatusRing();
+if (socket) {
+  socket.on("connect", loadStatusRing);
+  socket.on("status_update", loadStatusRing);
+  socket.on("status_viewed", loadStatusRing);
+}
+document.addEventListener("visibilitychange", function () {
+  if (document.visibilityState === "visible") loadStatusRing();
+});
+window.addEventListener("pageshow", function (ev) { if (ev.persisted) loadStatusRing(); });
 
 /* ---------- Busy banner, round search button, online fix ---------- */
 if (socket && window.MyChatPanic && window.MyChatPanic.registerSocket) window.MyChatPanic.registerSocket(socket);
