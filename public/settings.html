@@ -455,6 +455,17 @@
 .detail.lt.pvg.ipg .imph input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; padding: 14px 0; font-size: 17px; color: #111; }
 .detail.lt.pvg.ipg .imgo { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; margin: 22px 0 0; padding: 16px; border-radius: 30px; background: #2e8b1f; color: #fff; font-size: 20px; font-weight: 600; }
 .detail.lt.pvg.ipg .bar { margin: 14px 0 0; }
+/* ===== import/export pages ===== */
+.detail.lt.pvg.exg::after { display: none; }
+.detail.lt.pvg .ienote { margin: 12px 14px; padding: 16px 18px; background: #e9f7e6; border-radius: 18px; font-size: 17px; color: #111; }
+.detail.lt.pvg.ieg .tt { font-size: 18px; }
+.detail.lt.pvg.ieg .card .it { padding: 12px 0; }
+.detail.lt.pvg.exg .exs { display: flex; align-items: center; gap: 12px; margin: 12px 14px 0; padding: 0 16px; border: 1.5px solid #8fd88a; border-radius: 24px; background: #fff; }
+.detail.lt.pvg.exg .exs svg { color: #555; flex: none; }
+.detail.lt.pvg.exg .exs input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; padding: 14px 0; font-size: 17px; color: #111; }
+.detail.lt.pvg.exg .exn { margin: 14px 18px 10px; font-size: 15px; color: #444; }
+.detail.lt.pvg.exg .tt { font-size: 18px; }
+.detail.lt.pvg.exg .exd { width: 46px; height: 46px; border-radius: 50%; background: #e4f6e1; color: #1f9a22; display: flex; align-items: center; justify-content: center; flex: none; }
 </style>
 </head>
 <body>
@@ -4255,6 +4266,80 @@ function pageImport(b) {
     go.classList.remove("off");
   };
 }
+  function pageImpExp(b) {
+  b.appendChild(mk("div", "ienote", "Choose what you want to do."));
+  function opt(icon, title, sub, bg, fg, page) {
+    var r = row({ icon: icon, title: title, sub: sub, chev: true, onclick: function () { openPage(page, true); } });
+    var ic = r.querySelector(".ic");
+    ic.style.cssText = "width:56px;height:56px;border-radius:50%;background:" + bg + ";color:" + fg;
+    ic.innerHTML = svg(icon, 28);
+    return card([r]);
+  }
+  b.appendChild(opt("upload", "Import chat", "Bring your chat Memories here", "#efe3fb", "#6a35b8", "import"));
+  b.appendChild(opt("download", "Export chat", "Save a chat as a text file", "#fdf0c4", "#c48a00", "export"));
+}
+
+var EX_COLS = ["#d4f5d0", "#efe3fb", "#fdf0c4", "#d9ecfb"];
+
+function pageExport(b) {
+  if (EXP.list === null) {
+    b.appendChild(mk("div", "hint", EXP.err || "Loading your contacts..."));
+    if (EXP.err) {
+      var rt = mk("button", "btn soft", "Try again");
+      rt.type = "button";
+      rt.onclick = function () { EXP.err = ""; render(); loadExportList(); };
+      b.appendChild(rt);
+    }
+    return;
+  }
+  var sw = mk("div", "exs");
+  sw.innerHTML = svg("search", 22);
+  var si = document.createElement("input");
+  si.type = "text";
+  si.placeholder = "Search contacts";
+  si.autocomplete = "off";
+  si.value = EXP.q;
+  sw.appendChild(si);
+  b.appendChild(sw);
+  b.appendChild(mk("div", "exn", "Tap a contact to save the chat."));
+
+  var holder = mk("div");
+  b.appendChild(holder);
+
+  function fill() {
+    holder.innerHTML = "";
+    var q = EXP.q.trim().toLowerCase();
+    var items = EXP.list.filter(function (c) {
+      return !q || String(c.other_name || "").toLowerCase().indexOf(q) >= 0;
+    });
+    if (!items.length) {
+      holder.appendChild(mk("div", "hint", EXP.list.length ? "No contact found." : "You have no chats yet."));
+      return;
+    }
+    var box = mk("div", "card");
+    items.forEach(function (c, i) {
+      var r = mk("div", "it");
+      var av = mk("div", "av", String(c.other_name || "").slice(0, 2).toUpperCase());
+      av.style.cssText = "width:52px;height:52px;font-size:18px;color:#111;background-color:" + EX_COLS[i % EX_COLS.length];
+      if (c.other_avatar) {
+        av.style.backgroundImage = 'url("' + c.other_avatar.replace("/upload/", "/upload/w_100,h_100,c_fill,g_face/") + '")';
+        av.style.color = "transparent";
+      }
+      r.appendChild(av);
+      var g = mk("div", "grow");
+      g.appendChild(mk("div", "tt", c.other_name));
+      r.appendChild(g);
+      var d = mk("div", "exd");
+      d.innerHTML = svg("download", 22);
+      r.appendChild(d);
+      r.onclick = function () { exportOne(c); };
+      box.appendChild(r);
+    });
+    holder.appendChild(box);
+  }
+  si.oninput = function () { EXP.q = si.value; fill(); };
+  fill();
+}
 /* ---------- Profile photo ---------- */
 async function loadMe() {
   try {
@@ -4430,10 +4515,12 @@ function renderDetail() {
    d.className = "detail" + (["alerts", "privacy", "lock", "lockpin", "lockicon", "lockdummy", "secret", "busy", "look", "panic", "import", "impexp", "export"].indexOf(S.page) >= 0 ? " lt" : "");
 
   var hd = mk("div", "hd");
-if (S.page === "privacy" || S.page === "alerts" || S.page === "busy" || S.page === "import") d.classList.add("pvg");
+if (["privacy", "alerts", "busy", "import", "impexp", "export"].indexOf(S.page) >= 0) d.classList.add("pvg");
 if (S.page === "alerts") d.classList.add("alg");
 if (S.page === "busy") d.classList.add("bzg");
 if (S.page === "import") d.classList.add("ipg");
+if (S.page === "impexp") d.classList.add("ieg");
+if (S.page === "export") d.classList.add("exg");
   var back = mk("button", "backbtn");
   back.type = "button";
   back.setAttribute("aria-label", "Back");
