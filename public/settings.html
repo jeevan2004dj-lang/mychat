@@ -487,6 +487,32 @@
 .detail.lt.pvg.lkg .btn.soft { background: #e4f6e1; color: #146317; }
 .detail.lt.pvg.lkg .ap-saved { background: #e9f7e6; border: 1px solid #d6efd2; border-radius: 14px; margin: 16px 12px 24px; padding: 12px 14px; color: #444; }
 .detail.lt.pvg.lkg .field { border-radius: 14px; }
+/* ===== app lock, secret code, panic pages: green look ===== */
+.detail.lt.pvg.gnl { --bg:#f7faf7; --bar:#e4f4e1; --accent:#2e9e26; --out:#dcfbcb; --bd:#e2e8e2; --sub:#4d6b4f; }
+.detail.lt.pvg.gnl::after { display: none; }
+.detail.lt.pvg.gnl .sec { margin: 18px 16px 10px; }
+.detail.lt.pvg.gnl .sec::before { content: ""; width: 5px; height: 22px; border-radius: 3px; background: #1fb35a; flex: none; }
+.detail.lt.pvg.gnl .note { margin: 10px 18px 0; font-size: 14px; color: #666b75; }
+.detail.lt.pvg.gnl .note:first-child { margin: 12px 12px 4px; padding: 14px 16px; background: #e9f7e6; border: 1px solid #d6efd2; border-radius: 16px; color: #333; }
+.detail.lt.pvg.gnl .hint { background: #e9f7e6; border: 1px solid #d6efd2; border-radius: 16px; color: #333; margin: 12px; padding: 14px 16px; font-size: 14px; }
+.detail.lt.pvg.gnl .hint.ok { background: #e4f4e1; }
+.detail.lt.pvg.gnl .pill { background: #f0f2f0; color: #666; padding: 5px 12px; font-size: 13px; }
+.detail.lt.pvg.gnl .pill.on { background: #cdeccb; color: #146317; font-weight: 600; }
+.detail.lt.pvg.gnl .chip { background: #fff; border: 1px solid #d9dfd9; color: #222; padding: 9px 16px; border-radius: 20px; }
+.detail.lt.pvg.gnl .chip.on { background: #cdeccb; border-color: #cdeccb; color: #146317; font-weight: 700; }
+.detail.lt.pvg.gnl .btn { background: #2e8b1f; border-radius: 28px; padding: 14px; font-size: 16px; }
+.detail.lt.pvg.gnl .btn.soft { background: #e4f6e1; color: #146317; }
+.detail.lt.pvg.gnl .btn.off { opacity: .5; }
+.detail.lt.pvg.gnl .field { background: #fff; border: 1.5px solid #d6e4d6; border-radius: 14px; padding: 13px 14px; font-size: 16px; }
+.detail.lt.pvg.gnl .sh { font-size: 17px; font-weight: 700; color: #111; margin: 20px 16px 10px; }
+.detail.lt.pvg.gnl .sh b { background: #1f8a1f; }
+.detail.lt.pvg.gnl .pinfo { background: #e9f7e6; border: 1px solid #d6efd2; border-radius: 16px; color: #333; margin: 12px; }
+.detail.lt.pvg.gnl .pinfo svg { color: #1f9a22; }
+.detail.lt.pvg.gnl .pmini { border-radius: 16px; border: 1px solid #e8eee8; }
+.detail.lt.pvg.gnl .pmt2 { background: #e4f4e1; }
+.detail.lt.pvg.gnl .prow2 button { border-radius: 22px; background: #fff; border: 1px solid #d9dfd9; }
+.detail.lt.pvg.gnl .dialbtn { background: #fff; border-color: #d6e4d6; }
+.detail.lt.pvg.gnl .msgline { font-size: 14px; }
 </style>
 </head>
 <body>
@@ -4536,13 +4562,14 @@ function renderDetail() {
    d.className = "detail" + (["alerts", "privacy", "lock", "lockpin", "lockicon", "lockdummy", "secret", "busy", "look", "panic", "import", "impexp", "export"].indexOf(S.page) >= 0 ? " lt" : "");
 
   var hd = mk("div", "hd");
-if (["privacy", "alerts", "busy", "import", "impexp", "export", "look"].indexOf(S.page) >= 0) d.classList.add("pvg");
+if (["privacy", "alerts", "busy", "import", "impexp", "export", "look", "lock", "lockpin", "lockicon", "lockdummy", "secret", "panic"].indexOf(S.page) >= 0) d.classList.add("pvg");
 if (S.page === "alerts") d.classList.add("alg");
 if (S.page === "busy") d.classList.add("bzg");
 if (S.page === "import") d.classList.add("ipg");
 if (S.page === "impexp") d.classList.add("ieg");
 if (S.page === "export") d.classList.add("exg");
 if (S.page === "look") d.classList.add("lkg");
+if (["lock", "lockpin", "lockicon", "lockdummy", "secret", "panic"].indexOf(S.page) >= 0) d.classList.add("gnl");
   var back = mk("button", "backbtn");
   back.type = "button";
   back.setAttribute("aria-label", "Back");
