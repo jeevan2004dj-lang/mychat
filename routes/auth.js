@@ -20,7 +20,7 @@ function makeToken(user) {
 
 /* ---------- Signup (app only): human check + email OTP + 3 accounts per device ---------- */
 const DEVICE_MAX = 3;
-const IP_MAX_PER_DAY = 10;
+const IP_MAX_PER_DAY = 50;
 const LIMIT_MSG = "You have reached the maximum limit of 3 accounts on this device.";
 let signupReady = false;
 
