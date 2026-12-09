@@ -6373,6 +6373,36 @@ ttl.textContent = "Contact info";
 }
 $("av").onclick = openProfile;
 $("nm").onclick = openProfile;
+function autoLive() {
+  if (!navigator.geolocation) { toast("Location is not supported on this device"); return; }
+  if (myActiveLive().length) { toast("You are already sharing live location"); return; }
+  toast("Getting your location...");
+  navigator.geolocation.getCurrentPosition(async function (pos) {
+    var r = await emitRes("live_start", {
+      chatId: chatId,
+      lat: pos.coords.latitude,
+      lng: pos.coords.longitude,
+      endsAt: Date.now() + 7 * 86400000 - 10 * 60000
+    });
+    if (r && r.error) toast(r.error);
+    else toast("Live location started");
+  }, function () {
+    toast("Turn on location and allow access");
+  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+}
+if (params.get("live") === "1") {
+  var liveTry = 0;
+  var liveWait = setInterval(function () {
+    liveTry++;
+    if (typeof otherId !== "undefined" && otherId && socket && socket.connected) {
+      clearInterval(liveWait);
+      setTimeout(autoLive, 1200);
+    } else if (liveTry > 40) {
+      clearInterval(liveWait);
+      toast("Not connected. Try again");
+    }
+  }, 150);
+}
 if (params.get("info") === "1") {
   var infoTry = 0;
   var infoTimer = setInterval(function () {
