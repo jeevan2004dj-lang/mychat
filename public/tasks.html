@@ -163,6 +163,12 @@ button,.tap{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
   .toast{left:calc(var(--sb,380px)/2)}
   #up{right:auto;left:calc(var(--sb,380px) - 60px)}
 }
+  .app .gbar{background:#fff;border-top:1px solid #e3e3e3}
+.app .gbar button{color:#111;font-size:13px;min-height:60px}
+.app .gbar button b{display:flex;justify-content:center;width:auto;height:auto;line-height:0;margin:0 auto 5px;border:0;background:none}
+.app .gbar button.on{color:#1f9a22}
+.app .gbar button.on b{background:none;border:0}
+.app .gbar .tdt{border-color:#fff}
 </style>
 </head>
 <body>
@@ -171,7 +177,12 @@ button,.tap{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
   <header class="topbar"><a class="tkback" href="index.html" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg></a><div class="avatar" id="myAv"></div><h1 id="siteName">MyChat</h1><span id="title" style="display:none"></span><button class="logout" id="logout" type="button">Logout</button></header>
   <main class="tkmain" id="main"></main>
   <nav class="tknav" id="nav"></nav>
-  <div class="gbar" id="gbar"><button type="button" onclick="location.href='index.html'"><b>&#128172;</b>Chats<span class="gb" id="cbdg"></span></button><button type="button" onclick="location.href='status.html'"><b>&#11093;</b>Status</button><button type="button" onclick="location.href='entertainment.html'"><b>&#127916;</b>Entertainment</button><button type="button" class="on" onclick="go('my')"><b>&#9989;</b>Tasks<span class="tdt" id="tdt"></span></button></div>
+  <div class="gbar" id="gbar">
+  <button type="button" onclick="location.href='index.html'"><b><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.4A8.4 8.4 0 1 1 21 11.5z"/></svg></b>Chats<span class="gb" id="cbdg"></span></button>
+  <button type="button" onclick="location.href='status.html'"><b><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg></b>Status</button>
+  <button type="button" onclick="location.href='entertainment.html'"><b><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><polygon points="10 9 16 12 10 15 10 9"/></svg></b>Entertainment</button>
+  <button type="button" class="on" onclick="go('my')"><b><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><polyline points="8 12 11 15 16 9"/></svg></b>Tasks<span class="tdt" id="tdt"></span></button>
+</div>
 </div>
   <section class="rightpane" id="rp"><div><h2>Tasks</h2><p>Tap a task to see its details</p></div></section>
 <div class="split" id="split"></div>
