@@ -418,6 +418,25 @@
 .detail.lt.pvg.alg .note.pvnote { background: #e9f7e6; border: 1px solid #d6efd2; border-radius: 14px; margin: 14px 12px 20px; padding: 12px 14px; color: #444; }
 .detail.lt.pvg.alg .note.pvnote svg { color: #1f9a22; }
 .detail.lt.pvg.alg::after { display: none; }
+/* ===== busy mode page: green look ===== */
+.detail.lt.pvg.bzg::after { display: none; }
+.detail.lt.pvg.bzg .bzlbl { font-size: 17px; font-weight: 700; color: #111; margin: 16px 18px 8px; }
+.detail.lt.pvg.bzg .chips { margin: 0 14px; gap: 10px; }
+.detail.lt.pvg.bzg .chip { padding: 10px 24px; font-size: 16px; border-radius: 22px; background: #fff; border: 1px solid #d9dfd9; color: #222; }
+.detail.lt.pvg.bzg .chip.on { background: #cdeccb; border-color: #cdeccb; color: #146317; font-weight: 700; }
+.detail.lt.pvg.bzg textarea.field { width: calc(100% - 24px); margin: 0 12px; padding: 14px; font-size: 16px; min-height: 100px; border-radius: 16px; border: 1px solid #e2e8e2; background: #fff; }
+.detail.lt.pvg.bzg .bzc { padding: 12px 14px; margin: 14px 12px 0; }
+.detail.lt.pvg.bzg .bzh { display: flex; align-items: center; gap: 12px; padding-bottom: 8px; font-size: 18px; font-weight: 700; color: #111; }
+.detail.lt.pvg.bzg .bzh svg { color: #1f9a22; flex: none; }
+.detail.lt.pvg.bzg .bzr { display: flex; align-items: center; margin-left: 38px; padding: 12px 0; border-top: 1px solid #e8eee8; font-size: 16px; color: #222; cursor: pointer; }
+.detail.lt.pvg.bzg .bzr b { margin-left: auto; margin-right: 10px; font-weight: 600; color: #111; }
+.detail.lt.pvg.bzg .bzch { color: #555; display: flex; }
+.detail.lt.pvg.bzg .bzc .chips { margin: 10px 0 8px 38px; }
+.detail.lt.pvg.bzg .bzd { position: relative; display: flex; align-items: center; gap: 12px; margin: 12px 0 4px 38px; padding: 12px 14px; border: 1px solid #e2e8e2; border-radius: 18px; font-size: 16px; color: #222; }
+.detail.lt.pvg.bzg .bzd svg { color: #555; flex: none; }
+.detail.lt.pvg.bzg .bzd .bzch { margin-left: auto; }
+.detail.lt.pvg.bzg .bzd input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.detail.lt.pvg.bzg .btn { background: #3d9a34; border-radius: 30px; font-size: 20px; padding: 16px; margin: 20px 12px 24px; width: calc(100% - 24px); }
 </style>
 </head>
 <body>
@@ -3100,6 +3119,150 @@ function pageBusy(b) {
 
   b.appendChild(mk("div", "note", "Times are India time (IST). Your message is sent once to each person who writes to you while Busy mode is on. Nothing else is added to it. To stop it early, tap Turn off on the home page."));
 }
+  ICONS.cal = '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>';
+
+function pageBusy(b) {
+  if (!BUSY.loaded) {
+    b.appendChild(mk("div", "hint", BUSY.err || "Loading..."));
+    if (BUSY.err) {
+      var rt = mk("button", "btn soft", "Try again");
+      rt.type = "button";
+      rt.onclick = function () { BUSY.err = ""; render(); loadBusy(); };
+      b.appendChild(rt);
+    }
+    return;
+  }
+  var f = BUSY.form;
+  if (f.repeat === "once" && (!f.date || f.date < istDate(0))) f.date = istDate(0);
+  if (BUSY.enabled) BUSY.open = false;
+  var shown = BUSY.enabled || !!BUSY.open;
+  var sub = BUSY.active ? "On now. Auto-replying until " + untilText(BUSY.until)
+    : BUSY.enabled ? (BUSY.paused ? "Turned off for now. Comes back at the next start time" : "On. Waits for the start time")
+    : shown ? "Not saved yet" : "Off";
+  b.appendChild(card([toggleRow("Busy mode", sub, shown, function (v) {
+    BUSY.msg = "";
+    if (v && f.gender && String(f.message || "").trim()) { busySave(true); return; }
+    BUSY.open = v;
+    if (!v && BUSY.enabled) busySave(false); else render();
+  }, "clock")]));
+  if (!shown) { b.appendChild(mk("div", "hint", "To use Busy mode, turn on the toggle.")); return; }
+
+  function head(icon, title) {
+    var h = mk("div", "bzh");
+    h.innerHTML = svg(icon, 26) + "<span>" + title + "</span>";
+    return h;
+  }
+  function dmy(s) {
+    var p = String(s || "").split("-");
+    return p.length === 3 ? p[2] + "-" + p[1] + "-" + p[0] : "";
+  }
+  function timeRow(label, key) {
+    var r = mk("div", "bzr");
+    r.appendChild(mk("span", "", label));
+    r.appendChild(mk("b", "", fmt12(f[key])));
+    var c = mk("span", "bzch");
+    c.innerHTML = svg("chev", 18);
+    r.appendChild(c);
+    r.onclick = function () {
+      openDial(label, f[key], function (v) { f[key] = v; BUSY.dirty = true; render(); });
+    };
+    return r;
+  }
+  function radio(label, v) {
+    var r = mk("div", "bzr");
+    r.appendChild(mk("span", "", label));
+    r.appendChild(mk("div", "rd" + (f.repeat === v ? " on" : "")));
+    r.onclick = function () { f.repeat = v; BUSY.dirty = true; render(); };
+    return r;
+  }
+
+  /* Gender */
+  b.appendChild(mk("div", "bzlbl", "Gender*"));
+  var gw = mk("div", "chips");
+  [["girl", "Girl"], ["boy", "Boy"]].forEach(function (g) {
+    var gb = mk("button", "chip" + (f.gender === g[0] ? " on" : ""), g[1]);
+    gb.type = "button";
+    gb.onclick = function () { f.gender = g[0]; BUSY.msg = ""; BUSY.dirty = true; if (BUSY.enabled) busySave(true); else render(); };
+    gw.appendChild(gb);
+  });
+  b.appendChild(gw);
+
+  /* Message */
+  b.appendChild(mk("div", "bzlbl", "Auto-reply message*"));
+  var ta = mk("textarea", "field");
+  ta.maxLength = 500;
+  ta.placeholder = "Example: I am busy right now. I will reply later.";
+  ta.value = f.message;
+  ta.oninput = function () { f.message = ta.value; BUSY.dirty = true; };
+  b.appendChild(ta);
+
+  /* Time */
+  var tc = mk("div", "card bzc");
+  tc.appendChild(head("clock", "Time"));
+  tc.appendChild(timeRow("Start time", "start"));
+  tc.appendChild(timeRow("End time", "end"));
+  b.appendChild(tc);
+
+  /* Repeat */
+  var rc = mk("div", "card bzc");
+  rc.appendChild(head("cal", "Repeat"));
+  rc.appendChild(radio("Only once", "once"));
+  rc.appendChild(radio("Every day", "daily"));
+  rc.appendChild(radio("Pick days", "days"));
+  if (f.repeat === "days") {
+    var chips = mk("div", "chips");
+    DAY_CHIPS.forEach(function (d) {
+      var on = f.days.indexOf(d[0]) >= 0;
+      var c = mk("button", "chip" + (on ? " on" : ""), d[1]);
+      c.type = "button";
+      c.onclick = function () {
+        var i = f.days.indexOf(d[0]);
+        if (i >= 0) f.days.splice(i, 1); else f.days.push(d[0]);
+        BUSY.dirty = true;
+        render();
+      };
+      chips.appendChild(c);
+    });
+    rc.appendChild(chips);
+  }
+  b.appendChild(rc);
+
+  /* Day (only for "Only once") */
+  if (f.repeat === "once") {
+    var dcard = mk("div", "card bzc");
+    dcard.appendChild(head("cal", "Day"));
+    var dc = mk("div", "chips");
+    [[0, "Today"], [1, "Tomorrow"]].forEach(function (o) {
+      var c = mk("button", "chip" + (f.date === istDate(o[0]) ? " on" : ""), o[1]);
+      c.type = "button";
+      c.onclick = function () { f.date = istDate(o[0]); BUSY.dirty = true; render(); };
+      dc.appendChild(c);
+    });
+    dcard.appendChild(dc);
+    var dr = mk("div", "bzd");
+    dr.innerHTML = svg("cal", 22) + "<span>" + dmy(f.date) + "</span><span class='bzch'>" + svg("chev", 18) + "</span>";
+    var di = document.createElement("input");
+    di.type = "date";
+    di.min = istDate(0);
+    di.max = istDate(30);
+    di.value = f.date;
+    di.onchange = function () { if (di.value) { f.date = di.value; BUSY.dirty = true; render(); } };
+    dr.appendChild(di);
+    dcard.appendChild(dr);
+    b.appendChild(dcard);
+  }
+
+  var line = mk("div", "msgline", BUSY.msg);
+  line.style.color = "#b3402f";
+  b.appendChild(line);
+
+  var save = mk("button", "btn" + (BUSY.saving ? " off" : ""), "Save");
+  save.type = "button";
+  save.onclick = function () { busySave(true); };
+  b.appendChild(save);
+
+  b.appendChild(infoNote("Times are India time (IST). Your message is sent once to each person who writes to you while Busy mode is on. To stop it early, tap Turn off on the home page."));
+}
 /* ---------- Panic button (saved on your account, with a copy on this phone) ---------- */
 var PAN_OPTS = [
   ["url", "Open the URL or app"],
@@ -4050,8 +4213,9 @@ function renderDetail() {
    d.className = "detail" + (["alerts", "privacy", "lock", "lockpin", "lockicon", "lockdummy", "secret", "busy", "look", "panic", "import", "impexp", "export"].indexOf(S.page) >= 0 ? " lt" : "");
 
   var hd = mk("div", "hd");
-  if (S.page === "privacy" || S.page === "alerts") d.classList.add("pvg");
+if (S.page === "privacy" || S.page === "alerts" || S.page === "busy") d.classList.add("pvg");
 if (S.page === "alerts") d.classList.add("alg");
+if (S.page === "busy") d.classList.add("bzg");
   var back = mk("button", "backbtn");
   back.type = "button";
   back.setAttribute("aria-label", "Back");
