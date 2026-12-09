@@ -261,7 +261,7 @@ html[data-theme="light"] #topbar {
 html[data-theme="light"] #topbar #siteName { font-size: 22px; font-weight: 700; color: #111; }
 html[data-theme="light"] #topbar #callsBtn,
 html[data-theme="light"] #topbar #moreBtn { color: #111 !important; }
-html[data-theme="light"] #myAv { background-color: #e1fbe1; color: #111; }
+html[data-theme="light"] #myAv { background-color: #fff; color: #0a7d10; border: 2px solid #0a9d12; box-sizing: border-box; font-weight: 600; }
 html[data-theme="light"] .menu { top: 60px; }
 html[data-theme="light"] .mbdg { background: #0a9d12; }
 
@@ -1919,7 +1919,99 @@ function openChatInfo(c) {
 }
 
 /* ---------- Small card when tapping a profile photo ---------- */
+function openChatFlag(c, flag) {
+  var base = "chat.html?id=" + encodeURIComponent(c.id) + "&name=" + encodeURIComponent(c.other_name);
+  if (isWide()) {
+    openChatId = Number(c.id);
+    openGroupId = null;
+    frame.setAttribute("data-id", String(c.id));
+    frame.src = base + "&embed=1&" + flag + "=1";
+    frame.style.display = "block";
+    placeholder.style.display = "none";
+    render();
+  } else {
+    window.location.href = base + "&" + flag + "=1";
+  }
+}
+
 function openAvCard(c) {
+  var old = document.getElementById("avCard");
+  if (old) old.remove();
+  var ov = document.createElement("div");
+  ov.id = "avCard";
+  ov.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:250;display:flex;align-items:center;justify-content:center;padding:16px";
+  ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
+  var box = document.createElement("div");
+  box.style.cssText = "width:min(82vw,330px);background:var(--inb, #fff);color:var(--txt, #222);border-radius:14px;overflow:hidden;box-shadow:0 8px 30px rgba(0,0,0,.35)";
+
+  var pic = document.createElement("div");
+  pic.style.cssText = "position:relative;width:100%;aspect-ratio:1/1;background:#cfd8dc center/cover no-repeat;display:flex;align-items:center;justify-content:center;font-size:72px;font-weight:600;color:#fff;cursor:pointer";
+  if (c.other_avatar) pic.style.backgroundImage = 'url("' + c.other_avatar.replace("/upload/", "/upload/w_600,q_auto/") + '")';
+  else pic.textContent = String(c.other_name || "").slice(0, 2).toUpperCase();
+  var nm = document.createElement("div");
+  nm.textContent = c.other_name;
+  nm.style.cssText = "position:absolute;left:0;right:0;top:0;padding:12px 14px;background:rgba(0,0,0,.35);color:#fff;font-size:20px;font-weight:500;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
+  pic.appendChild(nm);
+  pic.onclick = function () { ov.remove(); openAv(c.other_avatar, c.other_name, false); };
+
+  var bar = document.createElement("div");
+  bar.style.cssText = "display:flex;border-top:1px solid var(--bd, #e3e8e5)";
+
+  var PIN_ON = '<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>';
+  var PIN_OFF = PIN_ON + '<line x1="3" y1="3" x2="21" y2="21"/>';
+  var locOff = false;
+  var locB = null;
+
+  var items = [
+    ["Message", '<path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.6A8.4 8.4 0 1 1 21 11.5z"/>', function () { openChat(c.id, c.other_name); }],
+    ["Info", '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>', function () { openChatInfo(c); }],
+    ["Safe trip", '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/>', function () { window.location.href = "safetrip.html?chat=" + encodeURIComponent(c.id); }],
+    ["Location", PIN_ON, function () {
+      if (locOff) { showErr("Location is off. Turn it on and allow access to share"); ov.remove(); return; }
+      openChatFlag(c, "live");
+    }]
+  ];
+  if (Number(c.other_id) === Number(myId)) items = items.slice(0, 2);
+
+  items.forEach(function (it) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.setAttribute("aria-label", it[0]);
+    b.style.cssText = "flex:1;min-width:0;padding:12px 0 10px;border:0;background:transparent;color:#0a9d12;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;font-family:inherit";
+    b.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex:none">' + it[1] + '</svg>' +
+      '<span style="font-size:11px;font-weight:600;color:var(--txt, #222)">' + it[0] + '</span>';
+    b.onclick = function () {
+      if (it[0] === "Location") { it[2](); if (!locOff) ov.remove(); return; }
+      ov.remove();
+      it[2]();
+    };
+    if (it[0] === "Location") locB = b;
+    bar.appendChild(b);
+  });
+
+  function paintLoc() {
+    if (!locB) return;
+    locB.style.color = locOff ? "#9aa39a" : "#0a9d12";
+    locB.querySelector("svg").innerHTML = locOff ? PIN_OFF : PIN_ON;
+  }
+  if (locB) {
+    if (!navigator.geolocation) { locOff = true; paintLoc(); }
+    else if (navigator.permissions && navigator.permissions.query) {
+      navigator.permissions.query({ name: "geolocation" }).then(function (p) {
+        locOff = p.state === "denied";
+        paintLoc();
+        p.onchange = function () { locOff = p.state === "denied"; paintLoc(); };
+      }).catch(function () {});
+    }
+  }
+
+  box.appendChild(pic);
+  box.appendChild(bar);
+  ov.appendChild(box);
+  document.body.appendChild(ov);
+}
+
+function openAvCardOld(c) {
   var old = document.getElementById("avCard");
   if (old) old.remove();
   var ov = document.createElement("div");
