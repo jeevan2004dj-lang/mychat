@@ -2826,6 +2826,14 @@ function istDate(offset) {
   var d = new Date(Date.now() + 330 * 60000 + offset * 86400000);
   return d.getUTCFullYear() + "-" + pad2(d.getUTCMonth() + 1) + "-" + pad2(d.getUTCDate());
 }
+  function busyDefaults() {
+  var s = new Date(Date.now() + 330 * 60000 + 2 * 60000);   // IST now + 2 min
+  var e = new Date(s.getTime() + 3600000);                   // start + 1 hour
+  return {
+    start: pad2(s.getUTCHours()) + ":" + pad2(s.getUTCMinutes()),
+    end: pad2(e.getUTCHours()) + ":" + pad2(e.getUTCMinutes())
+  };
+}
 function fmtDay(s) {
   var p = String(s || "").split("-");
   if (p.length !== 3) return "";
@@ -3215,8 +3223,14 @@ function pageBusy(b) {
   var sub = BUSY.active ? "On now. Auto-replying until " + untilText(BUSY.until)
     : BUSY.enabled ? (BUSY.paused ? "Turned off for now. Comes back at the next start time" : "On. Waits for the start time")
     : shown ? "Not saved yet" : "Off";
-  b.appendChild(card([toggleRow("Busy mode", sub, shown, function (v) {
+   b.appendChild(card([toggleRow("Busy mode", sub, shown, function (v) {
     BUSY.msg = "";
+    if (v && !BUSY.enabled) {
+      var dft = busyDefaults();
+      f.start = dft.start;
+      f.end = dft.end;
+      BUSY.dirty = true;
+    }
     if (v && f.gender && String(f.message || "").trim()) { busySave(true); return; }
     BUSY.open = v;
     if (!v && BUSY.enabled) busySave(false); else render();
