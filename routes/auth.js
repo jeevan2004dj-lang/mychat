@@ -124,11 +124,10 @@ router.post("/signup/start", async (req, res) => {
     const [dv] = await db.query("SELECT cnt FROM device_signups WHERE device_id = ?", [deviceId]);
     if (dv.length && Number(dv[0].cnt) >= DEVICE_MAX) return res.status(403).json({ error: LIMIT_MSG });
 
-    const [dup] = await db.query("SELECT email, mobile FROM users WHERE email = ? OR mobile = ?", [email, mobile]);
-    if (dup.length) {
-      if (String(dup[0].mobile) === mobile) return res.status(409).json({ error: "Mobile number already used" });
-      return res.status(409).json({ error: "Email already used" });
-    }
+      const [dup] = await db.query("SELECT username, email, mobile FROM users WHERE email = ? OR mobile = ? OR username = ?", [email, mobile, username]);
+    if (dup.some(function (r) { return String(r.mobile) === mobile; })) return res.status(409).json({ error: "Mobile number already used" });
+    if (dup.some(function (r) { return String(r.email) === email; })) return res.status(409).json({ error: "Email already used" });
+    if (dup.length) return res.status(409).json({ error: "This name is already taken. Choose another." });
 
     const [pend] = await db.query("SELECT expires_ms FROM signup_pending WHERE email = ?", [email]);
     if (pend.length && Number(pend[0].expires_ms) > Date.now() + 60000) {
