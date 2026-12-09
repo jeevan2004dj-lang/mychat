@@ -6,6 +6,7 @@
 <title>MyChat - Login</title>
   <link rel="manifest" href="/manifest.json">
 <script src="/icon.js"></script>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 <script>if (localStorage.getItem("mychat_token") && location.search.indexOf("show=1") < 0) location.replace("index.html");</script>
 <style>
   *{box-sizing:border-box}
@@ -36,6 +37,8 @@
   .lblrow .link{margin:0;font-size:13px}
   .ferr{color:#d32f2f;font-size:12px;margin-top:4px;min-height:14px}
   .hint{font-size:12px;color:#888;margin-top:6px;text-align:center}
+  .cf{margin-top:14px;display:flex;justify-content:center;min-height:65px}
+  .note{margin-top:14px;font-size:13px;color:#555;text-align:center;background:#f4f8f6;border-radius:8px;padding:10px}
 </style>
 </head>
 <body>
@@ -52,6 +55,7 @@
     <button id="lBtn">Login</button>
     <button id="lForgot" class="link hide">Forgot password?</button>
     <button id="toSignup" class="link">New user? Sign up</button>
+    <div id="webNote" class="note hide">To create a new account, please install the MyChat app.</div>
     <div id="lMsg" class="msg"></div>
   </div>
 
@@ -66,9 +70,21 @@
     <input id="sMobile" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit mobile">
     <label>Password</label>
     <input id="sPass" type="password" placeholder="At least 6 characters">
-    <button id="sBtn">Sign up</button>
+    <div id="sCaptcha" class="cf"></div>
+    <button id="sBtn">Send code to my email</button>
     <button id="toLogin1" class="link">Back to login</button>
     <div id="sMsg" class="msg"></div>
+  </div>
+
+  <!-- SIGNUP: email OTP -->
+  <div id="vSOtp" class="hide">
+    <div class="sub">Enter the 6-digit code sent to your email</div>
+    <label>Code</label>
+    <input id="sCode" type="tel" inputmode="numeric" maxlength="6" placeholder="6-digit code">
+    <div id="soTimer" class="timer">02:00</div>
+    <button id="soBtn">Verify and create account</button>
+    <button id="soBack" class="link">Back</button>
+    <div id="soMsg" class="msg"></div>
   </div>
 
   <!-- FORGOT: mobile + email -->
@@ -119,11 +135,15 @@
 var $ = function (id) { return document.getElementById(id); };
 var mobileRe = /^[6-9][0-9]{9}$/;
 var emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-var views = ['vLogin', 'vSignup', 'vEmail', 'vOtp', 'vNew'];
+var views = ['vLogin', 'vSignup', 'vSOtp', 'vEmail', 'vOtp', 'vNew'];
 var resetMobile = '';
 var resetEmail = '';
 var resetCode = '';
 var timerId = null;
+var signupEmail = '';
+var sTimerId = null;
+var tsId = null;
+var SITE_KEY = '0x4AAAAAAGnI1Q9YGzYegFki';
 
 function show(id) {
   views.forEach(function (v) { $(v).classList.add('hide'); });
@@ -142,7 +162,7 @@ function onlyDigits(input) {
     input.value = input.value.replace(/\D/g, '');
   });
 }
-onlyDigits($('lMobile')); onlyDigits($('sMobile')); onlyDigits($('fMobile')); onlyDigits($('oCode'));
+onlyDigits($('lMobile')); onlyDigits($('sMobile')); onlyDigits($('fMobile')); onlyDigits($('oCode')); onlyDigits($('sCode'));
 
 async function post(url, body) {
   var r = await fetch(url, {
@@ -167,10 +187,30 @@ function saveLogin(d) {
   location.href = '/index.html';
 }
 
+/* ---------- app or website? Signup works only in the app ---------- */
+function getDeviceId() {
+  try { return window.MCDevice ? String(window.MCDevice.id() || '') : ''; } catch (e) { return ''; }
+}
+var isApp = !!window.MCDevice;
+if (!isApp) {
+  $('toSignup').classList.add('hide');
+  $('webNote').classList.remove('hide');
+}
+
+/* ---------- human check (Cloudflare Turnstile) ---------- */
+function tsShow() {
+  if (!window.turnstile) { setTimeout(tsShow, 500); return; }
+  if (tsId === null) tsId = turnstile.render('#sCaptcha', { sitekey: SITE_KEY });
+  else turnstile.reset(tsId);
+}
+function tsToken() {
+  return (window.turnstile && tsId !== null) ? (turnstile.getResponse(tsId) || '') : '';
+}
+
 /* ---------- navigation ---------- */
-$('toSignup').onclick = function () { show('vSignup'); };
+$('toSignup').onclick = function () { show('vSignup'); tsShow(); };
 ['toLogin1', 'toLogin2', 'toLogin3'].forEach(function (id) {
-  $(id).onclick = function () { stopTimer(); show('vLogin'); };
+  $(id).onclick = function () { stopTimer(); stopSTimer(); show('vLogin'); };
 });
 
 function updateForgotLink() {
@@ -227,25 +267,93 @@ async function doLogin() {
 $('lBtn').onclick = doLogin;
 $('lPass').addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
 
-/* ---------- signup ---------- */
+/* ---------- signup step 1: check details + human check, then email the code ---------- */
+function pad(n) { return (n < 10 ? '0' : '') + n; }
+function startSTimer(sec) {
+  stopSTimer();
+  var left = sec;
+  $('soBtn').disabled = false;
+  $('soTimer').textContent = pad(Math.floor(left / 60)) + ':' + pad(left % 60);
+  sTimerId = setInterval(function () {
+    left--;
+    if (left <= 0) {
+      stopSTimer();
+      $('soTimer').textContent = 'Code expired. Tap Back and try again.';
+      $('soBtn').disabled = true;
+      return;
+    }
+    $('soTimer').textContent = pad(Math.floor(left / 60)) + ':' + pad(left % 60);
+  }, 1000);
+}
+function stopSTimer() {
+  if (sTimerId) { clearInterval(sTimerId); sTimerId = null; }
+}
+
 $('sBtn').onclick = async function () {
   var username = $('sName').value.trim();
   var email = $('sEmail').value.trim();
   var mobile = $('sMobile').value.trim();
   var password = $('sPass').value;
+  var deviceId = getDeviceId();
+  if (!deviceId) return say($('sMsg'), 'Please sign up in the MyChat app');
   if (!/^[a-zA-Z0-9_ ]{3,30}$/.test(username)) return say($('sMsg'), 'Name: 3-30 letters, numbers, spaces or _');
   if (!emailRe.test(email)) return say($('sMsg'), 'Enter a valid email');
   if (!mobileRe.test(mobile)) return say($('sMsg'), 'Mobile must be 10 digits starting with 6-9');
   if (password.length < 6) return say($('sMsg'), 'Password must be at least 6 characters');
+  var token = tsToken();
+  if (!token) return say($('sMsg'), 'Please complete the human check');
+
   $('sBtn').disabled = true;
+  say($('sMsg'), 'Sending code...', true);
   try {
-    var r = await post('/api/auth/signup', { username: username, email: email, mobile: mobile, password: password });
-    if (r.ok) return saveLogin(r.data);
+    var r = await post('/api/auth/signup/start', {
+      username: username, email: email, mobile: mobile, password: password,
+      deviceId: deviceId, turnstileToken: token
+    });
+    if (r.ok) {
+      signupEmail = email.toLowerCase();
+      $('sCode').value = '';
+      say($('sMsg'), '');
+      say($('soMsg'), 'Code sent to your email. Check inbox and Spam.', true);
+      show('vSOtp');
+      startSTimer(120);
+      $('sBtn').disabled = false;
+      return;
+    }
     say($('sMsg'), r.data.error || 'Signup failed');
+    tsShow();
   } catch (e) {
     say($('sMsg'), 'Network error. Try again.');
+    tsShow();
   }
   $('sBtn').disabled = false;
+};
+
+/* ---------- signup step 2: check the code and create the account ---------- */
+$('soBack').onclick = function () {
+  stopSTimer();
+  say($('sMsg'), '');
+  show('vSignup');
+  tsShow();
+};
+$('soBtn').onclick = async function () {
+  var code = $('sCode').value.trim();
+  if (!/^[0-9]{6}$/.test(code)) return say($('soMsg'), 'Enter the 6-digit code');
+  $('soBtn').disabled = true;
+  try {
+    var r = await post('/api/auth/signup/verify', { email: signupEmail, code: code, deviceId: getDeviceId() });
+    if (r.ok) { stopSTimer(); return saveLogin(r.data); }
+    say($('soMsg'), r.data.error || 'Wrong code');
+    var err = String(r.data.error || '');
+    if (err.indexOf('start again') > -1 || err.indexOf('try again') > -1 || err.indexOf('expired') > -1 || err.indexOf('maximum limit') > -1) {
+      stopSTimer();
+      $('soTimer').textContent = 'Tap Back to try again';
+      return;
+    }
+  } catch (e) {
+    say($('soMsg'), 'Network error. Try again.');
+  }
+  $('soBtn').disabled = false;
 };
 
 /* ---------- forgot: mobile + email ---------- */
@@ -331,7 +439,6 @@ $('fSend').onclick = function () { sendOtp(false); };
 $('oResend').onclick = function () { sendOtp(true); };
 
 /* ---------- forgot: timer ---------- */
-function pad(n) { return (n < 10 ? '0' : '') + n; }
 function startTimer(sec) {
   stopTimer();
   var left = sec;
