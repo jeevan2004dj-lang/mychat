@@ -49,9 +49,9 @@
   <div id="vLogin">
     <div class="sub">Login with mobile number</div>
     <label>Mobile number</label>
-    <input id="lMobile" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit mobile">
+    <input id="lMobile" name="mc_login_mobile" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit mobile" autocomplete="off">
     <label>Password</label>
-    <input id="lPass" type="password" placeholder="Password">
+    <input id="lPass" type="password" placeholder="Password" autocomplete="new-password">
     <button id="lBtn">Login</button>
     <button id="lForgot" class="link hide">Forgot password?</button>
     <button id="toSignup" class="link">New user? Sign up</button>
@@ -550,6 +550,17 @@ if (window.visualViewport) {
     }
   });
 }
+  /* login: start empty, cursor in the mobile field */
+var typedLogin = false;
+$('lMobile').addEventListener('input', function () { typedLogin = true; });
+$('lPass').addEventListener('input', function () { typedLogin = true; });
+function freshLogin() {
+  if (!typedLogin) { $('lMobile').value = ''; $('lPass').value = ''; }
+  if (!$('vLogin').classList.contains('hide')) $('lMobile').focus();
+}
+freshLogin();
+setTimeout(freshLogin, 300);
+setTimeout(freshLogin, 900);
 </script>
 </body>
 </html>
