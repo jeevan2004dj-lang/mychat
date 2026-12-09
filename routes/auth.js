@@ -18,48 +18,201 @@ function makeToken(user) {
   );
 }
 
-/* ---------- Signup ---------- */
-router.post("/signup", async (req, res) => {
+/* ---------- Signup (app only): human check + email OTP + 3 accounts per device ---------- */
+const DEVICE_MAX = 3;
+const IP_MAX_PER_DAY = 10;
+const LIMIT_MSG = "You have reached the maximum limit of 3 accounts on this device.";
+let signupReady = false;
+
+async function signupTables() {
+  if (signupReady) return;
+  await db.query("CREATE TABLE IF NOT EXISTS device_signups (device_id VARCHAR(64) NOT NULL PRIMARY KEY, cnt INT NOT NULL DEFAULT 0)");
+  await db.query("CREATE TABLE IF NOT EXISTS device_accounts (user_id INT NOT NULL PRIMARY KEY, device_id VARCHAR(64) NOT NULL, created_ms BIGINT NOT NULL, INDEX (device_id))");
+  await db.query("CREATE TABLE IF NOT EXISTS signup_pending (email VARCHAR(255) NOT NULL PRIMARY KEY, username VARCHAR(30) NOT NULL, mobile VARCHAR(10) NOT NULL, pass_hash VARCHAR(100) NOT NULL, device_id VARCHAR(64) NOT NULL, code_hash VARCHAR(100) NOT NULL, expires_ms BIGINT NOT NULL, tries INT NOT NULL DEFAULT 0)");
+  await db.query("CREATE TABLE IF NOT EXISTS signup_log (id INT AUTO_INCREMENT PRIMARY KEY, ip VARCHAR(64) NOT NULL, created_ms BIGINT NOT NULL, INDEX (ip, created_ms))");
+  signupReady = true;
+}
+
+function clientIp(req) {
+  return String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim().slice(0, 64);
+}
+
+async function turnstileOk(token, ip) {
+  if (!process.env.TURNSTILE_SECRET || !token) return false;
   try {
+    const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST",
+      body: new URLSearchParams({ secret: process.env.TURNSTILE_SECRET, response: String(token), remoteip: ip })
+    });
+    const d = await r.json();
+    return d.success === true;
+  } catch (e) {
+    console.error("Turnstile check failed", e);
+    return false;
+  }
+}
+
+async function sendSignupMail(toEmail, code) {
+  const key = process.env.BREVO_API_KEY;
+  const from = process.env.MAIL_FROM;
+  if (!key || !from) {
+    console.error("BREVO_API_KEY or MAIL_FROM is missing");
+    return false;
+  }
+  try {
+    const r = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: { "api-key": key, "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify({
+        sender: { name: "MyChat", email: from },
+        to: [{ email: toEmail }],
+        subject: "Your MyChat signup code",
+        htmlContent:
+          `<div style="font-family:Arial,sans-serif;max-width:420px;margin:auto;border:1px solid #e0e0e0;border-radius:12px;padding:24px">
+            <h2 style="color:#128c7e;margin:0 0 12px">MyChat</h2>
+            <p style="font-size:15px;color:#333">Your code to create your MyChat account is:</p>
+            <div style="font-size:32px;font-weight:bold;letter-spacing:8px;text-align:center;background:#e9f5ee;border-radius:8px;padding:14px;margin:12px 0">${code}</div>
+            <p style="font-size:14px;color:#333">This code is valid for <b>2 minutes</b> only. Do not share it with anyone.</p>
+          </div>`
+      })
+    });
+    if (!r.ok) {
+      console.error("Brevo error", r.status, await r.text());
+      return false;
+    }
+    return true;
+  } catch (e) {
+    console.error("Brevo request failed", e);
+    return false;
+  }
+}
+
+// The old direct signup is closed. Signup now has 2 steps (start + verify)
+router.post("/signup", (req, res) => {
+  res.status(400).json({ error: "Please sign up in the MyChat app" });
+});
+
+// Step 1: check everything, then email the OTP
+router.post("/signup/start", async (req, res) => {
+  try {
+    await signupTables();
     const username = String(req.body.username || "").trim();
     const email = String(req.body.email || "").trim().toLowerCase();
     const mobile = String(req.body.mobile || "").trim();
     const password = String(req.body.password || "");
+    const deviceId = String(req.body.deviceId || "").trim();
+    const token = String(req.body.turnstileToken || "");
 
-    if (!userRegex.test(username)) {
-      return res.status(400).json({ error: "Name: 3-30 letters, numbers, spaces or _" });
+    if (!/^[A-Za-z0-9]{8,64}$/.test(deviceId)) {
+      return res.status(400).json({ error: "Please sign up in the MyChat app" });
     }
-    if (!emailRegex.test(email)) {
-      return res.status(400).json({ error: "Enter a valid email" });
+    if (!userRegex.test(username)) return res.status(400).json({ error: "Name: 3-30 letters, numbers, spaces or _" });
+    if (!emailRegex.test(email)) return res.status(400).json({ error: "Enter a valid email" });
+    if (!mobileRegex.test(mobile)) return res.status(400).json({ error: "Mobile must be 10 digits starting with 6-9" });
+    if (password.length < 6) return res.status(400).json({ error: "Password must be at least 6 characters" });
+
+    const ip = clientIp(req);
+    const [ipc] = await db.query("SELECT COUNT(*) AS n FROM signup_log WHERE ip = ? AND created_ms > ?", [ip, Date.now() - 86400000]);
+    if (Number(ipc[0].n) >= IP_MAX_PER_DAY) {
+      return res.status(429).json({ error: "Too many signups from this network. Try again tomorrow." });
     }
-    if (!mobileRegex.test(mobile)) {
-      return res.status(400).json({ error: "Mobile must be 10 digits starting with 6-9" });
+    if (!(await turnstileOk(token, ip))) {
+      return res.status(400).json({ error: "Please complete the human check" });
     }
-    if (password.length < 6) {
-      return res.status(400).json({ error: "Password must be at least 6 characters" });
+    await db.query("INSERT INTO signup_log (ip, created_ms) VALUES (?, ?)", [ip, Date.now()]);
+
+    const [dv] = await db.query("SELECT cnt FROM device_signups WHERE device_id = ?", [deviceId]);
+    if (dv.length && Number(dv[0].cnt) >= DEVICE_MAX) return res.status(403).json({ error: LIMIT_MSG });
+
+    const [dup] = await db.query("SELECT email, mobile FROM users WHERE email = ? OR mobile = ?", [email, mobile]);
+    if (dup.length) {
+      if (String(dup[0].mobile) === mobile) return res.status(409).json({ error: "Mobile number already used" });
+      return res.status(409).json({ error: "Email already used" });
     }
 
-    const hash = await bcrypt.hash(password, 10);
-    const [result] = await db.query(
-      "INSERT INTO users (username, email, mobile, password_hash) VALUES (?, ?, ?, ?)",
-      [username, email, mobile, hash]
+    const [pend] = await db.query("SELECT expires_ms FROM signup_pending WHERE email = ?", [email]);
+    if (pend.length && Number(pend[0].expires_ms) > Date.now() + 60000) {
+      return res.status(429).json({ error: "Please wait a minute before asking for a new code" });
+    }
+
+    const code = String(crypto.randomInt(100000, 1000000));
+    const codeHash = await bcrypt.hash(code, 8);
+    const passHash = await bcrypt.hash(password, 10);
+    await db.query(
+      "INSERT INTO signup_pending (email, username, mobile, pass_hash, device_id, code_hash, expires_ms, tries) VALUES (?, ?, ?, ?, ?, ?, ?, 0) " +
+      "ON DUPLICATE KEY UPDATE username = VALUES(username), mobile = VALUES(mobile), pass_hash = VALUES(pass_hash), device_id = VALUES(device_id), code_hash = VALUES(code_hash), expires_ms = VALUES(expires_ms), tries = 0",
+      [email, username, mobile, passHash, deviceId, codeHash, Date.now() + 120000]
     );
 
-    const user = { id: result.insertId, username: username };
-    res.json({ token: makeToken(user), username: username, id: user.id });
+    const sent = await sendSignupMail(email, code);
+    if (!sent) {
+      await db.query("DELETE FROM signup_pending WHERE email = ?", [email]);
+      return res.status(500).json({ error: "Could not send the email. Try again later." });
+    }
+    res.json({ ok: true, expiresIn: 120 });
   } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// Step 2: check the OTP, then create the account (device limit is locked inside a transaction)
+router.post("/signup/verify", async (req, res) => {
+  let conn = null;
+  try {
+    await signupTables();
+    const email = String(req.body.email || "").trim().toLowerCase();
+    const code = String(req.body.code || "").trim();
+    const deviceId = String(req.body.deviceId || "").trim();
+    if (!/^[0-9]{6}$/.test(code)) return res.status(400).json({ error: "Enter the 6-digit code" });
+    if (!/^[A-Za-z0-9]{8,64}$/.test(deviceId)) return res.status(400).json({ error: "Please sign up in the MyChat app" });
+
+    const [rows] = await db.query("SELECT * FROM signup_pending WHERE email = ? AND device_id = ?", [email, deviceId]);
+    if (!rows.length || Number(rows[0].expires_ms) <= Date.now()) {
+      return res.status(400).json({ error: "Code expired. Please go back and try again." });
+    }
+    const p = rows[0];
+    if (Number(p.tries) >= 3) return res.status(400).json({ error: "Too many wrong tries. Please start again." });
+
+    const ok = await bcrypt.compare(code, p.code_hash);
+    if (!ok) {
+      await db.query("UPDATE signup_pending SET tries = tries + 1 WHERE email = ?", [email]);
+      const left = 2 - Number(p.tries);
+      if (left <= 0) return res.status(400).json({ error: "Too many wrong tries. Please start again." });
+      return res.status(400).json({ error: "Wrong code. " + left + (left === 1 ? " try" : " tries") + " left." });
+    }
+
+    conn = await db.getConnection();
+    await conn.beginTransaction();
+    await conn.query("INSERT IGNORE INTO device_signups (device_id, cnt) VALUES (?, 0)", [deviceId]);
+    const [c] = await conn.query("SELECT cnt FROM device_signups WHERE device_id = ? FOR UPDATE", [deviceId]);
+    if (Number(c[0].cnt) >= DEVICE_MAX) {
+      await conn.rollback();
+      return res.status(403).json({ error: LIMIT_MSG });
+    }
+    const [result] = await conn.query(
+      "INSERT INTO users (username, email, mobile, password_hash) VALUES (?, ?, ?, ?)",
+      [p.username, p.email, p.mobile, p.pass_hash]
+    );
+    await conn.query("UPDATE device_signups SET cnt = cnt + 1 WHERE device_id = ?", [deviceId]);
+    await conn.query("INSERT INTO device_accounts (user_id, device_id, created_ms) VALUES (?, ?, ?)", [result.insertId, deviceId, Date.now()]);
+    await conn.commit();
+
+    await db.query("DELETE FROM signup_pending WHERE email = ?", [email]);
+    const user = { id: result.insertId, username: p.username };
+    res.json({ token: makeToken(user), username: p.username, id: user.id });
+  } catch (e) {
+    if (conn) { try { await conn.rollback(); } catch (e2) {} }
     if (e.code === "ER_DUP_ENTRY") {
       const m = String(e.sqlMessage || e.message || "").toLowerCase();
-      if (m.includes("mobile")) {
-        return res.status(409).json({ error: "Mobile number already used" });
-      }
-      if (m.includes("email")) {
-        return res.status(409).json({ error: "Email already used" });
-      }
+      if (m.includes("mobile")) return res.status(409).json({ error: "Mobile number already used" });
+      if (m.includes("email")) return res.status(409).json({ error: "Email already used" });
       return res.status(409).json({ error: "Name, email or mobile already used" });
     }
     console.error(e);
     res.status(500).json({ error: "Server error" });
+  } finally {
+    if (conn) conn.release();
   }
 });
 
