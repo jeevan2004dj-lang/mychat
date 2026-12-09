@@ -2712,6 +2712,13 @@ async function loadBusy() {
   try {
     var d = await api("GET", "/api/busy");
     applyBusy(d, false);
+    if (BUSY.fresh) {
+      BUSY.fresh = false;
+      var dft = busyDefaults();
+      BUSY.form.start = dft.start;
+      BUSY.form.end = dft.end;
+      BUSY.dirty = true;
+    }
   } catch (e) {
     if (!BUSY.loaded) BUSY.err = "Cannot load. Check your connection and try again.";
   }
@@ -4628,7 +4635,7 @@ function openPage(p, push) {
   S.page = p;
   if (push && !wide()) history.pushState({ p: p }, "");
   if (p === "privacy" && !S.privLoaded) loadPrivacy();
-   if (p === "busy") loadBusy();
+   if (p === "busy") { BUSY.fresh = true; BUSY.dirty = false; loadBusy(); }
   if (p === "lockpin") { LP.view = "menu"; LP.old = LP.p1 = LP.p2 = ""; }
   if (p === "export") { EXP.q = ""; loadExportList(); }
   render();
