@@ -508,8 +508,12 @@ html[data-theme="light"] #normalbar .back {
   width: auto; height: auto; padding: 4px;
   border: 0; border-radius: 0;
   background: none; box-shadow: none;
-  color: #1f9a22;
+  color: #0f4d12;
   display: flex; align-items: center; justify-content: center; flex: none;
+}
+html:not([data-theme]) #normalbar .back svg,
+html[data-theme="light"] #normalbar .back svg {
+  stroke-width: 2.8;
 }
 html:not([data-theme]) #normalbar .avatar,
 html[data-theme="light"] #normalbar .avatar {
