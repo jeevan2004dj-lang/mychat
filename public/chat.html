@@ -693,6 +693,42 @@ html.live.shorts .rp .rpn { font-size: 9px !important; margin-left: 2px !importa
 html.live.shorts .msg .meta { display: none !important; }
 html.live.shorts .sname { display: inline !important; margin: 0 5px 0 0 !important; font-size: 12px !important; color: #9fd8ff !important; }
 html.live.shorts .msg .mtext { display: inline; }
+
+/* ===== green look (Light theme only, no wallpaper) ===== */
+html[data-theme="light"]:not(.live) .chatbar { background: linear-gradient(180deg, #d6f3d3, #c6efc2); border-bottom: 0; }
+html[data-theme="light"]:not(.live) #normalbar { position: relative; z-index: 3; }
+html[data-theme="light"]:not(.live) #normalbar::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 16px; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 16' preserveAspectRatio='none'%3E%3Cpath d='M0 0H400V6C340 18 280 -2 200 8S70 16 0 4Z' fill='%23c6efc2'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+}
+/* back button: white and round */
+html[data-theme="light"]:not(.live):not(.embed) #backBtn { display: flex; }
+html[data-theme="light"]:not(.live) #backBtn {
+  width: 40px; height: 40px; padding: 0; flex: none; border-radius: 50%;
+  align-items: center; justify-content: center;
+  background: #fff; color: #0a5d10; box-shadow: 0 2px 6px rgba(0,0,0,.12);
+}
+/* avatar, name, status, icons */
+html[data-theme="light"]:not(.live) #av:not(.img) { background: #e4f1fb; color: #1c2a21; border: 1.5px solid #a9d9bd; }
+html[data-theme="light"]:not(.live) #nm { color: #0a5d10; font-weight: 700; }
+html[data-theme="light"]:not(.live) #st,
+html[data-theme="light"]:not(.live) #st.typing { color: #4b2a8c; font-weight: 400; }
+html[data-theme="light"]:not(.live) .chatbar .iconbtn { color: #0a9d12; }
+/* sky, clouds and green hills */
+html.sky[data-theme="light"]:not(.live) .msgs {
+  background-color: #e1f1fb;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 120'%3E%3Cpath d='M0 70C70 40 140 85 220 62S340 38 400 58V120H0Z' fill='%23c6efc2' fill-opacity='.85'/%3E%3Cpath d='M0 92C80 72 150 102 240 88S350 74 400 86V120H0Z' fill='%23a9e0a4' fill-opacity='.9'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 260'%3E%3Cg fill='%23fff' fill-opacity='.85'%3E%3Cellipse cx='300' cy='70' rx='70' ry='22'/%3E%3Ccircle cx='280' cy='52' r='24'/%3E%3Ccircle cx='318' cy='46' r='30'/%3E%3Cellipse cx='90' cy='150' rx='50' ry='15'/%3E%3Ccircle cx='78' cy='137' r='16'/%3E%3Ccircle cx='108' cy='134' r='20'/%3E%3Cellipse cx='340' cy='200' rx='55' ry='16'/%3E%3Ccircle cx='325' cy='186' r='18'/%3E%3Ccircle cx='355' cy='182' r='22'/%3E%3C/g%3E%3C/svg%3E"),
+    linear-gradient(180deg, #d8eefc 0%, #e6f6fb 60%, #e3f6e4 100%);
+  background-size: 100% auto, 100% auto, 100% 100%;
+  background-position: bottom, top, 0 0;
+  background-repeat: no-repeat;
+}
+/* bubbles, date pills, send button */
+html[data-theme="light"]:not(.live) .mcol .msg { border-radius: 18px; box-shadow: 0 1px 3px rgba(0,0,0,.10); }
+html[data-theme="light"]:not(.live) .dayline span { background: #dff3d9; border: 1px solid #c3e8bb; color: #0a5d10; font-weight: 500; }
+html[data-theme="light"]:not(.live) .inputbar .send { background: #0a9d12 !important; }
 </style>
 </head>
 <body>
