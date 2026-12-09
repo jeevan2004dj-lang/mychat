@@ -494,6 +494,41 @@ html.live.shorts .rp .rpn { font-size: 9px !important; margin-left: 2px !importa
 html.live.shorts .msg .meta { display: none !important; }
 html.live.shorts .sname { display: inline !important; margin: 0 5px 0 0 !important; font-size: 12px !important; color: #9fd8ff !important; }
 html.live.shorts .msg .mtext { display: inline; }
+  /* ===== group top bar: green look (default theme only) ===== */
+html:not([data-theme]) #normalbar,
+html[data-theme="light"] #normalbar {
+  height: 76px;
+  border-bottom: 0;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 340 76' preserveAspectRatio='none'%3E%3Cpath d='M0 0H340V54C280 66 220 42 150 52S50 64 0 52Z' fill='%23e3f7e0'/%3E%3Cpath d='M0 52C50 64 100 46 150 52S280 66 340 54V60C280 72 220 48 150 58S50 70 0 58Z' fill='%23c6efc2'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  padding-bottom: 14px;
+}
+html:not([data-theme]) #normalbar .back,
+html[data-theme="light"] #normalbar .back {
+  width: auto; height: auto; padding: 4px;
+  border: 0; border-radius: 0;
+  background: none; box-shadow: none;
+  color: #1f9a22;
+  display: flex; align-items: center; justify-content: center; flex: none;
+}
+html:not([data-theme]) #normalbar .avatar,
+html[data-theme="light"] #normalbar .avatar {
+  background-color: #e6f2fb; color: #1c2a21;
+  border: 2px solid #cfe3f3; box-sizing: border-box;
+  font-weight: 600;
+}
+html:not([data-theme]) #normalbar .who p.name,
+html[data-theme="light"] #normalbar .who p.name {
+  color: #146317; font-size: 20px; font-weight: 700;
+}
+html:not([data-theme]) #normalbar .who p.status,
+html[data-theme="light"] #normalbar .who p.status {
+  color: #1f9a22; font-size: 14px;
+}
+html:not([data-theme]) #normalbar .iconbtn,
+html[data-theme="light"] #normalbar .iconbtn {
+  color: #1f9a22;
+}
 </style>
 </head>
 <body>
