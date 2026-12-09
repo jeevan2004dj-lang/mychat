@@ -469,10 +469,13 @@ textarea.st-cap { display: block; resize: none; height: 46px; max-height: 120px;
 .st-app .st-gbar button { color: #534AB7; }
 .st-app .st-gbar button.on { color: #534AB7; }
 .st-app .st-gbar button.on b { background: #DFF3E4; border-color: #0F6E56; }
-.st-app .st-gbar{background:#fff!important;border-top:1px solid #e3e3e3!important}
-.st-app .st-gbar button{color:#111!important;font-size:13px;font-weight:600;min-height:60px;position:relative}
-.st-app .st-gbar button b{display:flex!important;justify-content:center;width:auto!important;height:auto!important;line-height:0!important;margin:0 auto 5px!important;border:0!important;background:none!important}
-.st-app .st-gbar button.on{color:#1f9a22!important}
+.st-app .st-gbar{background:#fff!important;border-top:1px solid #e2e6e3!important}
+.st-app .st-gbar button{color:#111!important;font-size:12px!important;font-weight:600!important;min-height:52px!important;position:relative}
+.st-app .st-gbar button b{display:block!important;width:60px!important;height:30px!important;line-height:28px!important;margin:0 auto 2px!important;border:1px solid transparent!important;background:none!important}
+.st-app .st-gbar button b svg{display:block;width:24px;height:24px;margin:2px auto}
+.st-app .st-gbar button.on{color:#0a9d12!important}
+.st-app .st-gbar button.on b{background:none!important;border-color:transparent!important}
+.st-cbdg{display:none;position:absolute;top:3px;left:55%;background:#d23b3b;color:#fff;font-size:10px;font-weight:600;line-height:16px;min-width:6px;text-align:center;border-radius:9px;padding:0 5px}
   </style>
 </head>
 <body>
@@ -500,10 +503,10 @@ textarea.st-cap { display: block; resize: none; height: 46px; max-height: 120px;
     .st-gbar button.on b { background: #c7dcff; border-color: #f97316; }
   </style>
 <nav class="st-gbar">
-  <button type="button" onclick="window.location.href='index.html'"><b><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.4A8.4 8.4 0 1 1 21 11.5z"/></svg></b>Chats</button>
-  <button type="button" class="on"><b><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg></b>Status</button>
-  <button type="button" onclick="window.location.href='entertainment.html'"><b><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><polygon points="10 9 16 12 10 15 10 9"/></svg></b>Entertainment</button>
-  <button type="button" onclick="window.location.href='tasks.html'"><b><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><polyline points="8 12 11 15 16 9"/></svg></b>Tasks</button>
+  <button type="button" onclick="window.location.href='index.html'"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.6A8.4 8.4 0 1 1 21 11.5z"/></svg></b>Chats<span class="st-cbdg" id="stCbdg"></span></button>
+  <button type="button" class="on"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9" stroke-dasharray="11 3"/><circle cx="12" cy="12" r="3"/></svg></b>Status</button>
+  <button type="button" onclick="window.location.href='entertainment.html'"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/></svg></b>Entertainment</button>
+  <button type="button" onclick="window.location.href='tasks.html'"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 12l3 3 5-6"/></svg></b>Tasks</button>
 </nav>
   <input type="file" id="fileIn" accept="image/*,video/*" hidden>
 </div>
@@ -5020,6 +5023,34 @@ loadFeed();
   function stop() { on = false; d.classList.remove("on"); }
   d.addEventListener("pointerup", stop);
   d.addEventListener("pointercancel", stop);
+})();
+</script>
+  <script>
+(function () {
+  var tk = localStorage.getItem("mychat_token");
+  function getJ(u) {
+    return fetch(u, { headers: { Authorization: "Bearer " + tk } })
+      .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+  }
+  function badge() {
+    Promise.all([getJ("/api/chats"), getJ("/api/groups")]).then(function (a) {
+      var n = 0;
+      if (a[0]) (a[0].chats || []).forEach(function (c) { if (Number(c.muted) !== 1) n += Number(c.unread) || 0; });
+      if (a[1]) (a[1].groups || []).forEach(function (g) { if (Number(g.muted) !== 1 && Number(g.locked) !== 1) n += Number(g.unread) || 0; });
+      var e = document.getElementById("stCbdg");
+      e.textContent = n > 99 ? "99+" : n;
+      e.style.display = n > 0 ? "block" : "none";
+    });
+  }
+  badge();
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") badge(); });
+  window.addEventListener("pageshow", function (e) { if (e.persisted) badge(); });
+  if (typeof io !== "undefined") {
+    var so = io({ auth: { token: tk } });
+    so.on("new_message", badge); so.on("unread_cleared", badge);
+    so.on("new_group_message", badge); so.on("group_read", badge);
+    window.addEventListener("pagehide", function () { try { so.disconnect(); } catch (x) {} });
+  }
 })();
 </script>
 </body>
