@@ -702,12 +702,11 @@ html[data-theme="light"]:not(.live) #normalbar {
     linear-gradient(180deg, #f3fcf1, #e6f8e2);
 }
 html[data-theme="light"]:not(.live):not(.mini) #normalbar { height: 64px; }
-/* back button: light blue and round, with space on the right */
+/* back button: plain arrow, no background, with space on the right */
 html[data-theme="light"]:not(.live):not(.embed) #backBtn { display: flex; }
 html[data-theme="light"]:not(.live) #backBtn {
-  width: 40px; height: 40px; padding: 0; flex: none; border-radius: 50%;
-  align-items: center; justify-content: center; margin-right: 12px;
-  background: #e4f1fb; color: #0a5d10; box-shadow: 0 2px 6px rgba(0,0,0,.12);
+  padding: 4px 6px; flex: none; align-items: center; margin-right: 12px;
+  background: none; border: 0; box-shadow: none; color: #0a5d10;
 }
 /* avatar, name, status, icons */
 html[data-theme="light"]:not(.live) #av:not(.img) { background: #e4f1fb; color: #1c2a21; border: 1.5px solid #a9d9bd; }
