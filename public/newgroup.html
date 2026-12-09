@@ -65,13 +65,49 @@
   .btn { width: 100%; height: 48px; border: 0; border-radius: 24px; background: var(--accent); color: #fff; font-size: 16px; font-weight: 600; cursor: pointer; font-family: inherit; }
   .btn.off { opacity: 0.45; }
   .btn:disabled { opacity: 0.6; cursor: default; }
+  /* ===== green look ===== */
+html, body { background: #f4f9f4; }
+.wrap { --bg:#f4f9f4; --bar:#e4f6e1; --inb:#fff; --bd:#e2e8e2; --txt:#111; --sub:#666b75; --accent:#2e9e26; }
+.hd {
+  height: 110px; min-height: 110px; padding: 0 14px 34px; font-size: 24px; font-weight: 700; color: #111;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 340 110' preserveAspectRatio='none'%3E%3Cpath d='M0 78C60 62 120 92 200 80S300 52 340 62V110H0Z' fill='%23c6efc2' fill-opacity='.75'/%3E%3Cpath d='M0 90C80 78 150 100 230 92S310 84 340 88V110H0Z' fill='%23f4f9f4' fill-opacity='.85'/%3E%3C/svg%3E") center / 100% 100% no-repeat,
+    linear-gradient(180deg, #e3f7e0 0%, #eefaec 55%, #f4f9f4 100%);
+}
+.bk { width: 44px; height: 44px; background: #fff; border: 0; color: #146317; box-shadow: 0 2px 8px rgba(0,0,0,.10); }
+.sh { font-size: 20px; font-weight: 700; margin: 16px 14px 10px; align-items: center; }
+.sh b { width: 32px; height: 32px; font-size: 16px; background: linear-gradient(#2fae2a, #1f8a1f); }
+.sh small { font-size: 14px; font-weight: 400; }
+.card { border: 0; border-radius: 20px; padding: 16px; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+.ph { width: 72px; height: 72px; background-color: #e4f6e1; color: #1f9a22; }
+.cam { background: #1f8a1f; width: 28px; height: 28px; }
+.in { height: 52px; border-radius: 22px; border: 1px solid #d9dfd9; font-size: 17px; }
+.in:focus { border-color: #2e9e26; }
+.srch { height: 50px; border: 0; border-radius: 22px; color: #1f9a22; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+.lh { margin: 10px 18px 8px; font-size: 18px; font-weight: 700; color: #111; }
+.all { font-size: 16px; font-weight: 700; color: #1f8a1f; }
+.row { border: 0; border-radius: 20px; padding: 12px 14px; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+.row.on { background: #e9f7e6; box-shadow: inset 0 0 0 2px #2e9e26; }
+.av { width: 48px; height: 48px; }
+.pn { font-size: 17px; font-weight: 700; color: #111; }
+.ck { width: 28px; height: 28px; border: 2px solid #b9c0b9; }
+.row.on .ck { background: #2e9e26; border-color: #2e9e26; }
+.ft { border-top: 0; background: #fff; padding-top: 14px; }
+.btn {
+  height: 56px; border-radius: 30px; font-size: 20px; background: linear-gradient(#34b52d, #1f8a1f);
+  display: flex; align-items: center; justify-content: center; gap: 12px;
+}
+.btn::before {
+  content: ""; width: 28px; height: 28px; flex: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='8.5' cy='7' r='4'/%3E%3Cline x1='20' y1='8' x2='20' y2='14'/%3E%3Cline x1='23' y1='11' x2='17' y2='11'/%3E%3C/svg%3E") center / contain no-repeat;
+}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header class="hd">
     <button class="bk" id="back" type="button" aria-label="Back"></button>
-    <div>New group</div>
+    <div>New Group</div>
   </header>
 
   <main class="body" id="body">
@@ -146,7 +182,7 @@ $("camIcon").innerHTML = svg(I_CAM, 12);
 $("srchIcon").innerHTML = svg(I_SEARCH, 18);
 
 /* ---------- helpers ---------- */
-var COLORS = ["#534AB7", "#2f7de1", "#1f9d6b", "#d9822b", "#e0457b", "#0e8f9c", "#8f5fe0", "#b3402f"];
+var COLORS = ["#1f9d6b", "#2f7de1", "#1f9d6b", "#d9822b", "#e0457b", "#0e8f9c", "#8f5fe0", "#b3402f"];
 function colorFor(name) {
   var h = 0;
   String(name || "").split("").forEach(function (ch) { h = (h * 31 + ch.charCodeAt(0)) % 1000; });
