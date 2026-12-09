@@ -412,6 +412,12 @@
   pointer-events: none;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 340 90' preserveAspectRatio='none'%3E%3Cpath d='M0 40C70 22 130 56 210 42S300 24 340 34V90H0Z' fill='%23d6f1d3' fill-opacity='.7'/%3E%3Cpath d='M0 58C80 44 150 72 230 60S310 50 340 56V90H0Z' fill='%23c6efc2' fill-opacity='.8'/%3E%3C/svg%3E") center bottom / 100% 100% no-repeat;
 }
+  /* ===== alerts page: green look (uses the privacy look + extras) ===== */
+.detail.lt.pvg.alg .sec::before { content: ""; width: 5px; height: 22px; border-radius: 3px; background: #1fb35a; flex: none; }
+.detail.lt.pvg.alg .sec { font-size: 17px; margin: 18px 16px 10px; }
+.detail.lt.pvg.alg .note.pvnote { background: #e9f7e6; border: 1px solid #d6efd2; border-radius: 14px; margin: 14px 12px 20px; padding: 12px 14px; color: #444; }
+.detail.lt.pvg.alg .note.pvnote svg { color: #1f9a22; }
+.detail.lt.pvg.alg::after { display: none; }
 </style>
 </head>
 <body>
@@ -565,11 +571,13 @@ function switchEl(on, fn) {
   s.onclick = function (e) { e.stopPropagation(); fn(!on); };
   return s;
 }
-function toggleRow(title, sub, on, fn) {
-  return row({ title: title, sub: sub, right: switchEl(on, fn) });
+function toggleRow(title, sub, on, fn, icon) {
+  return row({ icon: icon, title: title, sub: sub, right: switchEl(on, fn) });
 }
-function radioRow(title, sub, on, fn) {
-  return row({ title: title, sub: sub, right: mk("div", "rd" + (on ? " on" : "")), onclick: fn });
+function radioRow(title, sub, on, fn, icon) {
+  var r = row({ icon: icon, title: title, sub: sub, right: mk("div", "rd" + (on ? " on" : "")), onclick: fn });
+  if (on) r.classList.add("sel");
+  return r;
 }
 function card(list) {
   var c = mk("div", "card");
@@ -765,46 +773,54 @@ async function saveMsgN(m) {
     toast(e.message || "Could not save. Try again");
   }
 }
+function infoNote(text) {
+  var n = mk("div", "note pvnote");
+  n.innerHTML = svg("info", 20) + "<span>" + text + "</span>";
+  return n;
+}
 function msgNotifCard(b) {
   b.appendChild(mk("div", "sec", "Message notifications"));
-  b.appendChild(card([
-    radioRow("Name and message", "Shows who sent it and the text", MSGN.mode === 1, function () { saveMsgN(1); }),
-    radioRow("Name only", "Shows who sent it, not the text", MSGN.mode === 2, function () { saveMsgN(2); }),
-    radioRow("No name, no message", "Only says New message", MSGN.mode === 3, function () { saveMsgN(3); })
-  ]));
-  b.appendChild(mk("div", "note", "Saved on your account. Locked chats always show New message only."));
+  var c = card([
+    radioRow("Name and message", "Shows who sent it and the text", MSGN.mode === 1, function () { saveMsgN(1); }, "mail"),
+    radioRow("Name only", "Shows who sent it, not the text", MSGN.mode === 2, function () { saveMsgN(2); }, "user"),
+    radioRow("No name, no message", "Only says New message", MSGN.mode === 3, function () { saveMsgN(3); }, "eyeoff")
+  ]);
+  c.classList.add("pvls");
+  b.appendChild(c);
+  b.appendChild(infoNote("Saved on your account. Locked chats always show New message only."));
 }
 loadMsgN();
 
 function pageAlerts(b) {
-   var apk = !!apkPush();
+  var apk = !!apkPush();
   var supported = apk || ("Notification" in window);
   var denied = !apk && supported && Notification.permission === "denied";
   var on = supported && isOn();
   var sub = !supported ? "Not supported on this browser"
     : denied ? "Blocked in browser settings"
     : on ? "On for this device" : "Off for this device";
-  b.appendChild(card([toggleRow("Allow alerts", sub, on, toggleAlerts)]));
+  b.appendChild(card([toggleRow("Allow alerts", sub, on, toggleAlerts, "bell")]));
   if (!supported) {
     b.appendChild(mk("div", "hint", "This browser cannot show alerts."));
-   } else if (on && apk) {
-    b.appendChild(mk("div", "note", "Alerts are on for this phone."));
+  } else if (on && apk) {
+    b.appendChild(mk("div", "hint ok", "Alerts are on for this phone."));
   } else if (on) {
-    b.appendChild(mk("div", "note", "When you tap an alert, open:"));
-    b.appendChild(card([
-      radioRow("Home page", "Your chat list", getTap() === "home", function () { setTap("home"); render(); }),
-      radioRow("Login page", "Ask to log in first", getTap() === "login", function () { setTap("login"); render(); }),
-      radioRow("Hidden page", "A plain page that hides your chats", getTap() === "fake", function () { setTap("fake"); render(); })
-    ]));
+    b.appendChild(mk("div", "sec", "When you tap an alert, open:"));
+    var c = card([
+      radioRow("Home page", "Your chat list", getTap() === "home", function () { setTap("home"); render(); }, "home"),
+      radioRow("Login page", "Ask to log in first", getTap() === "login", function () { setTap("login"); render(); }, "login"),
+      radioRow("Hidden page", "A plain page that hides your chats", getTap() === "fake", function () { setTap("fake"); render(); }, "eyeoff")
+    ]);
+    c.classList.add("pvls");
+    b.appendChild(c);
   } else {
     b.appendChild(mk("div", "hint", denied
       ? "Alerts are blocked. Allow them in your browser settings, then turn this on."
       : "Alerts are off. Turn them on to choose what opens when you tap one."));
   }
-  b.appendChild(mk("div", "note", "Saved on this device only. Other devices have their own setting."));
   if (on) msgNotifCard(b);
+  else b.appendChild(infoNote("Saved on this device only. Other devices have their own setting."));
 }
-
 /* ---------- Privacy (saved on your account) ---------- */
 async function loadPrivacy() {
   try {
@@ -949,6 +965,9 @@ function pagePrivacy(b) {
 }
 ICONS.chat = '<path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.4A8.4 8.4 0 1 1 21 11.5z"/><path d="M8 11.5h.01M12 11.5h.01M16 11.5h.01"/>';
 ICONS.info = '<circle cx="12" cy="12" r="10"/><path d="M12 16v-5M12 8h.01"/>';
+  ICONS.home = '<path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>';
+ICONS.login = '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/>';
+ICONS.mail = '<rect x="3" y="5" width="18" height="14" rx="2"/><polyline points="3 7 12 13 21 7"/>';
 
 function pvTitle(icon, text) {
   var h = mk("div", "sec");
@@ -4031,7 +4050,8 @@ function renderDetail() {
    d.className = "detail" + (["alerts", "privacy", "lock", "lockpin", "lockicon", "lockdummy", "secret", "busy", "look", "panic", "import", "impexp", "export"].indexOf(S.page) >= 0 ? " lt" : "");
 
   var hd = mk("div", "hd");
-    if (S.page === "privacy") d.classList.add("pvg");
+  if (S.page === "privacy" || S.page === "alerts") d.classList.add("pvg");
+if (S.page === "alerts") d.classList.add("alg");
   var back = mk("button", "backbtn");
   back.type = "button";
   back.setAttribute("aria-label", "Back");
