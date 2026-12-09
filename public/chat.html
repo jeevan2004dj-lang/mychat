@@ -696,10 +696,8 @@ html.live.shorts .msg .mtext { display: inline; }
 
 /* ===== green look: top header only (Light theme) ===== */
 html[data-theme="light"]:not(.live) #normalbar {
-  position: relative; z-index: 3; border-bottom: 0;
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 14' preserveAspectRatio='none'%3E%3Cpath d='M0 7C70 1 130 12 210 6S340 0 400 5V14H0Z' fill='%23d9f5d4'/%3E%3Cpath d='M0 10C80 5 150 13 230 9S350 5 400 9V14H0Z' fill='%23c6efc2'/%3E%3C/svg%3E") bottom / 100% 14px no-repeat,
-    linear-gradient(180deg, #f3fcf1, #e6f8e2);
+  position: relative; z-index: 3; border-bottom: 1px solid #cfeccb;
+  background: linear-gradient(180deg, #f3fcf1, #e6f8e2);
 }
 html[data-theme="light"]:not(.live):not(.mini) #normalbar { height: 64px; }
 /* back button: plain arrow, no background, with space on the right */
