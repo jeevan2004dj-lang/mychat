@@ -6373,6 +6373,16 @@ ttl.textContent = "Contact info";
 }
 $("av").onclick = openProfile;
 $("nm").onclick = openProfile;
+if (params.get("info") === "1") {
+  var infoTry = 0;
+  var infoTimer = setInterval(function () {
+    infoTry++;
+    if ((typeof otherId !== "undefined" && otherId) || infoTry > 20) {
+      clearInterval(infoTimer);
+      openProfile();
+    }
+  }, 150);
+}
 $("avClose").onclick = closeAv;
 $("avView").onclick = function (e) { if (e.target === this) closeAv(); };
 
