@@ -207,6 +207,20 @@ function tsToken() {
   return (window.turnstile && tsId !== null) ? (turnstile.getResponse(tsId) || '') : '';
 }
 
+function sha256(s) {
+  return crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)).then(function (b) {
+    return Array.from(new Uint8Array(b)).map(function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+  });
+}
+function getIntegrity(h) {
+  return new Promise(function (res) {
+    if (!window.MCIntegrity) return res('');
+    var t = setTimeout(function () { res(''); }, 20000);
+    window.__mcInt = function (tok) { clearTimeout(t); res(tok || ''); };
+    window.MCIntegrity.token(h);
+  });
+}
+
 /* ---------- navigation ---------- */
 $('toSignup').onclick = function () { show('vSignup'); tsShow(); };
 ['toLogin1', 'toLogin2', 'toLogin3'].forEach(function (id) {
@@ -306,9 +320,11 @@ $('sBtn').onclick = async function () {
   $('sBtn').disabled = true;
   say($('sMsg'), 'Sending code...', true);
   try {
+        var ih = await sha256(email.toLowerCase() + '|' + deviceId);
+    var itok = await getIntegrity(ih);
     var r = await post('/api/auth/signup/start', {
       username: username, email: email, mobile: mobile, password: password,
-      deviceId: deviceId, turnstileToken: token
+      deviceId: deviceId, turnstileToken: token, integrityToken: itok
     });
     if (r.ok) {
       signupEmail = email.toLowerCase();
