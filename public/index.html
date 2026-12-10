@@ -1349,12 +1349,24 @@ async function loadChats() {
     chats = r.data.chats || [];
     sortChats();
     if (!window.__drawn || JSON.stringify(chats) !== before) { window.__drawn = true; render(); }
-    fetchPresence();
+ fetchPresence();
+prefetchChats();
   } catch (e) {
     showErr("Cannot reach the server");
   }
 }
+function prefetchChats() {
+  if (!navigator.onLine || window.__pf) return;
+  window.__pf = true;
+  var top = chats.slice(0, 15);
+  (function next(i) {
+    if (i >= top.length || !navigator.onLine) { setTimeout(function () { window.__pf = false; }, 60000); return; }
+    MyChatOffline.getJSON("/api/chats/" + top[i].id + "/messages", { key: MyChatOffline.msgKey("chat", top[i].id) })
+      .then(function () { next(i + 1); }, function () { next(i + 1); });
+  })(0);
+}
 
+function fetchPresence
 function fetchPresence() {
   if (!socket || !socket.connected) return;
   chats.forEach(function (c) {
