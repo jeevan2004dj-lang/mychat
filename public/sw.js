@@ -1,5 +1,5 @@
 // App shell cache (works offline). Not related to push.
-var SHELL = "mychat-shell-v8";
+var SHELL = "mychat-shell-v9";
 var SHELL_FILES = [
   "/swipe.js",
   "/status.html", "/status-privacy.html",
@@ -442,6 +442,25 @@ self.addEventListener("pushsubscriptionchange", function (event) {
 });
 
 // Pages and scripts: try the internet first, use the saved copy when offline
+var IMG = "mychat-img-v1";
+function imgCache(req) {
+  return caches.open(IMG).then(function (c) {
+    return c.match(req.url).then(function (hit) {
+      var net = fetch(req.url, { mode: "cors" }).then(function (res) {
+        if (res && res.ok) {
+          c.put(req.url, res.clone()).then(function () {
+            return c.keys().then(function (k) {
+              if (k.length > 400) return Promise.all(k.slice(0, k.length - 400).map(function (x) { return c.delete(x); }));
+            });
+          }).catch(function () {});
+        }
+        return res;
+      }).catch(function () { return hit || Response.error(); });
+      return hit || net;
+    });
+  });
+}
+
 // Share from other apps (web app): save the shared files, then open share.html
 function saveShare(req) {
   return req.formData().then(function (fd) {
@@ -473,7 +492,10 @@ self.addEventListener("fetch", function (event) {
   }
   if (req.method !== "GET") return;
   var url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
+if (url.origin !== self.location.origin) {
+  if (url.hostname === "res.cloudinary.com" && req.destination === "image") event.respondWith(imgCache(req));
+  return;
+}
   if (url.pathname.indexOf("/api/") === 0) return;
   if (url.pathname.indexOf("/socket.io/") === 0 && url.pathname !== "/socket.io/socket.io.js") return;
    event.respondWith(
