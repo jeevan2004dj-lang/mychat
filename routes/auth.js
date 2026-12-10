@@ -6,6 +6,29 @@ const db = require("../db");
 
 const router = express.Router();
 
+const { google } = require("googleapis");
+const APP_PKG = "com.jeevan.mychat";
+async function integrityOk(token, hash) {
+  try {
+    if (!token || !process.env.GOOGLE_SA_JSON) return false;
+    const auth = new google.auth.GoogleAuth({
+      credentials: JSON.parse(process.env.GOOGLE_SA_JSON),
+      scopes: ["https://www.googleapis.com/auth/playintegrity"]
+    });
+    const pi = google.playintegrity({ version: "v1", auth });
+    const r = await pi.v1.decodeIntegrityToken({ packageName: APP_PKG, requestBody: { integrityToken: token } });
+    const p = r.data.tokenPayloadExternal || {};
+    const rd = p.requestDetails || {};
+    if (rd.requestPackageName !== APP_PKG || rd.requestHash !== hash) return false;
+    if (Date.now() - Number(rd.timestampMillis) > 300000) return false;
+    const v = (p.deviceIntegrity && p.deviceIntegrity.deviceRecognitionVerdict) || [];
+    return v.includes("MEETS_DEVICE_INTEGRITY");
+  } catch (e) {
+    console.error("Integrity check failed", e.message);
+    return false;
+  }
+}
+
 const userRegex = /^[a-zA-Z0-9_ ]{3,30}$/;
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const mobileRegex = /^[6-9][0-9]{9}$/;
