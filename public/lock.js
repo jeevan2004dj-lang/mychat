@@ -956,6 +956,41 @@
     }
   };
 
+  /* ---------- tell the server about the icon secret and dummy pages, and obey a removal from the browser ---------- */
+  function syncDisguise() {
+    if (!isTop() || !tok() || !window.MCDevice) return;
+    var gone = false;
+    lapi("GET", "/api/auth/disguise").then(function (d) {
+      var jobs = [];
+      if (d.icon_rm) {
+        try {
+          localStorage.setItem("mychat_calc_secret", "");
+          localStorage.setItem("mychat_weather_secret", "");
+          localStorage.setItem("mychat_icon_lock", "0");
+        } catch (e) {}
+        gone = true;
+        jobs.push(lapi("POST", "/api/auth/disguise-ack", { which: "icon" }));
+      }
+      if (d.dummy_rm) {
+        var c = load();
+        c.spots = [];
+        delete c.need;
+        save(c);
+        gone = true;
+        jobs.push(lapi("POST", "/api/auth/disguise-ack", { which: "dummy" }));
+      }
+      return Promise.all(jobs);
+    }).then(function () {
+      if (gone) markAll();
+      return lapi("POST", "/api/auth/disguise-sync", { icon: !!iconPage(), dummy: load().spots.length > 0 }).catch(function () {});
+    }).then(function () {
+      if (!gone) return;
+      var o = document.getElementById("mclock");
+      if (o) o.remove();
+      if (onFake()) location.replace("/index.html"); else gate();
+    }).catch(function () {});
+  }
+
   /* ---------- start ---------- */
   if (location.search.indexOf("lock=1") >= 0) {
     if (anyLockOn()) clearAllUnl();
@@ -963,6 +998,7 @@
   }
   gate();
   syncPin();
+  syncDisguise();
 
   /* ---------- watching your activity (counts the idle time) ---------- */
   var lastAct = 0;
