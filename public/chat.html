@@ -5504,6 +5504,7 @@ async function loadOld() {
      if (window.MyChatLook) window.MyChatLook.forChat(chatId);
     connectSocket();
     setTimeout(async function () {
+      if (!window.__mini && !window.Capacitor) return;
       var oldest = messages.filter(function (x) { return x.id > 0; })[0];
       var cursor = oldest ? oldest.id : 0;
       var guard = 0;
