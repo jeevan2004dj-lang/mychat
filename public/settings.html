@@ -579,7 +579,7 @@ function mk(tag, cls, text) {
 function esc(s) {
   return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; });
 }
-function wide() { return window.matchMedia("(min-width: 900px)").matches; }
+function wide() { return false; }
 function initials() { return esc(String(myName || "").slice(0, 2).toUpperCase()); }
 function typing() {
   var a = document.activeElement;
