@@ -437,6 +437,7 @@ async function loadChats() {
 
 /* ---------- Live updates ---------- */
 function connectSocket() {
+  loadChats();
   socket = io({ auth: { token: token } });
   socket.on("connect_error", function (e) { if (e && e.message === "Please login again") logout(); });
   socket.on("connect", loadChats);
@@ -536,7 +537,7 @@ function connectSocket() {
 }
 
 window.addEventListener("pageshow", function (ev) { if (ev.persisted) loadChats(); });
-connectSocket();
+
 </script>
 <script src="alert.js"></script>
 </body>
