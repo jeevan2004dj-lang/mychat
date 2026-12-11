@@ -4534,6 +4534,40 @@ function askLogout() {
   document.body.appendChild(ov);
 }
 
+/* ---------- App update ---------- */
+var UPD = { show: false, ready: false, apk: "" };
+
+async function checkUpdate() {
+  try {
+    var C = window.Capacitor;
+    var NP = C && C.Plugins && C.Plugins.NotifPlugin;
+    if (!NP) return;
+    var mine = 1;
+    try { mine = Number((await NP.getVersion()).code) || 1; } catch (e) {}
+    var res = await fetch("appversion.json?t=" + Date.now(), { cache: "no-store" });
+    var d = await res.json();
+    UPD = { show: true, ready: Number(d.code) > mine, apk: d.apk };
+    renderMenu();
+  } catch (e) {}
+}
+checkUpdate();
+
+function updateCard() {
+  var pill = mk("div", "", UPD.ready ? "Update" : "Up to date");
+  pill.style.cssText = "padding:7px 14px;border-radius:20px;font-size:13px;font-weight:600;flex:none;" +
+    (UPD.ready ? "background:#2e9e26;color:#fff" : "background:#eee;color:#777");
+  var r = row({
+    title: "App update",
+    sub: UPD.ready ? "New version ready" : "You have the latest",
+    right: pill,
+    onclick: UPD.ready ? function () { window.location.href = UPD.apk; } : null
+  });
+  var ic = mk("div", "ic");
+  ic.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>';
+  r.insertBefore(ic, r.firstChild);
+  return card([r]);
+}
+
 function renderMenu() {
   var m = $("menu");
   m.innerHTML = "";
@@ -4591,6 +4625,8 @@ function renderMenu() {
       });
     })));
   });
+
+  if (UPD.show) m.appendChild(updateCard());
 
   var out = mk("button", "so-out");
   out.type = "button";
