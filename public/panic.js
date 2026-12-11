@@ -314,6 +314,7 @@
       keepShadow = btn.style.boxShadow;
       try { btn.setPointerCapture(pid); } catch (x) {}
       btn.style.transition = "none";
+      btn.style.willChange = "transform";
     });
     btn.addEventListener("pointermove", function (e) {
       if (e.pointerId !== pid || !on) return;
@@ -322,10 +323,15 @@
       var left = -dx >= TH && -dx >= Math.abs(dy);
       var a = up || left;
       sign = up ? -1 : 1;
-      if (Math.abs(dx) > Math.abs(dy)) {
-        btn.style.transform = "translateX(" + Math.max(-60, Math.min(0, dx)) + "px)";
-      } else {
-        btn.style.transform = "translateY(" + Math.max(-60, Math.min(0, dy)) + "px)";
+          var mx = Math.abs(dx) > Math.abs(dy);
+      var v = Math.max(-120, Math.min(0, mx ? dx : dy));
+      btn._tr = mx ? "translate3d(" + v + "px,0,0)" : "translate3d(0," + v + "px,0)";
+      if (!btn._raf) {
+        btn._raf = requestAnimationFrame(function () {
+          btn._raf = 0;
+          if (pid === null) return;
+          btn.style.transform = btn._tr;
+        });
       }
       if (a !== armed) {
         armed = a;
