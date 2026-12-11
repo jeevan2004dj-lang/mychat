@@ -14,6 +14,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" rel="stylesheet">
 
 <style>
+ .mrow.anim-lift .msg, .mrow.anim-pop .msg { animation: none !important; }
   html, body { position: fixed; inset: 0; width: 100%; overflow: hidden; }
   .app { position: absolute; top: 0; left: 50%; transform: translateX(-50%); height: 100%; }
 
@@ -2799,10 +2800,6 @@ document.addEventListener("pointerup", function () { if (dragging) { dragging = 
 document.addEventListener("keydown", function (e) {
   if (["PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown"].indexOf(e.key) >= 0 && document.activeElement !== inp) userMove();
 });
-setInterval(function () {
-  if (stick && !hasNewer && !userMoving && msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight > 2) {
-    msgs.scrollTop = msgs.scrollHeight;
-  }
 }, 100);
 new MutationObserver(function () {
   if (stick && !hasNewer && !userMoving) msgs.scrollTop = msgs.scrollHeight;
