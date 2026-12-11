@@ -57,6 +57,7 @@
 @media (min-width: 1100px) {
   #chatFrame { width: calc(100% - 64px); }  /* wider gap on big screens */
 }
+   #chatFrame.full { width: 100%; max-width: none; left: 0; transform: none; box-shadow: none; }
    .who { display: none; }
   .leftpane .topbar { height: 56px; padding-top: 0; padding-bottom: 0; box-sizing: border-box; flex: none; border-bottom: 1px solid var(--bd); }
   .leftpane .list { padding-bottom: 140px; }
@@ -1188,6 +1189,7 @@ function validUsername(q) {
 }
 
 function render() {
+  frame.classList.toggle("full", /(settings|myprofile|calls|newgroup)\.html/.test(frame.getAttribute("src") || ""));
   applyRead();
   chatBadge();
   var keepTop = list.scrollTop;
