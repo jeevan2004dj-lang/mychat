@@ -335,7 +335,8 @@
       }
       if (a !== armed) {
         armed = a;
-        btn.style.boxShadow = a ? RING : keepShadow;
+             if (a) btn.style.setProperty("box-shadow", RING, "important");
+        else btn.style.removeProperty("box-shadow");
         if (a && navigator.vibrate) { try { navigator.vibrate(20); } catch (x) {} }
       }
     });
@@ -345,7 +346,7 @@
       var d = Math.hypot(e.clientX - sx, e.clientY - sy);
       btn.style.transition = "transform .18s, box-shadow .15s";
       btn.style.transform = "";
-      btn.style.boxShadow = keepShadow;
+      btn.style.removeProperty("box-shadow");
       if (cancel) { armed = false; return; }
       if (armed) { armed = false; dragged = true; panic(sign); }
       else if (d >= 10) dragged = true;
