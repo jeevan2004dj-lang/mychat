@@ -5461,8 +5461,22 @@ async function loadOld() {
       setTimeout(function () { if (unreadFrom && isNearBottom()) clearUnread(); }, 4000);
     }
     updateSelUI();
-      if (window.MyChatLook) window.MyChatLook.forChat(chatId);
+     if (window.MyChatLook) window.MyChatLook.forChat(chatId);
     connectSocket();
+    setTimeout(async function () {
+      var oldest = messages.filter(function (x) { return x.id > 0; })[0];
+      var cursor = oldest ? oldest.id : 0;
+      var guard = 0;
+      while (navigator.onLine && !fromCache && cursor && guard++ < 1000) {
+        var r = await api("GET", "/" + chatId + "/messages?before=" + cursor);
+        if (!r.ok) break;
+        var list = r.data.messages || [];
+        if (!list.length) break;
+        await MyChatOffline.putMessages("chat", chatId, list.map(norm));
+        cursor = Math.min.apply(null, list.map(function (x) { return Number(x.id); }));
+        if (!r.data.has_older) break;
+      }
+    }, 2000);
     setTimeout(async function () {
       while (navigator.onLine && !fromCache && hasOlder && messages.length < 5000) {
         var n = await loadOlder();
