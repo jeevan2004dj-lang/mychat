@@ -4568,6 +4568,39 @@ function updateCard() {
   return card([r]);
 }
 
+/* ---------- Browser only: remove the icon secret or dummy pages the app reported ---------- */
+var DG = null;
+async function loadDisguise() {
+  if (window.MCDevice) return;
+  try { DG = await api("GET", "/api/auth/disguise"); renderMenu(); } catch (e) {}
+}
+loadDisguise();
+function disguiseCard() {
+  var rows = [];
+  [["icon", "App icon secret", "Calculator or weather secret"], ["dummy", "Dummy pages", "Hidden page with secret spots"]].forEach(function (x) {
+    var k = x[0];
+    if (!DG[k + "_on"] && !DG[k + "_rm"]) return;
+    var waiting = !!DG[k + "_rm"];
+    var pill = mk("div", "", waiting ? "Waiting" : "Remove");
+    pill.style.cssText = "padding:7px 14px;border-radius:20px;font-size:13px;font-weight:600;flex:none;" + (waiting ? "background:#eee;color:#777" : "background:#fdecee;color:#e02424");
+    rows.push(row({
+      title: x[1],
+      sub: waiting ? "Removed. It clears when you open the app" : x[2],
+      right: pill,
+      onclick: waiting ? null : async function () {
+        if (!(await ask("Remove " + x[1].toLowerCase() + "?", "The app will open normally next time you open it.", "Remove", true))) return;
+        try {
+          await api("POST", "/api/auth/disguise-remove", { which: k });
+          DG = await api("GET", "/api/auth/disguise");
+          renderMenu();
+          toast("Removed. Open the app to finish");
+        } catch (e) { toast(e.message || "Could not remove"); }
+      }
+    }));
+  });
+  return card(rows);
+}
+
 function renderMenu() {
   var m = $("menu");
   m.innerHTML = "";
@@ -4630,6 +4663,12 @@ function renderMenu() {
     var uc = updateCard();
     uc.style.marginTop = "20px";
     m.appendChild(uc);
+  }
+
+  if (DG && (DG.icon_on || DG.dummy_on || DG.icon_rm || DG.dummy_rm)) {
+    var dc = disguiseCard();
+    dc.style.marginTop = "20px";
+    m.appendChild(dc);
   }
 
   var out = mk("button", "so-out");
