@@ -388,7 +388,8 @@ textarea.st-cap { display: block; resize: none; height: 46px; max-height: 120px;
 .pl-opt.on .pl-ck { background: #22c55e; border-color: #22c55e; }
 .pl-t { flex: 1; min-width: 0; font-size: 15px; overflow-wrap: anywhere; }
 .pl-crown { flex: none; font-size: 12px; font-weight: 700; background: #f1f5f9; border: 1px solid #cbd5e1; color: #334155; padding: 2px 8px; border-radius: 12px; }
-.pl-n { flex: none; text-align: right; font-size: 14px; font-weight: 700; color: #475569; line-height: 1.2; }
+.pl-card.yel .pl-crown { background: #fff; border-color: #334155; color: #334155; }
+  .pl-n { flex: none; text-align: right; font-size: 14px; font-weight: 700; color: #475569; line-height: 1.2; }
 .pl-n small { display: block; font-size: 11px; font-weight: 600; color: #94a3b8; }
 .pl-add { padding: 10px; border: 1.5px dashed #3b82f6; border-radius: 12px; background: #eff6ff; color: #2563eb; font-size: 14px; font-weight: 600; text-align: center; cursor: pointer; }
 .sv-eye.sv-pv { margin-left: 10px; }
@@ -4100,6 +4101,7 @@ function paintPollFull(it) {
   p.options.forEach(function (o) { max = Math.max(max, Number(o.count) || 0); });
   box.innerHTML = "";
   var card = mk("div", "pl-card" + (p.multi ? " multi" : ""));
+    if (p.color === "yellow" || p.color === "lemon") card.className += " yel";
   card.style.borderColor = col[2];
   var top = mk("div", "pl-top");
   var q = mk("div", "pl-q"); q.textContent = p.question;
