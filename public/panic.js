@@ -1,5 +1,5 @@
 (function () {
-  var TH = 38; /* about 1 cm */
+  var TH = 22;
 
   /* ---------- small helpers ---------- */
   function tok() { try { return localStorage.getItem("mychat_token") || ""; } catch (e) { return ""; } }
@@ -324,7 +324,7 @@
       var a = up || left;
       sign = up ? -1 : 1;
           var mx = Math.abs(dx) > Math.abs(dy);
-      var v = Math.max(-120, Math.min(0, mx ? dx : dy));
+      var v = Math.max(-70, Math.min(0, mx ? dx : dy));
       btn._tr = mx ? "translate3d(" + v + "px,0,0)" : "translate3d(0," + v + "px,0)";
       if (!btn._raf) {
         btn._raf = requestAnimationFrame(function () {
