@@ -5444,8 +5444,14 @@ async function loadOld() {
       setTimeout(function () { if (unreadFrom && isNearBottom()) clearUnread(); }, 4000);
     }
     updateSelUI();
-    if (window.MyChatLook) window.MyChatLook.forChat(chatId);
+      if (window.MyChatLook) window.MyChatLook.forChat(chatId);
     connectSocket();
+    setTimeout(async function () {
+      while (navigator.onLine && !fromCache && hasOlder && messages.length < 5000) {
+        var n = await loadOlder();
+        if (!n) break;
+      }
+    }, 1500);
   } catch (e) {
     showErr("Cannot reach the server");
   }
@@ -5521,7 +5527,7 @@ function snap() {
   if (!window.MyChatOffline || hasNewer || !myId) return;
   clearTimeout(snapTimer);
   snapTimer = setTimeout(function () {
-    var list = messages.filter(function (m) { return !m.pending && !m.failed && m.id > 0; }).slice(-200);
+    var list = messages.filter(function (m) { return !m.pending && !m.failed && m.id > 0; }).slice(-5000);
     MyChatOffline.cacheSet(MyChatOffline.msgKey("chat", chatId), {
       me: myId, other_id: otherId, name: otherName, other_avatar: otherAvatar,
       blocked: iBlocked, pins: pins, starred: Object.keys(starred).map(Number),
