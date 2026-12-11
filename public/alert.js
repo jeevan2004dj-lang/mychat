@@ -790,6 +790,9 @@
     try { initGroupClock(Number(window.MyChatGroupId)); } catch (e) {}
   }
 
+   try {
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(function () {});
+  } catch (e) {}
    if (!("Notification" in window)) {
     try { window.Notification = { permission: "denied" }; } catch (e) {}
   }
