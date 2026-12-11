@@ -4626,7 +4626,11 @@ function renderMenu() {
     })));
   });
 
-  if (UPD.show) m.appendChild(updateCard());
+   if (UPD.show) {
+    var uc = updateCard();
+    uc.style.marginTop = "20px";
+    m.appendChild(uc);
+  }
 
   var out = mk("button", "so-out");
   out.type = "button";
