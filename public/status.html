@@ -4042,6 +4042,23 @@ function paintPoll(it) {
   void box.offsetWidth;
   Array.prototype.forEach.call(bs, function (b, i) { b.style.transition = ""; b.style.width = ws[i]; });
 }
+  var BULLS = new Image();
+BULLS.src = "tie-bulls.png";
+function isTie(p, max) {
+  return p.options.filter(function (o) { return (Number(o.count) || 0) === max; }).length > 1;
+}
+function pollTag(el, tie) {
+  if (el._tie === tie) return;
+  el._tie = tie;
+  el.textContent = tie ? "" : "\uD83D\uDC51 Leader";
+  el.style.cssText = tie ? "display:inline-flex;align-items:center;gap:3px;background:#fff" : "";
+  if (!tie) return;
+  var img = mk("img");
+  img.src = BULLS.src;
+  img.style.cssText = "width:40px;height:20px";
+  el.appendChild(img);
+  el.appendChild(document.createTextNode("Tie"));
+}
 function pollUpdate(it) {
   var box = viewer.pollEl, p = it.poll, col = PC[p.color] || PC.blue;
   var show = !p.hidden && !!p.show_bars, total = Number(p.total) || 0, max = 0;
@@ -4067,10 +4084,10 @@ function pollUpdate(it) {
       }
       var cr = row.querySelector(".pl-crown");
       var want = p.show_crown && max > 0 && cnt === max;
-      if (want && !cr) {
-        cr = mk("span", "pl-crown"); cr.textContent = "\uD83D\uDC51 Leader";
-        row.querySelector(".pl-body").insertBefore(cr, n);
-      } else if (!want && cr) cr.remove();
+          if (want) {
+        if (!cr) { cr = mk("span", "pl-crown"); row.querySelector(".pl-body").insertBefore(cr, n); }
+        pollTag(cr, isTie(p, max));
+      } else if (cr) cr.remove();
     }
   });
 }
@@ -4104,7 +4121,7 @@ function paintPollFull(it) {
     var t = mk("span", "pl-t"); t.textContent = o.text;
     body.appendChild(ck); body.appendChild(t);
     if (show && p.show_crown && max > 0 && cnt === max) {
-      var cr = mk("span", "pl-crown"); cr.textContent = "\uD83D\uDC51 Leader"; body.appendChild(cr);
+      var cr = mk("span", "pl-crown"); pollTag(cr, isTie(p, max)); body.appendChild(cr);
     }
     if (show) {
       var n = mk("span", "pl-n");
@@ -4312,10 +4329,18 @@ function pollToBlob(it) {
       g.restore();
       g.lineWidth = 4; g.strokeStyle = "#94a3b8"; rrect(g, x, y, w, RH, 26); g.stroke();
       g.fillStyle = "#000"; g.font = "400 40px sans-serif"; g.textAlign = "left";
-      var label = o.text, maxT = w - 60 - (show ? 150 : 0);
+          var top = show && p.show_crown && max > 0 && cnt === max, tie = top && isTie(p, max);
+      var label = o.text, maxT = w - 60 - (show ? 150 : 0) - (tie ? 190 : 0);
       while (label.length > 1 && g.measureText(label).width > maxT) label = label.slice(0, -1);
       if (label !== o.text) label += "...";
-      g.fillText((show && p.show_crown && max > 0 && cnt === max ? "\u2605 " : "") + label, x + 24, y + RH / 2);
+         var text = (top && !tie ? "\u2605 " : "") + label;
+      g.fillText(text, x + 24, y + RH / 2);
+      if (tie) {
+        var bx = x + 40 + g.measureText(text).width;
+        if (BULLS.naturalWidth) g.drawImage(BULLS, bx, y + RH / 2 - 25, 100, 50);
+        g.font = "700 32px sans-serif";
+        g.fillText("Tie", bx + 110, y + RH / 2);
+      }
       if (show) {
         g.textAlign = "right"; g.font = "700 40px sans-serif"; g.fillStyle = "#475569";
         g.fillText(pct + "%", x + w - 24, y + RH / 2); g.textAlign = "left";
