@@ -486,8 +486,15 @@ router.post("/", async (req, res) => {
       "SELECT id FROM chats WHERE user1_id = ? AND user2_id = ?",
       [u1, u2]
     );
-    let chatId;
+       let chatId;
     if (found.length > 0) {
+      const [lk] = await db.query(
+        "SELECT 1 FROM chat_prefs WHERE chat_id = ? AND user_id = ? AND locked = 1",
+        [found[0].id, me]
+      );
+      if (lk.length > 0) {
+        return res.status(404).json({ error: "User not found" });
+      }
       chatId = found[0].id;
     } else {
       const [result] = await db.query(
