@@ -1,5 +1,5 @@
 // App shell cache (works offline). Not related to push.
-var SHELL = "mychat-shell-v11";
+var SHELL = "mychat-shell-v12";
 var SHELL_FILES = [
   "/swipe.js",
   "/calc.html", "/weather.html",
@@ -497,6 +497,20 @@ if (url.origin !== self.location.origin) {
   if (url.hostname === "res.cloudinary.com" && req.destination === "image") event.respondWith(imgCache(req));
   return;
 }
+  if (url.pathname.indexOf("/emoji/") === 0) {
+    event.respondWith(
+      caches.open("mychat-emoji-v1").then(function (c) {
+        return c.match(req.url).then(function (hit) {
+          if (hit) return hit;
+          return fetch(req).then(function (res) {
+            if (res && res.ok) c.put(req.url, res.clone()).catch(function () {});
+            return res;
+          });
+        });
+      }).catch(function () { return Response.error(); })
+    );
+    return;
+  }
   if (url.pathname.indexOf("/api/") === 0) return;
   if (url.pathname.indexOf("/socket.io/") === 0 && url.pathname !== "/socket.io/socket.io.js") return;
    event.respondWith(
