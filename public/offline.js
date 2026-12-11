@@ -14,7 +14,7 @@
 if (window.MyChatOffline) return;
 
 var DB_NAME = "mychat_offline";
-var DB_VER = 1;
+var DB_VER = 2;
 var CLOUD = "t2npjdqf";
 var PRESET = "mychat_upload";
 var MAX_TRIES = 8;
@@ -26,7 +26,7 @@ var NO_RETRY = ["react", "group_react"];
 var TRANSIENT = ["Not connected yet", "No answer from server", "Server error"];
 
 var dbp = null;
-var mem = { kv: {}, outbox: {}, blobs: {} };
+var mem = { kv: {}, outbox: {}, blobs: {}, msgs: {} };
 var listeners = [];
 var sentListeners = [];
 var socket = null;
@@ -53,7 +53,7 @@ function openDb() {
     try { r = indexedDB.open(DB_NAME, DB_VER); } catch (e) { resolve(null); return; }
     r.onupgradeneeded = function () {
       var d = r.result;
-      ["kv", "outbox", "blobs"].forEach(function (n) {
+      ["kv", "outbox", "blobs", "msgs"].forEach(function (n) {
         if (!d.objectStoreNames.contains(n)) d.createObjectStore(n);
       });
     };
@@ -173,6 +173,50 @@ function cacheMessage(kind, id, msg) {
     list.sort(function (a, b) {
       var d = new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
       return d || (Number(a.id) - Number(b.id));
+    });
+  });
+}
+
+/* ---------- One row per message (full chat history) ---------- */
+function mkey(kind, id, mid) {
+  return pre() + "m:" + kind + ":" + id + ":" + ("000000000000" + mid).slice(-12);
+}
+function msgPutMany(kind, id, list) {
+  list = (list || []).filter(function (m) { return m && Number(m.id) > 0; });
+  if (!list.length) return Promise.resolve(true);
+  return openDb().then(function (d) {
+    if (!d) { list.forEach(function (m) { mem.msgs[mkey(kind, id, Number(m.id))] = m; }); return true; }
+    return new Promise(function (resolve) {
+      try {
+        var tx = d.transaction("msgs", "readwrite");
+        var s = tx.objectStore("msgs");
+        list.forEach(function (m) { s.put(m, mkey(kind, id, Number(m.id))); });
+        tx.oncomplete = function () { resolve(true); };
+        tx.onerror = tx.onabort = function () { resolve(false); };
+      } catch (e) { resolve(false); }
+    });
+  });
+}
+// newest `limit` messages older than beforeId (0 = newest), oldest first
+function msgPage(kind, id, beforeId, limit) {
+  var lo = mkey(kind, id, 0);
+  var hi = mkey(kind, id, beforeId ? Number(beforeId) - 1 : 999999999999);
+  return openDb().then(function (d) {
+    if (!d) {
+      var ks = Object.keys(mem.msgs).filter(function (k) { return k >= lo && k <= hi; }).sort();
+      return ks.slice(-limit).map(function (k) { return mem.msgs[k]; });
+    }
+    return new Promise(function (resolve) {
+      var out = [];
+      try {
+        var q = d.transaction("msgs", "readonly").objectStore("msgs").openCursor(IDBKeyRange.bound(lo, hi), "prev");
+        q.onsuccess = function () {
+          var c = q.result;
+          if (c && out.length < limit) { out.push(c.value); c.continue(); }
+          else resolve(out.reverse());
+        };
+        q.onerror = function () { resolve([]); };
+      } catch (e) { resolve([]); }
     });
   });
 }
@@ -603,6 +647,8 @@ window.MyChatOffline = {
   cacheSet: cacheSet,
   msgKey: msgKey,
   cacheMessage: cacheMessage,
+  putMessages: msgPutMany,
+  getMessagePage: msgPage,
   patchMessages: patchMessages,
   // queue
   enqueue: enqueue,
