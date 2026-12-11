@@ -455,6 +455,25 @@ document.getElementById("who").textContent = myName;
     }
   } catch (e) {}
 })();
+(async function () {
+  try {
+    var C = window.Capacitor;
+    var NP = C && C.Plugins && C.Plugins.NotifPlugin;
+    if (!NP) return;
+    var mine = 1;
+    try { mine = Number((await NP.getVersion()).code) || 1; } catch (e) {}
+    var res = await fetch("appversion.json?t=" + Date.now(), { cache: "no-store" });
+    var d = await res.json();
+    if (!(Number(d.code) > mine)) return;
+    ["moreBtn", "settingsItem"].forEach(function (id) {
+      var el = document.getElementById(id);
+      var dot = document.createElement("span");
+      dot.style.cssText = "position:absolute;top:6px;right:6px;width:9px;height:9px;border-radius:50%;background:#e24b4a";
+      el.style.position = "relative";
+      el.appendChild(dot);
+    });
+  } catch (e) {}
+})();
 var myId = null;
 try {
   myId = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).id;
