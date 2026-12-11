@@ -1361,14 +1361,36 @@ prefetchChats();
     showErr("Cannot reach the server");
   }
 }
+function prefetchOne(c) {
+  var base = "/api/chats/" + c.id + "/messages";
+  return MyChatOffline.getJSON(base, { cache: false }).then(function (r) {
+    if (!r.ok || r.cached) return;
+    var d = r.data;
+    var list = d.messages || [];
+    function more() {
+      if (!d.has_older || !list.length || list.length >= 5000 || !navigator.onLine) return Promise.resolve();
+      return MyChatOffline.getJSON(base + "?before=" + list[0].id, { cache: false }).then(function (r2) {
+        if (!r2.ok || r2.cached) return;
+        var older = r2.data.messages || [];
+        if (!older.length) return;
+        list = older.concat(list);
+        d.has_older = !!r2.data.has_older;
+        return more();
+      });
+    }
+    return more().then(function () {
+      d.messages = list;
+      return MyChatOffline.cacheSet(MyChatOffline.msgKey("chat", c.id), d);
+    });
+  });
+}
 function prefetchChats() {
   if (!navigator.onLine || window.__pf) return;
   window.__pf = true;
   var top = chats.slice(0, 15);
   (function next(i) {
-    if (i >= top.length || !navigator.onLine) { setTimeout(function () { window.__pf = false; }, 60000); return; }
-    MyChatOffline.getJSON("/api/chats/" + top[i].id + "/messages", { key: MyChatOffline.msgKey("chat", top[i].id) })
-      .then(function () { next(i + 1); }, function () { next(i + 1); });
+    if (i >= top.length || !navigator.onLine) { setTimeout(function () { window.__pf = false; }, 300000); return; }
+    prefetchOne(top[i]).then(function () { next(i + 1); }, function () { next(i + 1); });
   })(0);
 }
 
