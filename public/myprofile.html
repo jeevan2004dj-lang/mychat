@@ -197,6 +197,10 @@ body { overflow-x: hidden; }
 .pp-prow .pp-ric { background: #ece8ff; color: #5b3db5; margin: 0; }
 .pp-wide { display: flex; align-items: center; justify-content: center; gap: 8px; width: calc(100% - 28px); margin: 18px 14px 0; padding: 14px; font-size: 18px; }
 .pp-rm { border: none; background: none; color: #b3402f; font-size: 14px; font-weight: 600; margin-top: 8px; cursor: pointer; font-family: inherit; }
+.pp-hd { margin-left: 0 !important; margin-right: 0 !important; padding: 0 14px !important; }
+@media (min-width: 700px) {
+  #app > :not(.pp-hd) { max-width: 640px; margin-left: auto; margin-right: auto; }
+}
 </style>
 </head>
 <body>
