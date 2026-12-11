@@ -531,6 +531,13 @@ var ICON_MUTE = IC + BELL_PATHS + SLASH + '</svg>';
 var ICON_TRASH = IC + '<path d="M4 7h16"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg>';
 var ICON_SELALL = IC + '<polyline points="3 7 5 9 9 5"/><polyline points="3 17 5 19 9 15"/><line x1="13" y1="7" x2="21" y2="7"/><line x1="13" y1="17" x2="21" y2="17"/></svg>';
 
+function muteBadge() {
+  var s = document.createElement("span");
+  s.style.cssText = "width:26px;height:26px;border-radius:50%;background:rgba(10,157,18,.15);color:#0a7d10;display:inline-flex;align-items:center;justify-content:center;flex:none";
+  s.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + BELL_PATHS + SLASH + '</svg>';
+  return s;
+}
+
 /* ---------- Helpers ---------- */
 function isWide() {
   return window.matchMedia("(min-width: 900px)").matches;
@@ -845,10 +852,8 @@ function groupRow(g) {
 
   var ic = document.createElement("div");
   ic.className = "icons";
-  if (isMuted) {
-    var mu = document.createElement("span");
-    mu.textContent = "\uD83D\uDD15";
-    ic.appendChild(mu);
+   if (isMuted) {
+    ic.appendChild(muteBadge());
   }
   if (Number(g.pinned) === 1) {
     var pn = document.createElement("span");
@@ -955,7 +960,10 @@ function updateSelUI() {
   var allMuted = sids.length > 0 && sids.every(function (k) { var x = selItem(k); return x && Number(x.muted) === 1; });
   document.getElementById("selAll").innerHTML = ICON_SELALL;
   document.getElementById("selPin").innerHTML = allPinned ? ICON_UNPIN : ICON_PIN;
-  document.getElementById("selMute").innerHTML = allMuted ? ICON_UNMUTE : ICON_MUTE;
+  var smb = document.getElementById("selMute");
+  smb.style.width = "auto";
+  smb.style.padding = "0 6px";
+  smb.innerHTML = '<span style="display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1">' + (allMuted ? ICON_UNMUTE : ICON_MUTE) + '<span style="font-size:10px;font-weight:600">' + (allMuted ? "Unmute" : "Mute") + '</span></span>';
   document.getElementById("selDel").innerHTML = ICON_TRASH;
 }
 
@@ -1311,10 +1319,8 @@ function render() {
 
     var ic = document.createElement("div");
     ic.className = "icons";
-    if (Number(c.muted) === 1) {
-      var mu = document.createElement("span");
-      mu.textContent = "\uD83D\uDD15";
-      ic.appendChild(mu);
+      if (Number(c.muted) === 1) {
+      ic.appendChild(muteBadge());
     }
     if (Number(c.pinned) === 1) {
       var pn = document.createElement("span");
