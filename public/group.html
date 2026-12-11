@@ -1318,6 +1318,28 @@ function repaintPoll(m) {
   if (!old) return;
   old.parentNode.replaceChild(buildPoll(m), old);
 }
+  function queueVote(pk, ids) {
+  qSend("group_poll_vote", { groupId: gid, pollId: pk, optionIds: ids }, { coalesce: "pv:" + pk });
+}
+function sendVote(pk, msgId) {
+  var pv = pendVote[pk];
+  var sent = pv.next;
+  MyChatOffline.list("group", gid).then(function (items) {
+    return Promise.all(items.filter(function (it) {
+      return it.event === "group_poll_vote" && it.payload.pollId === pk;
+    }).map(function (it) { return MyChatOffline.discard(it.cid); }));
+  }).catch(function () {}).then(function () {
+    return emitRes("group_poll_vote", { groupId: gid, pollId: pk, optionIds: sent });
+  }).then(function (r) {
+    if (pv.next !== sent) { sendVote(pk, msgId); return; }
+    delete pendVote[pk];
+    if (!r.error) return;
+    if (r.error === "Not connected yet" || r.error === "No answer from server") { queueVote(pk, sent); return; }
+    toast(r.error);
+    var m = byId[msgId];
+    if (m) { m.poll = JSON.parse(pv.base); repaintPoll(m); }
+  });
+}
 function votePoll(m, optId) {
   
   var my = pollMy(m);
@@ -1343,7 +1365,11 @@ function votePoll(m, optId) {
   });
   if (hidden) m.poll.total_voters = newTotal;
   repaintPoll(m);
-  qSend("group_poll_vote", { groupId: gid, pollId: m.poll.id, optionIds: next }, { coalesce: "pv:" + m.poll.id });
+  var pk = m.poll.id;
+  if (pendVote[pk]) { pendVote[pk].next = next; return; }
+  if (!socket || !socket.connected || !navigator.onLine) { queueVote(pk, next); return; }
+  pendVote[pk] = { n: 1, next: next, base: backup };
+  sendVote(pk, m.id);
 }
 var VCOL = ["#ef4444", "#8b5cf6", "#10b981", "#f59e0b", "#06b6d4", "#ec4899", "#6366f1", "#14b8a6"];
 function vColor(v) { return VCOL[Number(v.id) % VCOL.length]; }
@@ -1539,6 +1565,7 @@ function buildPoll(m) {
 
   var max = 0;
   p.options.forEach(function (o) { max = Math.max(max, optCount(m, o)); });
+    var tops = p.options.filter(function (o) { return optCount(m, o) === max; }).length;
    sortedOpts(m).forEach(function (o) {
     var vs = o.voters || [];
     var cnt = optCount(m, o);
@@ -1570,7 +1597,17 @@ function buildPoll(m) {
     t.className = "pl-t";
     t.textContent = o.text;
     tr.appendChild(t);
-    if (lead) {
+       if (lead && tops > 1) {
+      var tie = document.createElement("span");
+      tie.className = "pl-crown";
+      tie.style.cssText = "display:inline-flex;align-items:center;gap:3px;background:#fff;border-color:#cbd5e1;color:#334155";
+      var bulls = document.createElement("img");
+      bulls.src = "tie-bulls.png";
+      bulls.style.cssText = "width:40px;height:20px";
+      tie.appendChild(bulls);
+      tie.appendChild(document.createTextNode("Tie"));
+      tr.appendChild(tie);
+    } else if (lead) {
       var cr = document.createElement("span");
       cr.className = "pl-crown";
       cr.textContent = "\uD83D\uDC51 Leader";
@@ -5820,6 +5857,7 @@ function loadQueue(redraw) {
       if (seenCids[it.cid]) return;
       var p = it.payload || {};
       if (it.event === "group_poll_vote") {
+                if (pendVote[p.pollId]) return;
         messages.forEach(function (x) {
           if (!x.poll || x.poll.id !== p.pollId) return;
           x.poll.options.forEach(function (o) {
