@@ -1063,7 +1063,30 @@ ICONS.info = '<circle cx="12" cy="12" r="10"/><path d="M12 16v-5M12 8h.01"/>';
   ICONS.home = '<path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>';
 ICONS.login = '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/>';
 ICONS.mail = '<rect x="3" y="5" width="18" height="14" rx="2"/><polyline points="3 7 12 13 21 7"/>';
-
+var DEMO = null;
+function stopDemo() {
+  if (!DEMO) return false;
+  DEMO.timers.forEach(clearTimeout);
+  S.priv[DEMO.key] = DEMO.real;
+  DEMO = null;
+  render();
+  return true;
+}
+function startDemo(key) {
+  var real = S.priv[key];
+  DEMO = { key: key, real: real, timers: [] };
+  DEMO.timers.push(setTimeout(function () {
+    if (S.page !== "privacy") { stopDemo(); return; }
+    S.priv[key] = !real;
+    render();
+  }, 1000));
+  DEMO.timers.push(setTimeout(stopDemo, 3000));
+}
+["click", "touchmove", "wheel", "keydown"].forEach(function (name) {
+  document.addEventListener(name, function (e) {
+    if (stopDemo() && e.type === "click" && e.target.closest(".sw")) e.stopPropagation();
+  }, true);
+});
 function pvTitle(icon, text) {
   var h = mk("div", "sec");
   h.innerHTML = svg(icon, 22) + "<span>" + text + "</span>";
@@ -1105,7 +1128,7 @@ function privRow(c, key, icon, tTitle, tSub, pvHtml, cap) {
   var open = !!S.pvOpen[key];
   var pv = mk("button", "pvl" + (open ? " open" : ""), open ? "Hide" : "Preview");
   pv.type = "button";
-  pv.onclick = function () { S.pvOpen[key] = !open; render(); };
+  pv.onclick = function () { S.pvOpen[key] = !open; render(); if (!open) startDemo(key); };
   r.appendChild(ic);
   r.appendChild(g);
   r.appendChild(pv);
