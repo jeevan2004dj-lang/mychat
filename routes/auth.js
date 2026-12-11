@@ -778,4 +778,52 @@ router.get("/pin-notice", async (req, res) => {
   }
 });
 
+/* ---------- Icon secret and dummy pages: the app reports them, the browser can remove them ---------- */
+let disgReady = false;
+async function disgRow(uid) {
+  if (!disgReady) {
+    await db.query("CREATE TABLE IF NOT EXISTS lock_disguise (user_id INT NOT NULL PRIMARY KEY, icon_on TINYINT NOT NULL DEFAULT 0, dummy_on TINYINT NOT NULL DEFAULT 0, icon_rm TINYINT NOT NULL DEFAULT 0, dummy_rm TINYINT NOT NULL DEFAULT 0)");
+    disgReady = true;
+  }
+  await db.query("INSERT IGNORE INTO lock_disguise (user_id) VALUES (?)", [uid]);
+  const [r] = await db.query("SELECT * FROM lock_disguise WHERE user_id = ?", [uid]);
+  return r[0];
+}
+router.get("/disguise", async (req, res) => {
+  try {
+    const me = tokenUserId(req);
+    if (!me) return res.status(401).json({ error: "Please login again" });
+    const r = await disgRow(me);
+    res.json({ icon_on: !!r.icon_on, dummy_on: !!r.dummy_on, icon_rm: !!r.icon_rm, dummy_rm: !!r.dummy_rm });
+  } catch (e) { console.error(e); res.status(500).json({ error: "Server error" }); }
+});
+router.post("/disguise-sync", async (req, res) => {
+  try {
+    const me = tokenUserId(req);
+    if (!me) return res.status(401).json({ error: "Please login again" });
+    await disgRow(me);
+    await db.query("UPDATE lock_disguise SET icon_on = ?, dummy_on = ? WHERE user_id = ?", [req.body.icon ? 1 : 0, req.body.dummy ? 1 : 0, me]);
+    res.json({ ok: true });
+  } catch (e) { console.error(e); res.status(500).json({ error: "Server error" }); }
+});
+router.post("/disguise-remove", async (req, res) => {
+  try {
+    const me = tokenUserId(req);
+    if (!me) return res.status(401).json({ error: "Please login again" });
+    const w = req.body.which === "dummy" ? "dummy" : "icon";
+    await disgRow(me);
+    await db.query("UPDATE lock_disguise SET " + w + "_on = 0, " + w + "_rm = 1 WHERE user_id = ?", [me]);
+    res.json({ ok: true });
+  } catch (e) { console.error(e); res.status(500).json({ error: "Server error" }); }
+});
+router.post("/disguise-ack", async (req, res) => {
+  try {
+    const me = tokenUserId(req);
+    if (!me) return res.status(401).json({ error: "Please login again" });
+    const w = req.body.which === "dummy" ? "dummy" : "icon";
+    await db.query("UPDATE lock_disguise SET " + w + "_rm = 0 WHERE user_id = ?", [me]);
+    res.json({ ok: true });
+  } catch (e) { console.error(e); res.status(500).json({ error: "Server error" }); }
+});
+
 module.exports = router;
