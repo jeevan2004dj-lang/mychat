@@ -1139,6 +1139,7 @@ function toast(t) {
   toastTimer = setTimeout(function () { el.style.display = "none"; }, 2400);
 }
 function logout() {
+  try { IDB.del("feed"); } catch (e) {}
   localStorage.removeItem("mychat_token");
   localStorage.removeItem("mychat_user");
   window.location.href = "login.html";
@@ -1821,13 +1822,56 @@ function drawList() {
     }
   }
 }
+function myUid() {
+  try { return JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).id; } catch (e) { return 0; }
+}
+function saveFeed() {
+  IDB.set("feed", { uid: myUid(), feed: feed }).catch(function () {});
+  if (!navigator.onLine) return;
+  var urls = [];
+  function add(u) { if (u && urls.indexOf(u) < 0) urls.push(u); }
+  function av(u) { if (u && u.avatar_url) add(u.avatar_url.replace("/upload/", "/upload/w_150,h_150,c_fill/")); }
+  function its(a) {
+    (a || []).forEach(function (it) {
+      if (it.kind === "image") { add(thumbOf(it)); add(it.media_url.replace("/upload/", "/upload/w_1080,q_auto/")); }
+      else if (it.kind === "video") add(thumbOf(it));
+    });
+  }
+  av(feed.me); its(feed.mine);
+  feed.contacts.forEach(function (c) { av(c); its(c.items); });
+  urls.slice(0, 80).forEach(function (u) { var im = new Image(); im.src = u; });
+}
+function loadSavedFeed(cb) {
+  IDB.get("feed").then(function (d) {
+    if (!d || !d.feed || d.uid !== myUid()) { if (cb) cb(false); return; }
+    var now = Date.now();
+    function live(i) { return i.expires_ms > now; }
+    var f = d.feed;
+    feed = {
+      me: f.me,
+      mine: (f.mine || []).filter(live),
+      contacts: (f.contacts || []).map(function (c) {
+        c.items = (c.items || []).filter(live);
+        return c;
+      }).filter(function (c) { return c.items.length; })
+    };
+    drawList();
+    if (cb) cb(true);
+  }).catch(function () { if (cb) cb(false); });
+}
 function loadFeed() {
   return api("GET", "/feed").then(function (r) {
-    if (!r.ok) { if (!feed.me.id) toast(r.data.error || "Could not load status"); return; }
-      feed = { me: r.data.me, mine: r.data.mine || [], contacts: r.data.contacts || [] };
+    if (!r.ok) {
+      if (!feed.me.id) loadSavedFeed(function (ok) { if (!ok) toast(r.data.error || "Could not load status"); });
+      return;
+    }
+    feed = { me: r.data.me, mine: r.data.mine || [], contacts: r.data.contacts || [] };
+    saveFeed();
     drawList();
     autoOpen();
-  }).catch(function () {});
+  }).catch(function () {
+    if (!feed.me.id) loadSavedFeed();
+  });
 }
 var openId = Number(new URLSearchParams(location.search).get("open")) || 0;
 var restored = false;
