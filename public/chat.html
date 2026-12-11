@@ -2734,7 +2734,7 @@ msgs.addEventListener("scroll", function () {
   else if (stick && !hasNewer && !isNearBottom()) msgs.scrollTop = msgs.scrollHeight;
   lastTop = msgs.scrollTop;
   updateDown();
-  if (msgs.scrollTop < 60 && hasOlder && !loadingOlder && Date.now() - (window.__rl || 0) > 500) loadOlder();
+  if (msgs.scrollTop < 1500 && hasOlder && !loadingOlder && Date.now() - (window.__rl || 0) > 150) loadOlder();
   if (hasNewer && !loadingNewer && isNearBottom()) loadNewer();
   if (unreadFrom && unreadAt && Date.now() - unreadAt > 3000 && isNearBottom()) clearUnread();
 });
