@@ -217,6 +217,14 @@
     } catch (e) {}
   }
 
+  function HKEY() { return "mychat_pin_h_" + who(); }
+  function pinHash(v) {
+    var data = new TextEncoder().encode("mc:" + who() + ":" + v);
+    return crypto.subtle.digest("SHA-256", data).then(function (b) {
+      return Array.prototype.map.call(new Uint8Array(b), function (x) { return ("0" + x.toString(16)).slice(-2); }).join("");
+    });
+  }
+
   /* ---------- PIN screen + forgot flow ---------- */
   function showPin() {
     if (document.getElementById("mcpin")) return;
@@ -276,7 +284,8 @@
       if (t) toast(t);
       gate();
     }
-    function resetDone(kind) {
+      function resetDone(kind) {
+      try { localStorage.removeItem(HKEY()); } catch (e) {}
       try {
         localStorage.setItem("mychat_pin_on_" + who(), "1");
         localStorage.setItem("mychat_pin_kind_" + who(), kind);
@@ -331,9 +340,22 @@
       var go = act("Unlock", true, function () {
         var v = f.value;
         if (!v) { say("Enter your " + (pinKind() === "num" ? "PIN" : "password")); return; }
+              function offlineCheck() {
+          return pinHash(v).then(function (h) {
+            var s = ls(HKEY());
+            if (!s) throw new Error("Enter your PIN once with internet first");
+            if (h !== s) throw new Error("Wrong PIN");
+            finish();
+          });
+        }
+        if (!navigator.onLine) return offlineCheck();
         return lapi("POST", "/api/lock/pin/verify", { pin: v }).then(function () {
+          pinHash(v).then(function (h) { try { localStorage.setItem(HKEY(), h); } catch (e) {} });
           if (waitUntil > 0) lapi("POST", "/api/auth/pin-wait-cancel").catch(function () {});
           finish();
+        }, function (e) {
+          if (e && e.message === "Failed to fetch") return offlineCheck();
+          throw e;
         });
       });
       f.onkeydown = function (e) { if (e.key === "Enter") go.onclick(); };
@@ -924,7 +946,8 @@
     getNeed: function () { return load().need || "all"; },
     setNeed: function (v) { var c = load(); c.need = v; save(c); markAll(); },
     markAll: markAll,
-    pinChanged: function (on, kind) {
+      pinChanged: function (on, kind) {
+      try { localStorage.removeItem(HKEY()); } catch (e) {}
       try {
         localStorage.setItem("mychat_pin_on_" + who(), on ? "1" : "0");
         if (kind) localStorage.setItem("mychat_pin_kind_" + who(), kind);
