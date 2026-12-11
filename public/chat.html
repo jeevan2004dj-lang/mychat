@@ -2778,6 +2778,16 @@ async function loadOlder(fromIso) {
   loadingOlder = true;
   var got = 0;
   try {
+    if (!navigator.onLine || fromCache) {
+      var firstReal = messages.filter(function (x) { return x.id > 0; })[0];
+      var pg = await MyChatOffline.getMessagePage("chat", chatId, firstReal ? firstReal.id : 0, 200);
+      got = pg.length;
+      if (got) addMessages(pg);
+      hasOlder = got >= 200;
+      render("keep");
+      loadingOlder = false;
+      return got;
+    }
     var path = "/" + chatId + "/messages?before=" + messages[0].id;
     if (fromIso) path += "&from=" + encodeURIComponent(fromIso);
     var r = await api("GET", path);
@@ -5408,6 +5418,13 @@ async function loadOld() {
     }
     var data = r.data;
     fromCache = !!r.cached;
+    if (fromCache) {
+      var stored = await MyChatOffline.getMessagePage("chat", chatId, 0, 200);
+      if (stored.length > (data.messages || []).length) {
+        data.messages = stored;
+        data.has_older = true;
+      }
+    }
     myId = Number(data.me);
     otherId = data.other_id;
     otherName = data.name;
@@ -5524,6 +5541,10 @@ function loadQueue(redraw) {
 // save the newest messages on the phone (for offline)
 var snapTimer = null;
 function snap() {
+  if (window.MyChatOffline && myId) {
+    var rows = messages.filter(function (m) { return !m.pending && !m.failed && m.id > 0; });
+    MyChatOffline.putMessages("chat", chatId, rows);
+  }
   if (!window.MyChatOffline || hasNewer || !myId) return;
   clearTimeout(snapTimer);
   snapTimer = setTimeout(function () {
