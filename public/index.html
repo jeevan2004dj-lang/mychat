@@ -655,7 +655,22 @@ function openCallsRight() {
   render();
 }
 window.openCallsRight = openCallsRight;
+function readKey(k) { return "mychat_read_" + myName + "_" + k; }
+function markRead(k, x) {
+  if (!x) return;
+  x.unread = 0;
+  try { localStorage.setItem(readKey(k), String(x.last_time)); } catch (e) {}
+  render();
+}
+function applyRead() {
+  function fix(k, x) {
+    try { if (localStorage.getItem(readKey(k)) === String(x.last_time)) x.unread = 0; } catch (e) {}
+  }
+  chats.forEach(function (c) { fix("c" + c.id, c); });
+  groups.forEach(function (g) { fix("g" + g.id, g); });
+}
 function openChat(id, name) {
+  markRead("c" + id, getChat(Number(id)));
   if (isWide()) {
     openRight(id, name);
   } else {
@@ -682,6 +697,7 @@ function visibleGroups() {
 }
 
 function openGroup(id, name) {
+  markRead("g" + id, getGroup(id));
   var url = "group.html?id=" + encodeURIComponent(id) + "&name=" + encodeURIComponent(name);
   if (isWide()) {
     openChatId = null;
@@ -1153,6 +1169,7 @@ function validUsername(q) {
 }
 
 function render() {
+  applyRead();
   chatBadge();
   var keepTop = list.scrollTop;
   list.innerHTML = "";
