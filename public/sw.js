@@ -1,5 +1,5 @@
 // App shell cache (works offline). Not related to push.
-var SHELL = "mychat-shell-v14";
+var SHELL = "mychat-shell-v15";
 var SHELL_FILES = [
   "/swipe.js",
   "/calc.html", "/weather.html",
@@ -9,7 +9,7 @@ var SHELL_FILES = [
   "/style.css", "/offline.js", "/filestore.js", "/media.js", "/lock.js", "/panic.js",
   "/appearance.js", "/badge.js", "/backup.js", "/call.js", "/alert.js",
   "/miniplayer.js", "/safetrip.html", "/socket.io/socket.io.js", "/manifest.json",
-  "/icon-192.png", "/icon-512.png", "/badge-96.png"
+  "/mychat_logo.png", "/badge-96.png"
 ];
 // Show a notification with the icon that matches the chosen app icon
 function notify(title, opts) {
@@ -18,7 +18,7 @@ function notify(title, opts) {
     .then(function (r) { return r ? r.text() : ""; })
     .catch(function () { return ""; })
     .then(function (v) {
-      opts.icon = v === "calc" ? "/calc-192.png" : v === "weather" ? "/weather-192.png" : "/icon-192.png";
+      opts.icon = v === "calc" ? "/calc-192.png" : v === "weather" ? "/weather-192.png" : "/mychat_logo.png";
       return self.registration.showNotification(title, opts);
     });
 }
@@ -57,8 +57,8 @@ function showMessage(data) {
     if (lines.length > 5) lines = lines.slice(-5);
 
     var opts = {
-      body: lines.join("\n"),
-      icon: "/icon-192.png",
+           body: lines.join("\n"),
+      icon: "/mychat_logo.png",
       badge: "/badge-96.png",
       tag: tag,
       renotify: true,
@@ -77,8 +77,8 @@ function showMessage(data) {
 // Reminder: a normal notification, no Reply button
 function showReminder(data) {
   return notify(data.title || "Reminder", {
-    body: data.body || "",
-    icon: "/icon-192.png",
+       body: data.body || "",
+    icon: "/mychat_logo.png",
     badge: "/badge-96.png",
     tag: data.tag || ("reminder-" + Date.now()),
     renotify: true,
