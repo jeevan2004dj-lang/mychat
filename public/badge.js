@@ -11,6 +11,7 @@
   }
 
   async function refresh() {
+    if (typeof window.__iconMsgs === "number") { setNum(window.__iconMsgs); return; }
     var token = localStorage.getItem("mychat_token");
     if (!token) { setNum(0); return; }
     try {
