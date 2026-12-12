@@ -143,7 +143,7 @@ router.post("/signup/start", async (req, res) => {
       return res.status(400).json({ error: "Please complete the human check" });
     }
       const ihash = crypto.createHash("sha256").update(email + "|" + deviceId).digest("hex");
-    if (!(await integrityOk(String(req.body.integrityToken || ""), ihash))) {
+    if (req.body.platform !== "pc" && !(await integrityOk(String(req.body.integrityToken || ""), ihash))) {
       return res.status(403).json({ error: "This device is not supported for signup. Use a real phone." });
     }
     await db.query("INSERT INTO signup_log (ip, created_ms) VALUES (?, ?)", [ip, Date.now()]);
