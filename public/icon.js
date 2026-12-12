@@ -1,7 +1,7 @@
 /* icon.js - app icon disguise (Default / Calculator / Weather) */
 (function () {
   var ICONS = {
-    def:  { manifest: "/manifest.json",         touch: "/apple-touch-icon.png" },
+    def:  { manifest: "/manifest.json",         touch: "/mychat_logo.png" },
     calc: { manifest: "/manifest-calc.json",    touch: "/calc-192.png" },
     weather: { manifest: "/manifest-weather.json", touch: "/weather-192.png" }
   };
