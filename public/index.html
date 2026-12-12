@@ -1157,9 +1157,12 @@ function chatBadge() {
     total += Number(g.unread) || 0;
   });
   // app icon number: ask the server again only when the count changed
-  if (total !== window.__iconMsgs) {
+   if (total !== window.__iconMsgs) {
     window.__iconMsgs = total;
-    if (window.MyChatBadge) window.MyChatBadge.refresh();
+    try {
+      if (total > 0 && navigator.setAppBadge) navigator.setAppBadge(Math.min(total, 99));
+      else if (navigator.clearAppBadge) navigator.clearAppBadge();
+    } catch (e) {}
   }
   if (total > 0) {
     el.textContent = total > 99 ? "99+" : String(total);
