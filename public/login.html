@@ -189,9 +189,21 @@ function saveLogin(d) {
 
 /* ---------- app or website? Signup works only in the app ---------- */
 function getDeviceId() {
-  try { return window.MCDevice ? String(window.MCDevice.id() || '') : ''; } catch (e) { return ''; }
+  try {
+    if (window.MCDevice) return String(window.MCDevice.id() || '');
+    if (isPwa) {
+      var id = localStorage.getItem('mychat_pc_id');
+      if (!id) {
+        id = 'pc' + Array.from(crypto.getRandomValues(new Uint8Array(16))).map(function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+        localStorage.setItem('mychat_pc_id', id);
+      }
+      return id;
+    }
+    return '';
+  } catch (e) { return ''; }
 }
-var isApp = !!window.MCDevice;
+var isPwa = window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: window-controls-overlay)').matches;
+var isApp = !!window.MCDevice || isPwa;
 if (!isApp) {
   $('toSignup').classList.add('hide');
   $('webNote').classList.remove('hide');
@@ -324,7 +336,8 @@ $('sBtn').onclick = async function () {
     var itok = await getIntegrity(ih);
     var r = await post('/api/auth/signup/start', {
       username: username, email: email, mobile: mobile, password: password,
-      deviceId: deviceId, turnstileToken: token, integrityToken: itok
+          deviceId: deviceId, turnstileToken: token, integrityToken: itok,
+      platform: window.MCDevice ? 'app' : 'pc'
     });
     if (r.ok) {
       signupEmail = email.toLowerCase();
