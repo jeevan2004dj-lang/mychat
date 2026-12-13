@@ -1055,12 +1055,35 @@ function startCall(isVideo) {
 }
 $("vidBtn").onclick = function () { startCall(true); };
 $("callBtn").onclick = function () {
-  var bx = openBox("Call");
-  bx.box.appendChild(btnRow([
-    mkBtn("Voice call", "", function () { bx.close(); startCall(false); }),
-    mkBtn("Video call", "", function () { bx.close(); startCall(true); }),
-    mkBtn("Cancel", "", bx.close)
-  ]));
+  var bx = openBox("");
+  bx.box.style.cssText = "width:85%;max-width:290px;border-radius:22px;padding:22px 18px 18px;text-align:center;box-sizing:border-box";
+
+  var av = document.createElement("div");
+  av.style.cssText = "width:64px;height:64px;border-radius:50%;margin:0 auto;background:#dff3e4 center/cover;color:#1c5c3a;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:600";
+  if (otherAvatar) av.style.backgroundImage = 'url("' + otherAvatar + '")';
+  else av.textContent = window.MyChatInitials(otherName);
+
+  var nm = document.createElement("div");
+  nm.style.cssText = "font-size:18px;font-weight:600;margin-top:10px";
+  nm.textContent = otherName;
+
+  var row = document.createElement("div");
+  row.style.cssText = "display:flex;gap:12px;margin-top:18px";
+  function tile(label, btnId, video) {
+    var b = mkBtn("", "", function () { bx.close(); startCall(video); });
+    b.style.cssText = "flex:1;background:#eaf7ec;border:1.5px solid #2e9e26;border-radius:16px;padding:14px 0;color:#1f6b1a;font-size:14px;font-weight:600;font-family:inherit;cursor:pointer";
+    b.innerHTML = $(btnId).innerHTML + "<div style='margin-top:6px'>" + label + "</div>";
+    var s = b.querySelector("svg");
+    s.style.width = s.style.height = "26px";
+    row.appendChild(b);
+  }
+  tile("Voice", "callBtn", false);
+  tile("Video", "vidBtn", true);
+
+  var no = mkBtn("Cancel", "", bx.close);
+  no.style.cssText = "width:100%;margin-top:14px;border:1.5px solid #d93025;background:#fff5f4;color:#d93025;border-radius:24px;padding:11px 0;font-size:15px;font-weight:600;font-family:inherit;cursor:pointer";
+
+  [av, nm, row, no].forEach(function (x) { bx.box.appendChild(x); });
 };
 $("selClose").innerHTML = icon(P.close);
 $("selAll").innerHTML = icon(P.selall);
