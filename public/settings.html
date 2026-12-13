@@ -4573,8 +4573,10 @@ var DG = null;
 async function loadDisguise() {
   if (window.MCDevice) return;
   try { DG = await api("GET", "/api/auth/disguise"); renderMenu(); } catch (e) {}
-}
-loadDisguise();
+}loadDisguise();
+if (!window.MCDevice) setInterval(function () {
+  if (!document.hidden && !document.querySelector(".ov") && !S.page) loadDisguise();
+}, 5000);
 function disguiseCard() {
   var rows = [];
   [["icon", "App icon secret", "Calculator or weather secret"], ["dummy", "Dummy pages", "Hidden page with secret spots"]].forEach(function (x) {
