@@ -598,6 +598,297 @@
     });
   }
 
+  /* ---------- Effects: blur and backgrounds ---------- */
+  var SEG = "https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation@0.1.1675465747/";
+  var SPARK = '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>';
+  var FXN = ["Living room", "Home office", "Bright office", "Beach", "Bedroom", "Cafe", "Garden", "Grey wall"];
+  var segP = null, seg = null, E = null, fxCssDone = false;
+
+  function fxCss() {
+    if (fxCssDone) return;
+    fxCssDone = true;
+    var s = el("style");
+    s.textContent =
+      ".mc-ctl.five{gap:8px}" +
+      ".mc-fx{position:absolute;z-index:8;left:0;right:0;bottom:0;background:rgba(18,26,22,.97);border-radius:18px 18px 0 0;padding:12px 14px calc(env(safe-area-inset-bottom,0px) + 14px);max-height:62%;overflow-y:auto;box-sizing:border-box;touch-action:pan-y}" +
+      ".mc-fxh{display:flex;align-items:center;justify-content:space-between;font-size:16px;margin-bottom:10px}" +
+      ".mc-fxh button{border:0;background:rgba(255,255,255,.18);color:#fff;width:34px;height:34px;border-radius:50%;font-size:16px}" +
+      ".mc-fxr{display:flex;gap:8px;margin-bottom:12px}" +
+      ".mc-fxr button{flex:1;padding:10px 0;border:2px solid transparent;border-radius:12px;background:rgba(255,255,255,.14);color:#fff;font-size:14px;font-weight:600;font-family:inherit}" +
+      ".mc-fxg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}" +
+      ".mc-th{border:2px solid transparent;border-radius:10px;font-size:10px;text-align:center;color:#ddd;padding-bottom:3px}" +
+      ".mc-th i{display:block;aspect-ratio:1/1;border-radius:8px 8px 0 0;background:#333 center/cover no-repeat}" +
+      ".mc-fxr button.on,.mc-th.on{border-color:#4caf7a}" +
+      ".mc-fxs{display:none;align-items:center;gap:10px;margin-top:12px;font-size:13px}.mc-fxs input{flex:1}";
+    document.head.appendChild(s);
+  }
+
+  function fxLoad() {
+    if (seg) return Promise.resolve(seg);
+    if (segP) return segP;
+    segP = new Promise(function (ok, no) {
+      function mk() {
+        try {
+          var s = new window.SelfieSegmentation({ locateFile: function (f) { return SEG + f; } });
+          s.setOptions({ modelSelection: 0 });
+          s.initialize().then(function () { seg = s; ok(s); }, no);
+        } catch (e) { no(e); }
+      }
+      if (window.SelfieSegmentation) { mk(); return; }
+      var sc = document.createElement("script");
+      sc.src = SEG + "selfie_segmentation.js";
+      sc.crossOrigin = "anonymous";
+      sc.onload = mk;
+      sc.onerror = function () { no(new Error("load")); };
+      document.head.appendChild(sc);
+    }).catch(function (e) { segP = null; throw e; });
+    return segP;
+  }
+
+  function fxCover(x, m, w, h) {
+    var sw = m.videoWidth || m.naturalWidth || m.width, sh = m.videoHeight || m.naturalHeight || m.height;
+    if (!sw || !sh) return;
+    var k = Math.max(w / sw, h / sh), dw = sw * k, dh = sh * k;
+    x.drawImage(m, (w - dw) / 2, (h - dh) / 2, dw, dh);
+  }
+
+  function fxBg(e, img, w, h) {
+    var x = e.ctx, c = e.c;
+    if (c.fxMode === "blur") {
+      var px = c.fxBlur || 14;
+      if ("filter" in x) {
+        x.filter = "blur(" + px + "px)";
+        x.drawImage(img, -px, -px, w + 2 * px, h + 2 * px);
+        x.filter = "none";
+      } else {
+        var s = e.small;
+        s.width = Math.max(8, Math.round(w / (px + 2)));
+        s.height = Math.max(8, Math.round(h / (px + 2)));
+        s.getContext("2d").drawImage(img, 0, 0, s.width, s.height);
+        x.imageSmoothingQuality = "high";
+        x.drawImage(s, 0, 0, w, h);
+      }
+    } else if (c.fxEl) {
+      fxCover(x, c.fxEl, w, h);
+    } else {
+      x.fillStyle = "#333";
+      x.fillRect(0, 0, w, h);
+    }
+  }
+
+  function fxDraw(e, r) {
+    if (!e.on) return;
+    var x = e.ctx, w = e.cv.width, h = e.cv.height;
+    x.save();
+    x.clearRect(0, 0, w, h);
+    var f = "filter" in x;
+    if (f) x.filter = "blur(2px)";
+    x.drawImage(r.segmentationMask, 0, 0, w, h);
+    if (f) x.filter = "none";
+    x.globalCompositeOperation = "source-in";
+    x.drawImage(r.image, 0, 0, w, h);
+    x.globalCompositeOperation = "destination-over";
+    fxBg(e, r.image, w, h);
+    x.restore();
+  }
+
+  function swapTrack(c, from, to) {
+    try { c.local.removeTrack(from); } catch (x) {}
+    c.local.addTrack(to);
+    if (ui) { ui.lv.srcObject = null; ui.lv.srcObject = c.local; }
+    if (c.vSender) c.vSender.replaceTrack(to).catch(function () {});
+  }
+
+  // start the effect on a camera track, gives back the track to send
+  function fxStart(c, raw) {
+    var st = raw.getSettings ? raw.getSettings() : {};
+    var w = st.width || 640, h = st.height || 480;
+    var k = Math.min(1, 1280 / Math.max(w, h));
+    w = Math.round(w * k); h = Math.round(h * k);
+    var v = document.createElement("video");
+    v.muted = true; v.autoplay = true; v.setAttribute("playsinline", "");
+    v.style.cssText = "position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none";
+    v.srcObject = new MediaStream([raw]);
+    document.body.appendChild(v);
+    v.play().catch(function () {});
+    var cv = document.createElement("canvas");
+    cv.width = w; cv.height = h;
+    var e = { c: c, raw: raw, v: v, cv: cv, ctx: cv.getContext("2d"), small: document.createElement("canvas"), out: cv.captureStream(30).getVideoTracks()[0], on: true, n: 0, t: 0 };
+    E = e;
+    seg.onResults(function (r) { fxDraw(e, r); });
+    (function step() {
+      if (!e.on) return;
+      if (v.readyState < 2) { setTimeout(step, 50); return; }
+      var t0 = performance.now();
+      seg.send({ image: v }).then(function () {
+        if (!e.on) return;
+        e.t += performance.now() - t0;
+        e.n++;
+        if (e.n >= 40) {
+          if (e.t / e.n > 220) { fxSlow(e.c); return; }
+          e.t = 0; e.n = 0;
+        }
+        setTimeout(step, 0);
+      }).catch(function () { if (e.on) setTimeout(step, 100); });
+    })();
+    return e.out;
+  }
+
+  function fxWrap(c, t) {
+    if (!c.fxMode || c.fxMode === "none" || !seg) return t;
+    return fxStart(c, t);
+  }
+
+  // keep = true: camera stays on, plain. keep = false: camera stops too
+  function fxStop(c, keep) {
+    var e = E;
+    if (!e || e.c !== c) return;
+    E = null;
+    e.on = false;
+    try { if (seg) seg.onResults(function () {}); } catch (x) {}
+    try { e.v.srcObject = null; e.v.remove(); } catch (x) {}
+    if (keep && !c.over) swapTrack(c, e.out, e.raw);
+    else { try { c.local.removeTrack(e.out); } catch (x) {} try { e.raw.stop(); } catch (x) {} }
+    try { e.out.stop(); } catch (x) {}
+  }
+
+  function fxClearBg(c) {
+    var m = c.fxEl;
+    if (m && m.pause) { try { m.pause(); m.removeAttribute("src"); } catch (x) {} }
+    if (c.fxUrl) { try { URL.revokeObjectURL(c.fxUrl); } catch (x) {} }
+    c.fxEl = null; c.fxUrl = null;
+  }
+  function fxEnd(c) { fxStop(c, false); fxClearBg(c); }
+
+  function fxSlow(c) {
+    c.fxMode = "none";
+    fxStop(c, true);
+    fxPaint();
+    toast("Phone is too slow. Effect turned off");
+  }
+
+  function fxApply(c) {
+    if (!c.fxMode || c.fxMode === "none") { fxStop(c, true); return; }
+    if (!c.camOn) { c.fxMode = "none"; fxPaint(); toast("Turn the camera on first"); return; }
+    if (E && E.c === c) return;
+    toast("Loading effect...");
+    fxLoad().then(function () {
+      if (call !== c || c.over || !c.camOn || c.fxMode === "none" || (E && E.c === c)) return;
+      var raw = c.local.getVideoTracks()[0];
+      if (!raw) return;
+      swapTrack(c, raw, fxStart(c, raw));
+    }).catch(function () {
+      c.fxMode = "none";
+      fxPaint();
+      toast("Could not load effect. Check internet");
+    });
+  }
+
+  function fxPick(c, i) {
+    var port = window.innerHeight > window.innerWidth, tried = false;
+    var im = new Image();
+    im.onload = function () {
+      if (call !== c || c.over) return;
+      fxClearBg(c);
+      c.fxEl = im; c.fxIdx = i; c.fxMode = "img";
+      fxApply(c); fxPaint();
+    };
+    im.onerror = function () {
+      if (port && !tried) { tried = true; im.src = "/bg/bg" + i + ".jpg"; }
+      else toast("Picture not found");
+    };
+    im.src = "/bg/bg" + i + (port ? "v" : "") + ".jpg";
+  }
+
+  function fxGallery(c) {
+    var f = document.createElement("input");
+    f.type = "file";
+    f.accept = "image/*,video/*";
+    f.onchange = function () {
+      var file = f.files[0];
+      if (!file) return;
+      var u = URL.createObjectURL(file), m;
+      function ready() {
+        if (call !== c || c.over) { URL.revokeObjectURL(u); return; }
+        fxClearBg(c);
+        c.fxEl = m; c.fxUrl = u; c.fxMode = "gal";
+        fxApply(c); fxPaint();
+      }
+      function bad() { URL.revokeObjectURL(u); toast("Cannot open this file"); }
+      if (/^video\//.test(file.type)) {
+        m = document.createElement("video");
+        m.muted = true; m.loop = true; m.autoplay = true; m.setAttribute("playsinline", "");
+        m.onloadeddata = ready; m.onerror = bad;
+        m.src = u;
+        m.play().catch(function () {});
+      } else {
+        m = new Image();
+        m.onload = ready; m.onerror = bad;
+        m.src = u;
+      }
+    };
+    f.click();
+  }
+
+  function fxPaint() {
+    var c = call;
+    if (!c || !ui || !ui.fx) return;
+    var m = c.fxMode || "none";
+    var key = m === "img" ? "i" + c.fxIdx : m;
+    ui.fx.querySelectorAll("[data-k]").forEach(function (k) { k.classList.toggle("on", k.getAttribute("data-k") === key); });
+    var sl = ui.fx.querySelector("[data-sl]");
+    if (sl) sl.style.display = m === "blur" ? "flex" : "none";
+  }
+
+  function openFx() {
+    var c = call;
+    if (!c || !ui) return;
+    fxCss();
+    var old = ui.root.querySelector(".mc-fx");
+    if (old) { old.remove(); ui.fx = null; return; }
+    c.fxBlur = c.fxBlur || 14;
+    var p = el("div", "mc-fx");
+    p.addEventListener("wheel", function (e) { e.stopPropagation(); });
+    var h = el("div", "mc-fxh", "<b>Effects</b>");
+    var x = el("button", "", "\u2715");
+    x.type = "button";
+    x.onclick = function () { p.remove(); if (ui) ui.fx = null; };
+    h.appendChild(x);
+    p.appendChild(h);
+    var r = el("div", "mc-fxr");
+    [["none", "None"], ["blur", "Blur"], ["gal", "Gallery"]].forEach(function (d) {
+      var b = el("button", "", d[1]);
+      b.type = "button";
+      b.setAttribute("data-k", d[0]);
+      b.onclick = function () {
+        if (d[0] === "gal") { fxGallery(c); return; }
+        c.fxMode = d[0];
+        fxApply(c); fxPaint();
+      };
+      r.appendChild(b);
+    });
+    p.appendChild(r);
+    var g = el("div", "mc-fxg");
+    FXN.forEach(function (n, i) {
+      var t = el("div", "mc-th", "<i></i>" + n);
+      t.setAttribute("data-k", "i" + (i + 1));
+      t.firstChild.style.backgroundImage = 'url("/bg/bg' + (i + 1) + '.jpg")';
+      t.onclick = function () { fxPick(c, i + 1); };
+      g.appendChild(t);
+    });
+    p.appendChild(g);
+    var s = el("div", "mc-fxs", "<span>Blur</span>");
+    s.setAttribute("data-sl", "1");
+    var rg = el("input");
+    rg.type = "range"; rg.min = 4; rg.max = 30; rg.value = c.fxBlur;
+    rg.oninput = function () { c.fxBlur = +rg.value; };
+    s.appendChild(rg);
+    p.appendChild(s);
+    ui.fx = p;
+    ui.root.appendChild(p);
+    fxPaint();
+  }
+
   /* ---------- Buttons ---------- */
   function toggleMic() {
     var c = call;
@@ -611,12 +902,13 @@
   }
 
   function startCam(c, facing) {
-    var old = c.local.getVideoTracks()[0];
+    fxStop(c, false);     var old = c.local.getVideoTracks()[0];
     if (old) { old.stop(); c.local.removeTrack(old); }
     navigator.mediaDevices.getUserMedia({ video: { facingMode: facing || c.facing, width: { ideal: 1920 }, height: { ideal: 1080 } } })
       .then(function (s) {
         var t = s.getVideoTracks()[0];
         if (!t || call !== c || c.over) { stopStream(s); return; }
+              t = fxWrap(c, t);
         c.local.addTrack(t);
         c.facing = facing || c.facing;
         c.camOn = true;
@@ -638,6 +930,8 @@
     if (!c || !c.local) return;
     if (c.camOn) {
       var t = c.local.getVideoTracks()[0];
+          fxStop(c, false);
+      t = c.local.getVideoTracks()[0];
       if (t) { t.stop(); c.local.removeTrack(t); }
       c.camOn = false;
       if (c.vSender) c.vSender.replaceTrack(null).catch(function () {});
@@ -707,9 +1001,11 @@
     var c = call;
     ui.ctl.innerHTML = "";
     ui.btn = {};
-    ui.mode = c.videoMode;
+      ui.mode = c.videoMode;
+    fxCss();
+    ui.ctl.classList.toggle("five", !!c.videoMode);
     var defs = c.videoMode
-      ? [["mic", MIC, "Mute", toggleMic], ["cam", VID, "Camera", toggleCam], ["flip", FLIP, "Flip", flipCam], ["end", PHONE, "End", endCall]]
+      ? [["mic", MIC, "Mute", toggleMic], ["cam", VID, "Camera", toggleCam], ["flip", FLIP, "Flip", flipCam], ["fx", SPARK, "Effects", openFx], ["end", PHONE, "End", endCall]]
       : [["mic", MIC, "Mute", toggleMic], ["spk", SPK, "Speaker", toggleSpeaker], ["vid", VID, "Video", toggleCam], ["end", PHONE, "End", endCall]];
     defs.forEach(function (d) {
       var b = el("button", "mc-b" + (d[0] === "end" ? " end" : ""), "<span>" + ic(d[1]) + "</span>" + d[2]);
@@ -748,6 +1044,7 @@
     stopTone();
     unlockScreen();
     try { if (c.pc) c.pc.close(); } catch (e) {}
+      fxEnd(c);
     if (c.local) stopStream(c.local);
     try { if (ui) { ui.rv.srcObject = null; ui.lv.srcObject = null; } } catch (e) {}
   }
