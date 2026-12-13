@@ -55,7 +55,7 @@
     <button id="lBtn">Login</button>
     <button id="lForgot" class="link hide">Forgot password?</button>
     <button id="toSignup" class="link">New user? Sign up</button>
-    <div id="webNote" class="note hide">To create a new account, please install the MyChat app.</div>
+    <div id="webNote" class="note hide">New accounts can be created only in the MyChat Android app.</div>
     <div id="lMsg" class="msg"></div>
   </div>
 
@@ -203,7 +203,7 @@ function getDeviceId() {
   } catch (e) { return ''; }
 }
 var isPwa = ['standalone', 'window-controls-overlay', 'minimal-ui', 'fullscreen'].some(function (m) { return window.matchMedia('(display-mode: ' + m + ')').matches; }) || window.navigator.standalone === true;
-var isApp = !!window.MCDevice || isPwa;
+var isApp = !!window.MCDevice;
 if (!isApp) {
   $('toSignup').classList.add('hide');
   $('webNote').classList.remove('hide');
