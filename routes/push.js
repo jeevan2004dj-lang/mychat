@@ -425,7 +425,9 @@ async function unreadTotal(uid) {
   try {
     const [c] = await db.query(
       "SELECT COUNT(*) AS n FROM messages m " +
-      "JOIN chats ch ON ch.id = m.chat_id " +
+          "JOIN chats ch ON ch.id = m.chat_id " +
+      "JOIN users u1 ON u1.id = ch.user1_id " +
+      "JOIN users u2 ON u2.id = ch.user2_id " +
       "LEFT JOIN chat_prefs p ON p.chat_id = m.chat_id AND p.user_id = ? " +
       "WHERE (ch.user1_id = ? OR ch.user2_id = ?) " +
       "AND m.sender_id <> ? AND m.seen = 0 AND m.deleted = 0 " +
@@ -442,7 +444,8 @@ async function unreadTotal(uid) {
   try {
     const [g] = await db.query(
       "SELECT COUNT(*) AS n FROM group_messages gm " +
-      "JOIN group_members mm ON mm.group_id = gm.group_id AND mm.user_id = ? " +
+          "JOIN group_members mm ON mm.group_id = gm.group_id AND mm.user_id = ? " +
+      "JOIN chat_groups g ON g.id = gm.group_id " +
       "LEFT JOIN group_prefs p ON p.group_id = gm.group_id AND p.user_id = ? " +
       "WHERE gm.sender_id <> ? AND gm.deleted = 0 AND gm.is_system = 0 " +
       "AND gm.id >= mm.visible_from " +
