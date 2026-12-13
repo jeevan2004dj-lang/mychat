@@ -609,7 +609,11 @@
     fxCssDone = true;
     var s = el("style");
     s.textContent =
-      ".mc-ctl.five{gap:8px}" +
+            "#mcCall .mc-ctl{max-width:440px;margin:0 auto;gap:clamp(6px,2.4vw,16px);padding-top:12px}" +
+      "#mcCall .mc-b{font-size:clamp(10px,2.9vw,12px);gap:4px}" +
+      "#mcCall .mc-b span{width:clamp(38px,11.5vw,50px);height:clamp(38px,11.5vw,50px)}" +
+      "#mcCall .mc-b svg{width:50%;height:50%}" +
+      "@media (max-width:340px){#mcCall .mc-b{font-size:0;gap:0}}" +
       ".mc-fx{position:absolute;z-index:8;left:0;right:0;bottom:0;background:rgba(18,26,22,.97);border-radius:18px 18px 0 0;padding:12px 14px calc(env(safe-area-inset-bottom,0px) + 14px);max-height:62%;overflow-y:auto;box-sizing:border-box;touch-action:pan-y}" +
       ".mc-fxh{display:flex;align-items:center;justify-content:space-between;font-size:16px;margin-bottom:10px}" +
       ".mc-fxh button{border:0;background:rgba(255,255,255,.18);color:#fff;width:34px;height:34px;border-radius:50%;font-size:16px}" +
