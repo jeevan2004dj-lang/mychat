@@ -93,7 +93,10 @@
       "#mcCall.mc-mini{inset:auto;right:10px;top:70px;width:120px;height:170px;border-radius:14px;box-shadow:0 4px 20px rgba(0,0,0,.4)}" +
       ".mc-min{position:absolute;z-index:6;left:12px;top:calc(env(safe-area-inset-top,0px) + 12px);width:40px;height:40px;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:24px}" +
       ".mc-mini .mc-ctl,.mc-mini .mc-tags,.mc-mini .mc-note,.mc-mini .mc-wave,.mc-mini .mc-name,.mc-mini .mc-ring,.mc-mini .mc-min,.mc-mini #mcLV{display:none}" +
-      ".mc-mini .mc-top{padding-top:6px}.mc-mini .mc-st{font-size:12px}.mc-mini .mc-avw,.mc-mini .mc-av{width:60px;height:60px;font-size:22px}" +
+           ".mc-mini .mc-top{padding-top:6px}.mc-mini .mc-st{font-size:12px}.mc-mini .mc-avw,.mc-mini .mc-av{width:60px;height:60px;font-size:22px}" +
+      "#mcCall{touch-action:none}.mc-min{width:44px;height:44px;background:#fff;color:#1c2a21;display:flex;align-items:center;justify-content:center}" +
+      ".mc-lv #mcLV,.mc-swap.mc-rv.mc-lv #mcRV{width:var(--mcw,96px);height:calc(var(--mcw,96px) * 1.42)}" +
+      ".mc-ctl,.mc-min{transition:opacity .3s,visibility .3s}.mc-hide .mc-ctl,.mc-hide .mc-min{opacity:0;visibility:hidden}" +
       ".mc-tags{position:absolute;z-index:4;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 108px);display:flex;gap:8px;justify-content:center}" +
       ".mc-tag{background:rgba(0,0,0,.55);padding:4px 10px;border-radius:12px;font-size:12px}" +
       ".mc-ctl{position:relative;z-index:5;display:flex;gap:18px;justify-content:center;padding:18px 12px calc(env(safe-area-inset-bottom,0px) + 26px);width:100%;box-sizing:border-box}" +
@@ -193,7 +196,7 @@
   function getLocal(video) {
     var base = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
     if (!video) return navigator.mediaDevices.getUserMedia({ audio: base });
-    return navigator.mediaDevices.getUserMedia({ audio: base, video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } } })
+    return navigator.mediaDevices.getUserMedia({ audio: base, video: { facingMode: "user", width: { ideal: 1920 }, height: { ideal: 1080 } } })
       .catch(function () {
         toast("Camera not available. Starting with sound only");
         return navigator.mediaDevices.getUserMedia({ audio: base });
@@ -489,7 +492,7 @@
     try {
       var p = c.vSender.getParameters();
       if (!p.encodings || !p.encodings.length) return;
-      p.encodings[0].maxBitrate = 2000000;
+      p.encodings[0].maxBitrate = 4000000;
       c.vSender.setParameters(p).catch(function () {});
     } catch (e) {}
   }
@@ -512,7 +515,7 @@
       if (!s) return;
       var dx = e.clientX - s.x, dy = e.clientY - s.y;
       if (Math.abs(dx) + Math.abs(dy) > 8) s.moved = true;
-      if (!s.moved) return;
+      if (!s.moved || pinched) return;
       box.style.left = Math.max(0, Math.min(window.innerWidth - box.offsetWidth, s.l + dx)) + "px";
       box.style.top = Math.max(0, Math.min(window.innerHeight - box.offsetHeight, s.t + dy)) + "px";
       box.style.right = box.style.bottom = "auto";
@@ -521,13 +524,60 @@
       if (!s) return;
       var moved = s.moved;
       s = null;
-      if (!moved) onTap();
+      if (!moved && !pinched) onTap();
     });
     box.addEventListener("pointercancel", function () { s = null; });
   }
 
+  var hideT = null, pinched = false;
+
+  function showCtl() {
+    clearTimeout(hideT);
+    if (!ui) return;
+    ui.root.classList.remove("mc-hide");
+    hideT = setTimeout(function () {
+      if (ui && call && call.t0 && call.videoMode) ui.root.classList.add("mc-hide");
+    }, 4000);
+  }
+
+  function setupSize(r) {
+    var pts = {}, last = 0;
+    function resize(k) {
+      if (r.classList.contains("mc-mini")) return;
+      var w = parseFloat(r.style.getPropertyValue("--mcw")) || 96;
+      w = Math.max(70, Math.min(window.innerWidth * 0.6, 260, w * k));
+      r.style.setProperty("--mcw", w + "px");
+    }
+    function gap() {
+      var k = Object.keys(pts);
+      return k.length === 2 ? Math.hypot(pts[k[0]].x - pts[k[1]].x, pts[k[0]].y - pts[k[1]].y) : 0;
+    }
+    function up(e) { delete pts[e.pointerId]; last = 0; }
+    r.addEventListener("pointerdown", function (e) {
+      if (e.isPrimary) { pts = {}; pinched = false; }
+      pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      last = gap();
+      if (last) pinched = true;
+    });
+    r.addEventListener("pointermove", function (e) {
+      if (!pts[e.pointerId]) return;
+      pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      var d = gap();
+      if (d && last) resize(d / last);
+      last = d;
+    });
+    r.addEventListener("pointerup", up);
+    r.addEventListener("pointercancel", up);
+    r.addEventListener("wheel", function (e) {
+      e.preventDefault();
+      resize(e.deltaY < 0 ? 1.08 : 0.92);
+    }, { passive: false });
+    r.addEventListener("click", showCtl);
+  }
+
   function setupMoves(r) {
     var has = function (n) { return r.classList.contains(n); };
+    setupSize(r);
     r.querySelector(".mc-min").onclick = function (e) {
       e.stopPropagation();
       r.classList.remove("mc-swap");
@@ -563,7 +613,7 @@
   function startCam(c, facing) {
     var old = c.local.getVideoTracks()[0];
     if (old) { old.stop(); c.local.removeTrack(old); }
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: facing || c.facing, width: { ideal: 1280 }, height: { ideal: 720 } } })
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: facing || c.facing, width: { ideal: 1920 }, height: { ideal: 1080 } } })
       .then(function (s) {
         var t = s.getVideoTracks()[0];
         if (!t || call !== c || c.over) { stopStream(s); return; }
@@ -635,7 +685,7 @@
       '<div class="mc-wave"><i></i><i></i><i></i><i></i><i></i></div></div>' +
       '<video id="mcLV" muted autoplay playsinline></video>' +
            '<div class="mc-ctl"></div>' +
-      '<button type="button" class="mc-min" aria-label="Minimize">&#8964;</button>';
+      '<button type="button" class="mc-min" aria-label="Minimize">' + ic('<rect x="2" y="4" width="20" height="16" rx="2"/><rect x="12" y="12" width="7" height="5" rx="1"/>') + '</button>';
     r.querySelector(".mc-name").textContent = c.name;
     setAvatar(r.querySelector(".mc-av"), c.avatar, c.name);
     document.body.appendChild(r);
@@ -680,7 +730,8 @@
     cl.toggle("mc-lv", !!c.camOn);
     cl.toggle("mc-mirror", c.facing === "user");
        cl.toggle("mc-up", !!c.t0);
-    if (cl.contains("mc-swap") && !(c.remoteCam && c.camOn)) { cl.remove("mc-swap"); resetPos(ui.root); }
+        if (cl.contains("mc-swap") && !(c.remoteCam && c.camOn)) { cl.remove("mc-swap"); resetPos(ui.root); }
+    showCtl();
     if (ui.btn.mic) ui.btn.mic.classList.toggle("on", !c.micOn);
     if (ui.btn.cam) ui.btn.cam.classList.toggle("on", !c.camOn);
     ui.tags.innerHTML = "";
