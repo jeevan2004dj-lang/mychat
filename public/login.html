@@ -202,7 +202,7 @@ function getDeviceId() {
     return '';
   } catch (e) { return ''; }
 }
-var isPwa = window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: window-controls-overlay)').matches;
+var isPwa = ['standalone', 'window-controls-overlay', 'minimal-ui', 'fullscreen'].some(function (m) { return window.matchMedia('(display-mode: ' + m + ')').matches; }) || window.navigator.standalone === true;
 var isApp = !!window.MCDevice || isPwa;
 if (!isApp) {
   $('toSignup').classList.add('hide');
