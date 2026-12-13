@@ -6,7 +6,7 @@
   "scope": "/",
   "display": "standalone",
   "background_color": "#3fa56f",
-  "theme_color": "#3fa56f",
+  "theme_color": "#FFE0EC",
   "share_target": {
     "action": "/share-target",
     "method": "POST",
