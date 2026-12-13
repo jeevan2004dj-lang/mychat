@@ -133,7 +133,10 @@
         host.appendChild(c);
         if (P.mode === "lock") {
           stepHead(3, "Your secret");
-          if (P.icon === "calc") drawCalc(); else drawWeather();
+                if (P.icon === "calc") drawCalc(); else drawWeather();
+          var rn = mk("div", "note", "If you forget this secret: open the MyChat website in your browser, log in, go to Settings, and remove it.");
+          rn.style.cssText = "margin:10px 12px 0;padding:9px 12px;background:#FCEBEB;color:#A32D2D;border-radius:12px;font-size:12px;line-height:1.5";
+          host.appendChild(rn);
         }
       }
 
