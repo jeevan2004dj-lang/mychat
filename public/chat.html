@@ -94,7 +94,7 @@
     background-repeat: no-repeat;
   }
   .mrow.out + .mrow.out .msg.out { border-top-right-radius: 12px; }
-    html.sky .mcol .msg.in { background: var(--in-bub, #ffffff); }
+    html.sky .mcol .msg.in:not(.haspic) { background: var(--in-bub, #ffffff); }
   .msg::after { content: ""; display: block; clear: both; }
   .mtext { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
   .mtext a { color: inherit; text-decoration: underline; }
