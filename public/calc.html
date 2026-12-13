@@ -171,6 +171,23 @@
 
   show();
   if (!secret()) openApp();
+  checkRemove();
+  function checkRemove() {
+    var t = "";
+    try { t = localStorage.getItem("mychat_token") || ""; } catch (e) {}
+    if (!t || !navigator.onLine) return;
+    var h = { "Content-Type": "application/json", Authorization: "Bearer " + t };
+    fetch("/api/auth/disguise", { headers: h }).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d || !d.icon_rm) return;
+      try {
+        localStorage.setItem("mychat_calc_secret", "");
+        localStorage.setItem("mychat_weather_secret", "");
+        localStorage.setItem("mychat_icon_lock", "0");
+      } catch (e) {}
+      fetch("/api/auth/disguise-ack", { method: "POST", headers: h, body: JSON.stringify({ which: "icon" }) })
+        .then(openApp, openApp);
+    }).catch(function () {});
+  }
 })();
 </script>
 </body>
