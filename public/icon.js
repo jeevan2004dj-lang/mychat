@@ -264,10 +264,20 @@
       var lock = P.icon !== "def" && P.mode === "lock";
       set("mychat_icon", P.icon);
       set("mychat_calc_secret", (lock && P.icon === "calc") ? P.calc : "");
-      set("mychat_weather_secret", (lock && P.icon === "weather") ? JSON.stringify(P.w) : "");
+          set("mychat_weather_secret", (lock && P.icon === "weather") ? JSON.stringify(P.w) : "");
+      set("mychat_icon_lock", lock ? "1" : "0");
+      try { window.MyChatLock.markAll(); } catch (e) {}
       apply();
       saved = readSaved();
+      try {
+        await fetch("/api/auth/disguise-sync", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer " + get("mychat_token") },
+          body: JSON.stringify({ icon: lock, dummy: window.MyChatLock.count() > 0 })
+        });
+      } catch (e) {}
       if (iconChanged) {
+        await new Promise(function (r) { setTimeout(r, 800); });
         try {
           var C = window.Capacitor;
           if (!C || !C.Plugins || !C.Plugins.AppIcon) {
