@@ -1040,6 +1040,14 @@ function cleanAppearance(a) {
   if (Array.isArray(a.pages)) {
     out.pages = AP_PAGES.filter(function (p) { return a.pages.indexOf(p) >= 0; });
   }
+  if (a.pg && typeof a.pg === "object") {
+    out.pg = {};
+    ["theme", "bub", "size", "font", "wp"].forEach(function (k) {
+      if (Array.isArray(a.pg[k])) {
+        out.pg[k] = AP_PAGES.filter(function (p) { return a.pg[k].indexOf(p) >= 0; });
+      }
+    });
+  }
   return out;
 }
 
