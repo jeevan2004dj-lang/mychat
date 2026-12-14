@@ -340,6 +340,14 @@ html[data-theme="light"] #selbar, html[data-theme="light"] #selbar h1, html[data
 html[data-theme="light"] #selbar { height: 84px; padding-bottom: 26px; box-sizing: border-box; }
 #selbar .cut { stroke: #E0DEFB; }
 html[data-theme="light"] #selbar .cut { stroke: #e4fbe4; }
+    .chk.pop { animation: chkIn .28s cubic-bezier(.3,1.8,.5,1); }
+.chk.gone { animation: chkOut .2s ease forwards; }
+.row.selin { animation: rowIn2 .25s ease; }
+.row.selout { animation: rowOut2 .25s ease; }
+@keyframes chkIn { from { transform: scale(0) rotate(-90deg); } }
+@keyframes chkOut { to { transform: scale(0); opacity: 0; } }
+@keyframes rowIn2 { from { background-color: transparent; } }
+@keyframes rowOut2 { from { background-color: #e4fbe4; } }
   </style>
 </head>
 <body>
@@ -850,7 +858,7 @@ function groupRow(g) {
     ck.textContent = "✓";
     av.appendChild(ck);
   }
-
+  selAnim(a, av, key, isSel);
   var mid = document.createElement("div");
   mid.className = "mid";
   var nm = document.createElement("p");
@@ -1012,12 +1020,27 @@ function updateSelUI() {
   var ARCH = "M20.54 5.23l-1.39-1.68C18.88 3.21 18.47 3 18 3H6c-.47 0-.88.21-1.16.55L3.46 5.23C3.17 5.57 3 6.02 3 6.5V19c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6.5c0-.48-.17-.93-.46-1.27zM12 17.5L6.5 12H10v-2h4v2h3.5L12 17.5zM5.12 5l.81-1h12l.94 1H5.12z";
   var UNARCH = "M20.55 5.22l-1.39-1.68C18.88 3.21 18.47 3 18 3H6c-.47 0-.88.21-1.15.55L3.46 5.22C3.17 5.57 3 6.01 3 6.5V19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6.5c0-.49-.17-.93-.45-1.28zM12 9.5l5.5 5.5H14v2h-4v-2H6.5L12 9.5zM5.12 5l.82-1h12l.93 1H5.12z";
   icon("selClose", "M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z", "Back");
-  icon("selAll", "M3 5h2V3c-1.1 0-2 .9-2 2zm0 8h2v-2H3v2zm4 8h2v-2H7v2zM3 9h2V7H3v2zm10-6h-2v2h2V3zm6 0v2h2c0-1.1-.9-2-2-2zM5 21v-2H3c0 1.1.9 2 2 2zm-2-4h2v-2H3v2zM9 3H7v2h2V3zm2 18h2v-2h-2v2zm8-8h2v-2h-2v2zm0 8c1.1 0 2-.9 2-2h-2v2zm0-12h2V7h-2v2zm0 8h2v-2h-2v2zm-4 4h2v-2h-2v2zm0-16h2V3h-2v2zM7 17h10V7H7v10zm2-8h6v6H9V9z", "Select all");
-  icon("selPin", PIN, allPinned ? "Unpin" : "Pin", allPinned);
+   icon("selAll", "M22 7h-9v2h9V7zm0 8h-9v2h9v-2zM5.54 11L2 7.46l1.41-1.41 2.12 2.12 4.24-4.24 1.41 1.41L5.54 11zm0 8L2 15.46l1.41-1.41 2.12 2.12 4.24-4.24 1.41 1.41L5.54 19z", "Select all");  icon("selPin", PIN, allPinned ? "Unpin" : "Pin", allPinned);
   icon("selMute", BELL, allMuted ? "Unmute" : "Mute", !allMuted);
   icon("selArch", allArch ? UNARCH : ARCH, allArch ? "Unarchive" : "Archive");
   icon("selDel", "M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z", "Delete");
 }
+var shownSel = {};
+function selAnim(row, av, key, isSel) {
+  if (isSel === !!shownSel[key]) return;
+  shownSel[key] = isSel;
+  if (isSel) {
+    row.classList.add("selin");
+    var ck = av.querySelector(".chk");
+    if (ck) ck.classList.add("pop");
+  } else {
+    row.classList.add("selout");
+    var old = document.createElement("span");
+    old.className = "chk gone";
+    old.textContent = "\u2713";
+    av.appendChild(old);
+  }
+}  
 function toggleSelect(key) {
   if (selected[key]) delete selected[key];
   else selected[key] = true;
@@ -1328,7 +1351,7 @@ function render() {
       dot.className = "dot";
       av.appendChild(dot);
     }
-
+    selAnim(a, av, "c" + c.id, isSel);
     var mid = document.createElement("div");
     mid.className = "mid";
     var nm = document.createElement("p");
@@ -1714,10 +1737,13 @@ function postItem(k, sub, body) {
 
 document.getElementById("selClose").onclick = clearSelection;
 
-// Select all: picks every chat and group shown in the list right now
+// Select all: tap once to pick all, tap again to unpick all
 document.getElementById("selAll").onclick = function () {
-   visibleChats().forEach(function (c) { if (inTab(c, false)) selected["c" + c.id] = true; });
-  visibleGroups().forEach(function (g) { if (inTab(g, true)) selected["g" + g.id] = true; });
+  var keys = [];
+  visibleChats().forEach(function (c) { if (inTab(c, false)) keys.push("c" + c.id); });
+  visibleGroups().forEach(function (g) { if (inTab(g, true)) keys.push("g" + g.id); });
+  if (keys.every(function (k) { return selected[k]; })) { clearSelection(); return; }
+  keys.forEach(function (k) { selected[k] = true; });
   updateSelUI();
   render();
 };
