@@ -555,6 +555,19 @@
 .ulr:last-child { border-bottom: 0; }
 .ulk { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #c4cbd0; box-sizing: border-box; flex: none; transition: all .2s; }
 .ulr.on .ulk { border-color: #25d366; background: #25d366 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M4 9.4l3.4 3.4L14 5.8' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 14px no-repeat; }
+.detail.lt.pvg.ipg .imh b { width: 32px; height: 32px; font-size: 15px; }
+.detail.lt.pvg.ipg .imt div { font-size: 15px; }
+.detail.lt.pvg.ipg .imt small { font-size: 12px; }
+.detail.lt.pvg.ipg .imbtn { font-size: 16px; padding: 12px; }
+.detail.lt.pvg.ipg .imbtn svg, .detail.lt.pvg.ipg .imgo svg, .detail.lt.pvg.ipg .imph svg { width: 20px; height: 20px; }
+.detail.lt.pvg.ipg .msgline, .detail.lt.pvg.ipg .imlbl { font-size: 14px; }
+.detail.lt.pvg.ipg .imsel, .detail.lt.pvg.ipg .imph input { font-size: 15px; }
+.detail.lt.pvg.ipg .imgo { font-size: 16px; padding: 14px; }
+.detail.lt.pvg.exg .exs input, .detail.lt.pvg.exg .tt { font-size: 15px; }
+.detail.lt.pvg.exg .exn { font-size: 14px; }
+.detail.lt.pvg.exg .av { width: 40px !important; height: 40px !important; font-size: 14px !important; }
+.detail.lt.pvg.exg .exd { width: 36px; height: 36px; }
+.detail.lt.pvg.exg .exd svg { width: 18px; height: 18px; }
 </style>
 </head>
 <body>
@@ -928,6 +941,25 @@ function msgNotifCard(b) {
 }
 loadMsgN();
 
+var TAPWARN = false;
+function hasIconPage() {
+  return lsGet("mychat_icon_lock") === "1" && iconLockOn();
+}
+function hasHiddenPage() {
+  return lockCount() > 0 || hasIconPage();
+}
+function hiddenText() {
+  if (!hasHiddenPage()) return "Not set up";
+  var order = ["pin", "icon", "dummy"];
+  var i = order.indexOf(lsGet("mychat_lock_first"));
+  if (i > 0) order.unshift(order.splice(i, 1)[0]);
+  var names = {
+    pin: LP.on ? "PIN screen" : "",
+    icon: hasIconPage() ? (iconName().indexOf("calc") >= 0 ? "calculator" : "weather") : "",
+    dummy: lockCount() > 0 ? "dummy page" : ""
+  };
+  return "Opens " + order.map(function (k) { return names[k]; }).filter(Boolean).join(", then ");
+}
 function pageAlerts(b) {
   var apk = !!apkPush();
   var supported = apk || ("Notification" in window);
@@ -943,13 +975,24 @@ function pageAlerts(b) {
     b.appendChild(mk("div", "hint ok", "Alerts are on for this phone."));
   } else if (on) {
     b.appendChild(mk("div", "sec", "When you tap an alert, open:"));
+    if (getTap() === "fake" && !hasHiddenPage()) { setTap("home"); TAPWARN = true; }
+    if (hasHiddenPage()) TAPWARN = false;
     var c = card([
-      radioRow("Home page", "Your chat list", getTap() === "home", function () { setTap("home"); render(); }, "home"),
-      radioRow("Login page", "Ask to log in first", getTap() === "login", function () { setTap("login"); render(); }, "login"),
-      radioRow("Hidden page", "A plain page that hides your chats", getTap() === "fake", function () { setTap("fake"); render(); }, "eyeoff")
+      radioRow("Home page", "Your chat list", getTap() === "home", function () { TAPWARN = false; setTap("home"); render(); }, "home"),
+      radioRow("Login page", "Mobile number and password screen", getTap() === "login", function () { TAPWARN = false; setTap("login"); render(); }, "login"),
+      radioRow("Hidden page", hiddenText(), getTap() === "fake", function () {
+        TAPWARN = !hasHiddenPage();
+        setTap(TAPWARN ? "home" : "fake");
+        render();
+      }, "eyeoff")
     ]);
     c.classList.add("pvls");
     b.appendChild(c);
+    if (TAPWARN) {
+      var w = mk("div", "note", "Hidden page is not set up. Set up Dummy pages or the calculator/weather lock in App lock.");
+      w.style.color = "#d32f2f";
+      b.appendChild(w);
+    }
   } else {
     b.appendChild(mk("div", "hint", denied
       ? "Alerts are blocked. Allow them in your browser settings, then turn this on."
