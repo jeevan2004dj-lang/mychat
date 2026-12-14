@@ -1,559 +1,288 @@
-// App shell cache (works offline). Not related to push.
-var SHELL = "mychat-shell-v29";
-var SHELL_FILES = [
-  "/swipe.js",
-  "/calc.html", "/weather.html",
-  "/status.html", "/status-privacy.html",
-  "/", "/index.html", "/share.html", "/chat.html", "/group.html", "/login.html",
-  "/settings.html", "/newgroup.html", "/tasks.html", "/entertainment.html", "/locked.html",
-  "/style.css", "/offline.js", "/filestore.js", "/media.js", "/lock.js", "/panic.js",
-  "/appearance.js", "/badge.js", "/backup.js", "/call.js", "/alert.js",
-  "/miniplayer.js", "/safetrip.html", "/socket.io/socket.io.js", "/manifest.json",
-  "/mychat_logo.png", "/badge-96.png"
-];
-// Show a notification with the icon that matches the chosen app icon
-function notify(title, opts) {
-  return caches.open("mychat-cfg")
-    .then(function (c) { return c.match("/icon"); })
-    .then(function (r) { return r ? r.text() : ""; })
-    .catch(function () { return ""; })
-    .then(function (v) {
-      opts.icon = v === "calc" ? "/calc-192.png" : v === "weather" ? "/weather-192.png" : "/mychat_logo.png";
-      return self.registration.showNotification(title, opts);
-    });
-}
+// Tabs: Chats | Status | Entertainment | Tasks
+// Phone: the bottom bar stays fixed, only the page slides.
+(function () {
+  if (window.self !== window.top) return;
 
-self.addEventListener("install", function (event) {
-  self.skipWaiting();
-  event.waitUntil(
-    caches.open(SHELL).then(function (c) {
-      return Promise.all(SHELL_FILES.map(function (u) {
-        return c.add(u).catch(function () {});
-      }));
-    }).catch(function () {})
-  );
-});
+  var PAGES = ["index.html", "status.html", "entertainment.html", "tasks.html"];
+  var name = location.pathname.split("/").pop() || "index.html";
+  var here = PAGES.indexOf(name);
+  if (here < 0) here = PAGES.indexOf(name + ".html");
+  if (here < 0) return;
+  if (window.innerWidth >= 900) return; // laptop stays as before
 
-self.addEventListener("activate", function (event) {
-  event.waitUntil(
-    caches.keys().then(function (keys) {
-      return Promise.all(keys.map(function (k) {
-        if (k.indexOf("mychat-shell-") === 0 && k !== SHELL) return caches.delete(k);
-      }));
-    }).catch(function () {}).then(function () { return self.clients.claim(); })
-  );
-});
+  var SKIP = "input, textarea, select, iframe, video, .fab, .searchfab, #ov, .ckw, " +
+    "#shorts, #player, .cp-panel, .avview, #impPop, .st-comp, .sv, .st-sheet-ov, " +
+    "#avCard, #mclock, #mcpin";
+  // when one of these is open, the bottom bar hides
+  var FULL = ".sv, .st-comp, .au-page, .st-sheet-ov, .ck-ov, #player, #shorts, " +
+    ".cp-panel, .cp-sheet, .cp-pg, .cp-warn, #ov, .ckw";
+  var BARS = ".gbar, .st-gbar, .en-gbar";
 
-// Normal message: one notification per chat or group, new lines are added to it
-function showMessage(data) {
-  var tag = data.tag || "msg";
-  return self.registration.getNotifications({ tag: tag }).then(function (list) {
-       var lines = [];
-    var n = 0;
-    if (list.length && list[0].data && list[0].data.lines) lines = list[0].data.lines.slice();
-    if (list.length && list[0].data && list[0].data.n) n = Number(list[0].data.n) || 0;
-    n++;
-    if (data.body) lines.push(String(data.body));
-    if (lines.length > 5) lines = lines.slice(-5);
-
-    var opts = {
-           body: lines.join("\n"),
-      icon: "/mychat_logo.png",
-      badge: "/badge-96.png",
-      tag: tag,
-      renotify: true,
-      vibrate: [200, 100, 200],
-      data: { chatId: data.chatId || 0, groupId: data.groupId || 0, lines: lines, n: n }
-    };
-    // Reply button is for one-to-one chats only (not groups)
-    if (data.canReply && data.chatId) {
-           opts.actions = [{ action: "reply", type: "text", title: "Reply", placeholder: "Type a reply" }];
-    }
-    var baseTitle = data.title || "New message";
-    return notify(n > 1 ? baseTitle + " (" + n + ")" : baseTitle, opts);
-  });
-}
-
-// Reminder: a normal notification, no Reply button
-function showReminder(data) {
-  return notify(data.title || "Reminder", {
-       body: data.body || "",
-    icon: "/mychat_logo.png",
-    badge: "/badge-96.png",
-    tag: data.tag || ("reminder-" + Date.now()),
-    renotify: true,
-    vibrate: [200, 100, 200],
-    actions: data.key ? [
-      { action: "task-done", title: "Done" },
-      { action: "task-ok", title: "OK" },
-      { action: "task-snooze", title: "Snooze 1 hr" }
-    ] : [],
-    data: {
-      kind: "reminder",
-      chatId: Number(data.chatId) || 0,
-      groupId: Number(data.groupId) || 0,
-      url: String(data.url || ""),
-      key: String(data.key || "")
-    }
-  });
-}
-
-// Number on the home-screen icon (the server sends it as "count")
-function setBadge(data) {
-  try {
-    if (!data || typeof data.count !== "number") return Promise.resolve();
-    var n = Math.min(Math.floor(data.count), 99);
-    var nav = self.navigator;
-    if (n > 0 && nav.setAppBadge) return nav.setAppBadge(n).catch(function () {});
-    if (n <= 0 && nav.clearAppBadge) return nav.clearAppBadge().catch(function () {});
-  } catch (e) {}
-  return Promise.resolve();
-}
-// Tell the server "I got it". Retries up to 20 times, 5 seconds apart.
-function ackDelivered(msgId, left) {
-  return caches.open("mychat-cfg")
-    .then(function (c) { return c.match("/tok"); })
-    .then(function (r) { return r ? r.text() : ""; })
-    .then(function (tok) {
-      if (!tok) return;
-      return fetch("/api/push/delivered", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
-        body: JSON.stringify({ messageId: msgId })
-      }).then(function (res) {
-        if (!res.ok) throw new Error("failed");
-      });
-    })
-    .catch(function () {
-      if (left <= 0) return;
-      return new Promise(function (r) { setTimeout(r, 5000); })
-        .then(function () { return ackDelivered(msgId, left - 1); });
-    });
-}
-
-// Muted chat: show a notification and close it at once
-function flashClose(tag) {
-  return self.registration.showNotification("MyChat", { tag: tag, silent: true })
-    .then(function () { return self.registration.getNotifications({ tag: tag }); })
-    .then(function (list) { list.forEach(function (n) { n.close(); }); })
-    .catch(function () {});
-}
-self.addEventListener("push", function (event) {
-  var data = {};
-  try {
-    data = event.data ? event.data.json() : {};
-  } catch (e) {}
-
-   event.waitUntil(setBadge(data));
-
-  // Reminder
-    // Safe Trip alert (with lock-screen buttons)
-  if (data.kind === "safetrip") {
-    event.waitUntil(notify(data.title || "Safe Trip", {
-      body: data.body || "",
-      badge: "/badge-96.png",
-      tag: data.tag || "safetrip",
-      renotify: true,
-      requireInteraction: true,
-      vibrate: [500, 300, 500, 300, 500],
-      actions: data.actions ? [
-        { action: "trip-reached", title: "Reached safely" },
-        { action: "trip-more", title: "Need more time" }
-      ] : [],
-      data: { kind: "safetrip", tripId: Number(data.tripId) || 0, url: String(data.url || "") }
-    }));
-    return;
-  }
-  if (data.kind === "reminder") {
-    event.waitUntil(showReminder(data));
-    return;
+  function tabUrl(i) {
+    return i === 0 ? "index.html" : "index.html?tab=" + PAGES[i].replace(".html", "");
   }
 
-  // Incoming call
-  if (data.kind === "call") {
-    var locked = !!data.locked;
-    event.waitUntil(notify(locked ? "MyChat call" : (data.title || "MyChat call"), {
-      body: locked ? "" : (data.body || "Incoming call"),
-      badge: "/badge-96.png",
-      tag: data.tag || "call",
-      renotify: true,
-      requireInteraction: true,
-      vibrate: [500, 300, 500, 300, 500, 300, 500],
-      actions: [
-        { action: "call-accept", title: "Accept" },
-        { action: "call-decline", title: "Decline" }
-      ],
-      data: { kind: "call", callId: Number(data.callId) || 0 }
-    }));
-    return;
-  }
-
-  // Call is over or answered: close the call notification
-  if (data.kind === "call_end") {
-    var ctag = data.tag || "call";
-    event.waitUntil(
-      self.registration.showNotification("Call ended", { tag: ctag, silent: true })
-        .then(function () { return self.registration.getNotifications({ tag: ctag }); })
-        .then(function (list) { list.forEach(function (n) { n.close(); }); })
-        .catch(function () {})
-    );
-    return;
-  }
-  
-  // Normal message
-    if (data.kind === "msg") {
-    var gotIt = data.msgId ? ackDelivered(data.msgId, 20) : Promise.resolve();
-    if (data.muted) {
-      event.waitUntil(Promise.all([gotIt, flashClose("muted-" + (data.tag || "msg"))]));
-      return;
-    }
-    event.waitUntil(Promise.all([showMessage(data), gotIt]));
-    return;
-  }
-
-  // Secret alert (same as before, but each alert has its own tag)
-  var title = data.title || "Update";
-  var body = data.body || "";
-  var times = Number(data.vibrate) || 1;
-  if (times < 1) times = 1;
-  if (times > 3) times = 3;
-
-  // Ring style: each "time" = 3 buzzes, one every 1.2 seconds
-  var count = times * 3;
-  var alertTag = "alert-" + Date.now() + "-" + Math.floor(Math.random() * 100000);
-
-  function ring(n) {
-    return self.registration.showNotification(title, {
-      body: body,
-      vibrate: [2000],
-      tag: alertTag,
-      renotify: true
-    }).then(function () {
-      if (n < count) {
-        return new Promise(function (r) { setTimeout(r, 1200); }).then(function () { return ring(n + 1); });
-      }
-    });
-  }
-
-  event.waitUntil(ring(1));
-});
-
-// Send the reply typed on a notification
-function sendReply(chatId, text) {
-  return caches.open("mychat-cfg")
-    .then(function (c) { return c.match("/tok"); })
-    .then(function (r) { return r ? r.text() : ""; })
-    .then(function (tok) {
-      if (!tok) throw new Error("no token");
-      return fetch("/api/push/reply", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
-        body: JSON.stringify({ chatId: chatId, text: text })
-      }).then(function (res) {
-        if (!res.ok) throw new Error("failed");
-      });
-    })
-    .catch(function () {
-      return notify("Reply not sent", {
-        body: "Open MyChat and try again.",
-        badge: "/badge-96.png",
-        tag: "reply-failed"
-      });
-    });
-}
-
-// Done / Snooze from the notification
-function taskAction(key, action) {
-  return fetch("/api/tasks/notif-action", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ key: key, action: action })
-  }).then(function (res) {
-    if (!res.ok) throw new Error("failed");
-  }).catch(function () {
-    return notify("Task not updated", {
-      body: "Open MyChat and try again.",
-      badge: "/badge-96.png",
-      tag: "task-failed"
-    });
-  });
-}
-// Safe Trip: answer from the notification buttons
-function tripRespond(tripId, action, minutes) {
-  return caches.open("mychat-cfg")
-    .then(function (c) { return c.match("/tok"); })
-    .then(function (r) { return r ? r.text() : ""; })
-    .then(function (tok) {
-      if (!tok || !tripId) throw new Error("no token");
-      return fetch("/api/safetrip/" + tripId + "/respond", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
-        body: JSON.stringify({ action: action, minutes: minutes })
-      }).then(function (res) {
-        if (!res.ok) throw new Error("failed");
-      });
-    })
-    .then(function () {
-      return notify("Safe Trip", {
-        body: action === "reached" ? "Marked as reached safely." : "Extra " + minutes + " minutes added.",
-        badge: "/badge-96.png",
-        tag: "trip-ok"
-      });
-    })
-    .catch(function () {
-      return notify("Safe Trip: not sent", {
-        body: "Open MyChat and answer inside Safe Trip.",
-        badge: "/badge-96.png",
-        tag: "trip-failed"
-      });
-    });
-}
-// Decline button on a call notification
-function declineCall(callId) {
-  return caches.open("mychat-cfg")
-    .then(function (c) { return c.match("/tok"); })
-    .then(function (r) { return r ? r.text() : ""; })
-    .then(function (tok) {
-      if (!tok || !callId) return;
-      return fetch("/api/push/call-decline", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
-        body: JSON.stringify({ callId: callId })
-      });
-    })
-    .catch(function () {});
-}
-// Open a page: reuse an open window if there is one
-function openUrl(url) {
-  return self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (all) {
-    var list = all.filter(function (c) { return c.frameType !== "nested"; });
-    if (list.length && list[0].navigate) {
-      return list[0].navigate(url).then(function (c) { return c && c.focus(); });
-    }
-    return self.clients.openWindow(url);
-  });
-}
-
-// Tap on a reminder (real chat or group) = open that chat or group.
-// Tap on anything else = follow the normal tap setting.
-// Reply button = send the typed text as a message.
-self.addEventListener("notificationclick", function (event) {
-  event.notification.close();
-
-  // Call notification: Accept, Decline, or tap
-  var nd = event.notification.data || {};
-  if (nd.kind === "call") {
-    if (event.action === "call-decline") {
-      event.waitUntil(declineCall(nd.callId));
-      return;
-    }
-    var curl = (event.action === "call-accept" && nd.callId)
-      ? "/index.html?acceptcall=" + nd.callId
-      : "/index.html";
-    event.waitUntil(openUrl(curl).catch(function () {}));
-    return;
-  }
-    if (nd.kind === "safetrip") {
-    if (event.action === "trip-reached" || event.action === "trip-more") {
-      event.waitUntil(tripRespond(nd.tripId, event.action === "trip-reached" ? "reached" : "more", 15));
-      return;
-    }
-    event.waitUntil(openUrl(nd.url || "/index.html").catch(function () {}));
-    return;
-  }
-  if (event.action === "reply") {
-    var text = String(event.reply || "").trim();
-    var cid = event.notification.data && event.notification.data.chatId;
-    if (!text || !cid) return;
-    event.waitUntil(sendReply(cid, text));
-    return;
-  }
-  if (event.action === "task-done" || event.action === "task-snooze" || event.action === "task-ok") {
-    var k = event.notification.data && event.notification.data.key;
-    if (!k) return;
-    event.waitUntil(taskAction(k, event.action === "task-done" ? "done" : event.action === "task-ok" ? "ok" : "snooze"));
-    return;
-  }
-
-  var d = event.notification.data || {};
-  if (d.kind === "reminder" && d.url) {
-    event.waitUntil(openUrl(d.url).catch(function () {}));
-    return;
-  }
-  if (d.kind === "reminder" && Number(d.groupId) > 0) {
-    event.waitUntil(openUrl("/group.html?id=" + Number(d.groupId)).catch(function () {}));
-    return;
-  }
-  if (d.kind === "reminder" && Number(d.chatId) > 0) {
-    event.waitUntil(openUrl("/chat.html?id=" + Number(d.chatId)).catch(function () {}));
-    return;
-  }
-
-  event.waitUntil(
-    caches.open("mychat-cfg")
-      .then(function (c) { return c.match("/tapcfg"); })
-      .then(function (r) { return r ? r.text() : ""; })
-      .then(function (v) {
-        var url = v === "home" ? "/index.html" : v === "fake" ? "/index.html?lock=1" : v === "login" ? "/login.html?show=1" : "";
-        if (!url) return;
-        return openUrl(url);
-      })
-      .catch(function () {})
-  );
-});
-// If the browser changes the push subscription, subscribe again by itself
-function urlB64ToUint8Array(s) {
-  var pad = "=".repeat((4 - (s.length % 4)) % 4);
-  var b = (s + pad).replace(/-/g, "+").replace(/_/g, "/");
-  var raw = atob(b);
-  var out = new Uint8Array(raw.length);
-  for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
-  return out;
-}
-
-function resubscribe() {
-  return caches.open("mychat-cfg")
-    .then(function (c) { return c.match("/tok"); })
-    .then(function (r) { return r ? r.text() : ""; })
-    .then(function (tok) {
-      if (!tok) return;
-      return fetch("/api/push/key", { headers: { Authorization: "Bearer " + tok } })
-        .then(function (res) { return res.json(); })
-        .then(function (j) {
-          if (!j.key) return;
-          return self.registration.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey: urlB64ToUint8Array(j.key)
-          });
-        })
-        .then(function (sub) {
-          if (!sub) return;
-          return fetch("/api/push/subscribe", {
-            method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
-            body: JSON.stringify(sub.toJSON())
-          });
-        });
-    })
-    .catch(function () {});
-}
-
-self.addEventListener("pushsubscriptionchange", function (event) {
-  event.waitUntil(resubscribe());
-});
-
-// Pages and scripts: try the internet first, use the saved copy when offline
-var IMG = "mychat-img-v1";
-function imgCache(req) {
-  return caches.open(IMG).then(function (c) {
-    return c.match(req.url).then(function (hit) {
-      var net = fetch(req.url, { mode: "cors" }).then(function (res) {
-        if (res && res.ok) {
-          c.put(req.url, res.clone()).then(function () {
-            return c.keys().then(function (k) {
-              if (k.length > 400) return Promise.all(k.slice(0, k.length - 400).map(function (x) { return c.delete(x); }));
-            });
-          }).catch(function () {});
+  function addSwipe(win, canSwipe, move) {
+    var doc = win.document, sx = 0, sy = 0, st = 0, on = false;
+    function blocked(el) {
+      if (!canSwipe()) return true;
+      if (doc.documentElement.classList.contains("cp-open")) return true;
+      var sel = doc.getElementById("selbar");
+      if (sel && sel.style.display === "flex") return true;
+      if (!el || !el.closest || el.closest(SKIP)) return true;
+      // rows that scroll sideways keep their own swipe
+      while (el && el !== doc.body) {
+        if (el.scrollWidth > el.clientWidth + 4) {
+          var o = win.getComputedStyle(el).overflowX;
+          if (o === "auto" || o === "scroll") return true;
         }
-        return res;
-      }).catch(function () { return hit || Response.error(); });
-      return hit || net;
-    });
-  });
-}
-
-// Share from other apps (web app): save the shared files, then open share.html
-function saveShare(req) {
-  return req.formData().then(function (fd) {
-    return caches.open("mychat-share").then(function (c) {
-      return c.keys().then(function (ks) {
-        return Promise.all(ks.map(function (k) { return c.delete(k); }));
-      }).then(function () {
-        var files = fd.getAll("media").filter(function (f) { return f && typeof f !== "string"; });
-        var meta = { title: String(fd.get("title") || ""), text: String(fd.get("text") || ""), url: String(fd.get("url") || ""), files: [] };
-        var jobs = files.map(function (f, i) {
-          meta.files.push({ name: f.name || ("file-" + i), type: f.type || "", size: f.size });
-          return c.put("/share-file/" + i, new Response(f, { headers: { "Content-Type": f.type || "application/octet-stream" } }));
-        });
-        return Promise.all(jobs).then(function () {
-          return c.put("/share-meta", new Response(JSON.stringify(meta), { headers: { "Content-Type": "application/json" } }));
-        });
-      });
-    });
-  }).catch(function () {}).then(function () {
-    return Response.redirect(self.location.origin + "/share.html", 303);
-  });
-}
-
-self.addEventListener("fetch", function (event) {
-  var req = event.request;
-  if (req.method === "POST" && new URL(req.url).pathname === "/share-target") {
-    event.respondWith(saveShare(req));
-    return;
-  }
-  if (req.method !== "GET") return;
-  var url = new URL(req.url);
-  // Effect files: save once, keep across app updates
-  if ((url.hostname === "cdn.jsdelivr.net" && url.pathname.indexOf("/npm/@mediapipe/") === 0) ||
-      (url.hostname === "storage.googleapis.com" && url.pathname.indexOf("/mediapipe-models/") === 0) ||
-      (url.origin === self.location.origin && (url.pathname.indexOf("/bg/") === 0 || url.pathname.indexOf("/stickers/") === 0))) {
-    event.respondWith(caches.open("mychat-fx-v2").then(function (c) {
-      return c.match(req.url).then(function (hit) {
-        if (hit) return hit;
-        return fetch(req).then(function (res) {
-          if (res && res.ok) c.put(req.url, res.clone()).catch(function () {});
-          return res;
-        });
-      });
-    }));
-    return;
-  }
-if (url.origin !== self.location.origin) {
-  if (url.hostname === "res.cloudinary.com" && req.destination === "image") event.respondWith(imgCache(req));
-  return;
-}
-  if (url.pathname.indexOf("/emoji/") === 0) {
-    event.respondWith(
-      caches.open("mychat-emoji-v1").then(function (c) {
-        return c.match(req.url).then(function (hit) {
-          if (hit) return hit;
-          return fetch(req).then(function (res) {
-            if (res && res.ok) c.put(req.url, res.clone()).catch(function () {});
-            return res;
-          });
-        });
-      }).catch(function () { return Response.error(); })
-    );
-    return;
-  }
-  if (url.pathname.indexOf("/api/") === 0) return;
-  if (url.pathname.indexOf("/socket.io/") === 0 && url.pathname !== "/socket.io/socket.io.js") return;
-   event.respondWith(
-    new Promise(function (resolve, reject) {
-      var t = setTimeout(function () { reject(new Error("slow")); }, 4000);
-      fetch(req).then(function (r) { clearTimeout(t); resolve(r); }, function (e) { clearTimeout(t); reject(e); });
-    }).then(function (res) {
-      if (res && res.ok) {
-        var copy = res.clone();
-        caches.open(SHELL).then(function (c) { c.put(url.pathname, copy); }).catch(function () {});
+        el = el.parentElement;
       }
-      return res;
-    }).catch(function () {
-      return caches.match(url.pathname).then(function (r) {
-        if (r) return r;
-        if (req.mode === "navigate") return caches.match("/index.html");
-        return Response.error();
-      });
-    })
-  );
-});
+      return false;
+    }
+    doc.addEventListener("touchstart", function (e) {
+      on = false;
+      if (e.touches.length !== 1) return;
+      var t = e.touches[0];
+      if (t.clientX < 24 || t.clientX > win.innerWidth - 24) return;
+      if (blocked(e.target)) return;
+      sx = t.clientX; sy = t.clientY; st = Date.now(); on = true;
+    }, { passive: true });
+    doc.addEventListener("touchmove", function (e) {
+      if (e.touches.length !== 1) on = false;
+    }, { passive: true });
+    doc.addEventListener("touchcancel", function () { on = false; }, { passive: true });
+    doc.addEventListener("touchend", function (e) {
+      if (!on) return;
+      on = false;
+      var t = e.changedTouches[0];
+      var dx = t.clientX - sx, dy = t.clientY - sy;
+      if (Date.now() - st > 600) return;
+      if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2) return;
+      move(dx < 0 ? 1 : -1);
+    }, { passive: true });
+  }
 
-// Background Sync wakes an open page to send waiting messages
-self.addEventListener("sync", function (event) {
-  if (event.tag !== "mychat-outbox") return;
-  event.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (all) {
-      all.forEach(function (c) { c.postMessage({ type: "mychat-sync" }); });
-    })
-  );
-});
+  /* ---------- a tab page opened directly (not from the home page) ---------- */
+  if (here !== 0) {
+    var own = document.querySelector(BARS);
+    if (own) own.addEventListener("click", function (e) {
+      var b = e.target.closest("button");
+      if (!b) return;
+      var i = Array.prototype.indexOf.call(own.querySelectorAll("button"), b);
+      if (i < 0 || i === here) return;
+      e.preventDefault();
+      e.stopPropagation();
+      location.href = tabUrl(i);
+    }, true);
+    addSwipe(window, function () { return true; }, function (step) {
+      var n = here + step;
+      if (n >= 0 && n < PAGES.length) location.href = tabUrl(n);
+    });
+    return;
+  }
+
+  /* ---------- home page: holds all the tabs ---------- */
+  var bar = document.getElementById("gbar");
+  var shell = document.getElementById("shell");
+  if (!bar || !shell) return;
+
+  var css = document.createElement("style");
+  css.textContent =
+    "html,body{overflow:hidden}" +
+    "#gbar{position:fixed;left:0;right:0;bottom:0;z-index:9}" +
+    "html.mc-full #gbar{display:none!important}" +
+    "#mcTabs{position:fixed;left:0;right:0;top:0;bottom:0;z-index:8;pointer-events:none;overflow:hidden}" +
+    "#mcTabs iframe{position:absolute;left:0;top:0;width:100%;height:100%;border:0;background:var(--bg,#fff);visibility:hidden;pointer-events:none}";
+  document.head.appendChild(css);
+  var box = document.createElement("div");
+  box.id = "mcTabs";
+  document.body.appendChild(box);
+  document.body.appendChild(bar); // outside the page, so it never slides
+
+  var cur = 0, frames = {}, barH = 0, ignorePop = 0;
+  var buttons = bar.querySelectorAll("button");
+
+  function doc(i) {
+    try { return frames[i].contentDocument; } catch (e) { return null; }
+  }
+  function fileOf(win) {
+    return win.location.pathname.split("/").pop() || "index.html";
+  }
+  function isFull(i) {
+    var d = i && frames[i] ? doc(i) : null;
+    if (!d || !d.body) return false;
+    var w = frames[i].contentWindow;
+    if (fileOf(w).indexOf("status-privacy") === 0) return true;
+    var all = d.querySelectorAll(FULL);
+    for (var k = 0; k < all.length; k++) {
+      if (w.getComputedStyle(all[k]).display !== "none") return true;
+    }
+    return false;
+  }
+
+  function layout() {
+    var vv = window.visualViewport;
+    var kb = !!vv && window.innerHeight - vv.height - vv.offsetTop > 100;
+    var full = isFull(cur);
+    document.documentElement.classList.toggle("mc-full", full || (kb && cur !== 0));
+    if (!full && !kb && bar.offsetHeight) barH = bar.offsetHeight;
+    if (kb && cur !== 0) {
+      box.style.top = vv.offsetTop + "px";
+      box.style.height = vv.height + "px";
+      box.style.bottom = "auto";
+    } else {
+      box.style.top = "0px";
+      box.style.height = "auto";
+      box.style.bottom = (full ? 0 : (barH || 57)) + "px";
+    }
+  }
+
+  function drop(i) {
+    if (!frames[i]) return;
+    frames[i].remove();
+    delete frames[i];
+  }
+
+  function setup(i) {
+    var f = frames[i];
+    if (!f) return;
+    var w, d, file;
+    try { w = f.contentWindow; d = w.document; file = fileOf(w); } catch (e) { return; }
+    if (w.location.href === "about:blank") return;
+    if (file.indexOf("status-privacy") === 0) return;
+    if (file === "index.html") { if (cur === i) show(0); drop(i); return; }
+    if (file !== PAGES[i] && file + ".html" !== PAGES[i]) { location.href = w.location.href; return; }
+
+    var s = d.createElement("style");
+    s.textContent = BARS + "{display:none!important}";
+    d.head.appendChild(s);
+
+    // the page's own back arrow goes to Chats
+    d.addEventListener("click", function (e) {
+      if (!e.target.closest || !e.target.closest("#back, .tkback")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      goTab(0);
+    }, true);
+
+    addSwipe(w, function () { return !isFull(i); }, function (step) { goTab(i + step); });
+  }
+
+  function makeFrame(i) {
+    if (frames[i]) return frames[i];
+    var f = document.createElement("iframe");
+    f.title = PAGES[i];
+    f.setAttribute("allow", "camera; microphone; autoplay; fullscreen; geolocation; clipboard-write; web-share; encrypted-media");
+    f.setAttribute("allowfullscreen", "");
+    f.onload = function () { setup(i); };
+    f.src = PAGES[i]; // set before adding, so no extra Back step
+    frames[i] = f;
+    box.appendChild(f);
+    return f;
+  }
+
+  function pause(i) {
+    if (i !== 2 || !frames[i]) return;
+    var w = frames[i].contentWindow;
+    try { if (w.homePlayer) w.homePlayer.pauseVideo(); } catch (e) {}
+    try { if (w.cur && w.cur.player) w.cur.player.pauseVideo(); } catch (e) {}
+  }
+
+  function slide(el, from, to) {
+    if (!el || !el.animate) return null;
+    return el.animate(
+      [{ transform: "translateX(" + from + "%)" }, { transform: "translateX(" + to + "%)" }],
+      { duration: 240, easing: "cubic-bezier(.2,.7,.3,1)" });
+  }
+
+  function show(n) {
+    if (n === cur) return;
+    var old = cur, dir = n > old ? 1 : -1;
+    cur = n;
+    pause(old);
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+
+    var inEl = n ? makeFrame(n) : shell;
+    var outEl = old ? frames[old] : shell;
+    if (n) {
+      inEl.style.visibility = "visible";
+      inEl.style.pointerEvents = "auto";
+    }
+    for (var k = 0; k < buttons.length; k++) buttons[k].classList.toggle("on", k === n);
+    layout();
+
+    slide(inEl, dir * 100, 0);
+    if (old && outEl) outEl.style.pointerEvents = "none";
+    var a = slide(outEl, 0, -dir * 100);
+    function hide() {
+      if (old && frames[old] && cur !== old) frames[old].style.visibility = "hidden";
+    }
+    if (a) a.onfinish = hide; else hide();
+  }
+
+  // a tap or swipe by the person
+  function goTab(n) {
+    if (n < 0 || n >= PAGES.length || n === cur) return;
+    var onTab = history.state && history.state.mcTab;
+    if (n === 0) {
+      show(0);
+      if (onTab) { ignorePop = Date.now() + 600; history.back(); }
+      return;
+    }
+    try {
+      if (onTab) history.replaceState({ mcTab: n }, "");
+      else history.pushState({ mcTab: n }, "");
+    } catch (e) {}
+    show(n);
+  }
+
+  // phone Back button: go to Chats first
+  window.addEventListener("popstate", function (e) {
+    if (Date.now() < ignorePop) { ignorePop = 0; return; }
+    show(e.state && e.state.mcTab ? e.state.mcTab : 0);
+  });
+
+  // Back button in the Android app
+  var homeBack = window.__mcBack;
+  window.__mcBack = function () {
+    if (!cur) return homeBack ? homeBack() : "exit";
+    var w = frames[cur] && frames[cur].contentWindow;
+    if (w && w.__mcBack && (cur === 3 || isFull(cur))) return w.__mcBack();
+    if (w && isFull(cur)) { w.history.back(); return "handled"; }
+    goTab(0);
+    return "handled";
+  };
+
+  bar.addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (!b) return;
+    e.preventDefault();
+    e.stopPropagation();
+    goTab(Array.prototype.indexOf.call(buttons, b));
+  }, true);
+
+  addSwipe(window, function () { return cur === 0; }, function (step) { goTab(step); });
+
+  window.addEventListener("resize", layout);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", layout);
+    window.visualViewport.addEventListener("scroll", layout);
+  }
+  setInterval(function () { if (cur) layout(); }, 250);
+  layout();
+
+  // open a tab asked for by the address, or the one open before a reload
+  var asked = /[?&]tab=(status|entertainment|tasks)\b/.exec(location.search);
+  if (asked) {
+    try { history.replaceState(null, "", location.pathname); } catch (e) {}
+    goTab(PAGES.indexOf(asked[1] + ".html"));
+  } else if (history.state && history.state.mcTab) {
+    show(history.state.mcTab);
+  }
+
+  // load Status and Tasks quietly, so they open fast
+  // (Entertainment loads on first tap, to save the YouTube limit)
+  setTimeout(function () { makeFrame(1); }, 2500);
+  setTimeout(function () { makeFrame(3); }, 4000);
+})();
