@@ -359,6 +359,13 @@ async function ensureHideTables() {
       await db.query("ALTER TABLE chat_prefs ADD COLUMN locked TINYINT(1) NOT NULL DEFAULT 0");
       console.log("Added column chat_prefs.locked");
     }
+        const [ac] = await db.query(
+      "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'chat_prefs' AND COLUMN_NAME = 'archived'"
+    );
+    if (ac.length === 0) {
+      await db.query("ALTER TABLE chat_prefs ADD COLUMN archived TINYINT(1) NOT NULL DEFAULT 0");
+      console.log("Added column chat_prefs.archived");
+    }
     await db.query(
       "CREATE TABLE IF NOT EXISTS chat_lock_codes (" +
       "user_id INT NOT NULL PRIMARY KEY, " +
