@@ -39,6 +39,7 @@
 var PAGE_LABELS = { home: "Home", chats: "Chats", lock: "Hide and lock", locked: "Locked page", entertainment: "Entertainment", tasks: "Tasks", settings: "Settings" };
 
   var DEF = { mode: "all", theme: "light", font: "default", size: 15 };
+  var SET_KEYS = ["theme", "bub", "size", "font", "wp"];
 
   function fontCss(f) {
     if (f === "Georgia" || f === "Times New Roman") return '"' + f + '", serif';
@@ -110,7 +111,13 @@ var PAGE_LABELS = { home: "Home", chats: "Chats", lock: "Hide and lock", locked:
     if (a.wp) o.wp = a.wp;
     if (a.custom) o.custom = a.custom;
     if (a.dim) o.dim = a.dim;
-    if (Array.isArray(a.pages)) o.pages = a.pages.slice();
+      if (Array.isArray(a.pages)) o.pages = a.pages.slice();
+    if (a.pg && typeof a.pg === "object") {
+      o.pg = {};
+      SET_KEYS.forEach(function (k) {
+        if (Array.isArray(a.pg[k])) o.pg[k] = a.pg[k].slice();
+      });
+    }
     return o;
   }
 
@@ -132,14 +139,28 @@ var PAGE_LABELS = { home: "Home", chats: "Chats", lock: "Hide and lock", locked:
   var chatLook = null;
   var override = false;
 
-  function pageOn(a) {
-    var p = a && a.pages;
-    if (!p) return true;
-    return p.indexOf(pageKey()) >= 0;
+   function pagesFor(a, k) {
+    if (a && a.pg && Array.isArray(a.pg[k])) return a.pg[k];
+    return a && Array.isArray(a.pages) ? a.pages : null;
+  }
+  function pageOn(a, k) {
+    var p = pagesFor(a, k);
+    return !p || p.indexOf(pageKey()) >= 0;
+  }
+  function forPage(a) {
+    var o = {};
+    for (var j in a) o[j] = a[j];
+    if (!pageOn(a, "theme")) o.theme = DEF.theme;
+    if (!pageOn(a, "font")) o.font = DEF.font;
+    if (!pageOn(a, "size")) o.size = DEF.size;
+    if (!pageOn(a, "bub")) delete o.bub;
+    if (!pageOn(a, "wp")) { delete o.wp; delete o.custom; delete o.dim; }
+    return o;
   }
   function show() {
-    if (override) apply(merge(all, chatLook || {}));
-    else apply(pageOn(all) ? all : DEF);
+    var base = forPage(all);
+    if (override) apply(merge(base, chatLook || {}));
+    else apply(base);
   }
   show();
 
