@@ -22,8 +22,8 @@
     return i === 0 ? "index.html" : "index.html?tab=" + PAGES[i].replace(".html", "");
   }
 
-  function addSwipe(win, canSwipe, move) {
-    var doc = win.document, sx = 0, sy = 0, st = 0, on = false;
+  function addSwipe(win, canSwipe, move, drag) {
+    var doc = win.document, sx = 0, sy = 0, st = 0, on = false, lock = "", dx = 0;
     function blocked(el) {
       if (!canSwipe()) return true;
       if (doc.documentElement.classList.contains("cp-open")) return true;
@@ -40,27 +40,39 @@
       }
       return false;
     }
-    doc.addEventListener("touchstart", function (e) {
+    function stop(ok) {
+      if (!on) return;
       on = false;
-      if (e.touches.length !== 1) return;
+      if (lock !== "x") return;
+      var time = Date.now() - st;
+      if (drag) drag.end(dx, ok, time < 300);
+      else if (ok && time <= 600 && Math.abs(dx) >= 70) move(dx < 0 ? 1 : -1);
+    }
+    doc.addEventListener("touchstart", function (e) {
+      if (e.touches.length !== 1) { stop(false); return; }
+      on = false;
       var t = e.touches[0];
       if (t.clientX < 24 || t.clientX > win.innerWidth - 24) return;
       if (blocked(e.target)) return;
-      sx = t.clientX; sy = t.clientY; st = Date.now(); on = true;
+      sx = t.screenX; sy = t.screenY; st = Date.now(); on = true; lock = ""; dx = 0;
     }, { passive: true });
     doc.addEventListener("touchmove", function (e) {
-      if (e.touches.length !== 1) on = false;
-    }, { passive: true });
-    doc.addEventListener("touchcancel", function () { on = false; }, { passive: true });
-    doc.addEventListener("touchend", function (e) {
       if (!on) return;
-      on = false;
-      var t = e.changedTouches[0];
-      var dx = t.clientX - sx, dy = t.clientY - sy;
-      if (Date.now() - st > 600) return;
-      if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2) return;
-      move(dx < 0 ? 1 : -1);
-    }, { passive: true });
+      var t = e.touches[0];
+      var x = t.screenX - sx, y = t.screenY - sy;
+      if (!lock) {
+        if (Math.abs(x) < 10 && Math.abs(y) < 10) return;
+        lock = Math.abs(x) > Math.abs(y) * 1.5 ? "x" : "y";
+        if (lock === "y") { on = false; return; }
+      }
+      dx = x;
+      if (drag) {
+        if (e.cancelable) e.preventDefault();
+        drag.move(dx);
+      }
+    }, { passive: false });
+    doc.addEventListener("touchcancel", function () { stop(false); }, { passive: true });
+    doc.addEventListener("touchend", function () { stop(true); }, { passive: true });
   }
 
   /* ---------- a tab page opened directly (not from the home page) ---------- */
@@ -166,7 +178,7 @@
       goTab(0);
     }, true);
 
-    addSwipe(w, function () { return !isFull(i); }, function (step) { goTab(i + step); });
+    addSwipe(w, function () { return cur === i && !isFull(i); }, null, drag);
   }
 
   function makeFrame(i) {
@@ -196,8 +208,9 @@
       { duration: 240, easing: "cubic-bezier(.2,.7,.3,1)" });
   }
 
-  function show(n) {
+    function show(n, p) {
     if (n === cur) return;
+    p = p || 0; // how far the finger already moved (%)
     var old = cur, dir = n > old ? 1 : -1;
     cur = n;
     pause(old);
@@ -212,14 +225,71 @@
     for (var k = 0; k < buttons.length; k++) buttons[k].classList.toggle("on", k === n);
     layout();
 
-    slide(inEl, dir * 100, 0);
+    inEl.style.transform = "";
+    if (outEl) outEl.style.transform = "";
+    slide(inEl, dir * 100 + p, 0);
     if (old && outEl) outEl.style.pointerEvents = "none";
-    var a = slide(outEl, 0, -dir * 100);
+    var a = slide(outEl, p, -dir * 100);
     function hide() {
       if (old && frames[old] && cur !== old) frames[old].style.visibility = "hidden";
     }
     if (a) a.onfinish = hide; else hide();
   }
+
+  // a tap or swipe by the person
+  function goTab(n, p) {
+    if (n < 0 || n >= PAGES.length || n === cur) return;
+    var onTab = history.state && history.state.mcTab;
+    if (n === 0) {
+      show(0, p);
+      if (onTab) { ignorePop = Date.now() + 600; history.back(); }
+      return;
+    }
+    try {
+      if (onTab) history.replaceState({ mcTab: n }, "");
+      else history.pushState({ mcTab: n }, "");
+    } catch (e) {}
+    show(n, p);
+  }
+
+  // page follows the finger
+  var peek = -1;
+  function pageEl(i) { return i ? frames[i] : shell; }
+  function unpeek(i) {
+    var el = pageEl(i);
+    if (!el) return;
+    el.style.transform = "";
+    if (i && i !== cur) el.style.visibility = "hidden";
+  }
+  function dragMove(dx) {
+    var n = cur + (dx < 0 ? 1 : -1);
+    if (n < 0 || n >= PAGES.length) { n = -1; dx = 0; }
+    if (peek > -1 && peek !== n) unpeek(peek);
+    peek = n;
+    if (n > -1) {
+      var el = n ? makeFrame(n) : shell;
+      if (n) el.style.visibility = "visible";
+      var w = n > cur ? window.innerWidth : -window.innerWidth;
+      el.style.transform = "translateX(" + (dx + w) + "px)";
+    }
+    pageEl(cur).style.transform = "translateX(" + dx + "px)";
+  }
+  function dragEnd(dx, ok, fast) {
+    var n = peek;
+    peek = -1;
+    if (n < 0) { pageEl(cur).style.transform = ""; return; }
+    var W = window.innerWidth, dir = n > cur ? 1 : -1;
+    var moved = -dx * dir, p = dx / W * 100;
+    if (ok && (moved > W / 2 || (fast && moved > 30))) { goTab(n, p); return; }
+    var here = pageEl(cur), other = pageEl(n);
+    here.style.transform = "";
+    slide(here, p, 0);
+    other.style.transform = "translateX(" + dir * 100 + "%)";
+    var a = slide(other, dir * 100 + p, dir * 100);
+    function done() { if (cur !== n && peek !== n) unpeek(n); }
+    if (a) a.onfinish = done; else done();
+  }
+  var drag = { move: dragMove, end: dragEnd };
 
   // a tap or swipe by the person
   function goTab(n) {
@@ -262,7 +332,7 @@
     goTab(Array.prototype.indexOf.call(buttons, b));
   }, true);
 
-  addSwipe(window, function () { return cur === 0; }, function (step) { goTab(step); });
+  addSwipe(window, function () { return cur === 0; }, null, drag);
 
   window.addEventListener("resize", layout);
   if (window.visualViewport) {
