@@ -64,9 +64,10 @@
       var t = e.touches[0];
       var x = t.screenX - sx, y = t.screenY - sy;
       if (!lock) {
-        if (Math.abs(x) < 8 && Math.abs(y) < 8) return;
+        if (Math.abs(x) < 4 && Math.abs(y) < 4) return;
         lock = Math.abs(x) > Math.abs(y) ? "x" : "y";
-        if (lock === "y") { on = false; return; }
+      if (lock === "y") { on = false; return; }
+sx = t.screenX; x = 0; // page starts exactly under the finger, no jump
       }
       var now = Date.now();
       if (now > last) { speed = (x - dx) / (now - last); last = now; }
@@ -110,7 +111,7 @@
     "#gbar{position:fixed;left:0;right:0;bottom:0;z-index:9}" +
     "html.mc-full #gbar{display:none!important}" +
     "#mcTabs{position:fixed;left:0;right:0;top:0;bottom:0;z-index:8;pointer-events:none;overflow:hidden}" +
-    "#mcTabs iframe{position:absolute;left:0;top:0;width:100%;height:100%;border:0;background:var(--bg,#fff);visibility:hidden;pointer-events:none}";
+    "#mcTabs iframe{position:absolute;left:0;top:0;width:100%;height:100%;border:0;background:var(--bg,#fff);visibility:hidden;pointer-events:none;will-change:transform}";
   document.head.appendChild(css);
   var box = document.createElement("div");
   box.id = "mcTabs";
