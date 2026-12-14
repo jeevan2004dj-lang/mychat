@@ -625,7 +625,18 @@
          ".mc-fxr button.on,.mc-th.on,.mc-fl button.on{border-color:#4caf7a}" +
       ".mc-fl{display:flex;gap:8px;overflow-x:auto;margin:6px 0 4px;padding-bottom:4px}" +
       ".mc-fl button{flex:none;padding:8px 14px;border:2px solid transparent;border-radius:20px;background:rgba(255,255,255,.14);color:#fff;font-size:13px;font-family:inherit}" +
-      ".mc-sl{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:13px}.mc-sl span{width:84px}.mc-sl input{flex:1}" +
+         ".mc-sl{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:13px}.mc-sl span{width:84px}.mc-sl input{flex:1}" +
+      "#mcCall .mc-fx{left:50%;right:auto;transform:translateX(-50%);width:100%;max-width:440px;background:#fff;color:#1c2a21;border:1px solid #cfd4d1;border-bottom:0;box-shadow:0 -4px 20px rgba(0,0,0,.18)}" +
+      "@media (min-width:600px){#mcCall .mc-fx{bottom:16px;border-bottom:1px solid #cfd4d1;border-radius:16px}}" +
+      "#mcCall .mc-fxh button{background:#eef1ef;color:#1c2a21}" +
+      "#mcCall .mc-rw{display:flex;gap:12px;overflow-x:auto;padding:2px 2px 8px;margin-bottom:6px}" +
+      "#mcCall .mc-ci{flex:none;width:54px;text-align:center;font-size:11px;color:#1c2a21;cursor:pointer}" +
+      "#mcCall .mc-ci b{display:flex;align-items:center;justify-content:center;width:46px;height:46px;margin:0 auto 4px;border-radius:50%;background:#eef1ef center/cover no-repeat;border:2px solid transparent;box-sizing:border-box}" +
+      "#mcCall .mc-ci b svg{width:22px;height:22px}" +
+      "#mcCall .mc-ci.on b{border-color:#0a9d12}" +
+      "#mcCall .mc-fl button{background:#eef1ef;color:#1c2a21}" +
+      "#mcCall .mc-fl button.on{background:#e4fbe4;border-color:#0a9d12;color:#0a5d10}" +
+      "#mcCall .mc-sl,#mcCall .mc-fxs{color:#1c2a21}#mcCall .mc-fx input[type=range]{accent-color:#0a9d12}" +
       ".mc-fxs{display:none;align-items:center;gap:10px;margin-top:12px;font-size:13px}.mc-fxs input{flex:1}";
     document.head.appendChild(s);
   }
@@ -913,28 +924,22 @@
     x.onclick = function () { p.remove(); if (ui) ui.fx = null; };
     h.appendChild(x);
     p.appendChild(h);
-    var r = el("div", "mc-fxr");
-    [["none", "None"], ["blur", "Blur"], ["gal", "Gallery"]].forEach(function (d) {
-      var b = el("button", "", d[1]);
-      b.type = "button";
-      b.setAttribute("data-k", d[0]);
-      b.onclick = function () {
-        if (d[0] === "gal") { fxGallery(c); return; }
-        c.fxMode = d[0];
-        fxApply(c); fxPaint();
-      };
-      r.appendChild(b);
-    });
-    p.appendChild(r);
-    var g = el("div", "mc-fxg");
-    FXN.forEach(function (n, i) {
-      var t = el("div", "mc-th", "<i></i>" + n);
-      t.setAttribute("data-k", "i" + (i + 1));
-      t.firstChild.style.backgroundImage = 'url("/bg/bg' + (i + 1) + '.jpg")';
-      t.onclick = function () { fxPick(c, i + 1); };
+       var g = el("div", "mc-rw");
+    function ci(key, label, inner, fn) {
+      var t = el("div", "mc-ci", "<b>" + (inner || "") + "</b>" + label);
+      t.setAttribute("data-k", key);
+      t.onclick = fn;
       g.appendChild(t);
+      return t;
+    }
+    ci("none", "None", ic('<circle cx="12" cy="12" r="10"/><line x1="4.9" y1="4.9" x2="19.1" y2="19.1"/>'), function () { c.fxMode = "none"; fxApply(c); fxPaint(); });
+    ci("blur", "Blur", ic('<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>'), function () { c.fxMode = "blur"; fxApply(c); fxPaint(); });
+    ci("gal", "Gallery", ic('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>'), function () { fxGallery(c); });
+    FXN.forEach(function (n, i) {
+      var t = ci("i" + (i + 1), n.split(" ")[0], "", function () { fxPick(c, i + 1); });
+      t.firstChild.style.backgroundImage = 'url("/bg/bg' + (i + 1) + '.jpg")';
     });
-      p.appendChild(g);
+    p.appendChild(g);
     p.appendChild(el("div", "mc-fxh", "<b style='margin-top:14px'>Filters</b>"));
     var fl = el("div", "mc-fl");
     [["none", "Original"], ["warm", "Warm"], ["cool", "Cool"], ["bw", "B&W"], ["vintage", "Vintage"], ["vivid", "Vivid"]].forEach(function (d) {
