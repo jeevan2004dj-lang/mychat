@@ -513,6 +513,33 @@
 .detail.lt.pvg.gnl .prow2 button { border-radius: 22px; background: #fff; border: 1px solid #d9dfd9; }
 .detail.lt.pvg.gnl .dialbtn { background: #fff; border-color: #d6e4d6; }
 .detail.lt.pvg.gnl .msgline { font-size: 14px; }
+/* ===== customize look: steps ===== */
+.detail.lt.pvg.lkg { overflow: hidden; }
+.detail.lt.pvg.lkg .hd { height: 56px; min-height: 56px; padding: 0 14px; background: #e3f7e0; }
+.lkpage { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.lkpv { flex: 0 0 40%; min-height: 0; display: flex; flex-direction: column; padding: 8px 12px 4px; background: #f7faf7; }
+.lkpv .lqpill { align-self: flex-start; flex: none; margin: 0 0 6px 2px; }
+.lkpv .lqprev { flex: 1; min-height: 0; display: flex; flex-direction: column; border-radius: 18px; border: 1px solid #e8eee8; }
+.lkpv .lqchat { flex: 1; min-height: 0; overflow: hidden; }
+.lkpv .lqban { flex: none; margin: 6px 0 0; padding: 5px 9px; font-size: 11px; }
+.lkbar { flex: none; display: flex; gap: 4px; padding: 8px 8px 4px; background: #fff; border-top: 1px solid #e8eee8; }
+.lkcell { flex: 1; min-width: 0; position: relative; display: flex; align-items: center; justify-content: center; padding: 7px 0; border: 0; border-radius: 14px; background: transparent; cursor: pointer; transition: background .25s; }
+.lkcell.on { background: #d3f0cf; }
+.lkic { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; transition: transform .25s; }
+.lkcell.on .lkic { transform: scale(1.1); }
+.lkck { position: absolute; top: 3px; right: calc(50% - 26px); width: 16px; height: 16px; border-radius: 50%; background: #2e9e26; color: #fff; font-size: 11px; display: none; align-items: center; justify-content: center; }
+.lkcell.ok .lkck { display: flex; animation: lkpop .4s; }
+@keyframes lkpop { 0% { transform: scale(.4); } 60% { transform: scale(1.3); } 100% { transform: scale(1); } }
+.lkti { flex: none; display: flex; justify-content: space-between; align-items: baseline; padding: 6px 16px 0; background: #fff; }
+.lkti b { font-size: 17px; font-weight: 700; color: #111; }
+.lkti span { font-size: 12px; color: #4d6b4f; }
+.lkvw { flex: 1; min-height: 0; position: relative; overflow: hidden; background: #fff; }
+.lktr { position: absolute; inset: 0; display: flex; transition: transform .35s ease; }
+.lkpn { min-width: 100%; box-sizing: border-box; overflow-y: auto; padding: 8px 0 12px; }
+.lkhint { margin: 0 14px 10px; font-size: 13px; color: #4d6b4f; }
+.lkft { flex: none; display: flex; gap: 8px; padding: 8px 12px 12px; background: #fff; border-top: 1px solid #e8eee8; }
+.detail.lt.pvg.lkg .lkft .btn { margin: 0; width: auto; flex: 1; padding: 12px 0; }
+.detail.lt.pvg.lkg .lkft .btn:last-child { flex: 2; }
 </style>
 </head>
 <body>
@@ -1841,6 +1868,10 @@ function lkSaveSoon() {
   LK.timer = setTimeout(function () { lkSave(); }, 400);
 }
 
+ICONS.image = '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>';
+ICONS.layout = '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>';
+ICONS.reset = '<polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>';
+
 function pageLook(b) {
   var K = window.MyChatLook;
   if (!K) { b.appendChild(mk("div", "hint", "Appearance is not available on this page.")); return; }
@@ -1856,21 +1887,29 @@ function pageLook(b) {
   }
   var chat = LKCHAT > 0 || LKGRP > 0;
   if (chat) {
-    var bk = document.querySelector("#detail .backbtn");
-    if (bk) bk.onclick = lkBack;
+    var bk0 = document.querySelector("#detail .backbtn");
+    if (bk0) bk0.onclick = lkBack;
   }
   function target() { return chat ? LK.cd : LK.all; }
-  if (!LK.tab) LK.tab = "colors";
+  var admin = !!(LKGRP && LK.gd && LK.gd.isAdmin);
 
-  var wrap = mk("div", "lqwrap");
-  var pv = mk("div", "lqpv");
-  var set = mk("div", "lqset");
-  wrap.appendChild(pv);
-  wrap.appendChild(set);
-  wrap.classList.toggle("side", $("detail").clientWidth >= 600);
-  b.appendChild(wrap);
+  /* ----- The steps ----- */
+  var STEPS = [
+    ["theme", "Theme", "palette", "#7a3fd1", "#efe3fb"],
+    ["msg", "Your message colour", "chat", "#1f6fdc", "#dbeafe"],
+    ["text", "Text size and font", "type", "#d9730d", "#ffedd5"],
+    ["wall", "Wallpaper", "image", "#d6336c", "#fde2ec"]
+  ];
+  if (!chat || admin) STEPS.push(["where", chat ? "For everyone" : "Where to use", "layout", "#0f9d8a", "#d5f3ee"]);
+  STEPS.push(["reset", "Reset", "reset", "#c0392b", "#fdeaea"]);
+  var NS = STEPS.length;
+  if (LK.step == null || LK.step >= NS) LK.step = 0;
+  if (!LK.done) LK.done = {};
 
-  /* ----- Live preview (always visible) ----- */
+  b.className = "lkpage";
+
+  /* ----- Fixed preview (top 40%) ----- */
+  var pv = mk("div", "lkpv");
   var pill = mk("div", "lqpill");
   pv.appendChild(pill);
   var prev = mk("div", "lqprev");
@@ -1883,6 +1922,97 @@ function pageLook(b) {
     '<div class="lqm lqin pdots"><span></span><span></span><span></span></div>' +
     '</div></div>';
   pv.appendChild(prev);
+  var ban = mk("div", "lqban");
+  ban.innerHTML = LKGRP
+    ? 'Changes apply only to you, only in <b>' + esc(LKNAME) + '</b>.'
+    : chat
+    ? 'Changes apply only to <b>' + esc(LKNAME) + '</b>.'
+    : 'Changes apply to all chats.';
+  pv.appendChild(ban);
+  b.appendChild(pv);
+
+  /* ----- Icon bar, title, pages, buttons ----- */
+  var bar = mk("div", "lkbar");
+  var cells = [];
+  STEPS.forEach(function (s, i) {
+    var c = mk("button", "lkcell");
+    c.type = "button";
+    c.setAttribute("aria-label", s[1]);
+    c.innerHTML = '<span class="lkic" style="background:' + s[4] + ';color:' + s[3] + '">' + svg(s[2], 22) + '</span><span class="lkck">\u2713</span>';
+    c.onclick = function () { go(i); };
+    bar.appendChild(c);
+    cells.push(c);
+  });
+  b.appendChild(bar);
+
+  var th = mk("div", "lkti");
+  var tt = mk("b");
+  var pgn = mk("span");
+  th.appendChild(tt);
+  th.appendChild(pgn);
+  b.appendChild(th);
+
+  var vw = mk("div", "lkvw");
+  var tr = mk("div", "lktr");
+  vw.appendChild(tr);
+  var P = {};
+  STEPS.forEach(function (s) {
+    var p = mk("div", "lkpn");
+    P[s[0]] = p;
+    tr.appendChild(p);
+  });
+  b.appendChild(vw);
+
+  var ft = mk("div", "lkft");
+  var bkb = mk("button", "btn soft", "Back");
+  var skb = mk("button", "btn soft", "Skip");
+  var nxb = mk("button", "btn", "Next");
+  bkb.type = skb.type = nxb.type = "button";
+  ft.appendChild(bkb);
+  ft.appendChild(skb);
+  ft.appendChild(nxb);
+  b.appendChild(ft);
+
+  function showStep() {
+    var i = LK.step;
+    tr.style.transform = "translateX(-" + (i * 100) + "%)";
+    tt.textContent = STEPS[i][1];
+    pgn.textContent = "Step " + (i + 1) + " of " + NS;
+    cells.forEach(function (c, j) {
+      c.classList.toggle("on", j === i);
+      c.classList.toggle("ok", !!LK.done[STEPS[j][0]] && j !== i);
+    });
+    bkb.style.visibility = i > 0 ? "visible" : "hidden";
+    skb.style.visibility = i < NS - 1 ? "visible" : "hidden";
+    nxb.textContent = i < NS - 1 ? "Next" : "Finish";
+  }
+  function go(i) {
+    LK.step = Math.max(0, Math.min(NS - 1, i));
+    showStep();
+  }
+  bkb.onclick = function () { go(LK.step - 1); };
+  skb.onclick = function () { go(LK.step + 1); };
+  nxb.onclick = function () {
+    LK.done[STEPS[LK.step][0]] = true;
+    if (LK.step < NS - 1) go(LK.step + 1);
+    else { showStep(); toast("All set. Saved automatically"); }
+  };
+
+  /* swipe left or right to change the step */
+  var sx = null, sy = 0;
+  vw.addEventListener("touchstart", function (e) {
+    var t = e.touches[0];
+    sx = t.clientX;
+    sy = t.clientY;
+    if (e.target.closest("input,select,textarea")) sx = null;
+  }, { passive: true });
+  vw.addEventListener("touchend", function (e) {
+    if (sx === null) return;
+    var t = e.changedTouches[0];
+    var dx = t.clientX - sx, dy = t.clientY - sy;
+    sx = null;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) go(LK.step + (dx < 0 ? 1 : -1));
+  }, { passive: true });
 
   function paint(anim) {
     var v = K.vars(target());
@@ -1904,54 +2034,25 @@ function pageLook(b) {
     sync(!quiet);
   }
 
-  /* ----- Where this look applies ----- */
-  var ban = mk("div", "lqban");
-  ban.innerHTML = LKGRP
-    ? 'Opened from the group menu. Changes apply only to you, only in <b>' + esc(LKNAME) + '</b>.'
-    : chat
-    ? 'Opened from the chat menu. Changes apply only to <b>' + esc(LKNAME) + '</b>.'
-    : 'Opened from Home. Changes apply to all chats.';
-  set.appendChild(ban);
-
-  /* ----- Tabs ----- */
-  var tabs = mk("div", "ap-tabs");
-  var panels = {};
-  [["colors", "Colours"], ["text", "Text"], ["wall", "Wallpaper"]].forEach(function (p) {
-    var tb = mk("button", "ap-tab", p[1]);
-    tb.type = "button";
-    tb.setAttribute("data-t", p[0]);
-    tb.onclick = function () { LK.tab = p[0]; showTab(); };
-    tabs.appendChild(tb);
-  });
-  set.appendChild(tabs);
-  ["colors", "text", "wall"].forEach(function (k) {
-    var d = mk("div");
-    panels[k] = d;
-    set.appendChild(d);
-  });
-  function showTab() {
-    var ts = tabs.children;
-    for (var i = 0; i < ts.length; i++) ts[i].classList.toggle("on", ts[i].getAttribute("data-t") === LK.tab);
-    for (var k in panels) panels[k].style.display = k === LK.tab ? "block" : "none";
-  }
-
-  /* ----- Colours tab: theme + bubble colour ----- */
-  var pc = panels.colors;
- pc.appendChild(stepHead(1, "Theme", "Colours of the page"));
+  /* ----- Step 1: Theme ----- */
+  var pc = P.theme;
+  pc.appendChild(mk("div", "lkhint", "Colours of the page"));
   var grid = mk("div", "ap-grid");
   var swBtns = {};
   K.THEME_NAMES.forEach(function (n) {
-    var th = K.THEMES[n];
+    var th2 = K.THEMES[n];
     var s = mk("button", "ap-th");
     s.type = "button";
-    s.innerHTML = '<span style="width:34px;height:34px;border-radius:50%;flex:none;position:relative;border:1px solid rgba(128,128,128,0.4);background:' + K.grad(th.bg) + '"><b style="position:absolute;right:4px;bottom:8px;width:15px;height:9px;border-radius:5px;background:' + K.grad(th.out) + '"></b></span><span>' + esc(K.LABELS[n]) + '</span>';
+    s.innerHTML = '<span style="width:34px;height:34px;border-radius:50%;flex:none;position:relative;border:1px solid rgba(128,128,128,0.4);background:' + K.grad(th2.bg) + '"><b style="position:absolute;right:4px;bottom:8px;width:15px;height:9px;border-radius:5px;background:' + K.grad(th2.out) + '"></b></span><span>' + esc(K.LABELS[n]) + '</span>';
     s.onclick = function () { edit(function (t) { t.theme = n; }); };
     grid.appendChild(s);
     swBtns[n] = s;
   });
   pc.appendChild(grid);
 
-  pc.appendChild(stepHead(2, "Your message colour", "Chats only"));
+  /* ----- Step 2: Your message colour ----- */
+  var pm = P.msg;
+  pm.appendChild(mk("div", "lkhint", "Chats only"));
   var bc = mk("div", "ap-row");
   var auto = mk("button", "ap-chip", "Auto");
   auto.type = "button";
@@ -1967,11 +2068,11 @@ function pageLook(b) {
     bc.appendChild(d);
     dots.push(d);
   });
-  pc.appendChild(bc);
+  pm.appendChild(bc);
 
-  /* ----- Text tab: size + font ----- */
-  var px = panels.text;
-px.appendChild(stepHead(1, "Text size", "Ticked pages and chats"));
+  /* ----- Step 3: Text size and font ----- */
+  var px = P.text;
+  px.appendChild(mk("div", "ap-lbl", "Text size"));
   var sr = mk("div", "ap-size");
   var mi = mk("button", "lkb", "-");
   var pl = mk("button", "lkb", "+");
@@ -2023,7 +2124,7 @@ px.appendChild(stepHead(1, "Text size", "Ticked pages and chats"));
     else if (e.key === "Enter") { e.preventDefault(); setSize(ni.value); }
   };
 
- px.appendChild(stepHead(2, "Font style", "How letters look"));
+  px.appendChild(mk("div", "ap-lbl", "Font style"));
   var fw = mk("div", "ap-row");
   var fbtns = {};
   K.FONTS.forEach(function (f) {
@@ -2036,9 +2137,9 @@ px.appendChild(stepHead(1, "Text size", "Ticked pages and chats"));
   });
   px.appendChild(fw);
 
-  /* ----- Wallpaper tab ----- */
-  var pw = panels.wall;
- pw.appendChild(stepHead(1, "Chat wallpaper", "Chats only"));
+  /* ----- Step 4: Wallpaper ----- */
+  var pw = P.wall;
+  pw.appendChild(mk("div", "lkhint", "Chats only"));
   var wc = mk("div", "ap-row");
   var wchips = {};
   K.WALL_NAMES.forEach(function (w) {
@@ -2080,7 +2181,7 @@ px.appendChild(stepHead(1, "Text size", "Ticked pages and chats"));
   pw.appendChild(gf);
 
   var dr = mk("div");
- dr.appendChild(stepHead(2, "Wallpaper strength", "Dimming"));
+  dr.appendChild(mk("div", "ap-lbl", "Wallpaper strength"));
   var dv = document.createElement("input");
   dv.type = "range";
   dv.min = "0";
@@ -2091,10 +2192,89 @@ px.appendChild(stepHead(1, "Text size", "Ticked pages and chats"));
   dr.appendChild(dv);
   pw.appendChild(dr);
 
-  /* ----- Chat or group: back to the default look ----- */
-  var rs = null;
+  /* ----- Step 5: Where to use (home) / For everyone (group admin) ----- */
+  var prs = {};
+  if (!chat) {
+    var pg = P.where;
+    pg.appendChild(mk("div", "lkhint", "Tick the pages that should use this look."));
+    var pgl = mk("div", "lqpgl");
+    K.PAGES.forEach(function (p) {
+      var r = mk("div", "lqpr");
+      r.innerHTML = '<span class="lqck"></span><span>' + esc(K.PAGE_LABELS[p]) + '</span>';
+      r.onclick = function () {
+        edit(function (t) {
+          var cur = t.pages ? t.pages.slice() : K.PAGES.slice();
+          var i = cur.indexOf(p);
+          if (i >= 0) cur.splice(i, 1); else cur.push(p);
+          if (cur.length === K.PAGES.length) delete t.pages; else t.pages = cur;
+        }, true);
+      };
+      pgl.appendChild(r);
+      prs[p] = r;
+    });
+    pg.appendChild(pgl);
+    pg.appendChild(mk("div", "note", "Pages that are not ticked use the default look."));
+
+    pg.appendChild(mk("div", "ap-lbl", "Chats with their own look"));
+    pg.appendChild(card([toggleRow(
+      "Also change them",
+      LK.ovr ? "Every chat's own look is removed" : "Chats with their own look keep it",
+      LK.ovr,
+      async function (v) {
+        if (v) {
+          var ok = await ask("Change chats with their own look?",
+            "Every chat's own look will be removed. All chats will use this look. This cannot be undone.",
+            "Change them", true);
+          if (!ok) return;
+          LK.ovr = true;
+          await lkSave(true);
+          render();
+          toast("All chats now use this look");
+        } else {
+          LK.ovr = false;
+          render();
+        }
+      }
+    )]));
+  } else if (admin) {
+    var pa = P.where;
+    pa.appendChild(mk("div", "lkhint", "Admin only"));
+    var apAll = mk("button", "btn soft", "Apply my look to everyone in this group");
+    apAll.type = "button";
+    apAll.onclick = async function () {
+      var ok = await ask("Apply your look to everyone?",
+        LK.gOver
+          ? "Every member will see this look, even members who set their own. Members can change their own look again later."
+          : "Members who have not set their own look will see this look. Members who already have their own look keep it.",
+        "Apply", false);
+      if (!ok) return;
+      clearTimeout(LK.timer);
+      try {
+        await api("POST", "/api/groups/" + LKGRP + "/appearance", {
+          appearance: lkPick(LK.cd), applyToAll: true, overrideOwn: !!LK.gOver
+        });
+        LK.cd.own = true;
+        toast("Applied to everyone in the group");
+      } catch (e) {
+        toast(e.message || "Could not apply");
+      }
+    };
+    pa.appendChild(apAll);
+    pa.appendChild(card([toggleRow(
+      "Also override members who already have their own look",
+      LK.gOver ? "On: members' own looks are replaced" : "Off: members with their own look keep it",
+      LK.gOver,
+      function (v) { LK.gOver = !!v; render(); }
+    )]));
+  }
+
+  /* ----- Last step: Reset ----- */
+  var rs = null, rsn = null;
+  var PR = P.reset;
   if (chat) {
     var what = LKGRP ? "group" : "chat";
+    rsn = mk("div", "lkhint", "Nothing to reset. This " + what + " uses the default look.");
+    PR.appendChild(rsn);
     rs = mk("button", "btn soft", "Use default look for this " + what);
     rs.type = "button";
     rs.onclick = async function () {
@@ -2117,112 +2297,11 @@ px.appendChild(stepHead(1, "Text size", "Ticked pages and chats"));
         toast(e.message || "Could not reset");
       }
     };
-    set.appendChild(rs);
+    PR.appendChild(rs);
+  } else {
+    lookReset(PR);
   }
-
-  /* ----- More options (closed by default) ----- */
-  var mb = mk("button", "ap-more");
-  mb.type = "button";
-  var mbody = mk("div");
-  function showMore() {
-    mbody.style.display = LK.moreOpen ? "block" : "none";
-    mb.innerHTML = "<span>More options</span><span>" + svg(LK.moreOpen ? "up" : "down", 16) + "</span>";
-  }
-  mb.onclick = function () { LK.moreOpen = !LK.moreOpen; showMore(); };
-
-  var pgt = null, prs = {};
-  if (!chat) {
-  mbody.appendChild(stepHead("A", "Apply on pages", "Choose the pages"));
-    var pgb = mk("button", "field lqsel");
-    pgb.type = "button";
-    pgt = mk("span");
-    var pgi = mk("span");
-    pgi.innerHTML = svg("down", 16);
-    pgb.appendChild(pgt);
-    pgb.appendChild(pgi);
-    var pgl = mk("div", "lqpgl");
-    pgl.style.display = LK.pgOpen ? "block" : "none";
-    pgb.onclick = function () {
-      LK.pgOpen = !LK.pgOpen;
-      pgl.style.display = LK.pgOpen ? "block" : "none";
-    };
-    K.PAGES.forEach(function (p) {
-      var r = mk("div", "lqpr");
-      r.innerHTML = '<span class="lqck"></span><span>' + esc(K.PAGE_LABELS[p]) + '</span>';
-      r.onclick = function () {
-        edit(function (t) {
-          var cur = t.pages ? t.pages.slice() : K.PAGES.slice();
-          var i = cur.indexOf(p);
-          if (i >= 0) cur.splice(i, 1); else cur.push(p);
-          if (cur.length === K.PAGES.length) delete t.pages; else t.pages = cur;
-        }, true);
-      };
-      pgl.appendChild(r);
-      prs[p] = r;
-    });
-    mbody.appendChild(pgb);
-    mbody.appendChild(pgl);
-    mbody.appendChild(mk("div", "note", "Pages that are not ticked use the default look."));
-
-   mbody.appendChild(stepHead("B", "Chats with their own look", "Change them or keep them"));
-    mbody.appendChild(card([toggleRow(
-      "Also change them",
-      LK.ovr ? "Every chat's own look is removed" : "Chats with their own look keep it",
-      LK.ovr,
-      async function (v) {
-        if (v) {
-          var ok = await ask("Change chats with their own look?",
-            "Every chat's own look will be removed. All chats will use this look. This cannot be undone.",
-            "Change them", true);
-          if (!ok) return;
-          LK.ovr = true;
-          await lkSave(true);
-          render();
-          toast("All chats now use this look");
-        } else {
-          LK.ovr = false;
-          render();
-        }
-      }
-    )]));
-    lookReset(mbody);
-  } else if (LKGRP && LK.gd && LK.gd.isAdmin) {
-  mbody.appendChild(stepHead("A", "For everyone in this group", "Admin only"));
-    var apAll = mk("button", "btn soft", "Apply my look to everyone in this group");
-    apAll.type = "button";
-    apAll.onclick = async function () {
-      var ok = await ask("Apply your look to everyone?",
-        LK.gOver
-          ? "Every member will see this look, even members who set their own. Members can change their own look again later."
-          : "Members who have not set their own look will see this look. Members who already have their own look keep it.",
-        "Apply", false);
-      if (!ok) return;
-      clearTimeout(LK.timer);
-      try {
-        await api("POST", "/api/groups/" + LKGRP + "/appearance", {
-          appearance: lkPick(LK.cd), applyToAll: true, overrideOwn: !!LK.gOver
-        });
-        LK.cd.own = true;
-        toast("Applied to everyone in the group");
-      } catch (e) {
-        toast(e.message || "Could not apply");
-      }
-    };
-    mbody.appendChild(apAll);
-    mbody.appendChild(card([toggleRow(
-      "Also override members who already have their own look",
-      LK.gOver ? "On: members' own looks are replaced" : "Off: members with their own look keep it",
-      LK.gOver,
-      function (v) { LK.gOver = !!v; render(); }
-    )]));
-  }
-  if (mbody.children.length) {
-    set.appendChild(mb);
-    set.appendChild(mbody);
-    showMore();
-  }
-
-  set.appendChild(mk("div", "ap-saved", "Saved automatically on your account. Applies on all your devices."));
+  PR.appendChild(mk("div", "ap-saved", "Saved automatically on your account. Applies on all your devices."));
 
   /* ----- Keep every control in step with the look ----- */
   function sync(anim) {
@@ -2246,17 +2325,16 @@ px.appendChild(stepHead(1, "Text size", "Ticked pages and chats"));
         prs[p].classList.toggle("on", on);
         prs[p].querySelector(".lqck").textContent = on ? "\u2713" : "";
       });
-      pgt.textContent = cur.length === K.PAGES.length ? "All pages"
-        : cur.length ? cur.map(function (p) { return K.PAGE_LABELS[p]; }).join(", ")
-        : "No page selected";
     }
-    if (rs) rs.style.display = t.own ? "block" : "none";
+    if (rs) {
+      rs.style.display = t.own ? "block" : "none";
+      rsn.style.display = t.own ? "none" : "block";
+    }
     paint(anim);
   }
-  showTab();
+  showStep();
   sync(false);
 }
-
 function pageLookOld(b) {
   var K = window.MyChatLook;
   if (!K) { b.appendChild(mk("div", "hint", "Appearance is not available on this page.")); return; }
@@ -2669,7 +2747,6 @@ function resetDialog() {
   });
 }
 function lookReset(b) {
-  b.appendChild(stepHead("C", "Reset", "Back to default"));
   var rb = mk("button", "btn soft", "Reset all appearance to default");
   rb.type = "button";
   rb.style.cssText = "background:#FCEBEB;color:#A32D2D";
