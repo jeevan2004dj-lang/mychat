@@ -545,6 +545,12 @@
 .lknx { flex: 2; border: 0; background: #00a884; color: #fff; font-weight: 500; }
 .uob { display: flex; align-items: center; justify-content: space-between; width: calc(100% - 28px); margin: 0 14px; padding: 12px 14px; border: 1px solid #d1d7db; border-radius: 14px; background: #fff; color: #111b21; font-size: 15px; cursor: pointer; }
 .uoc { display: flex; color: #667781; }
+.uotop { flex: none; background: #fff; }
+.uorow { display: flex; align-items: flex-start; gap: 8px; padding: 6px 14px 0; }
+.uocol { flex: 1; min-width: 0; position: relative; }
+.uotop .uob { width: 100%; margin: 0; padding: 9px 12px; font-size: 13px; }
+.uotop .uol { position: absolute; left: 0; right: 0; z-index: 30; margin: 4px 0 0; max-height: 220px; box-shadow: 0 6px 18px rgba(0,0,0,.15); }
+.uotop .uon { margin: 4px 4px 6px; }
 .uol { display: none; margin: 6px 14px 0; border: 1px solid #e9edef; border-radius: 14px; background: #fff; max-height: 260px; overflow-y: auto; }
 .uon { margin: 6px 16px 14px; font-size: 12px; color: #d32f2f; }
 .ulr { display: flex; align-items: center; gap: 12px; padding: 11px 14px; font-size: 15px; color: #111b21; border-bottom: 1px solid #f0f2f5; cursor: pointer; }
@@ -1973,6 +1979,9 @@ function pageLook(b) {
   th.appendChild(pgn);
   b.appendChild(th);
 
+  var uoTop = mk("div", "uotop");
+  var uoBox = {};
+  if (!chat) b.appendChild(uoTop);
   var vw = mk("div", "lkvw");
   var tr = mk("div", "lktr");
   vw.appendChild(tr);
@@ -1997,7 +2006,8 @@ function pageLook(b) {
   function showStep() {
     var i = LK.step;
     tr.style.transform = "translateX(-" + (i * 100) + "%)";
-    tt.textContent = STEPS[i][3];
+     tt.textContent = STEPS[i][3];
+    for (var u in uoBox) uoBox[u].style.display = u === STEPS[i][0] ? "flex" : "none";
     pgn.textContent = "Step " + (i + 1) + " of " + NS;
     cells.forEach(function (c, j) {
       c.classList.toggle("on", j === i);
@@ -2008,7 +2018,9 @@ function pageLook(b) {
     nxb.textContent = i < NS - 1 ? "Next" : "Finish";
   }
   function go(i) {
-    LK.step = Math.max(0, Math.min(NS - 1, i));
+      LK.step = Math.max(0, Math.min(NS - 1, i));
+    LK.dd = null;
+    uoSync.forEach(function (f) { f(); });
     showStep();
   }
   bkb.onclick = function () { go(LK.step - 1); };
@@ -2058,7 +2070,12 @@ function pageLook(b) {
   /* ----- "Use on pages" dropdown (one for each setting, home only) ----- */
   var uoSync = [];
   function useOn(panel, key) {
-    panel.appendChild(mk("div", "ap-lbl", "Use on pages"));
+      var step = { theme: "theme", bub: "msg", size: "text", font: "text", wp: "wall" }[key];
+    if (!uoBox[step]) {
+      uoBox[step] = mk("div", "uorow");
+      uoTop.appendChild(uoBox[step]);
+    }
+    var col = mk("div", "uocol");
     var btn = mk("button", "uob");
     btn.type = "button";
     var lab = mk("span");
@@ -2097,7 +2114,8 @@ function pageLook(b) {
       var all = c.length === K.PAGES.length;
       allRow.classList.toggle("on", all);
       K.PAGES.forEach(function (p) { rows[p].classList.toggle("on", c.indexOf(p) >= 0); });
-      lab.textContent = !c.length ? "Choose pages" : all ? "All pages" : c.length + (c.length === 1 ? " page selected" : " pages selected");
+          var pre = key === "size" ? "Size: " : key === "font" ? "Font: " : "";
+      lab.textContent = pre + (!c.length ? "Choose pages" : all ? "All pages" : c.length + (c.length === 1 ? " page" : " pages"));
       note.textContent = !c.length ? "Not applied on any page"
         : all ? "Changes will apply to: All pages"
         : "Changes will apply to: " + K.PAGES.filter(function (p) { return c.indexOf(p) >= 0; }).map(function (p) { return K.PAGE_LABELS[p]; }).join(", ");
@@ -2110,9 +2128,10 @@ function pageLook(b) {
       uoSync.forEach(function (f) { f(); });
     };
     uoSync.push(upd);
-    panel.appendChild(btn);
-    panel.appendChild(list);
-    panel.appendChild(note);
+     col.appendChild(btn);
+    col.appendChild(list);
+    col.appendChild(note);
+    uoBox[step].appendChild(col);
   }
 
   /* ----- Step 1: Theme ----- */
