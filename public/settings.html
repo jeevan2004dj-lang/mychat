@@ -4507,17 +4507,12 @@ function pageImport(b) {
     go.classList.remove("off");
   };
 }
-  function pageImpExp(b) {
+ function pageImpExp(b) {
   b.appendChild(mk("div", "ienote", "Choose what you want to do."));
-  function opt(icon, title, sub, bg, fg, page) {
-    var r = row({ icon: icon, title: title, sub: sub, chev: true, onclick: function () { openPage(page, true); } });
-    var ic = r.querySelector(".ic");
-    ic.style.cssText = "width:56px;height:56px;border-radius:50%;background:" + bg + ";color:" + fg;
-    ic.innerHTML = svg(icon, 28);
-    return card([r]);
-  }
-  b.appendChild(opt("upload", "Import chat", "Bring your chat Memories here", "#efe3fb", "#6a35b8", "import"));
-  b.appendChild(opt("download", "Export chat", "Save a chat as a text file", "#fdf0c4", "#c48a00", "export"));
+  b.appendChild(card([
+    row({ icon: "upload", title: "Import chat", sub: "Bring your chat Memories here", chev: true, onclick: function () { openPage("import", true); } }),
+    row({ icon: "download", title: "Export chat", sub: "Save a chat as a text file", chev: true, onclick: function () { openPage("export", true); } })
+  ]));
 }
 
 var EX_COLS = ["#d4f5d0", "#efe3fb", "#fdf0c4", "#d9ecfb"];
