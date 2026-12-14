@@ -334,6 +334,7 @@ html[data-theme="light"] .menu { top: 76px; }
 .avatar:has(.avring) .dot { right: -3px; bottom: -3px; width: 14px; height: 14px; }
 @keyframes avspin { to { transform: rotate(360deg); } }
     @keyframes rowIn { from { opacity: 0; transform: translateY(8px); } }
+    #archChip.hasnew::after { content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 4px; border-radius: 50%; background: #d23b3b; vertical-align: 6px; }
   </style>
 </head>
 <body>
@@ -362,6 +363,7 @@ if (!localStorage.getItem("mychat_token")) {
       <button class="iconbtn" id="selAll" type="button" aria-label="Select all"></button>
       <button class="iconbtn" id="selPin" type="button" aria-label="Pin or unpin"></button>
       <button class="iconbtn" id="selMute" type="button" aria-label="Mute or unmute"></button>
+      <button class="iconbtn" id="selArch" type="button" aria-label="Archive or unarchive"></button>
       <button class="iconbtn" id="selDel" type="button" aria-label="Delete"></button>
     </header>
 
@@ -388,6 +390,7 @@ if (!localStorage.getItem("mychat_token")) {
       <button type="button" class="on" data-f="all">All</button>
       <button type="button" data-f="unread">Unread</button>
       <button type="button" data-f="groups">Groups</button>
+      <button type="button" data-f="archived" id="archChip" style="display:none">Archived</button>
     </div>
     <p class="errtext" id="err" style="display:none"></p>
 
@@ -998,6 +1001,11 @@ function updateSelUI() {
   smb.style.padding = "0 6px";
   smb.innerHTML = '<span style="display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1">' + (allMuted ? ICON_UNMUTE : ICON_MUTE) + '<span style="font-size:10px;font-weight:600">' + (allMuted ? "Unmute" : "Mute") + '</span></span>';
   document.getElementById("selDel").innerHTML = ICON_TRASH;
+    var ab = document.getElementById("selArch");
+  var allArch = sids.length > 0 && sids.every(function (k) { return isArch(selItem(k)); });
+  ab.style.width = "auto";
+  ab.style.padding = "0 6px";
+  ab.innerHTML = '<span style="display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1">' + IC + '<path d="M3 4h18v4H3z"/><path d="M5 8v12h14V8"/><path d="M10 12h4"/></svg><span style="font-size:10px;font-weight:600">' + (allArch ? "Unarchive" : "Archive") + '</span></span>';
 }
 
 function toggleSelect(key) {
@@ -1150,11 +1158,11 @@ function chatBadge() {
   // total unread messages (muted chats and locked groups are not counted)
   var total = 0;
   chats.forEach(function (c) {
-    if (Number(c.muted) === 1) return;
+    if (Number(c.muted) === 1 || isArch(c)) return;
     total += Number(c.unread) || 0;
   });
   groups.forEach(function (g) {
-    if (Number(g.muted) === 1 || Number(g.locked) === 1) return;
+        if (Number(g.muted) === 1 || Number(g.locked) === 1 || isArch(g)) return;
     total += Number(g.unread) || 0;
   });
   // app icon number: ask the server again only when the count changed
@@ -1227,11 +1235,9 @@ function render() {
     var tb = b.c ? (b.c.last_time || b.c.created_at) : (b.g.last_time || b.g.created_at);
     return new Date(tb) - new Date(ta);
   });
+   paintArch();
   entries = entries.filter(function (en) {
-    var x = en.c || en.g;
-    if (chatFilter === "groups") return !!en.g;
-    if (chatFilter === "unread") return (Number(x.unread) || 0) > 0;
-    return true;
+    return inTab(en.c || en.g, !!en.g);
   });
   if (entries.length === 0 && !startUser) {
     var e2 = document.createElement("p");
@@ -1700,8 +1706,8 @@ document.getElementById("selClose").onclick = clearSelection;
 
 // Select all: picks every chat and group shown in the list right now
 document.getElementById("selAll").onclick = function () {
-  visibleChats().forEach(function (c) { selected["c" + c.id] = true; });
-  visibleGroups().forEach(function (g) { selected["g" + g.id] = true; });
+   visibleChats().forEach(function (c) { if (inTab(c, false)) selected["c" + c.id] = true; });
+  visibleGroups().forEach(function (g) { if (inTab(g, true)) selected["g" + g.id] = true; });
   updateSelUI();
   render();
 };
@@ -1787,6 +1793,42 @@ document.getElementById("selDel").onclick = async function () {
   }
   clearSelection();
   loadGroups();
+};
+  /* ---------- Archive ---------- */
+function isArch(x) { return !!x && Number(x.archived) === 1; }
+function inTab(x, isGroup) {
+  if (chatFilter === "archived") return isArch(x);
+  if (isArch(x) && !searchQuery.trim()) return false;
+  if (chatFilter === "groups") return isGroup;
+  if (chatFilter === "unread") return (Number(x.unread) || 0) > 0;
+  return true;
+}
+function paintArch() {
+  var arch = chats.concat(groups).filter(isArch);
+  var chip = document.getElementById("archChip");
+  chip.style.display = arch.length ? "" : "none";
+  chip.classList.toggle("hasnew", arch.some(function (x) { return Number(x.unread) > 0; }));
+  if (!arch.length && chatFilter === "archived") {
+    chatFilter = "all";
+    var all = document.querySelectorAll("#chips button");
+    for (var i = 0; i < all.length; i++) all[i].classList.toggle("on", all[i].getAttribute("data-f") === "all");
+  }
+}
+document.getElementById("selArch").onclick = async function () {
+  var keys = selectedIds();
+  if (keys.length === 0) return;
+  var val = !keys.every(function (k) { return isArch(selItem(k)); });
+  var results = await Promise.all(keys.map(function (k) {
+    return postItem(k, k.charAt(0) === "g" ? "archive" : "prefs", { archived: val });
+  }));
+  if (results.indexOf(false) >= 0) {
+    showErr("Something went wrong. Try again");
+    loadChats();
+    loadGroups();
+    return;
+  }
+  keys.forEach(function (k) { var x = selItem(k); if (x) { x.archived = val ? 1 : 0; if (val) x.pinned = 0; } });
+  clearSelection();
 };
 /* ---------- Filter chips and Calls icon ---------- */
 var chatFilter = "all";
