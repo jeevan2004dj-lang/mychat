@@ -493,6 +493,21 @@ self.addEventListener("fetch", function (event) {
   }
   if (req.method !== "GET") return;
   var url = new URL(req.url);
+  // Effect files: save once, keep across app updates
+  if ((url.hostname === "cdn.jsdelivr.net" && url.pathname.indexOf("/npm/@mediapipe/") === 0) ||
+      (url.hostname === "storage.googleapis.com" && url.pathname.indexOf("/mediapipe-models/") === 0) ||
+      (url.origin === self.location.origin && (url.pathname.indexOf("/bg/") === 0 || url.pathname.indexOf("/stickers/") === 0))) {
+    event.respondWith(caches.open("mychat-fx-v2").then(function (c) {
+      return c.match(req.url).then(function (hit) {
+        if (hit) return hit;
+        return fetch(req).then(function (res) {
+          if (res && res.ok) c.put(req.url, res.clone()).catch(function () {});
+          return res;
+        });
+      });
+    }));
+    return;
+  }
 if (url.origin !== self.location.origin) {
   if (url.hostname === "res.cloudinary.com" && req.destination === "image") event.respondWith(imgCache(req));
   return;
