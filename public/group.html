@@ -529,6 +529,7 @@ html[data-theme="light"]:not(.live) .inputbar .send { background: #0a9d12 !impor
       <p class="name" id="nm"></p>
       <p class="status" id="st"></p>
     </div>
+      <button class="iconbtn" id="meetBtn" type="button" aria-label="Video call"></button>
     <button class="iconbtn" id="srchBtn" type="button" aria-label="Search in chat"></button>
     <button class="iconbtn" id="calBtn" type="button" aria-label="Jump to date"></button>
     <input class="dateinp" id="dateInp" type="date" tabindex="-1" aria-hidden="true">
@@ -906,6 +907,17 @@ var P = {
 $("backBtn").innerHTML = icon(P.back);
 $("infoBtn").innerHTML = icon(P.dots);
 $("srchBtn").innerHTML = icon(P.search);
+$("meetBtn").innerHTML = icon('<polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>');
+$("meetBtn").onclick = async function () {
+  if (sendRestricted()) { toast("Only admins can send messages"); return; }
+  var ok = await askConfirm("Start video call?", "A Google Meet link will be sent to the group.", "Start", false);
+  if (!ok) return;
+  toast("Making the call...");
+  var r = await apiAt("/api", "POST", "/meet/create", { groupId: gid });
+  if (!r.ok || !r.data.url) { toast(r.data.error || "Could not make the call"); return; }
+  qSend("group_send", { groupId: gid, text: "\uD83C\uDFA5 Group video call\n" + r.data.url }, {});
+  window.open(r.data.url, "_blank", "noopener");
+};
 $("calBtn").innerHTML = icon(P.cal);
 $("selClose").innerHTML = icon(P.close);
 $("selAll").innerHTML = icon(P.selall);
@@ -1945,6 +1957,17 @@ if (window.twemoji) twemoji.parse(qt);
     if (m.deleted) tx.textContent = "\uD83D\uDEAB This message was deleted";
     else { linkify(tx, m.text); if (window.twemoji) twemoji.parse(tx); }
     b.appendChild(tx);
+    var mm = !m.deleted && /https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}/i.exec(m.text);
+    if (mm) {
+      var jb = document.createElement("a");
+      jb.href = mm[0];
+      jb.target = "_blank";
+      jb.rel = "noopener noreferrer";
+      jb.textContent = "Join call";
+      jb.style.cssText = "display:block;margin-top:8px;padding:9px 14px;border-radius:18px;background:#0a9d12;color:#fff;text-align:center;font-weight:600;text-decoration:none";
+      jb.onclick = function (ev) { if (selCount() > 0) ev.preventDefault(); };
+      b.appendChild(jb);
+    }
   }
 
   var meta = document.createElement("span");
