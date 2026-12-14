@@ -23,7 +23,8 @@
   }
 
   function addSwipe(win, canSwipe, move, drag) {
-    var doc = win.document, sx = 0, sy = 0, st = 0, on = false, lock = "", dx = 0;
+    var doc = win.document, sx = 0, sy = 0, on = false, lock = "", dx = 0;
+    var speed = 0, last = 0, frame = 0;
     function blocked(el) {
       if (!canSwipe()) return true;
       if (doc.documentElement.classList.contains("cp-open")) return true;
@@ -44,9 +45,10 @@
       if (!on) return;
       on = false;
       if (lock !== "x") return;
-      var time = Date.now() - st;
-      if (drag) drag.end(dx, ok, time < 300);
-      else if (ok && time <= 600 && Math.abs(dx) >= 70) move(dx < 0 ? 1 : -1);
+      if (frame) { cancelAnimationFrame(frame); frame = 0; if (drag) drag.move(dx); }
+      if (Date.now() - last > 80) speed = 0; // finger stopped before lifting
+      if (drag) drag.end(dx, ok, speed);
+      else if (ok && (Math.abs(dx) >= 70 || (Math.abs(speed) > 0.3 && Math.abs(dx) > 20))) move(dx < 0 ? 1 : -1);
     }
     doc.addEventListener("touchstart", function (e) {
       if (e.touches.length !== 1) { stop(false); return; }
@@ -54,21 +56,24 @@
       var t = e.touches[0];
       if (t.clientX < 24 || t.clientX > win.innerWidth - 24) return;
       if (blocked(e.target)) return;
-      sx = t.screenX; sy = t.screenY; st = Date.now(); on = true; lock = ""; dx = 0;
+      sx = t.screenX; sy = t.screenY; on = true; lock = ""; dx = 0;
+      speed = 0; last = Date.now();
     }, { passive: true });
     doc.addEventListener("touchmove", function (e) {
       if (!on) return;
       var t = e.touches[0];
       var x = t.screenX - sx, y = t.screenY - sy;
       if (!lock) {
-        if (Math.abs(x) < 10 && Math.abs(y) < 10) return;
-        lock = Math.abs(x) > Math.abs(y) * 1.5 ? "x" : "y";
+        if (Math.abs(x) < 8 && Math.abs(y) < 8) return;
+        lock = Math.abs(x) > Math.abs(y) ? "x" : "y";
         if (lock === "y") { on = false; return; }
       }
+      var now = Date.now();
+      if (now > last) { speed = (x - dx) / (now - last); last = now; }
       dx = x;
       if (drag) {
         if (e.cancelable) e.preventDefault();
-        drag.move(dx);
+        if (!frame) frame = requestAnimationFrame(function () { frame = 0; drag.move(dx); });
       }
     }, { passive: false });
     doc.addEventListener("touchcancel", function () { stop(false); }, { passive: true });
@@ -201,11 +206,12 @@
     try { if (w.cur && w.cur.player) w.cur.player.pauseVideo(); } catch (e) {}
   }
 
+  var glide = 0; // how long the finish takes after a swipe
   function slide(el, from, to) {
     if (!el || !el.animate) return null;
     return el.animate(
       [{ transform: "translateX(" + from + "%)" }, { transform: "translateX(" + to + "%)" }],
-      { duration: 240, easing: "cubic-bezier(.2,.7,.3,1)" });
+      { duration: glide || 240, easing: "cubic-bezier(.2,.7,.3,1)" });
   }
 
     function show(n, p) {
@@ -274,13 +280,20 @@
     }
     pageEl(cur).style.transform = "translateX(" + dx + "px)";
   }
-  function dragEnd(dx, ok, fast) {
+   function dragEnd(dx, ok, speed) {
     var n = peek;
     peek = -1;
     if (n < 0) { pageEl(cur).style.transform = ""; return; }
     var W = window.innerWidth, dir = n > cur ? 1 : -1;
-    var moved = -dx * dir, p = dx / W * 100;
-    if (ok && (moved > W / 2 || (fast && moved > 30))) { goTab(n, p); return; }
+    var moved = -dx * dir, p = dx / W * 100, fast = -speed * dir;
+    var yes = ok && moved > 0 && fast > -0.2 && (moved > W / 4 || (fast > 0.3 && moved > 20));
+    if (yes) {
+      // a faster finger gives a faster glide
+      glide = Math.max(140, Math.min(300, (W - moved) / Math.max(fast, 0.5) * 1.5));
+      goTab(n, p);
+      glide = 0;
+      return;
+    }
     var here = pageEl(cur), other = pageEl(n);
     here.style.transform = "";
     slide(here, p, 0);
