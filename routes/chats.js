@@ -143,6 +143,7 @@ async function sendChatList(req, res, locked) {
         u.priv_receipts AS other_receipts_on,
         COALESCE(p.pinned, 0) AS pinned,
         COALESCE(p.muted, 0) AS muted,
+                COALESCE(p.archived, 0) AS archived,
         lm.id AS last_id,
        CASE WHEN lm.deleted = 1 THEN '🚫 This message was deleted' WHEN lm.media_type = 'video' AND lm.text = '' THEN '🎥 Video' WHEN lm.media_type = 'audio' AND lm.text = '' THEN '🎤 Voice message' WHEN lm.media_type = 'file' AND lm.text = '' THEN '📎 File' WHEN lm.image_url IS NOT NULL AND lm.text = '' THEN '📷 Photo' ELSE lm.text END AS last_text,
         lm.created_at AS last_time,
@@ -534,6 +535,13 @@ router.post("/:id/prefs", async (req, res) => {
       await db.query(
         "UPDATE chat_prefs SET muted = ? WHERE chat_id = ? AND user_id = ?",
         [body.muted ? 1 : 0, chatId, me]
+      );
+    }
+        if (typeof body.archived === "boolean") {
+      const ar = body.archived ? 1 : 0;
+      await db.query(
+        "UPDATE chat_prefs SET archived = ?, pinned = IF(? = 1, 0, pinned) WHERE chat_id = ? AND user_id = ?",
+        [ar, ar, chatId, me]
       );
     }
     if (typeof body.nickname === "string") {
