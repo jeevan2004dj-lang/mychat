@@ -103,6 +103,7 @@ function ensureSchema() {
 
       // mute for a time
       await addCol("group_prefs", "muted_until", "DATETIME NULL");
+            await addCol("group_prefs", "archived", "TINYINT NOT NULL DEFAULT 0");
 
       // location and poll on a message
       await addCol("group_messages", "lat", "DOUBLE NULL");
@@ -631,6 +632,7 @@ async function buildList(me, lockedFlag) {
   const [rows] = await db.query(
     "SELECT g.id, g.name, g.avatar_url, g.created_by AS creator_id, g.created_at, m.is_admin AS my_admin, g.only_admins_send, " +
     "COALESCE(p.pinned, 0) AS pinned, COALESCE(p.muted, 0) AS muted, p.muted_until AS muted_until, COALESCE(p.locked, 0) AS locked, " +
+       "COALESCE(p.archived, 0) AS archived, " +
     "(SELECT COUNT(*) FROM group_members m2 WHERE m2.group_id = g.id) AS member_count, " +
     "(SELECT " + LASTTXT + " FROM group_messages gm WHERE gm.group_id = g.id AND gm.id > " + LOW + notHidden("gm") + " ORDER BY gm.id DESC LIMIT 1) AS last_text, " +
     "(SELECT gm.created_at FROM group_messages gm WHERE gm.group_id = g.id AND gm.id > " + LOW + notHidden("gm") + " ORDER BY gm.id DESC LIMIT 1) AS last_at, " +
@@ -654,6 +656,7 @@ async function buildList(me, lockedFlag) {
       pinned: Number(r.pinned) === 1,
       muted: isMutedNow(r.muted, r.muted_until),
       locked: Number(r.locked) === 1,
+            archived: Number(r.archived) === 1,
       last_time: r.last_at || r.created_at,
       last_sender_name: r.last_sender || "",
       last_text: r.last_text || "",
@@ -1465,7 +1468,23 @@ router.get("/:id/media", async function (req, res) {
 });
 
 /* ---------- pin / mute / hide and lock / delete for me ---------- */
-
+// body: { archived: true/false }
+router.post("/:id/archive", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const gid = toId(req.params.id);
+    if (!gid) return res.status(400).json({ error: "Invalid group" });
+    if (!(await isMemberOf(gid, me))) return res.status(403).json({ error: "Not allowed" });
+    const want = !!(req.body && req.body.archived);
+    await setPref(gid, me, "archived", want ? 1 : 0);
+    if (want) await setPref(gid, me, "pinned", 0);
+    tell([me], "group_update", { group_id: gid, action: "prefs" });
+    res.json({ ok: true, archived: want });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
 // body: { pinned: true/false } (max 3 pins, counted together with chats)
 router.post("/:id/pin", async function (req, res) {
   try {
