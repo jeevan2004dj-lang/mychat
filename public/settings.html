@@ -522,24 +522,35 @@
 .lkpv .lqprev { flex: 1; min-height: 0; display: flex; flex-direction: column; border-radius: 18px; border: 1px solid #e8eee8; }
 .lkpv .lqchat { flex: 1; min-height: 0; overflow: hidden; }
 .lkpv .lqban { flex: none; margin: 6px 0 0; padding: 5px 9px; font-size: 11px; }
-.lkbar { flex: none; display: flex; gap: 4px; padding: 8px 8px 4px; background: #fff; border-top: 1px solid #e8eee8; }
-.lkcell { flex: 1; min-width: 0; position: relative; display: flex; align-items: center; justify-content: center; padding: 7px 0; border: 0; border-radius: 14px; background: transparent; cursor: pointer; transition: background .25s; }
-.lkcell.on { background: #d3f0cf; }
-.lkic { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; transition: transform .25s; }
-.lkcell.on .lkic { transform: scale(1.1); }
-.lkck { position: absolute; top: 3px; right: calc(50% - 26px); width: 16px; height: 16px; border-radius: 50%; background: #2e9e26; color: #fff; font-size: 11px; display: none; align-items: center; justify-content: center; }
-.lkcell.ok .lkck { display: flex; animation: lkpop .4s; }
-@keyframes lkpop { 0% { transform: scale(.4); } 60% { transform: scale(1.3); } 100% { transform: scale(1); } }
-.lkti { flex: none; display: flex; justify-content: space-between; align-items: baseline; padding: 6px 16px 0; background: #fff; }
-.lkti b { font-size: 17px; font-weight: 700; color: #111; }
-.lkti span { font-size: 12px; color: #4d6b4f; }
+.lkbar { flex: none; display: flex; gap: 2px; padding: 6px 6px 2px; background: #fff; border-top: 1px solid #e9edef; }
+.lkcell { flex: 1; min-width: 0; position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; border: 0; border-radius: 16px; background: transparent; color: #3b4a54; cursor: pointer; transition: background .25s; }
+.lkcell.on { background: #d9fdd3; }
+.lkem { font-size: 28px; line-height: 1.15; font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+.lknm { display: none; max-width: 100%; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (min-width: 420px) { .lknm { display: block; } }
+.lkck { position: absolute; top: 1px; right: calc(50% - 25px); width: 18px; height: 18px; border: 2px solid #fff; border-radius: 50%; box-sizing: content-box; line-height: 0; display: none; }
+.lkcell.ok .lkck { display: block; animation: lkpop .4s; }
+@keyframes lkpop { 0% { transform: scale(.4); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
+.lkti { flex: none; display: flex; justify-content: space-between; align-items: baseline; padding: 4px 16px 0; background: #fff; }
+.lkti b { font-size: 17px; font-weight: 500; color: #111b21; }
+.lkti span { font-size: 12px; color: #667781; }
 .lkvw { flex: 1; min-height: 0; position: relative; overflow: hidden; background: #fff; }
 .lktr { position: absolute; inset: 0; display: flex; transition: transform .35s ease; }
 .lkpn { min-width: 100%; box-sizing: border-box; overflow-y: auto; padding: 8px 0 12px; }
-.lkhint { margin: 0 14px 10px; font-size: 13px; color: #4d6b4f; }
-.lkft { flex: none; display: flex; gap: 8px; padding: 8px 12px 12px; background: #fff; border-top: 1px solid #e8eee8; }
-.detail.lt.pvg.lkg .lkft .btn { margin: 0; width: auto; flex: 1; padding: 12px 0; }
-.detail.lt.pvg.lkg .lkft .btn:last-child { flex: 2; }
+.lkhint { margin: 0 14px 10px; font-size: 13px; color: #667781; }
+.lkft { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 12px 12px; background: #fff; border-top: 1px solid #e9edef; }
+.lkft button { border-radius: 24px; padding: 11px 0; font-size: 14px; cursor: pointer; }
+.lkbk { flex: 1; border: 1px solid #d1d7db; background: #fff; color: #3b4a54; }
+.lksk { flex: 1; border: 0; background: transparent; color: #00a884; }
+.lknx { flex: 2; border: 0; background: #00a884; color: #fff; font-weight: 500; }
+.uob { display: flex; align-items: center; justify-content: space-between; width: calc(100% - 28px); margin: 0 14px; padding: 12px 14px; border: 1px solid #d1d7db; border-radius: 14px; background: #fff; color: #111b21; font-size: 15px; cursor: pointer; }
+.uoc { display: flex; color: #667781; }
+.uol { display: none; margin: 6px 14px 0; border: 1px solid #e9edef; border-radius: 14px; background: #fff; max-height: 260px; overflow-y: auto; }
+.uon { margin: 6px 16px 14px; font-size: 12px; color: #d32f2f; }
+.ulr { display: flex; align-items: center; gap: 12px; padding: 11px 14px; font-size: 15px; color: #111b21; border-bottom: 1px solid #f0f2f5; cursor: pointer; }
+.ulr:last-child { border-bottom: 0; }
+.ulk { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #c4cbd0; box-sizing: border-box; flex: none; transition: all .2s; }
+.ulr.on .ulk { border-color: #25d366; background: #25d366 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M4 9.4l3.4 3.4L14 5.8' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 14px no-repeat; }
 </style>
 </head>
 <body>
@@ -1783,7 +1794,20 @@ function lkNorm(a) {
   if (a.wp) o.wp = a.wp;
   if (a.custom) o.custom = a.custom;
   if (a.dim) o.dim = a.dim;
-  if (Array.isArray(a.pages)) o.pages = a.pages.slice();
+  var ALLP = ["home", "chats", "lock", "locked", "entertainment", "tasks", "settings"];
+  var isSet = {
+    theme: o.theme !== "light",
+    bub: !!o.bub,
+    size: o.size !== 15,
+    font: o.font !== "default",
+    wp: !!o.wp && o.wp !== "None"
+  };
+  o.pg = {};
+  ["theme", "bub", "size", "font", "wp"].forEach(function (k) {
+    if (a.pg && Array.isArray(a.pg[k])) o.pg[k] = a.pg[k].slice();
+    else if (Array.isArray(a.pages)) o.pg[k] = a.pages.slice();
+    else o.pg[k] = isSet[k] ? ALLP.slice() : [];
+  });
   return o;
 }
 function lkClone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -1868,9 +1892,505 @@ function lkSaveSoon() {
   LK.timer = setTimeout(function () { lkSave(); }, 400);
 }
 
-ICONS.image = '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>';
-ICONS.layout = '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>';
-ICONS.reset = '<polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>';
+function pageLook(b) {
+  var K = window.MyChatLook;
+  if (!K) { b.appendChild(mk("div", "hint", "Appearance is not available on this page.")); return; }
+  if (!LK.loaded) {
+    b.appendChild(mk("div", "hint", LK.err || "Loading..."));
+    if (LK.err) {
+      var rt = mk("button", "btn soft", "Try again");
+      rt.type = "button";
+      rt.onclick = function () { LK.err = ""; render(); loadLook(); };
+      b.appendChild(rt);
+    }
+    return;
+  }
+  var chat = LKCHAT > 0 || LKGRP > 0;
+  if (chat) {
+    var bk0 = document.querySelector("#detail .backbtn");
+    if (bk0) bk0.onclick = lkBack;
+  }
+  function target() { return chat ? LK.cd : LK.all; }
+  var admin = !!(LKGRP && LK.gd && LK.gd.isAdmin);
+
+  /* ----- The steps: key, icon, short name, full name ----- */
+  var STEPS = [
+    ["theme", "\uD83C\uDFA8", "Theme", "Theme"],
+    ["msg", "\uD83D\uDCAC", "Message", "Your message colour"],
+    ["text", "\uD83D\uDD24", "Text", "Text size and font"],
+    ["wall", "\uD83D\uDDBC\uFE0F", "Wallpaper", "Wallpaper"]
+  ];
+  if (admin) STEPS.push(["where", "\uD83D\uDC65", "Everyone", "For everyone"]);
+  STEPS.push(["reset", "\uD83D\uDD04", "Reset", "Reset"]);
+  var NS = STEPS.length;
+  if (LK.step == null || LK.step >= NS) LK.step = 0;
+  if (!LK.done) LK.done = {};
+  var TICK = '<svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="9" fill="#25d366"/><path d="M5 9.4l2.6 2.6L13 6.6" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+  b.className = "lkpage";
+
+  /* ----- Fixed preview (top 40%) ----- */
+  var pv = mk("div", "lkpv");
+  var pill = mk("div", "lqpill");
+  pv.appendChild(pill);
+  var prev = mk("div", "lqprev");
+  prev.innerHTML =
+    '<div class="lqbar">' + esc(chat ? LKNAME : "Preview") + '</div>' +
+    '<div class="lqchat"><div class="lqwp"></div><div class="lqdim"></div><div class="lqmsgs">' +
+    '<div class="lqm lqin">Hi! How are you?</div>' +
+    '<div class="lqm lqout">I am fine. Thank you!</div>' +
+    '<div class="lqm lqin">See you soon</div>' +
+    '<div class="lqm lqin pdots"><span></span><span></span><span></span></div>' +
+    '</div></div>';
+  pv.appendChild(prev);
+  var ban = mk("div", "lqban");
+  ban.innerHTML = LKGRP
+    ? 'Changes apply only to you, only in <b>' + esc(LKNAME) + '</b>.'
+    : chat
+    ? 'Changes apply only to <b>' + esc(LKNAME) + '</b>.'
+    : 'Pick the pages in each step.';
+  pv.appendChild(ban);
+  b.appendChild(pv);
+
+  /* ----- Icon bar, title, pages, buttons ----- */
+  var bar = mk("div", "lkbar");
+  var cells = [];
+  STEPS.forEach(function (s, i) {
+    var c = mk("button", "lkcell");
+    c.type = "button";
+    c.setAttribute("aria-label", s[3]);
+    c.innerHTML = '<span class="lkem">' + s[1] + '</span><span class="lknm">' + s[2] + '</span><span class="lkck">' + TICK + '</span>';
+    c.onclick = function () { go(i); };
+    bar.appendChild(c);
+    cells.push(c);
+  });
+  b.appendChild(bar);
+
+  var th = mk("div", "lkti");
+  var tt = mk("b");
+  var pgn = mk("span");
+  th.appendChild(tt);
+  th.appendChild(pgn);
+  b.appendChild(th);
+
+  var vw = mk("div", "lkvw");
+  var tr = mk("div", "lktr");
+  vw.appendChild(tr);
+  var P = {};
+  STEPS.forEach(function (s) {
+    var p = mk("div", "lkpn");
+    P[s[0]] = p;
+    tr.appendChild(p);
+  });
+  b.appendChild(vw);
+
+  var ft = mk("div", "lkft");
+  var bkb = mk("button", "lkbk", "Back");
+  var skb = mk("button", "lksk", "Skip");
+  var nxb = mk("button", "lknx", "Next");
+  bkb.type = skb.type = nxb.type = "button";
+  ft.appendChild(bkb);
+  ft.appendChild(skb);
+  ft.appendChild(nxb);
+  b.appendChild(ft);
+
+  function showStep() {
+    var i = LK.step;
+    tr.style.transform = "translateX(-" + (i * 100) + "%)";
+    tt.textContent = STEPS[i][3];
+    pgn.textContent = "Step " + (i + 1) + " of " + NS;
+    cells.forEach(function (c, j) {
+      c.classList.toggle("on", j === i);
+      c.classList.toggle("ok", !!LK.done[STEPS[j][0]] && j !== i);
+    });
+    bkb.style.visibility = i > 0 ? "visible" : "hidden";
+    skb.style.visibility = i < NS - 1 ? "visible" : "hidden";
+    nxb.textContent = i < NS - 1 ? "Next" : "Finish";
+  }
+  function go(i) {
+    LK.step = Math.max(0, Math.min(NS - 1, i));
+    showStep();
+  }
+  bkb.onclick = function () { go(LK.step - 1); };
+  skb.onclick = function () { go(LK.step + 1); };
+  nxb.onclick = function () {
+    LK.done[STEPS[LK.step][0]] = true;
+    if (LK.step < NS - 1) go(LK.step + 1);
+    else { showStep(); toast("All set. Saved automatically"); }
+  };
+
+  /* swipe left or right to change the step */
+  var sx = null, sy = 0;
+  vw.addEventListener("touchstart", function (e) {
+    var t = e.touches[0];
+    sx = t.clientX;
+    sy = t.clientY;
+    if (e.target.closest("input,select,textarea,.uol")) sx = null;
+  }, { passive: true });
+  vw.addEventListener("touchend", function (e) {
+    if (sx === null) return;
+    var t = e.changedTouches[0];
+    var dx = t.clientX - sx, dy = t.clientY - sy;
+    sx = null;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) go(LK.step + (dx < 0 ? 1 : -1));
+  }, { passive: true });
+
+  function paint(anim) {
+    var v = K.vars(target());
+    for (var k in v) prev.style.setProperty(k, v[k]);
+    if (anim) {
+      var bs = prev.querySelectorAll(".lqm");
+      for (var i = 0; i < bs.length; i++) {
+        bs[i].classList.remove("lqpop");
+        void bs[i].offsetWidth;
+        bs[i].classList.add("lqpop");
+      }
+    }
+  }
+  function edit(fn, quiet) {
+    var t = target();
+    fn(t);
+    if (chat) t.own = true; else K.setAll(LK.all);
+    lkSaveSoon();
+    sync(!quiet);
+  }
+
+  /* ----- "Use on pages" dropdown (one for each setting, home only) ----- */
+  var uoSync = [];
+  function useOn(panel, key) {
+    panel.appendChild(mk("div", "ap-lbl", "Use on pages"));
+    var btn = mk("button", "uob");
+    btn.type = "button";
+    var lab = mk("span");
+    var chv = mk("span", "uoc");
+    btn.appendChild(lab);
+    btn.appendChild(chv);
+    var list = mk("div", "uol");
+    var note = mk("div", "uon");
+    function cur() {
+      var p = LK.all.pg && LK.all.pg[key];
+      return Array.isArray(p) ? p : [];
+    }
+    function setPages(arr) {
+      var keep = K.PAGES.filter(function (x) { return arr.indexOf(x) >= 0; });
+      edit(function (t) { if (!t.pg) t.pg = {}; t.pg[key] = keep; }, true);
+    }
+    var allRow = mk("div", "ulr");
+    allRow.innerHTML = '<span class="ulk"></span><span>All pages</span>';
+    allRow.onclick = function () { setPages(cur().length === K.PAGES.length ? [] : K.PAGES.slice()); };
+    list.appendChild(allRow);
+    var rows = {};
+    K.PAGES.forEach(function (p) {
+      var r = mk("div", "ulr");
+      r.innerHTML = '<span class="ulk"></span><span>' + esc(K.PAGE_LABELS[p]) + '</span>';
+      r.onclick = function () {
+        var c = cur().slice();
+        var i = c.indexOf(p);
+        if (i >= 0) c.splice(i, 1); else c.push(p);
+        setPages(c);
+      };
+      list.appendChild(r);
+      rows[p] = r;
+    });
+    function upd() {
+      var c = cur();
+      var all = c.length === K.PAGES.length;
+      allRow.classList.toggle("on", all);
+      K.PAGES.forEach(function (p) { rows[p].classList.toggle("on", c.indexOf(p) >= 0); });
+      lab.textContent = !c.length ? "Choose pages" : all ? "All pages" : c.length + (c.length === 1 ? " page selected" : " pages selected");
+      note.textContent = !c.length ? "Not applied on any page"
+        : all ? "Changes will apply to: All pages"
+        : "Changes will apply to: " + K.PAGES.filter(function (p) { return c.indexOf(p) >= 0; }).map(function (p) { return K.PAGE_LABELS[p]; }).join(", ");
+      var open = LK.dd === key;
+      list.style.display = open ? "block" : "none";
+      chv.innerHTML = svg(open ? "up" : "down", 18);
+    }
+    btn.onclick = function () {
+      LK.dd = LK.dd === key ? null : key;
+      uoSync.forEach(function (f) { f(); });
+    };
+    uoSync.push(upd);
+    panel.appendChild(btn);
+    panel.appendChild(list);
+    panel.appendChild(note);
+  }
+
+  /* ----- Step 1: Theme ----- */
+  var pc = P.theme;
+  pc.appendChild(mk("div", "lkhint", "Colours of the page"));
+  var grid = mk("div", "ap-grid");
+  var swBtns = {};
+  K.THEME_NAMES.forEach(function (n) {
+    var th2 = K.THEMES[n];
+    var s = mk("button", "ap-th");
+    s.type = "button";
+    s.innerHTML = '<span style="width:34px;height:34px;border-radius:50%;flex:none;position:relative;border:1px solid rgba(128,128,128,0.4);background:' + K.grad(th2.bg) + '"><b style="position:absolute;right:4px;bottom:8px;width:15px;height:9px;border-radius:5px;background:' + K.grad(th2.out) + '"></b></span><span>' + esc(K.LABELS[n]) + '</span>';
+    s.onclick = function () { edit(function (t) { t.theme = n; }); };
+    grid.appendChild(s);
+    swBtns[n] = s;
+  });
+  pc.appendChild(grid);
+  if (!chat) useOn(pc, "theme");
+
+  /* ----- Step 2: Your message colour ----- */
+  var pm = P.msg;
+  pm.appendChild(mk("div", "lkhint", "Chats only"));
+  var bc = mk("div", "ap-row");
+  var auto = mk("button", "ap-chip", "Auto");
+  auto.type = "button";
+  auto.onclick = function () { edit(function (t) { delete t.bub; }); };
+  bc.appendChild(auto);
+  var dots = [];
+  K.BUBBLES.forEach(function (g, i) {
+    var d = mk("button", "ap-dot");
+    d.type = "button";
+    d.setAttribute("aria-label", "Bubble colour " + (i + 1));
+    d.style.background = K.grad(g);
+    d.onclick = function () { edit(function (t) { t.bub = i + 1; }); };
+    bc.appendChild(d);
+    dots.push(d);
+  });
+  pm.appendChild(bc);
+  if (!chat) useOn(pm, "bub");
+
+  /* ----- Step 3: Text size and font ----- */
+  var px = P.text;
+  px.appendChild(mk("div", "ap-lbl", "Text size"));
+  var sr = mk("div", "ap-size");
+  var mi = mk("button", "lkb", "-");
+  var pl = mk("button", "lkb", "+");
+  mi.type = "button";
+  pl.type = "button";
+  var ni = mk("input", "lknum");
+  ni.type = "text";
+  ni.inputMode = "numeric";
+  ni.maxLength = 2;
+  var sl = mk("select", "lksel");
+  sr.appendChild(mi);
+  sr.appendChild(ni);
+  sr.appendChild(pl);
+  sr.appendChild(sl);
+  px.appendChild(sr);
+  var sm = mk("div", "msgline");
+  px.appendChild(sm);
+  if (!chat) useOn(px, "size");
+
+  function showSize() {
+    var size = target().size;
+    ni.value = String(size);
+    var list = LK_SIZES.slice();
+    if (list.indexOf(size) < 0) { list.push(size); list.sort(function (x, y) { return x - y; }); }
+    sl.innerHTML = "";
+    list.forEach(function (n) {
+      var o = document.createElement("option");
+      o.value = String(n);
+      o.textContent = String(n);
+      sl.appendChild(o);
+    });
+    sl.value = String(size);
+  }
+  function setSize(raw) {
+    var n = parseInt(raw, 10);
+    sm.textContent = "";
+    if (isNaN(n)) { showSize(); return; }
+    if (n < 12) { n = 12; sm.style.color = "#b3402f"; sm.textContent = "Smallest size is 12"; }
+    else if (n > 24) { n = 24; sm.style.color = "#b3402f"; sm.textContent = "Biggest size is 24"; }
+    edit(function (t) { t.size = n; });
+  }
+  mi.onclick = function () { setSize(target().size - 1); };
+  pl.onclick = function () { setSize(target().size + 1); };
+  sl.onchange = function () { setSize(sl.value); };
+  ni.onchange = function () { setSize(ni.value); };
+  ni.onkeydown = function (e) {
+    var cur = parseInt(ni.value, 10) || target().size;
+    if (e.key === "ArrowUp") { e.preventDefault(); setSize(cur + 1); }
+    else if (e.key === "ArrowDown") { e.preventDefault(); setSize(cur - 1); }
+    else if (e.key === "Enter") { e.preventDefault(); setSize(ni.value); }
+  };
+
+  px.appendChild(mk("div", "ap-lbl", "Font style"));
+  var fw = mk("div", "ap-row");
+  var fbtns = {};
+  K.FONTS.forEach(function (f) {
+    var c = mk("button", "ap-chip", f === "default" ? "Default" : f);
+    c.type = "button";
+    c.style.fontFamily = K.fontCss(f);
+    c.onclick = function () { edit(function (t) { t.font = f; }); };
+    fw.appendChild(c);
+    fbtns[f] = c;
+  });
+  px.appendChild(fw);
+  if (!chat) useOn(px, "font");
+
+  /* ----- Step 4: Wallpaper ----- */
+  var pw = P.wall;
+  pw.appendChild(mk("div", "lkhint", "Chats only"));
+  var wc = mk("div", "ap-row");
+  var wchips = {};
+  K.WALL_NAMES.forEach(function (w) {
+    var c = mk("button", "ap-chip", w);
+    c.type = "button";
+    c.onclick = function () { edit(function (t) { t.wp = w; }); };
+    wc.appendChild(c);
+    wchips[w] = c;
+  });
+  pw.appendChild(wc);
+
+  var gal = mk("button", "btn soft", "Choose from gallery");
+  gal.type = "button";
+  var gf = document.createElement("input");
+  gf.type = "file";
+  gf.accept = "image/*";
+  gf.hidden = true;
+  gal.onclick = function () { gf.click(); };
+  gf.onchange = async function () {
+    var f = gf.files[0];
+    gf.value = "";
+    if (!f) return;
+    if (!/^image\//.test(f.type) || f.size > 5 * 1024 * 1024) { toast("Choose a photo under 5 MB"); return; }
+    toast("Uploading wallpaper...");
+    try {
+      var fd = new FormData();
+      fd.append("file", f);
+      fd.append("upload_preset", PRESET);
+      var res = await fetch("https://api.cloudinary.com/v1_1/" + CLOUD + "/image/upload", { method: "POST", body: fd });
+      var d = await res.json();
+      if (!res.ok || !d.secure_url) { toast("Upload failed"); return; }
+      edit(function (t) { t.wp = "custom"; t.custom = d.secure_url; });
+      toast("Wallpaper added");
+    } catch (e) {
+      toast("Upload failed");
+    }
+  };
+  pw.appendChild(gal);
+  pw.appendChild(gf);
+
+  var dr = mk("div");
+  dr.appendChild(mk("div", "ap-lbl", "Wallpaper strength"));
+  var dv = document.createElement("input");
+  dv.type = "range";
+  dv.min = "0";
+  dv.max = "60";
+  dv.step = "1";
+  dv.style.cssText = "display:block;width:calc(100% - 28px);margin:8px 14px 0;accent-color:var(--accent)";
+  dv.oninput = function () { var n = Number(dv.value); edit(function (t) { t.dim = n; }, true); };
+  dr.appendChild(dv);
+  pw.appendChild(dr);
+  if (!chat) useOn(pw, "wp");
+
+  /* ----- Group admin: For everyone ----- */
+  if (admin) {
+    var pa = P.where;
+    pa.appendChild(mk("div", "lkhint", "Admin only"));
+    var apAll = mk("button", "btn soft", "Apply my look to everyone in this group");
+    apAll.type = "button";
+    apAll.onclick = async function () {
+      var ok = await ask("Apply your look to everyone?",
+        LK.gOver
+          ? "Every member will see this look, even members who set their own. Members can change their own look again later."
+          : "Members who have not set their own look will see this look. Members who already have their own look keep it.",
+        "Apply", false);
+      if (!ok) return;
+      clearTimeout(LK.timer);
+      try {
+        await api("POST", "/api/groups/" + LKGRP + "/appearance", {
+          appearance: lkPick(LK.cd), applyToAll: true, overrideOwn: !!LK.gOver
+        });
+        LK.cd.own = true;
+        toast("Applied to everyone in the group");
+      } catch (e) {
+        toast(e.message || "Could not apply");
+      }
+    };
+    pa.appendChild(apAll);
+    pa.appendChild(card([toggleRow(
+      "Also override members who already have their own look",
+      LK.gOver ? "On: members' own looks are replaced" : "Off: members with their own look keep it",
+      LK.gOver,
+      function (v) { LK.gOver = !!v; render(); }
+    )]));
+  }
+
+  /* ----- Last step: Reset ----- */
+  var rs = null, rsn = null;
+  var PR = P.reset;
+  if (chat) {
+    var what = LKGRP ? "group" : "chat";
+    rsn = mk("div", "lkhint", "Nothing to reset. This " + what + " uses the default look.");
+    PR.appendChild(rsn);
+    rs = mk("button", "btn soft", "Use default look for this " + what);
+    rs.type = "button";
+    rs.onclick = async function () {
+      clearTimeout(LK.timer);
+      try {
+        await api("POST", (LKGRP ? "/api/groups/" + LKGRP : "/api/chats/" + LKCHAT) + "/appearance", { appearance: {} });
+        if (LKGRP) {
+          await loadLook();
+          toast("This group now uses the default look");
+          return;
+        }
+        var c = lkClone(LK.all);
+        delete c.pages;
+        delete c.mode;
+        c.own = false;
+        LK.cd = c;
+        sync(true);
+        toast("This chat now uses the default look");
+      } catch (e) {
+        toast(e.message || "Could not reset");
+      }
+    };
+    PR.appendChild(rs);
+  } else {
+    lookReset(PR);
+    PR.appendChild(card([toggleRow(
+      "Also change chats with their own look",
+      LK.ovr ? "Every chat's own look is removed" : "Chats with their own look keep it",
+      LK.ovr,
+      async function (v) {
+        if (v) {
+          var ok = await ask("Change chats with their own look?",
+            "Every chat's own look will be removed. All chats will use this look. This cannot be undone.",
+            "Change them", true);
+          if (!ok) return;
+          LK.ovr = true;
+          await lkSave(true);
+          render();
+          toast("All chats now use this look");
+        } else {
+          LK.ovr = false;
+          render();
+        }
+      }
+    )]));
+  }
+  PR.appendChild(mk("div", "ap-saved", "Saved automatically on your account. Applies on all your devices."));
+
+  /* ----- Keep every control in step with the look ----- */
+  function sync(anim) {
+    var t = target();
+    for (var n in swBtns) swBtns[n].classList.toggle("on", n === t.theme);
+    auto.classList.toggle("on", !t.bub);
+    dots.forEach(function (d, i) { d.classList.toggle("on", t.bub === i + 1); });
+    for (var f in fbtns) fbtns[f].classList.toggle("on", f === t.font);
+    for (var w in wchips) wchips[w].classList.toggle("on", (t.wp || "None") === w);
+    gal.classList.toggle("on", t.wp === "custom");
+    dr.style.display = (t.wp && t.wp !== "None") ? "block" : "none";
+    dv.value = String(t.dim || 0);
+    showSize();
+    pill.textContent = chat
+      ? LKNAME + " only" + (t.own ? " (own look)" : " (using default)")
+      : "All chats";
+    uoSync.forEach(function (f2) { f2(); });
+    if (rs) {
+      rs.style.display = t.own ? "block" : "none";
+      rsn.style.display = t.own ? "none" : "block";
+    }
+    paint(anim);
+  }
+  showStep();
+  sync(false);
+}
 
 function pageLook(b) {
   var K = window.MyChatLook;
