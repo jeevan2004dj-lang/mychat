@@ -218,6 +218,85 @@ app.post("/api/lock/an/reset", apiAuth, async function (req, res) {
   }
 });
 
+/* ---------- Google Meet (group video calls) ---------- */
+const GOOGLE_REDIRECT = "https://mychat-3awz.onrender.com/google/callback";
+let gTokReady = false;
+async function gTokTable() {
+  if (gTokReady) return;
+  await db.query("CREATE TABLE IF NOT EXISTS google_tokens (id INT NOT NULL PRIMARY KEY, refresh_token TEXT NOT NULL)");
+  gTokReady = true;
+}
+// Open once in Chrome: /google/connect?key=YOUR_SETUP_WORD
+app.get("/google/connect", function (req, res) {
+  if (!process.env.GOOGLE_SETUP_KEY || req.query.key !== process.env.GOOGLE_SETUP_KEY) return res.status(403).send("Wrong key");
+  const state = jwt.sign({ g: 1 }, process.env.JWT_SECRET, { expiresIn: "10m" });
+  res.redirect("https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams({
+    client_id: process.env.GOOGLE_CLIENT_ID,
+    redirect_uri: GOOGLE_REDIRECT,
+    response_type: "code",
+    scope: "https://www.googleapis.com/auth/meetings.space.created",
+    access_type: "offline",
+    prompt: "consent",
+    state: state
+  }).toString());
+});
+app.get("/google/callback", async function (req, res) {
+  try {
+    jwt.verify(String(req.query.state || ""), process.env.JWT_SECRET);
+    const r = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      body: new URLSearchParams({
+        code: String(req.query.code || ""),
+        client_id: process.env.GOOGLE_CLIENT_ID,
+        client_secret: process.env.GOOGLE_CLIENT_SECRET,
+        redirect_uri: GOOGLE_REDIRECT,
+        grant_type: "authorization_code"
+      })
+    });
+    const d = await r.json();
+    if (!d.refresh_token) return res.status(400).send("Google gave no refresh token. Try /google/connect again.");
+    await gTokTable();
+    await db.query("REPLACE INTO google_tokens (id, refresh_token) VALUES (1, ?)", [d.refresh_token]);
+    res.send("Google connected. You can close this page.");
+  } catch (e) {
+    console.error(e);
+    res.status(400).send("Failed. Try /google/connect again.");
+  }
+});
+// Group member taps the video button: make a Meet link
+app.post("/api/meet/create", apiAuth, async function (req, res) {
+  try {
+    const gid = Number(req.body && req.body.groupId);
+    const [mem] = await db.query("SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?", [gid, Number(req.user.id)]);
+    if (!gid || !mem.length) return res.status(403).json({ error: "Not allowed" });
+    await gTokTable();
+    const [t] = await db.query("SELECT refresh_token FROM google_tokens WHERE id = 1");
+    if (!t.length) return res.status(400).json({ error: "Google is not connected yet" });
+    const tr = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      body: new URLSearchParams({
+        client_id: process.env.GOOGLE_CLIENT_ID,
+        client_secret: process.env.GOOGLE_CLIENT_SECRET,
+        refresh_token: t[0].refresh_token,
+        grant_type: "refresh_token"
+      })
+    });
+    const td = await tr.json();
+    if (!td.access_token) return res.status(400).json({ error: "Google login expired. Connect again" });
+    const sr = await fetch("https://meet.googleapis.com/v2/spaces", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + td.access_token, "Content-Type": "application/json" },
+      body: JSON.stringify({ config: { accessType: "OPEN" } })
+    });
+    const sd = await sr.json();
+    if (!sd.meetingUri) { console.error("Meet error", JSON.stringify(sd)); return res.status(400).json({ error: "Could not make the call" }); }
+    res.json({ ok: true, url: sd.meetingUri });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
 app.get("/api/health", async (req, res) => {
   try {
     await db.query("SELECT 1");
