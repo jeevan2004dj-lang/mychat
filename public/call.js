@@ -698,13 +698,13 @@
   var FL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
   var FLM = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
   // file, label, width (x face width), lift above forehead, on eyes
-  var STK = [
-    ["crown", "Crown", 1.1, 0.12],
+   var STK = [
+    ["crown", "Crown", 0.95, 0],
     ["sunglasses", "Shades", 1.05, 0, true],
-    ["glasses", "Glasses", 1.05, 0, true],
-    ["dog-ears", "Dog", 1.5, -0.1],
-    ["cat-ears", "Cat", 1.35, -0.02],
-    ["bunny-ears", "Bunny", 1.2, 0.08],
+    ["glasses", "Glasses", 0.95, 0, true],
+    ["dog-ears", "Dog", 1.5, -0.5],
+    ["cat-ears", "Cat", 1.35, -0.35],
+    ["bunny-ears", "Bunny", 1.2, -0.22],
     ["flower-crown", "Flowers", 1.45, -0.12],
     ["party-hat", "Hat", 0.8, 0.12]
   ];
