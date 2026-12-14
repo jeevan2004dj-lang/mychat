@@ -410,6 +410,8 @@
       c.remoteMic = m.mic !== false;
       if (c.remoteCam) c.videoMode = true;
       updateUI();
+    } else if (m.t === "emoji") {
+      emoShow(String(m.e || ""), !!m.a);
     } else if (m.t === "restart" && c.caller && c.pc) {
       sendOffer(c, true);
     }
@@ -794,6 +796,72 @@
     ui.fx.querySelectorAll("[data-s]").forEach(function (k) { k.classList.toggle("on", k.getAttribute("data-s") === (c.fxStk || "none")); });
   }
 
+  /* ---------- Emoji ---------- */
+  var EMOJIS = ["❤️", "😂", "😍", "🥰", "👍", "👏", "🙏", "🔥", "🎉", "😮", "😢", "🌹"];
+  var EMK = "mychat_call_anim";
+  function emoAnim() { try { return localStorage.getItem(EMK) !== "0"; } catch (x) { return true; } }
+
+  function emoShow(em, anim) {
+    if (!ui || !em || em.length > 8) return;
+    var box = el("div");
+    box.style.cssText = "position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:9";
+    ui.root.appendChild(box);
+    var w = box.clientWidth, h = box.clientHeight;
+    function T(x, y, k) { return "translate(" + x + "px," + y + "px) scale(" + k + ")"; }
+    function put(size, x, y, frames, ms, delay) {
+      var s = el("span");
+      s.textContent = em;
+      s.style.cssText = "position:absolute;line-height:1;font-size:" + size + "px;left:" + (x - size / 2) + "px;top:" + (y - size / 2) + "px";
+      box.appendChild(s);
+      s.animate(frames, { duration: ms, delay: delay || 0, easing: "ease-out", fill: "both" });
+    }
+    if (anim) {
+      put(90, w / 2, h / 2, [{ transform: T(0, 0, 0) }, { transform: T(0, 0, 1.3), offset: 0.25 }, { transform: T(0, 0, 1), offset: 0.4 }, { transform: T(0, 0, 1), opacity: 1, offset: 0.75 }, { transform: T(0, 0, 1.4), opacity: 0 }], 1600);
+      [[100, 32], [150, 24]].forEach(function (r) {
+        for (var i = 0; i < 8; i++) {
+          var a = i / 8 * 6.283;
+          put(r[1], w / 2, h / 2, [{ transform: T(0, 0, 0.3), opacity: 0 }, { opacity: 1, offset: 0.1 }, { transform: T(Math.cos(a) * r[0], Math.sin(a) * r[0], 1), opacity: 0 }], 1100, 300);
+        }
+      });
+    } else {
+      put(56, w / 2, h - 40, [{ transform: T(0, 0, 0.8), opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 1, offset: 0.6 }, { transform: T(0, 40 - h / 2, 1), opacity: 0 }], 1800);
+    }
+    setTimeout(function () { box.remove(); }, 2000);
+  }
+
+  function emoPane(c) {
+    var pane = el("div"), tg = el("button"), grid = el("div");
+    tg.type = "button";
+    tg.style.cssText = "border:0;border-radius:16px;padding:6px 14px;margin-bottom:8px;font-weight:600;font-family:inherit";
+    function paint() {
+      var on = emoAnim();
+      tg.textContent = on ? "Animation: ON" : "Animation: OFF";
+      tg.style.background = on ? "#0a9d12" : "#eef1ef";
+      tg.style.color = on ? "#fff" : "#1c2a21";
+    }
+    tg.onclick = function () {
+      try { localStorage.setItem(EMK, emoAnim() ? "0" : "1"); } catch (x) {}
+      paint();
+    };
+    paint();
+    grid.style.cssText = "display:grid;grid-template-columns:repeat(6,1fr);gap:6px";
+    EMOJIS.forEach(function (em) {
+      var b = el("button");
+      b.type = "button";
+      b.textContent = em;
+      b.style.cssText = "border:0;background:none;font-size:28px;padding:4px 0;cursor:pointer";
+      b.onclick = function () {
+        var a = emoAnim();
+        emoShow(em, a);
+        sig(c, { t: "emoji", e: em, a: a });
+      };
+      grid.appendChild(b);
+    });
+    pane.appendChild(tg);
+    pane.appendChild(grid);
+    return pane;
+  }
+
   function fxTabs(p, c) {
     var g = p.querySelector(".mc-rw"), fl = p.querySelector(".mc-fl"), blur = p.querySelector(".mc-fxs");
     var sliders = Array.prototype.slice.call(p.querySelectorAll(".mc-sl"));
@@ -822,21 +890,21 @@
       row.appendChild(t);
     });
     stk.appendChild(row);
-    var panes = { bg: bg, flt: flt, stk: stk };
+    var panes = { bg: bg, flt: flt, stk: stk, emo: emoPane(c) };
     function show(k) {
       c.fxTab = k;
       Object.keys(panes).forEach(function (n) { panes[n].style.display = n === k ? "block" : "none"; });
       bar.querySelectorAll("[data-t]").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-t") === k); });
     }
-    [["bg", "Background"], ["flt", "Filters"], ["stk", "Stickers"], ["fun", "Fun"]].forEach(function (d) {
+    [["bg", "Background"], ["flt", "Filters"], ["stk", "Stickers"], ["emo", "Emoji"]].forEach(function (d) {
       var b = el("button", "", d[1]);
       b.type = "button";
-      if (d[0] === "fun") { b.disabled = true; b.style.opacity = ".4"; }
-      else { b.setAttribute("data-t", d[0]); b.onclick = function () { show(d[0]); }; }
+          b.setAttribute("data-t", d[0]);
+      b.onclick = function () { show(d[0]); };
       bar.appendChild(b);
     });
     p.appendChild(bar);
-    p.appendChild(bg); p.appendChild(flt); p.appendChild(stk);
+     p.appendChild(bg); p.appendChild(flt); p.appendChild(stk); p.appendChild(panes.emo);
     show(c.fxTab || "bg");
   }
 
