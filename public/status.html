@@ -435,6 +435,7 @@ textarea.st-cap { display: block; resize: none; height: 46px; max-height: 120px;
 .lv-prev.lv-txt { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 8px 8px 26px; text-align: center; color: #fff; box-sizing: border-box; }
 .lv-t { font-size: 13px; font-weight: 600; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .lv-tag { font-size: 11px; margin-top: 3px; opacity: .9; }
+.lv-prev.lv-fit { background-size: contain; background-color: #e8e8ec; }
 .lv-shade { position: absolute; left: 0; right: 0; bottom: 0; height: 44px; background: linear-gradient(to top, rgba(0,0,0,.55), rgba(0,0,0,0)); pointer-events: none; }
 .lv-bar { position: absolute; left: 8px; right: 8px; bottom: 6px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .lv-dots { flex: none; display: flex; align-items: center; gap: 3px; }
@@ -1692,6 +1693,7 @@ function previewOf(items) {
 function makePrev(it) {
   var p = mk("div", "lv-prev");
   if (it.kind === "image" || it.kind === "video") {
+     p.classList.add("lv-fit");
     p.style.backgroundImage = 'url("' + thumbOf(it) + '")';
     return p;
   }
