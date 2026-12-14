@@ -1854,17 +1854,77 @@ document.getElementById("selArch").onclick = async function () {
   var keys = selectedIds();
   if (keys.length === 0) return;
   var val = !keys.every(function (k) { return isArch(selItem(k)); });
-  var results = await Promise.all(keys.map(function (k) {
-    return postItem(k, k.charAt(0) === "g" ? "archive" : "prefs", { archived: val });
+  var path = function (k) { return k.charAt(0) === "g" ? "archive" : "prefs"; };
+
+  /* Unarchive: no animation */
+  if (!val || !list.animate) {
+    var res = await Promise.all(keys.map(function (k) {
+      return postItem(k, path(k), { archived: val });
+    }));
+    if (res.indexOf(false) >= 0) {
+      showErr("Something went wrong. Try again");
+      loadChats();
+      loadGroups();
+      return;
+    }
+    keys.forEach(function (k) { var x = selItem(k); if (x) { x.archived = val ? 1 : 0; if (val) x.pinned = 0; } });
+    clearSelection();
+    return;
+  }
+
+  /* Archive: show the Archived name first */
+  var chip = document.getElementById("archChip");
+  var wasHidden = chip.style.display === "none";
+  chip.style.display = "";
+  if (wasHidden) chip.animate([{ transform: "scale(.5)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }], { duration: 300, easing: "ease-out" });
+  var cr = chip.getBoundingClientRect();
+
+  /* save in the background while the animation plays */
+  var posting = Promise.all(keys.map(function (k) {
+    return postItem(k, path(k), { archived: true });
   }));
+
+  /* each chat lifts up, gets small, flies to Archived and fades */
+  var flyers = [];
+  Array.prototype.forEach.call(list.querySelectorAll(".row.sel"), function (row, i) {
+    var r = row.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > window.innerHeight) return;
+    var fl = row.cloneNode(true);
+    fl.style.cssText = "position:fixed;left:" + r.left + "px;top:" + r.top + "px;width:" + r.width + "px;height:" + r.height +
+      "px;margin:0;z-index:999;pointer-events:none;background:#DFF3E4;border-radius:12px;overflow:hidden";
+    document.body.appendChild(fl);
+    var dx = cr.left + cr.width / 2 - (r.left + r.width / 2);
+    var dy = cr.top + cr.height / 2 - (r.top + r.height / 2);
+    var a = fl.animate([
+      { transform: "translate(0,0) scale(1)", opacity: 1 },
+      { transform: "translate(0,-14px) scale(.95)", opacity: 1, offset: 0.25 },
+      { transform: "translate(" + dx + "px," + dy + "px) scale(.08)", opacity: 0 }
+    ], { duration: 700, delay: i * 60, easing: "ease-in-out", fill: "both" });
+    flyers.push(a.finished.then(function () { fl.remove(); }, function () { fl.remove(); }));
+    /* the old place closes, chats below slide up */
+    row.style.cssText += ";visibility:hidden;box-sizing:border-box;overflow:hidden;height:" + r.height + "px";
+    var c = row.animate({ height: "0px", paddingTop: "0px", paddingBottom: "0px" },
+      { duration: 300, delay: 400 + i * 60, easing: "ease", fill: "forwards" });
+    flyers.push(c.finished.then(function () {}, function () {}));
+  });
+
+  keys.forEach(function (k) {
+    var x = selItem(k);
+    if (x) { x.archived = 1; x.pinned = 0; }
+    delete shownSel[k];
+  });
+  selected = {};
+  updateSelUI();
+
+  var results = await posting;
+  await Promise.all(flyers);
   if (results.indexOf(false) >= 0) {
     showErr("Something went wrong. Try again");
     loadChats();
     loadGroups();
     return;
   }
-  keys.forEach(function (k) { var x = selItem(k); if (x) { x.archived = val ? 1 : 0; if (val) x.pinned = 0; } });
-  clearSelection();
+  render();
 };
 /* ---------- Filter chips and Calls icon ---------- */
 var chatFilter = "all";
