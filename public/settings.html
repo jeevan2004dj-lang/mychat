@@ -968,7 +968,7 @@ function pageAlerts(b) {
   var sub = !supported ? "Not supported on this browser"
     : denied ? "Blocked in browser settings"
     : on ? "On for this device" : "Off for this device";
-  b.appendChild(card([toggleRow("Allow alerts", sub, on, toggleAlerts, "bell")]));
+  b.appendChild(card([toggleRow("Allow alerts", ALB ? (ALV ? "Turning on..." : "Turning off...") : sub, ALB ? ALV : on, toggleAlerts, "bell")]));
   if (!supported) {
     b.appendChild(mk("div", "hint", "This browser cannot show alerts."));
   } else if (on && apk) {
