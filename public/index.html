@@ -333,6 +333,7 @@ html[data-theme="light"] .menu { top: 76px; }
 .avatar .dot { z-index: 3; }
 .avatar:has(.avring) .dot { right: -3px; bottom: -3px; width: 14px; height: 14px; }
 @keyframes avspin { to { transform: rotate(360deg); } }
+    @keyframes rowIn { from { opacity: 0; transform: translateY(8px); } }
   </style>
 </head>
 <body>
@@ -1379,6 +1380,14 @@ function render() {
   });
 
   list.scrollTop = keepTop;
+    // rows come up one by one, only when the page opens
+  if (!window.__introAt) window.__introAt = Date.now();
+  var gone = Date.now() - window.__introAt;
+  if (gone < 700) {
+    list.querySelectorAll(".row").forEach(function (r, i) {
+      r.style.animation = "rowIn .35s ease " + (Math.min(i, 5) * 60 - gone) + "ms backwards";
+    });
+  }
   updateDown();
 }
 
