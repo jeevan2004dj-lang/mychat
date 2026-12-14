@@ -291,22 +291,6 @@
   }
   var drag = { move: dragMove, end: dragEnd };
 
-  // a tap or swipe by the person
-  function goTab(n) {
-    if (n < 0 || n >= PAGES.length || n === cur) return;
-    var onTab = history.state && history.state.mcTab;
-    if (n === 0) {
-      show(0);
-      if (onTab) { ignorePop = Date.now() + 600; history.back(); }
-      return;
-    }
-    try {
-      if (onTab) history.replaceState({ mcTab: n }, "");
-      else history.pushState({ mcTab: n }, "");
-    } catch (e) {}
-    show(n);
-  }
-
   // phone Back button: go to Chats first
   window.addEventListener("popstate", function (e) {
     if (Date.now() < ignorePop) { ignorePop = 0; return; }
