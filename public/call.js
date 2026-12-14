@@ -622,7 +622,10 @@
       ".mc-fxg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}" +
       ".mc-th{border:2px solid transparent;border-radius:10px;font-size:10px;text-align:center;color:#ddd;padding-bottom:3px}" +
       ".mc-th i{display:block;aspect-ratio:1/1;border-radius:8px 8px 0 0;background:#333 center/cover no-repeat}" +
-      ".mc-fxr button.on,.mc-th.on{border-color:#4caf7a}" +
+         ".mc-fxr button.on,.mc-th.on,.mc-fl button.on{border-color:#4caf7a}" +
+      ".mc-fl{display:flex;gap:8px;overflow-x:auto;margin:6px 0 4px;padding-bottom:4px}" +
+      ".mc-fl button{flex:none;padding:8px 14px;border:2px solid transparent;border-radius:20px;background:rgba(255,255,255,.14);color:#fff;font-size:13px;font-family:inherit}" +
+      ".mc-sl{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:13px}.mc-sl span{width:84px}.mc-sl input{flex:1}" +
       ".mc-fxs{display:none;align-items:center;gap:10px;margin-top:12px;font-size:13px}.mc-fxs input{flex:1}";
     document.head.appendChild(s);
   }
@@ -681,7 +684,7 @@
   }
 
   function fxDraw(e, r) {
-    if (!e.on) return;
+    if (!e.on || !fxSeg(e.c)) return;
     var x = e.ctx, w = e.cv.width, h = e.cv.height;
     x.save();
     x.clearRect(0, 0, w, h);
@@ -692,8 +695,36 @@
     x.globalCompositeOperation = "source-in";
     x.drawImage(r.image, 0, 0, w, h);
     x.globalCompositeOperation = "destination-over";
-    fxBg(e, r.image, w, h);
+      fxBg(e, r.image, w, h);
     x.restore();
+    fxFin(e, e.cv);
+  }
+
+  var FLT = { warm: "sepia(0.25) saturate(1.2) hue-rotate(-10deg)", cool: "saturate(1.1) hue-rotate(12deg)", bw: "grayscale(1) contrast(1.1)", vintage: "sepia(0.55) contrast(0.95) saturate(0.9)", vivid: "saturate(1.5) contrast(1.1)" };
+  function fxSeg(c) { return !!c.fxMode && c.fxMode !== "none"; }
+  function fxAny(c) {
+    return fxSeg(c) || (!!c.fxFilter && c.fxFilter !== "none") || (c.fxSmooth > 0) || (c.fxBright != null && c.fxBright !== 50);
+  }
+  function fxFilt(c) {
+    var s = FLT[c.fxFilter] || "";
+    var b = c.fxBright == null ? 50 : c.fxBright;
+    if (b !== 50) s += (s ? " " : "") + "brightness(" + (0.7 + b * 0.006).toFixed(2) + ")";
+    return s;
+  }
+  // last step: filter, smooth skin, brightness, then send
+  function fxFin(e, src) {
+    var c = e.c, o = e.octx, w = e.oc.width, h = e.oc.height;
+    var f = fxFilt(c), ok = "filter" in o;
+    o.save();
+    o.clearRect(0, 0, w, h);
+    if (ok && f) o.filter = f;
+    o.drawImage(src, 0, 0, w, h);
+    if (ok && c.fxSmooth > 0) {
+      o.globalAlpha = Math.min(0.7, c.fxSmooth / 100 * 0.7);
+      o.filter = (f ? f + " " : "") + "blur(3px)";
+      o.drawImage(src, 0, 0, w, h);
+    }
+    o.restore();
   }
 
   function swapTrack(c, from, to) {
@@ -717,19 +748,30 @@
     v.play().catch(function () {});
     var cv = document.createElement("canvas");
     cv.width = w; cv.height = h;
-    var e = { c: c, raw: raw, v: v, cv: cv, ctx: cv.getContext("2d"), small: document.createElement("canvas"), out: cv.captureStream(30).getVideoTracks()[0], on: true, n: 0, t: 0 };
+    var oc = document.createElement("canvas");
+    oc.width = w; oc.height = h;
+    var e = { c: c, raw: raw, v: v, cv: cv, ctx: cv.getContext("2d"), oc: oc, octx: oc.getContext("2d"), small: document.createElement("canvas"), out: oc.captureStream(30).getVideoTracks()[0], on: true, n: 0, t: 0, hook: false, ld: false };
     E = e;
-    seg.onResults(function (r) { fxDraw(e, r); });
     (function step() {
       if (!e.on) return;
       if (v.readyState < 2) { setTimeout(step, 50); return; }
+      if (!fxSeg(e.c) || !seg) {
+        if (fxSeg(e.c) && !e.ld) {
+          e.ld = true;
+          fxLoad().catch(function () { e.ld = false; e.c.fxMode = "none"; fxPaint(); toast("Could not load effect. Check internet"); });
+        }
+        fxFin(e, v);
+        setTimeout(step, 33);
+        return;
+      }
+      if (!e.hook) { e.hook = true; seg.onResults(function (r) { fxDraw(e, r); }); }
       var t0 = performance.now();
       seg.send({ image: v }).then(function () {
         if (!e.on) return;
         e.t += performance.now() - t0;
         e.n++;
         if (e.n >= 40) {
-          if (e.t / e.n > 220) { fxSlow(e.c); return; }
+                  if (e.t / e.n > 220) { fxSlow(e.c); if (e.on) setTimeout(step, 0); return; }
           e.t = 0; e.n = 0;
         }
         setTimeout(step, 0);
@@ -739,7 +781,7 @@
   }
 
   function fxWrap(c, t) {
-    if (!c.fxMode || c.fxMode === "none" || !seg) return t;
+     if (!fxAny(c)) return t;
     return fxStart(c, t);
   }
 
@@ -766,26 +808,37 @@
 
   function fxSlow(c) {
     c.fxMode = "none";
-    fxStop(c, true);
+    if (!fxAny(c)) fxStop(c, true);
     fxPaint();
-    toast("Phone is too slow. Effect turned off");
+    toast("Phone is too slow. Background effect turned off");
   }
 
   function fxApply(c) {
-    if (!c.fxMode || c.fxMode === "none") { fxStop(c, true); return; }
-    if (!c.camOn) { c.fxMode = "none"; fxPaint(); toast("Turn the camera on first"); return; }
+    if (!fxAny(c)) { fxStop(c, true); return; }
+    if (!c.camOn) {
+      c.fxMode = "none"; c.fxFilter = "none"; c.fxSmooth = 0; c.fxBright = 50;
+      fxPaint();
+      toast("Turn the camera on first");
+      return;
+    }
     if (E && E.c === c) return;
-    toast("Loading effect...");
-    fxLoad().then(function () {
-      if (call !== c || c.over || !c.camOn || c.fxMode === "none" || (E && E.c === c)) return;
+    function go() {
+      if (call !== c || c.over || !c.camOn || !fxAny(c) || (E && E.c === c)) return;
       var raw = c.local.getVideoTracks()[0];
       if (!raw) return;
       swapTrack(c, raw, fxStart(c, raw));
-    }).catch(function () {
-      c.fxMode = "none";
-      fxPaint();
-      toast("Could not load effect. Check internet");
-    });
+    }
+    if (fxSeg(c)) {
+      toast("Loading effect...");
+      fxLoad().then(go).catch(function () {
+        c.fxMode = "none";
+        fxPaint();
+        toast("Could not load effect. Check internet");
+        if (fxAny(c)) go();
+      });
+    } else {
+      go();
+    }
   }
 
   function fxPick(c, i) {
@@ -841,7 +894,8 @@
     var key = m === "img" ? "i" + c.fxIdx : m;
     ui.fx.querySelectorAll("[data-k]").forEach(function (k) { k.classList.toggle("on", k.getAttribute("data-k") === key); });
     var sl = ui.fx.querySelector("[data-sl]");
-    if (sl) sl.style.display = m === "blur" ? "flex" : "none";
+     if (sl) sl.style.display = m === "blur" ? "flex" : "none";
+    ui.fx.querySelectorAll("[data-f]").forEach(function (k) { k.classList.toggle("on", k.getAttribute("data-f") === (c.fxFilter || "none")); });
   }
 
   function openFx() {
@@ -880,7 +934,28 @@
       t.onclick = function () { fxPick(c, i + 1); };
       g.appendChild(t);
     });
-    p.appendChild(g);
+      p.appendChild(g);
+    p.appendChild(el("div", "mc-fxh", "<b style='margin-top:14px'>Filters</b>"));
+    var fl = el("div", "mc-fl");
+    [["none", "Original"], ["warm", "Warm"], ["cool", "Cool"], ["bw", "B&W"], ["vintage", "Vintage"], ["vivid", "Vivid"]].forEach(function (d) {
+      var b = el("button", "", d[1]);
+      b.type = "button";
+      b.setAttribute("data-f", d[0]);
+      b.onclick = function () { c.fxFilter = d[0]; fxApply(c); fxPaint(); };
+      fl.appendChild(b);
+    });
+    p.appendChild(fl);
+    function slider(label, key, def) {
+      var row = el("div", "mc-sl", "<span>" + label + "</span>");
+      var r2 = el("input");
+      r2.type = "range"; r2.min = 0; r2.max = 100;
+      r2.value = c[key] == null ? def : c[key];
+      r2.oninput = function () { c[key] = +r2.value; fxApply(c); };
+      row.appendChild(r2);
+      p.appendChild(row);
+    }
+    slider("Smooth skin", "fxSmooth", 0);
+    slider("Brightness", "fxBright", 50);
     var s = el("div", "mc-fxs", "<span>Blur</span>");
     s.setAttribute("data-sl", "1");
     var rg = el("input");
