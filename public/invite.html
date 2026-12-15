@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invite to MyChat</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Roboto, Arial, sans-serif; background: #f2f7f4; color: #111; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .card { width: 100%; max-width: 380px; background: #fff; border-radius: 20px; padding: 32px 24px; text-align: center; box-shadow: 0 6px 24px rgba(0,0,0,.08); }
+  .logo { font-size: 30px; font-weight: 700; color: #128c7e; margin-bottom: 20px; }
+  h1 { font-size: 21px; line-height: 1.4; margin-bottom: 8px; word-break: break-word; }
+  p { font-size: 15px; color: #555; line-height: 1.5; }
+  .btn { display: block; margin: 24px 0 16px; padding: 15px; border-radius: 30px; background: #128c7e; color: #fff; font-size: 17px; font-weight: 700; text-decoration: none; }
+  .tip { background: #e9f5ee; border-radius: 12px; padding: 12px; font-size: 14px; color: #222; display: none; }
+  .open { display: inline-block; margin-top: 16px; font-size: 14px; color: #128c7e; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="logo">MyChat</div>
+    <h1 id="title">You are invited to MyChat</h1>
+    <p>Download the app and start chatting.</p>
+    <a class="btn" id="dl" href="https://github.com/jeevan2005dj-Jeevan/mychat-app/releases/latest/download/mychat.apk">Download app</a>
+    <div class="tip" id="tip"></div>
+    <a class="open" href="/login.html">Already have an account? Login</a>
+  </div>
+<script>
+(function () {
+  var from = (new URLSearchParams(location.search).get("from") || "").trim();
+  var dl = document.getElementById("dl");
+
+  // Use the latest app link
+  fetch("/appversion.json", { cache: "no-store" })
+    .then(function (r) { return r.json(); })
+    .then(function (d) { if (d && d.apk) dl.href = d.apk; })
+    .catch(function () {});
+
+  function tell(kind) {
+    return fetch("/api/invite/" + kind, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ from: from }),
+      keepalive: true
+    });
+  }
+
+  if (!from) return;
+
+  // Show the name only if this user really exists
+  tell("open")
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      if (!d || !d.ok) return;
+      document.getElementById("title").textContent = d.name + " invited you to MyChat";
+      var tip = document.getElementById("tip");
+      tip.textContent = "While signing up, type \"" + d.name + "\" in the \"Invited by\" box.";
+      tip.style.display = "block";
+    })
+    .catch(function () {});
+
+  dl.addEventListener("click", function () { tell("download").catch(function () {}); });
+})();
+</script>
+</body>
+</html>
