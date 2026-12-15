@@ -1,8 +1,9 @@
 // App shell cache (works offline). Not related to push.
-var SHELL = "mychat-shell-v50";
+var SHELL = "mychat-shell-v51";
 var SHELL_FILES = [
    "/invite.js", "/contacts.html",
   "/swipe.js",
+  "/ripple.js",
   "/calc.html", "/weather.html",
   "/status.html", "/status-privacy.html",
   "/", "/index.html", "/share.html", "/chat.html", "/group.html", "/login.html",
