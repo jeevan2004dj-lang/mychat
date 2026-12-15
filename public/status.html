@@ -72,6 +72,9 @@
   .st-comp { position: absolute; inset: 0; z-index: 200; display: flex; flex-direction: column; color: #fff; }
   .st-comp-top { flex: none; display: flex; align-items: center; justify-content: space-between; padding: calc(8px + env(safe-area-inset-top, 0px)) 8px 8px; }
   .st-comp .st-btn { color: #fff; }
+    .st-comp-top .st-btn { touch-action: manipulation; -webkit-tap-highlight-color: transparent; border-radius: 18px; transition: background-color .12s; }
+  .st-comp-top .st-btn:active { background-color: rgba(128,128,128,.35); }
+  @media (hover: hover) { .st-comp-top .st-btn:hover { background-color: rgba(128,128,128,.22); } }
   .st-comp-mid { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 10px 24px; }
   .st-comp-ta {
     width: 100%; max-height: 100%; box-sizing: border-box; background: transparent; border: 0; outline: none; resize: none;
