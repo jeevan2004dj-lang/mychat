@@ -721,6 +721,17 @@ html[data-theme="light"]:not(.live) #st,
 html[data-theme="light"]:not(.live) #st.typing { color: #4b2a8c; font-weight: 400; }
 html[data-theme="light"]:not(.live) #normalbar .iconbtn { color: #0a9d12; }
 html[data-theme="light"]:not(.live) .inputbar .send { background: #0a9d12 !important; }
+ html[data-theme="light"]:not(.live):not(.mini) #selbar {
+  position: relative; z-index: 3; border-bottom: 0;
+  height: 80px; padding: 8px 10px 20px 8px; box-sizing: border-box;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 340 80' preserveAspectRatio='none'%3E%3Cpath d='M0 62C70 52 130 78 210 68S300 56 340 64V80H0Z' fill='%23c6efc2'/%3E%3Cpath d='M0 73C80 66 150 80 230 74S310 71 340 73V80H0Z' fill='%23fff'/%3E%3C/svg%3E") center / 100% 100% no-repeat,
+    linear-gradient(180deg, #f3fcf1, #e3f7e0);
+}
+html[data-theme="light"]:not(.live) #selbar .iconbtn, html[data-theme="light"]:not(.live) #selbar .count { color: #0a5d10; }
+.meta .stm { display: inline-flex; align-items: center; animation: starpop .4s cubic-bezier(.2,.9,.3,1.4); }
+.meta .stm svg { width: 12px; height: 12px; }
+@keyframes starpop { 0% { transform: scale(0); } 70% { transform: scale(1.6); } 100% { transform: scale(1); } }
 </style>
 </head>
 <body>
@@ -2636,7 +2647,7 @@ if (window.twemoji) twemoji.parse(qt);
   if (m.starred && !m.deleted) {
     var stm = document.createElement("span");
     stm.className = "stm";
-    stm.textContent = "\u2605";
+      stm.innerHTML = smallIcon(P.star, 12).replace('fill="none"', 'fill="#e0a800"').replace('stroke="currentColor"', 'stroke="#e0a800"');
     meta.appendChild(stm);
   }
   if (m.edited && !m.deleted) {
@@ -2759,7 +2770,7 @@ col.appendChild(rc);
   arrow.innerHTML = icon(P.reply);
   row.appendChild(arrow);
 
-  var swX = 0, swY = 0, swing = false, swDx = 0;
+  var swX = 0, swY = 0, swing = false, swDx = 0, swBuzz = false;
   row.addEventListener("pointerdown", function (ev) {
     if (ev.pointerType === "mouse") return;
     swX = ev.clientX; swY = ev.clientY; swing = false; swDx = 0;
@@ -2771,14 +2782,16 @@ col.appendChild(rc);
       if (dx > 12 && Math.abs(dx) > Math.abs(dy) * 1.5) { swing = true; clearTimeout(timer); }
       else return;
     }
-    swDx = Math.max(0, Math.min(dx, 80));
+       swDx = Math.max(0, Math.min(dx, 80));
+    if (swDx >= 60 && !swBuzz) { swBuzz = true; try { navigator.vibrate(25); } catch (e) {} }
     col.style.transition = "none";
     col.style.transform = "translateX(" + swDx + "px)";
     arrow.style.opacity = String(Math.min(1, swDx / 60));
   });
   function endSwipe() {
     if (swing) {
-      if (swDx >= 60) startReply(m);
+          if (swDx >= 60) startReply(m);
+      swBuzz = false;
       col.style.transition = "transform .15s";
       col.style.transform = "translateX(0)";
       arrow.style.opacity = "0";
