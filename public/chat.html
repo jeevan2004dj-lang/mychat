@@ -734,6 +734,8 @@ html[data-theme="light"]:not(.live) #selbar .iconbtn, html[data-theme="light"]:n
 .starfly { position: fixed; z-index: 200; pointer-events: none; animation: starfly .8s ease-out forwards; }
 @keyframes starfly { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(-38px); opacity: 0; } }
 .mimg { min-height: 150px; background: rgba(128,128,128,0.12); }
+@keyframes mcin { from { opacity: .4; } }
+html { animation: mcin .18s ease-out; }
 </style>
 </head>
 <body>
@@ -2607,10 +2609,13 @@ if (window.twemoji) twemoji.parse(qt);
     b.appendChild(fr0);
   } else if (m.image_url && !m.deleted) {
     var im = document.createElement("img");
-    im.className = "mimg";
+      im.className = "mimg";
+    var dm = imgDim(m.image_url);
+    if (dm) { im.style.aspectRatio = dm; im.style.minHeight = "0"; }
        loadLocal(m, im);
        im.onload = function () {
-          if (stick && !userMoving && selCount() === 0) msgs.scrollTop = msgs.scrollHeight;
+              if (!dm && im.naturalWidth) saveDim(m.image_url, im.naturalWidth + " / " + im.naturalHeight);
+      if (stick && !userMoving && selCount() === 0) msgs.scrollTop = msgs.scrollHeight;
     };
     im.onclick = function (ev) {
       if (selCount() > 0) return;
@@ -5513,7 +5518,36 @@ function connectSocket() {
     }
   });
 }
-
+var DIMS = {};
+try { DIMS = JSON.parse(localStorage.getItem("mychat_dims") || "{}"); } catch (e) {}
+function imgDim(u) { return DIMS[u] || ""; }
+function saveDim(u, v) {
+  DIMS[u] = v;
+  try {
+    var k = Object.keys(DIMS);
+    if (k.length > 400) delete DIMS[k[0]];
+    localStorage.setItem("mychat_dims", JSON.stringify(DIMS));
+  } catch (e) {}
+}
+function mergeFresh(list) {
+  var keep = {}, minId = 0;
+  list.forEach(function (raw) {
+    var id = Number(raw.id);
+    keep[id] = true;
+    if (!minId || id < minId) minId = id;
+  });
+  messages = messages.filter(function (x) {
+    if (x.queued || x.pending || x.id <= 0 || x.id < minId || keep[x.id]) return true;
+    delete byId[x.id];
+    return false;
+  });
+  list.forEach(function (raw) {
+    var n = norm(raw), old = byId[n.id];
+    if (!old) return;
+    ["text", "seen", "delivered", "deleted", "edited", "reactions", "poll", "starred", "reply_text", "reply_deleted", "file_removed", "image_url", "media_url"].forEach(function (k) { old[k] = n[k]; });
+  });
+  addMessages(list);
+}
 async function loadOld() {
   try {
         var r = await MyChatOffline.getJSON("/api/chats/" + chatId + "/messages", { key: MyChatOffline.msgKey("chat", chatId) });
@@ -5544,9 +5578,9 @@ async function loadOld() {
       setStatus("Message yourself", false);
     }
       pins = data.pins || [];
-    if (window.__quick) { messages = []; byId = {}; window.__quick = false; }
     mergeStarred(data.starred);
-    addMessages(data.messages || []);
+       mergeFresh(data.messages || []);
+    window.__quick = false;
     hasOlder = !!data.has_older;
     await loadLive(true);
     // first message from him that I have not read yet: the "unread" line goes above it
