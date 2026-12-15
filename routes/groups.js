@@ -633,6 +633,7 @@ async function buildList(me, lockedFlag) {
     "SELECT g.id, g.name, g.avatar_url, g.created_by AS creator_id, g.created_at, m.is_admin AS my_admin, g.only_admins_send, " +
     "COALESCE(p.pinned, 0) AS pinned, COALESCE(p.muted, 0) AS muted, p.muted_until AS muted_until, COALESCE(p.locked, 0) AS locked, " +
        "COALESCE(p.archived, 0) AS archived, " +
+        "COALESCE(p.disap_secs, 0) AS disap_secs, " +
     "(SELECT COUNT(*) FROM group_members m2 WHERE m2.group_id = g.id) AS member_count, " +
     "(SELECT " + LASTTXT + " FROM group_messages gm WHERE gm.group_id = g.id AND gm.id > " + LOW + notHidden("gm") + " ORDER BY gm.id DESC LIMIT 1) AS last_text, " +
     "(SELECT gm.created_at FROM group_messages gm WHERE gm.group_id = g.id AND gm.id > " + LOW + notHidden("gm") + " ORDER BY gm.id DESC LIMIT 1) AS last_at, " +
@@ -657,6 +658,7 @@ async function buildList(me, lockedFlag) {
       muted: isMutedNow(r.muted, r.muted_until),
       locked: Number(r.locked) === 1,
             archived: Number(r.archived) === 1,
+            disap_secs: Number(r.disap_secs) || 0,
       last_time: r.last_at || r.created_at,
       last_sender_name: r.last_sender || "",
       last_text: r.last_text || "",
