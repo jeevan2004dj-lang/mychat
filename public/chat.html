@@ -5543,7 +5543,8 @@ async function loadOld() {
       $("callBtn").style.display = "none";
       setStatus("Message yourself", false);
     }
-    pins = data.pins || [];
+      pins = data.pins || [];
+    if (window.__quick) { messages = []; byId = {}; window.__quick = false; }
     mergeStarred(data.starred);
     addMessages(data.messages || []);
     hasOlder = !!data.has_older;
@@ -6720,6 +6721,24 @@ document.addEventListener("visibilitychange", function () {
 });
 updateSelUI();
 MyChatOffline.onChange(function () { loadQueue(); });
+async function quickPaint() {
+  try {
+    var c = await MyChatOffline.cacheGet(MyChatOffline.msgKey("chat", chatId));
+    if (myId || !c || !c.messages || !c.messages.length) return;
+    myId = Number(c.me);
+    otherId = c.other_id;
+    otherName = c.name || otherName;
+    otherAvatar = c.other_avatar || null;
+    $("nm").textContent = otherName;
+    setAv($("av"), otherAvatar, otherName);
+    mergeStarred(c.starred);
+    addMessages(c.messages);
+    hasOlder = !!c.has_older;
+    window.__quick = true;
+    render("bottom");
+  } catch (e) {}
+}
+quickPaint();
 loadOld();
 })();
 </script>
