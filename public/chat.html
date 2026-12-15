@@ -733,6 +733,7 @@ html[data-theme="light"]:not(.live) #selbar .iconbtn, html[data-theme="light"]:n
 .meta .stm svg { width: 10px; height: 10px; }
 .starfly { position: fixed; z-index: 200; pointer-events: none; animation: starfly .8s ease-out forwards; }
 @keyframes starfly { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(-38px); opacity: 0; } }
+.mimg { min-height: 150px; background: rgba(128,128,128,0.12); }
 </style>
 </head>
 <body>
@@ -997,7 +998,7 @@ var token = localStorage.getItem("mychat_token");
 var params = new URLSearchParams(window.location.search);
 var chatId = Number(params.get("id"));
 var chatName = params.get("name") || "Chat";
-
+try { if (window.MyChatLook) window.MyChatLook.forChat(chatId); } catch (e) {}
 if (!chatId) {
   window.location.href = "index.html";
   return;
@@ -1253,7 +1254,7 @@ function fit() {
   app.style.height = h + "px";
   app.style.top = top + "px";
   window.scrollTo(0, 0);
-  msgs.scrollTop = msgs.scrollHeight;
+  if (stick) msgs.scrollTop = msgs.scrollHeight;
 }
 if (!EMBED && window.matchMedia("(pointer: coarse)").matches) {
   if (window.visualViewport) {
@@ -2240,7 +2241,7 @@ async function loadLive(quiet) {
     (d.items || []).forEach(function (r) {
       liveMap[Number(r.message_id)] = { ends_ms: Number(r.ends_ms), stopped: Number(r.stopped) ? 1 : 0, last_ms: Number(r.last_ms) || 0 };
     });
-    if (!quiet) render("keep");
+   if (!quiet && Object.keys(liveMap).length) render("keep");
     syncWatch();
   } catch (e) {}
 }
@@ -2820,7 +2821,7 @@ msgs.addEventListener("scroll", function () {
   else if (stick && !hasNewer && !isNearBottom()) msgs.scrollTop = msgs.scrollHeight;
   lastTop = msgs.scrollTop;
   updateDown();
-  if (msgs.scrollTop < 1500 && hasOlder && !loadingOlder && Date.now() - (window.__rl || 0) > 150) loadOlder();
+if (userMoving && msgs.scrollTop < 1500 && hasOlder && !loadingOlder && Date.now() - (window.__rl || 0) > 150) loadOlder();
   if (hasNewer && !loadingNewer && isNearBottom()) loadNewer();
   if (unreadFrom && unreadAt && Date.now() - unreadAt > 3000 && isNearBottom()) clearUnread();
 });
@@ -5566,14 +5567,13 @@ async function loadOld() {
       setTimeout(function () { if (unreadFrom && isNearBottom()) clearUnread(); }, 4000);
     }
     updateSelUI();
-     if (window.MyChatLook) window.MyChatLook.forChat(chatId);
     connectSocket();
     setTimeout(async function () {
       if (!window.__mini && !window.Capacitor) return;
       var oldest = messages.filter(function (x) { return x.id > 0; })[0];
       var cursor = oldest ? oldest.id : 0;
       var guard = 0;
-      while (navigator.onLine && !fromCache && cursor && guard++ < 1000) {
+      while (navigator.onLine && !fromCache && cursor && guard++ < 10) {
         var r = await api("GET", "/" + chatId + "/messages?before=" + cursor);
         if (!r.ok) break;
         var list = r.data.messages || [];
