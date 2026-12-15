@@ -168,7 +168,7 @@ sx = t.screenX; x = 0; // page starts exactly under the finger, no jump
     var w, d, file;
     try { w = f.contentWindow; d = w.document; file = fileOf(w); } catch (e) { return; }
     if (w.location.href === "about:blank") return;
-    if (file.indexOf("status-privacy") === 0) return;
+    if (file.indexOf("status-privacy") === 0) { if (cur !== i) f.src = PAGES[i]; return; }
     if (file === "index.html") { if (cur === i) show(0); drop(i); return; }
     if (file !== PAGES[i] && file + ".html" !== PAGES[i]) { location.href = w.location.href; return; }
 
@@ -224,6 +224,7 @@ sx = t.screenX; x = 0; // page starts exactly under the finger, no jump
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
 
     var inEl = n ? makeFrame(n) : shell;
+          if (n) { try { if (fileOf(inEl.contentWindow).indexOf("status-privacy") === 0) inEl.src = PAGES[n]; } catch (e) {} }
     var outEl = old ? frames[old] : shell;
     if (n) {
       inEl.style.visibility = "visible";
