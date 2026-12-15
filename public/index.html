@@ -705,12 +705,15 @@ function applyRead() {
   groups.forEach(function (g) { fix("g" + g.id, g); });
 }
 function openChat(id, name) {
-  markRead("c" + id, getChat(Number(id)));
   if (isWide()) {
+    markRead("c" + id, getChat(Number(id)));
     openRight(id, name);
   } else {
-    window.location.href = "chat.html?id=" + encodeURIComponent(id) +
-      "&name=" + encodeURIComponent(name);
+    setTimeout(function () {
+      markRead("c" + id, getChat(Number(id)));
+      window.location.href = "chat.html?id=" + encodeURIComponent(id) +
+        "&name=" + encodeURIComponent(name);
+    }, 220);
   }
 }
 
@@ -732,9 +735,9 @@ function visibleGroups() {
 }
 
 function openGroup(id, name) {
-  markRead("g" + id, getGroup(id));
   var url = "group.html?id=" + encodeURIComponent(id) + "&name=" + encodeURIComponent(name);
   if (isWide()) {
+    markRead("g" + id, getGroup(id));
     openChatId = null;
     openGroupId = Number(id);
     frame.removeAttribute("data-id");
@@ -743,7 +746,10 @@ function openGroup(id, name) {
     placeholder.style.display = "none";
     render();
   } else {
-    window.location.href = url;
+    setTimeout(function () {
+      markRead("g" + id, getGroup(id));
+      window.location.href = url;
+    }, 220);
   }
 }
 window.closeRight = closeRight;
