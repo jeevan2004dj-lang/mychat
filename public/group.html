@@ -4912,7 +4912,23 @@ function toggleMute() {
     mkBtn("Cancel", "", bx.close)
   ]));
 }
-async function clearChat() {
+async function openDisappear() {
+  var r = await api("GET", "/" + gid + "/disappear");
+  var cur = r.ok ? Number(r.data.secs) || 0 : 0;
+  var bx = openBox("Disappearing messages");
+  bx.box.appendChild(noteLine("Only for you. New messages vanish from your phone after this time. Other members keep their messages."));
+  var list = [];
+  [["Never", 0], ["24 hours", 86400], ["7 days", 604800], ["90 days", 7776000]].forEach(function (o) {
+    list.push(mkBtn((o[1] === cur ? "\u2713 " : "") + o[0], o[1] === cur ? "main" : "", async function () {
+      bx.close();
+      if (o[1] === cur) return;
+      var s = await api("POST", "/" + gid + "/disappear", { secs: o[1] });
+      toast(s.ok ? (o[1] ? "Disappearing messages on" : "Disappearing messages off") : (s.data.error || "Could not change"));
+    }));
+  });
+  list.push(mkBtn("Cancel", "", bx.close));
+  bx.box.appendChild(btnRow(list));
+}
   if (!confirm("Clear this chat for you? Other members keep their messages.")) return;
   var r = await api("POST", "/" + gid + "/clear");
   if (!r.ok) { toast(r.data.error || "Could not clear"); return; }
@@ -4980,6 +4996,7 @@ function openMenu(ev) {
     ["Reminders", openReminders],
     [gmuted ? "Unmute notifications" : "Mute notifications", toggleMute],
     ["Clear chat", clearChat],
+       ["Disappearing messages", openDisappear],
     ["Hide and lock", hideLock]
   ].forEach(function (it) {
     var b = document.createElement("button");
