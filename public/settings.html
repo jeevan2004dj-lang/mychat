@@ -10,6 +10,7 @@
 <script src="panic.js"></script>
 <script src="appearance.js"></script>
 <script src="backup.js"></script>
+  <script src="invite.js"></script>
 <style>
   :root {
     --bg: #f1f5f1; --bar: #dff3e4; --txt: #1c2a21; --sub: #3f7a57;
@@ -4860,7 +4861,9 @@ function renderMenu() {
     dc.style.marginTop = "20px";
     m.appendChild(dc);
   }
-
+  var inv = card([row({ icon: "user", title: "Invite friends", chev: true, onclick: function () { MCInvite.open(); } })]);
+  inv.style.marginTop = "20px";
+  m.appendChild(inv);
   var out = mk("button", "so-out");
   out.type = "button";
   out.innerHTML = svg("logout", 18) + "<span>Log out</span>";
