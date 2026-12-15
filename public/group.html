@@ -538,6 +538,7 @@ html[data-theme="light"]:not(.live) #meetBtn svg { color: #0a9d12 !important; st
 .starfly { position: fixed; z-index: 200; pointer-events: none; animation: starfly .8s ease-out forwards; }
 @keyframes starfly { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(-38px); opacity: 0; } }
 .mimg { min-height: 150px; background: rgba(128,128,128,0.12); }
+  #nm.disap::after { content: ""; display: inline-block; width: 14px; height: 14px; margin-left: 5px; vertical-align: -2px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8a8a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='13' r='8'/%3E%3Cpath d='M12 9v4l2 2'/%3E%3Cpath d='M9 2h6'/%3E%3C/svg%3E") center / contain no-repeat; }
 </style>
 </head>
 <body>
@@ -4912,6 +4913,16 @@ function toggleMute() {
     mkBtn("Cancel", "", bx.close)
   ]));
 }
+    function paintDisap(secs) {
+  var n = document.getElementById("nm");
+  if (n) n.classList.toggle("disap", Number(secs) > 0);
+}
+window.addEventListener("load", async function () {
+  try {
+    var r = await api("GET", "/" + gid + "/disappear");
+    if (r.ok) paintDisap(r.data.secs);
+  } catch (e) {}
+});
 async function openDisappear() {
   var r = await api("GET", "/" + gid + "/disappear");
   var cur = r.ok ? Number(r.data.secs) || 0 : 0;
@@ -4924,6 +4935,7 @@ async function openDisappear() {
       if (o[1] === cur) return;
       var s = await api("POST", "/" + gid + "/disappear", { secs: o[1] });
       toast(s.ok ? (o[1] ? "Disappearing messages on" : "Disappearing messages off") : (s.data.error || "Could not change"));
+          if (s.ok) paintDisap(o[1]);
     }));
   });
   list.push(mkBtn("Cancel", "", bx.close));
