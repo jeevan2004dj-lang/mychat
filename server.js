@@ -15,6 +15,7 @@ const tasksRoutes = require("./routes/tasks");
 const groupsRoutes = require("./routes/groups"); // GROUPS
 
 app.use("/api/auth", require("./routes/auth"));
+app.use("/api/invite", require("./routes/invite")); // INVITE
 app.use("/api/chats", require("./routes/chats"));
 app.use("/api/push", pushRoutes);
 app.use("/api/tasks", tasksRoutes);
