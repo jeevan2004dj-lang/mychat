@@ -61,15 +61,17 @@
 
   <!-- SIGNUP -->
   <div id="vSignup" class="hide">
-    <div class="sub">Create your account</div>
-    <label>Name</label>
+      <div class="sub">Create your account</div>
+    <label>Name <span style="color:#d32f2f">*</span></label>
     <input id="sName" type="text" maxlength="30" placeholder="Letters, numbers, space, _">
-    <label>Email</label>
+    <label>Email <span style="color:#d32f2f">*</span></label>
     <input id="sEmail" type="email" placeholder="you@example.com">
-    <label>Mobile number</label>
+    <label>Mobile number <span style="color:#d32f2f">*</span></label>
     <input id="sMobile" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit mobile">
-    <label>Password</label>
+    <label>Password <span style="color:#d32f2f">*</span></label>
     <input id="sPass" type="password" placeholder="At least 6 characters">
+    <label>Invited by (optional)</label>
+    <input id="sInviter" type="text" maxlength="30" placeholder="Friend's MyChat name">
     <div id="sCaptcha" class="cf"></div>
     <button id="sBtn">Send code to my email</button>
     <button id="toLogin1" class="link">Back to login</button>
@@ -373,8 +375,7 @@ $('soBtn').onclick = async function () {
   if (!/^[0-9]{6}$/.test(code)) return say($('soMsg'), 'Enter the 6-digit code');
   $('soBtn').disabled = true;
   try {
-    var r = await post('/api/auth/signup/verify', { email: signupEmail, code: code, deviceId: getDeviceId() });
-    if (r.ok) { stopSTimer(); return saveLogin(r.data); }
+      var r = await post('/api/auth/signup/verify', { email: signupEmail, code: code, deviceId: getDeviceId(), invitedBy: $('sInviter').value.trim() });    if (r.ok) { stopSTimer(); return saveLogin(r.data); }
     say($('soMsg'), r.data.error || 'Wrong code');
     var err = String(r.data.error || '');
     if (err.indexOf('start again') > -1 || err.indexOf('try again') > -1 || err.indexOf('expired') > -1 || err.indexOf('maximum limit') > -1) {
