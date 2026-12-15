@@ -4440,7 +4440,23 @@ async function exportChat() {
     toast("Cannot reach the server");
   }
 }
-
+async function openDisappear() {
+  var r = await api("GET", "/" + chatId + "/disappear");
+  var cur = r.ok ? Number(r.data.secs) || 0 : 0;
+  var bx = openBox("Disappearing messages");
+  bx.box.appendChild(noteLine("Only for you. New messages vanish from your phone after this time. " + otherName + " keeps their messages."));
+  var list = [];
+  [["Never", 0], ["24 hours", 86400], ["7 days", 604800], ["90 days", 7776000]].forEach(function (o) {
+    list.push(mkBtn((o[1] === cur ? "\u2713 " : "") + o[0], o[1] === cur ? "main" : "", async function () {
+      bx.close();
+      if (o[1] === cur) return;
+      var s = await api("POST", "/" + chatId + "/disappear", { secs: o[1] });
+      toast(s.ok ? (o[1] ? "Disappearing messages on" : "Disappearing messages off") : (s.data.error || "Could not change"));
+    }));
+  });
+  list.push(mkBtn("Cancel", "", bx.close));
+  bx.box.appendChild(btnRow(list));
+}
 async function clearChat() {
   if (!confirm("Clear this chat for you? " + otherName + " keeps the messages.")) return;
   var r = await api("POST", "/" + chatId + "/clear");
@@ -4458,7 +4474,7 @@ function openMenu(ev) {
   openMenuAll(ev);
   if (wasOpen) return;
   var keep = ["Video call", "Audio call", "Search in chat", "Starred messages", "Media, links and docs", "Reminders", "Scheduled messages", "Safe Trip"];
-    var rest = ["Appearance", "Hide and lock", "Special alert", "Watch video", "Export chat", "Chat analytics", "Block contact", "Unblock contact", "Clear chat"];  var main = [], more = [];
+    var rest = ["Appearance", "Hide and lock", "Special alert", "Watch video", "Export chat", "Chat analytics", "Disappearing messages", "Block contact", "Unblock contact", "Clear chat"];  var main = [], more = [];
   Array.prototype.slice.call(gm.children).forEach(function (b) {
     (keep.indexOf(b.textContent) > -1 ? main : more).push(b);
   });
@@ -4510,7 +4526,8 @@ function openMenuAll(ev) {
     ["Media, links and docs", openGallery],
         ["Export chat", exportChat],
     ["Chat analytics", function () { window.location.href = "chat-analytics.html?id=" + chatId + "&name=" + encodeURIComponent(otherName); }],
-        ["Safe Trip", openSafeTrip],
+       ["Disappearing messages", openDisappear], 
+   ["Safe Trip", openSafeTrip],
     [iBlocked ? "Unblock contact" : "Block contact", toggleBlock],
     ["Clear chat", clearChat]
     ].concat(window.MyChatChatMenu ? window.MyChatChatMenu.items() : []).forEach(function (it) {
