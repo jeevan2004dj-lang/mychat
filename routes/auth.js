@@ -3,6 +3,7 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
 const db = require("../db");
+const invite = require("./invite"); // INVITE
 
 const router = express.Router();
 
@@ -222,6 +223,7 @@ router.post("/signup/verify", async (req, res) => {
     await conn.query("UPDATE device_signups SET cnt = cnt + 1 WHERE device_id = ?", [deviceId]);
     await conn.query("INSERT INTO device_accounts (user_id, device_id, created_ms) VALUES (?, ?, ?)", [result.insertId, deviceId, Date.now()]);
     await conn.commit();
+        await invite.recordSignup(result.insertId, p.mobile, req.body.invitedBy); // INVITE
 
     await db.query("DELETE FROM signup_pending WHERE email = ?", [email]);
     const user = { id: result.insertId, username: p.username };
