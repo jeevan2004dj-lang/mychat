@@ -711,9 +711,9 @@ function openChat(id, name) {
   } else {
     setTimeout(function () {
       markRead("c" + id, getChat(Number(id)));
-      window.location.href = "chat.html?id=" + encodeURIComponent(id) +
+          window.location.href = "chat.html?id=" + encodeURIComponent(id) +
         "&name=" + encodeURIComponent(name);
-    }, 220);
+    }, 300);
   }
 }
 
@@ -747,9 +747,9 @@ function openGroup(id, name) {
     render();
   } else {
     setTimeout(function () {
-      markRead("g" + id, getGroup(id));
+           markRead("g" + id, getGroup(id));
       window.location.href = url;
-    }, 220);
+    }, 300);
   }
 }
 window.closeRight = closeRight;
@@ -1238,6 +1238,11 @@ function validUsername(q) {
 }
 
 function render() {
+  if (Date.now() < (window.__mcHold || 0) && selectedIds().length === 0) {
+    clearTimeout(window.__mcT);
+    window.__mcT = setTimeout(render, (window.__mcHold - Date.now()) + 20);
+    return;
+  }
   applyRead();
   chatBadge();
   var keepTop = list.scrollTop;
