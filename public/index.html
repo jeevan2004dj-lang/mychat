@@ -1424,7 +1424,7 @@ function render() {
     // rows come up one by one, only when the page opens
   if (!window.__introAt) window.__introAt = Date.now();
   var gone = Date.now() - window.__introAt;
-  if (gone < 700) {
+  if (false) {
     list.querySelectorAll(".row").forEach(function (r, i) {
       r.style.animation = "rowIn .35s ease " + (Math.min(i, 5) * 60 - gone) + "ms backwards";
     });
@@ -1441,8 +1441,8 @@ async function loadChats() {
     chats = r.data.chats || [];
     sortChats();
     if (!window.__drawn || JSON.stringify(chats) !== before) { window.__drawn = true; render(); }
- fetchPresence();
-prefetchChats();
+fetchPresence();
+setTimeout(prefetchChats, 8000);
   } catch (e) {
     showErr("Cannot reach the server");
   }
@@ -1454,7 +1454,7 @@ function prefetchOne(c) {
     var d = r.data;
     var list = d.messages || [];
     function more() {
-      if (!d.has_older || !list.length || list.length >= 5000 || !navigator.onLine) return Promise.resolve();
+      if (!d.has_older || !list.length || list.length >= 300 || !navigator.onLine) return Promise.resolve();
       return MyChatOffline.getJSON(base + "?before=" + list[0].id, { cache: false }).then(function (r2) {
         if (!r2.ok || r2.cached) return;
         var older = r2.data.messages || [];
@@ -1473,7 +1473,7 @@ function prefetchOne(c) {
 function prefetchChats() {
   if (!navigator.onLine || window.__pf) return;
   window.__pf = true;
-  var top = chats.slice(0, 15);
+  var top = chats.slice(0, 5);
   (function next(i) {
     if (i >= top.length || !navigator.onLine) { setTimeout(function () { window.__pf = false; }, 300000); return; }
     prefetchOne(top[i]).then(function () { next(i + 1); }, function () { next(i + 1); });
