@@ -59,6 +59,7 @@
   var SPK = '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/>';
   var FLIP = '<polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>';
   var PHONE = '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>';
+  var SHARE = '<rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/><polyline points="8 12 12 8 16 12"/><line x1="12" y1="8" x2="12" y2="15"/>';
 
   /* ---------- Styles ---------- */
   var cssDone = false;
@@ -84,7 +85,7 @@
       "@keyframes mcwave{0%,100%{height:8px}50%{height:30px}}" +
       ".mc-up .mc-ring{display:none}.mc-up .mc-wave{display:flex}" +
       "#mcRV{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;z-index:1;opacity:0;pointer-events:none}" +
-      ".mc-rv #mcRV{opacity:1}.mc-rv .mc-stage{visibility:hidden}.mc-rv .mc-top{text-shadow:0 1px 6px rgba(0,0,0,.7)}" +
+      ".mc-share #mcRV{object-fit:contain}.mc-rv #mcRV{opacity:1}.mc-rv .mc-stage{visibility:hidden}.mc-rv .mc-top{text-shadow:0 1px 6px rgba(0,0,0,.7)}" +
       "#mcLV{position:absolute;z-index:4;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 128px);width:96px;height:136px;object-fit:cover;border-radius:14px;background:#222;border:2px solid rgba(255,255,255,.25);display:none}" +
           ".mc-lv #mcLV{display:block}.mc-mirror #mcLV{transform:scaleX(-1)}" +
       "#mcLV,#mcRV,#mcCall.mc-mini{touch-action:none}" +
@@ -407,7 +408,8 @@
       else c.pend.push(m.c);
     } else if (m.t === "state") {
       c.remoteCam = !!m.cam;
-      c.remoteMic = m.mic !== false;
+           c.remoteMic = m.mic !== false;
+      c.remoteShare = !!m.share;
       if (c.remoteCam) c.videoMode = true;
       updateUI();
     } else if (m.t === "emoji") {
@@ -488,7 +490,7 @@
     c.timer = setInterval(tick, 1000);
   }
 
-  function sendState(c) { sig(c, { t: "state", cam: !!c.camOn, mic: !!c.micOn }); }
+  function sendState(c) { sig(c, { t: "state", cam: !!(c.camOn || c.sharing), share: !!c.sharing, mic: !!c.micOn }); }
 
   function setQuality(c) {
     try {
@@ -1227,6 +1229,7 @@
   }
 
   function toggleCam() {
+    if (call && call.sharing) { stopShare(call, true); return; }
     var c = call;
     if (!c || !c.local) return;
     if (c.camOn) {
@@ -1247,6 +1250,117 @@
     var c = call;
     if (!c || !c.camOn) return;
     startCam(c, c.facing === "user" ? "environment" : "user");
+  }
+
+  function shareNative() {
+    var C = window.Capacitor;
+    return C && C.Plugins && C.Plugins.ScreenShareNative ? C.Plugins.ScreenShareNative : null;
+  }
+
+  function shareClean(c) {
+    var t = c.shareTrack;
+    c.shareTrack = null;
+    if (t) { t.onended = null; try { t.stop(); } catch (e) {} }
+    clearInterval(c.shareIv);
+    c.shareIv = null;
+    if (c.shareNat) {
+      var P = shareNative();
+      if (P) { try { var r = P.stop(); if (r && r.catch) r.catch(function () {}); } catch (e) {} }
+      (c.shareHandles || []).forEach(function (h) { try { h.remove(); } catch (e) {} });
+    }
+    c.shareHandles = [];
+    c.shareNat = false;
+  }
+
+  function stopShare(c, cam) {
+    if (!c || !c.sharing) return;
+    c.sharing = false;
+    shareClean(c);
+    if (cam) {
+      startCam(c);
+    } else {
+      if (c.vSender) c.vSender.replaceTrack(null).catch(function () {});
+      sendState(c);
+      updateUI();
+    }
+  }
+
+  function beginShare(c, t) {
+    if (call !== c || c.over) { try { t.stop(); } catch (e) {} shareClean(c); return; }
+    c.camBefore = c.camOn;
+    fxStop(c, false);
+    var old = c.local.getVideoTracks()[0];
+    if (old) { old.stop(); c.local.removeTrack(old); }
+    c.camOn = false;
+    try { t.contentHint = "detail"; } catch (e) {}
+    c.shareTrack = t;
+    c.sharing = true;
+    c.videoMode = true;
+    t.onended = function () { if (c.sharing && c.shareTrack === t) stopShare(c, c.camBefore); };
+    return c.vSender.replaceTrack(t).then(function () { sendState(c); updateUI(); });
+  }
+
+  function startNative(c, P) {
+    var cv = document.createElement("canvas");
+    var x = cv.getContext("2d");
+    var img = new Image();
+    var busy = false;
+    cv.width = 720; cv.height = 1280;
+    x.fillStyle = "#000";
+    x.fillRect(0, 0, cv.width, cv.height);
+    function draw() {
+      if (!img.naturalWidth) return;
+      if (cv.width !== img.naturalWidth || cv.height !== img.naturalHeight) {
+        cv.width = img.naturalWidth;
+        cv.height = img.naturalHeight;
+      }
+      x.drawImage(img, 0, 0);
+    }
+    img.onload = function () { busy = false; draw(); };
+    img.onerror = function () { busy = false; };
+    function got(d) {
+      if (!c.shareNat || busy || !d || !d.data) return;
+      busy = true;
+      img.src = "data:image/jpeg;base64," + d.data;
+    }
+    function keep(p) {
+      return Promise.resolve(p).then(function (h) { if (h) c.shareHandles.push(h); });
+    }
+    c.shareNat = true;
+    c.shareHandles = [];
+    var t = cv.captureStream(10).getVideoTracks()[0];
+    c.shareIv = setInterval(draw, 700);
+    return Promise.all([
+      keep(P.addListener("frame", got)),
+      keep(P.addListener("stopped", function () { if (c.sharing && c.shareNat) stopShare(c, c.camBefore); }))
+    ]).then(function () { return P.start({ width: 720, fps: 8 }); }).then(function () { return t; });
+  }
+
+  function toggleShare() {
+    var c = call;
+    if (!c || !c.local || c.over) return;
+    if (c.sharing) { stopShare(c, c.camBefore); return; }
+    if (c.shareBusy) return;
+    if (!c.t0 || !c.vSender) { toast("Wait until the call is connected"); return; }
+    var end = function () { c.shareBusy = false; };
+    var P = shareNative();
+    if (P) {
+      c.shareBusy = true;
+      startNative(c, P).then(function (t) { return beginShare(c, t); })
+        .catch(function () { shareClean(c); toast("Screen share was not started"); })
+        .then(end);
+      return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+      toast("Screen share is not supported in this browser");
+      return;
+    }
+    c.shareBusy = true;
+    navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 15, max: 30 } }, audio: false }).then(function (s) {
+      var t = s.getVideoTracks()[0];
+      if (!t || call !== c || c.over) { stopStream(s); return; }
+      return beginShare(c, t);
+    }).catch(function () { toast("Screen share was not started"); }).then(end);
   }
 
   function toggleSpeaker() {
@@ -1306,8 +1420,8 @@
     fxCss();
     ui.ctl.classList.toggle("five", !!c.videoMode);
     var defs = c.videoMode
-      ? [["mic", MIC, "Mute", toggleMic], ["cam", VID, "Camera", toggleCam], ["flip", FLIP, "Flip", flipCam], ["fx", SPARK, "Effects", openFx], ["end", PHONE, "End", endCall]]
-      : [["mic", MIC, "Mute", toggleMic], ["spk", SPK, "Speaker", toggleSpeaker], ["vid", VID, "Video", toggleCam], ["end", PHONE, "End", endCall]];
+      ? [["mic", MIC, "Mute", toggleMic], ["cam", VID, "Camera", toggleCam], ["flip", FLIP, "Flip", flipCam], ["fx", SPARK, "Effects", openFx], ["share", SHARE, "Share", toggleShare], ["end", PHONE, "End", endCall]]
+      : [["mic", MIC, "Mute", toggleMic], ["spk", SPK, "Speaker", toggleSpeaker], ["vid", VID, "Video", toggleCam], ["share", SHARE, "Share", toggleShare], ["end", PHONE, "End", endCall]];
     defs.forEach(function (d) {
       var b = el("button", "mc-b" + (d[0] === "end" ? " end" : ""), "<span>" + ic(d[1]) + "</span>" + d[2]);
       b.type = "button";
@@ -1325,15 +1439,18 @@
     var cl = ui.root.classList;
     cl.toggle("mc-rv", !!c.remoteCam);
     cl.toggle("mc-lv", !!c.camOn);
-    cl.toggle("mc-mirror", c.facing === "user");
+   cl.toggle("mc-mirror", c.facing === "user" && !c.sharing);
+    cl.toggle("mc-share", !!c.remoteShare);
        cl.toggle("mc-up", !!c.t0);
         if (cl.contains("mc-swap") && !(c.remoteCam && c.camOn)) { cl.remove("mc-swap"); resetPos(ui.root); }
     showCtl();
     if (ui.btn.mic) ui.btn.mic.classList.toggle("on", !c.micOn);
-    if (ui.btn.cam) ui.btn.cam.classList.toggle("on", !c.camOn);
+      if (ui.btn.cam) ui.btn.cam.classList.toggle("on", !c.camOn);
+    if (ui.btn.share) ui.btn.share.classList.toggle("on", !!c.sharing);
     ui.tags.innerHTML = "";
     if (c.t0 && c.videoMode && !c.remoteCam) ui.tags.appendChild(el("div", "mc-tag", "Camera off"));
-    if (c.t0 && !c.remoteMic) ui.tags.appendChild(el("div", "mc-tag", "Muted"));
+       if (c.t0 && !c.remoteMic) ui.tags.appendChild(el("div", "mc-tag", "Muted"));
+    if (c.sharing) ui.tags.appendChild(el("div", "mc-tag", "You are sharing your screen"));
   }
 
   /* ---------- End ---------- */
@@ -1346,6 +1463,7 @@
     unlockScreen();
     try { if (c.pc) c.pc.close(); } catch (e) {}
       fxEnd(c);
+      shareClean(c);
     if (c.local) stopStream(c.local);
     try { if (ui) { ui.rv.srcObject = null; ui.lv.srcObject = null; } } catch (e) {}
   }
