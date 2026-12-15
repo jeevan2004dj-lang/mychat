@@ -29,6 +29,7 @@
 
   .chatbar { flex: none; height: 72px; box-sizing: border-box; border-bottom: 1px solid var(--bd); }
   .chatbar .who { flex: 1; min-width: 0; }
+   #nm.disap::after { content: ""; display: inline-block; width: 14px; height: 14px; margin-left: 5px; vertical-align: -2px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8a8a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='13' r='8'/%3E%3Cpath d='M12 9v4l2 2'/%3E%3Cpath d='M9 2h6'/%3E%3C/svg%3E") center / contain no-repeat; }
   .chatbar .avatar { width: 44px; height: 44px; flex: none; }
   .chatbar .count { flex: 1; font-size: 18px; font-weight: 600; }
   #selbar { overflow-x: auto; scrollbar-width: none; }
@@ -4440,7 +4441,17 @@ async function exportChat() {
     toast("Cannot reach the server");
   }
 }
-async function openDisappear() {
+function paintDisap(secs) {
+  var n = document.getElementById("nm");
+  if (n) n.classList.toggle("disap", Number(secs) > 0);
+}
+window.addEventListener("load", async function () {
+  try {
+    var r = await api("GET", "/" + chatId + "/disappear");
+    if (r.ok) paintDisap(r.data.secs);
+  } catch (e) {}
+});
+ async function openDisappear() {
   var r = await api("GET", "/" + chatId + "/disappear");
   var cur = r.ok ? Number(r.data.secs) || 0 : 0;
   var bx = openBox("Disappearing messages");
@@ -4452,6 +4463,7 @@ async function openDisappear() {
       if (o[1] === cur) return;
       var s = await api("POST", "/" + chatId + "/disappear", { secs: o[1] });
       toast(s.ok ? (o[1] ? "Disappearing messages on" : "Disappearing messages off") : (s.data.error || "Could not change"));
+           if (s.ok) paintDisap(o[1]);
     }));
   });
   list.push(mkBtn("Cancel", "", bx.close));
