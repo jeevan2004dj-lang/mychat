@@ -1377,7 +1377,22 @@
       });
     }).catch(function () { toast("Could not change the speaker"); });
   }
-
+  var ROT = '<polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>';
+  function rotateView() {
+    var c = call;
+    if (!c || !c.remoteShare) return;
+    c.rot = ((c.rot || 0) + 90) % 360;
+    updateUI();
+  }
+  (function () {
+    var s = document.createElement("style");
+    s.textContent =
+      "#mcCall.mc-r90:not(.mc-mini) #mcRV,#mcCall.mc-r270:not(.mc-mini) #mcRV{inset:auto;left:50%;top:50%;width:100vh;height:100vw}" +
+      "#mcCall.mc-r90:not(.mc-mini) #mcRV{transform:translate(-50%,-50%) rotate(90deg)}" +
+      "#mcCall.mc-r270:not(.mc-mini) #mcRV{transform:translate(-50%,-50%) rotate(270deg)}" +
+      "#mcCall.mc-r180:not(.mc-mini) #mcRV{transform:rotate(180deg)}";
+    document.head.appendChild(s);
+  })();
   /* ---------- Call screen ---------- */
   function openCallUI() {
     if (ui) return;
@@ -1420,8 +1435,8 @@
     fxCss();
     ui.ctl.classList.toggle("five", !!c.videoMode);
     var defs = c.videoMode
-      ? [["mic", MIC, "Mute", toggleMic], ["cam", VID, "Camera", toggleCam], ["flip", FLIP, "Flip", flipCam], ["fx", SPARK, "Effects", openFx], ["share", SHARE, "Share", toggleShare], ["end", PHONE, "End", endCall]]
-      : [["mic", MIC, "Mute", toggleMic], ["spk", SPK, "Speaker", toggleSpeaker], ["vid", VID, "Video", toggleCam], ["share", SHARE, "Share", toggleShare], ["end", PHONE, "End", endCall]];
+      ? [["mic", MIC, "Mute", toggleMic], ["cam", VID, "Camera", toggleCam], ["flip", FLIP, "Flip", flipCam], ["fx", SPARK, "Effects", openFx], ["share", SHARE, "Share", toggleShare], ["rot", ROT, "Rotate", rotateView], ["end", PHONE, "End", endCall]]
+      : [["mic", MIC, "Mute", toggleMic], ["spk", SPK, "Speaker", toggleSpeaker], ["vid", VID, "Video", toggleCam], ["share", SHARE, "Share", toggleShare], ["rot", ROT, "Rotate", rotateView], ["end", PHONE, "End", endCall]];
     defs.forEach(function (d) {
       var b = el("button", "mc-b" + (d[0] === "end" ? " end" : ""), "<span>" + ic(d[1]) + "</span>" + d[2]);
       b.type = "button";
@@ -1440,7 +1455,12 @@
     cl.toggle("mc-rv", !!c.remoteCam);
     cl.toggle("mc-lv", !!c.camOn);
    cl.toggle("mc-mirror", c.facing === "user" && !c.sharing);
-    cl.toggle("mc-share", !!c.remoteShare);
+   cl.toggle("mc-share", !!c.remoteShare);
+if (!c.remoteShare) c.rot = 0;
+cl.toggle("mc-r90", c.rot === 90);
+cl.toggle("mc-r180", c.rot === 180);
+cl.toggle("mc-r270", c.rot === 270);
+if (ui.btn.rot) ui.btn.rot.style.display = c.remoteShare ? "" : "none";
        cl.toggle("mc-up", !!c.t0);
         if (cl.contains("mc-swap") && !(c.remoteCam && c.camOn)) { cl.remove("mc-swap"); resetPos(ui.root); }
     showCtl();
