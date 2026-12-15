@@ -398,6 +398,7 @@ if (!localStorage.getItem("mychat_token")) {
         <input id="searchInp" type="text" placeholder="Search chats or type a username" autocomplete="off">
       </div>
       <button class="gbtn" id="newGroupBtn" type="button">+ New group</button>
+            <button class="gbtn" type="button" onclick="MCInvite.open()">Invite</button>
     </div>
     <div class="chips" id="chips">
       <button type="button" class="on" data-f="all">All</button>
@@ -446,6 +447,7 @@ if (!localStorage.getItem("mychat_token")) {
 <script src="/socket.io/socket.io.js"></script>
 <script src="offline.js"></script>
 <script src="call.js"></script>
+  <script src="invite.js"></script>
 <script>
 var token = localStorage.getItem("mychat_token");
 var myName = localStorage.getItem("mychat_user") || "";
@@ -1993,7 +1995,22 @@ async function startChat(username) {
     });
     if (res.status === 401) { logout(); return; }
     var data = await res.json();
-    if (!res.ok) { showErr(data.error || "Something went wrong"); return; }
+       if (!res.ok) {
+      showErr(data.error || "Something went wrong");
+      if (data.error === "User not found") {
+        clearTimeout(errTimer); // keep the Invite button on screen
+        err.style.display = "flex";
+        err.style.justifyContent = "space-between";
+        err.style.alignItems = "center";
+        var ib = document.createElement("button");
+        ib.type = "button";
+        ib.textContent = "Invite";
+        ib.style.cssText = "border:0;border-radius:20px;padding:8px 18px;background:#128c7e;color:#fff;font-weight:600;cursor:pointer";
+        ib.onclick = function () { MCInvite.open(u); };
+        err.appendChild(ib);
+      }
+      return;
+    }
     searchInp.value = "";
     searchQuery = "";
     openChat(data.chatId, data.name);
