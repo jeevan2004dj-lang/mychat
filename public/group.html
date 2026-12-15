@@ -30,7 +30,7 @@
   .chatbar .count { flex: 1; font-size: 18px; font-weight: 600; }
   #selbar { overflow-x: auto; scrollbar-width: none; }
   #selbar::-webkit-scrollbar { display: none; }
-  #selAll, #selStar, #selPin, #selInfo, #selRemind { display: none !important; }
+   #selAll, #selPin, #selInfo, #selRemind { display: none !important; }
   #selbar .count { flex: 1 0 auto; min-width: 30px; }
   .iconbtn svg, .back svg { display: block; }
   .inputbar { flex: none; align-items: center; }
@@ -533,6 +533,11 @@ html[data-theme="light"]:not(.live) #calBtn svg,
 html[data-theme="light"]:not(.live) #meetBtn,
 html[data-theme="light"]:not(.live) #meetBtn svg { color: #0a9d12 !important; stroke: #0a9d12 !important; }
 #backBtn { touch-action: manipulation; -webkit-tap-highlight-color: transparent; min-width: 44px; min-height: 44px; justify-content: center; padding: 10px !important; margin-right: 2px !important; }
+.meta .stm { display: inline-flex; align-items: center; }
+.meta .stm svg { width: 10px; height: 10px; }
+.starfly { position: fixed; z-index: 200; pointer-events: none; animation: starfly .8s ease-out forwards; }
+@keyframes starfly { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(-38px); opacity: 0; } }
+.mimg { min-height: 150px; background: rgba(128,128,128,0.12); }
 </style>
 </head>
 <body>
@@ -954,7 +959,7 @@ $("selMore").onclick = function (ev) {
   gm.innerHTML = "";
   var sm = selectedIds().map(function (id) { return byId[id]; }).filter(Boolean);
   var allStar = sm.length > 0 && sm.every(function (m) { return m.starred; });
-  [["Select all", "selAll"], [allStar ? "Unstar" : "Star", "selStar"], ["Pin", "selPin"], ["Message info", "selInfo"], ["Remind me", "selRemind"]].forEach(function (it) {
+  [["Select all", "selAll"], ["Pin", "selPin"], ["Message info", "selInfo"], ["Remind me", "selRemind"]].forEach(function (it) {
     var src = $(it[1]);
     if (src.style.display === "none") return;
     var label = it[1] === "selPin" ? src.getAttribute("aria-label") : it[0];
@@ -997,7 +1002,7 @@ function fit() {
   app.style.height = h + "px";
   app.style.top = top + "px";
   window.scrollTo(0, 0);
-  msgs.scrollTop = msgs.scrollHeight;
+  if (stick) msgs.scrollTop = msgs.scrollHeight;
 }
 if (!EMBED) {
   if (window.visualViewport) {
@@ -1950,8 +1955,8 @@ if (window.twemoji) twemoji.parse(qt);
     var im = document.createElement("img");
     im.className = "mimg";
        loadLocal(m, im);
-       im.onload = function () {
-      if (stick && !userMoving) msgs.scrollTop = msgs.scrollHeight;
+          im.onload = function () {
+      if (stick && !userMoving && selCount() === 0) msgs.scrollTop = msgs.scrollHeight;
     };
     im.onclick = function (ev) {
       if (selCount() > 0) return;
@@ -1990,7 +1995,7 @@ if (window.twemoji) twemoji.parse(qt);
   if (m.starred && !m.deleted) {
     var stm = document.createElement("span");
     stm.className = "stm";
-    stm.textContent = "\u2605";
+      stm.innerHTML = smallIcon(P.star, 10).replace('fill="none"', 'fill="#e0a800"').replace('stroke="currentColor"', 'stroke="#e0a800"');
     meta.appendChild(stm);
   }
   if (m.edited && !m.deleted) {
@@ -2068,7 +2073,8 @@ col.appendChild(rc);
     sx = ev.clientX;
     sy = ev.clientY;
     clearTimeout(timer);
-    timer = setTimeout(function () {
+       timer = setTimeout(function () {
+      window.__lp = true;
       ignoreClickUntil = Date.now() + 600;
       ensureSelected(m.id);
     }, 450);
@@ -2077,7 +2083,10 @@ col.appendChild(rc);
     if (Math.abs(ev.clientX - sx) > 10 || Math.abs(ev.clientY - sy) > 10) clearTimeout(timer);
   });
   ["pointerup", "pointercancel", "pointerleave"].forEach(function (n) {
-    row.addEventListener(n, function () { clearTimeout(timer); });
+   row.addEventListener(n, function () {
+      clearTimeout(timer);
+      if (window.__lp) { window.__lp = false; ignoreClickUntil = Date.now() + 700; }
+    });
   });
   row.addEventListener("contextmenu", function (ev) {
     ev.preventDefault();
@@ -2104,7 +2113,7 @@ col.appendChild(rc);
   arrow.className = "swarrow";
   arrow.innerHTML = icon(P.reply);
   row.appendChild(arrow);
-  var swX = 0, swY = 0, swing = false, swDx = 0;
+  var swX = 0, swY = 0, swing = false, swDx = 0, swBuzz = false;
   row.addEventListener("pointerdown", function (ev) {
     if (ev.pointerType === "mouse") return;
     swX = ev.clientX; swY = ev.clientY; swing = false; swDx = 0;
@@ -2117,6 +2126,7 @@ col.appendChild(rc);
       else return;
     }
     swDx = Math.max(0, Math.min(dx, 80));
+    if (swDx >= 60 && !swBuzz) { swBuzz = true; try { navigator.vibrate(25); } catch (e) {} }
     col.style.transition = "none";
     col.style.transform = "translateX(" + swDx + "px)";
     arrow.style.opacity = String(Math.min(1, swDx / 60));
@@ -2124,6 +2134,7 @@ col.appendChild(rc);
   function endSwipe() {
     if (swing) {
       if (swDx >= 60) startReply(m);
+      swBuzz = false;
       col.style.transition = "transform .15s";
       col.style.transform = "translateX(0)";
       arrow.style.opacity = "0";
@@ -2270,7 +2281,7 @@ msgs.addEventListener("scroll", function () {
   else if (stick && !isNearBottom()) msgs.scrollTop = msgs.scrollHeight;
   lastTop = msgs.scrollTop;
   updateDown();
-  if (msgs.scrollTop < 1500 && hasOlder && !loadingOlder && Date.now() - (window.__rl || 0) > 150) loadOlder();
+  if (userMoving && msgs.scrollTop < 1500 && hasOlder && !loadingOlder && Date.now() - (window.__rl || 0) > 150) loadOlder();
   if (unreadFrom && unreadAt && Date.now() - unreadAt > 3000 && isNearBottom()) clearUnread();
 });
 function userMove() {
@@ -2287,12 +2298,12 @@ document.addEventListener("keydown", function (e) {
   if (["PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown"].indexOf(e.key) >= 0 && document.activeElement !== inp) userMove();
 });
 setInterval(function () {
-  if (stick && !userMoving && msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight > 2) {
+  if (stick && !userMoving && selCount() === 0 && msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight > 2) {
     msgs.scrollTop = msgs.scrollHeight;
   }
 }, 100);
 new MutationObserver(function () {
-  if (stick && !userMoving) msgs.scrollTop = msgs.scrollHeight;
+  if (stick && !userMoving && selCount() === 0) msgs.scrollTop = msgs.scrollHeight;
 }).observe(msgs, { childList: true, subtree: true, characterData: true });
   ["pointerdown", "mousedown"].forEach(function (n) {
   downBtn.addEventListener(n, function (e) { if (document.activeElement === inp) e.preventDefault(); });
@@ -2944,6 +2955,20 @@ $("selStar").onclick = async function () {
     }
   }
   render("keep");
+  if (want) {
+    list.slice(0, 5).forEach(function (m) {
+      var r = msgs.querySelector('.mrow[data-id="' + m.id + '"] .msg');
+      if (!r) return;
+      var b = r.getBoundingClientRect();
+      var s = document.createElement("div");
+      s.className = "starfly";
+      s.innerHTML = smallIcon(P.star, 16).replace('fill="none"', 'fill="#e0a800"').replace('stroke="currentColor"', 'stroke="#e0a800"');
+      s.style.left = (b.left + b.width / 2 - 8) + "px";
+      s.style.top = (b.top + b.height / 2 - 8) + "px";
+      document.body.appendChild(s);
+      setTimeout(function () { s.remove(); }, 900);
+    });
+  }
   toast(okAll ? (want ? "Starred" : "Removed from starred") : "Could not star some messages");
 };
 $("selPin").onclick = async function () {
@@ -3801,7 +3826,7 @@ async function loadOld() {
       var oldest = messages.filter(function (x) { return x.id > 0; })[0];
       var cursor = oldest ? oldest.id : 0;
       var guard = 0;
-      while (navigator.onLine && !fromCache && cursor && guard++ < 1000) {
+      while (navigator.onLine && !fromCache && cursor && guard++ < 10) {
         var rr = await api("GET", "/" + gid + "/messages?before=" + cursor);
         if (!rr.ok) break;
         var lst = rr.data.messages || [];
@@ -5955,14 +5980,11 @@ function loadQueue(redraw) {
 }
 var snapTimer = null;
 function snap() {
-  if (window.MyChatOffline && myId) {
-    var rows = messages.filter(function (m) { return !m.queued && !m.pending && !m.failed && m.id > 0; });
-    MyChatOffline.putMessages("group", gid, rows);
-  }
   if (!window.MyChatOffline || !myId) return;
   clearTimeout(snapTimer);
   snapTimer = setTimeout(function () {
     var list = messages.filter(function (m) { return !m.queued && m.id > 0; }).slice(-200);
+    MyChatOffline.putMessages("group", gid, list.filter(function (m) { return !m.pending && !m.failed; }));
     MyChatOffline.cacheSet(MyChatOffline.msgKey("group", gid), {
       me: myId, admin_id: adminId, is_admin: amAdmin, name: gname, avatar_url: gavatar,
       perms: { only_admins_send: perms.send ? 1 : 0, only_admins_edit: perms.edit ? 1 : 0, only_admins_add: perms.add ? 1 : 0, only_admins_pin: perms.pin ? 1 : 0, join_approval: perms.approval ? 1 : 0 },
