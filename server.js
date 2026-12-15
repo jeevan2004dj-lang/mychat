@@ -3919,7 +3919,64 @@ async function deliverDuePollReminders() {
   }
   pollRemBusy = false;
 }
+/* ---------- Disappearing messages: hide old messages for the person who turned it on ---------- */
+let disapBusy = false;
+async function runDisappear() {
+  if (disapBusy) return;
+  disapBusy = true;
+  try {
+    const [rows] = await db.query(
+      "SELECT m.id, m.chat_id, p.user_id FROM chat_prefs p " +
+      "JOIN messages m ON m.chat_id = p.chat_id " +
+      "WHERE p.disap_secs > 0 AND m.id > p.disap_from " +
+      "AND m.created_at < DATE_SUB(NOW(), INTERVAL p.disap_secs SECOND) " +
+      "AND NOT EXISTS (SELECT 1 FROM message_hidden h WHERE h.message_id = m.id AND h.user_id = p.user_id) " +
+      "LIMIT 500"
+    );
+    if (rows.length) {
+      await db.query(
+        "INSERT IGNORE INTO message_hidden (message_id, user_id) VALUES ?",
+        [rows.map(function (r) { return [Number(r.id), Number(r.user_id)]; })]
+      );
+      const by = {};
+      rows.forEach(function (r) {
+        const k = r.user_id + ":" + r.chat_id;
+        if (!by[k]) by[k] = { u: Number(r.user_id), c: Number(r.chat_id), ids: [] };
+        by[k].ids.push(Number(r.id));
+      });
+      Object.keys(by).forEach(function (k) {
+        io.to("user:" + by[k].u).emit("messages_deleted", { chat_id: by[k].c, ids: by[k].ids, for_all: false });
+      });
+    }
 
+    const [grows] = await db.query(
+      "SELECT gm.id, gm.group_id, p.user_id FROM group_prefs p " +
+      "JOIN group_messages gm ON gm.group_id = p.group_id " +
+      "WHERE p.disap_secs > 0 AND gm.id > p.disap_from " +
+      "AND gm.created_at < DATE_SUB(NOW(), INTERVAL p.disap_secs SECOND) " +
+      "AND NOT EXISTS (SELECT 1 FROM group_message_hidden h WHERE h.message_id = gm.id AND h.user_id = p.user_id) " +
+      "LIMIT 500"
+    );
+    if (grows.length) {
+      await db.query(
+        "INSERT IGNORE INTO group_message_hidden (message_id, user_id) VALUES ?",
+        [grows.map(function (r) { return [Number(r.id), Number(r.user_id)]; })]
+      );
+      const gby = {};
+      grows.forEach(function (r) {
+        const k = r.user_id + ":" + r.group_id;
+        if (!gby[k]) gby[k] = { u: Number(r.user_id), g: Number(r.group_id), ids: [] };
+        gby[k].ids.push(Number(r.id));
+      });
+      Object.keys(gby).forEach(function (k) {
+        io.to("user:" + gby[k].u).emit("group_messages_deleted", { group_id: gby[k].g, ids: gby[k].ids, for_all: false });
+      });
+    }
+  } catch (e) {
+    console.error("Disappear failed", e);
+  }
+  disapBusy = false;
+}
 /* ---------- Busy mode: tell phones when a busy period starts or ends ---------- */
 let busyTimerBusy = false;
 
@@ -4043,6 +4100,10 @@ async function ensureChatExtras() {
   try {
     await groupsRoutes.ensureSchema();
   await addColTo("messages", "lat", "DOUBLE NULL");
+        await addColTo("chat_prefs", "disap_secs", "INT NOT NULL DEFAULT 0");
+    await addColTo("chat_prefs", "disap_from", "INT NOT NULL DEFAULT 0");
+    await addColTo("group_prefs", "disap_secs", "INT NOT NULL DEFAULT 0");
+    await addColTo("group_prefs", "disap_from", "INT NOT NULL DEFAULT 0");
     await addColTo("users", "profile_cfg", "TEXT NULL");
         await addColTo("messages", "file_removed", "TINYINT NOT NULL DEFAULT 0");
     await addColTo("messages", "files_saved_at", "BIGINT NULL");
@@ -4129,6 +4190,7 @@ ensurePrivacyColumns().then(ensureHideTables).then(ensureNotifColumn).then(ensur
     setInterval(deliverDueReminders, 15 * 1000);
     setInterval(deliverDuePollReminders, 15 * 1000);
     setInterval(checkBusy, 15 * 1000);
+        setInterval(runDisappear, 60 * 1000);
     setInterval(cleanupFiles, 60 * 60 * 1000);
         setTimeout(cleanupFiles, 120000);
     setInterval(cleanupGroupFiles, 60 * 60 * 1000);
