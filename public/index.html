@@ -572,7 +572,13 @@ function muteBadge() {
   s.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + BELL_PATHS + SLASH + '</svg>';
   return s;
 }
-
+function timerIcon() {
+  var s = document.createElement("span");
+  s.title = "Disappearing messages on";
+  s.style.cssText = "display:inline-block;margin-left:5px;vertical-align:-2px;color:var(--sub);line-height:0";
+  s.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M9 2h6"/></svg>';
+  return s;
+}
 /* ---------- Helpers ---------- */
 function isWide() {
   return window.matchMedia("(min-width: 900px)").matches;
@@ -872,6 +878,7 @@ function groupRow(g) {
   var nm = document.createElement("p");
   nm.className = "name";
   nm.textContent = "👥 " + g.name;
+    if (Number(g.disap_secs) > 0) nm.appendChild(timerIcon());
   var ls = document.createElement("p");
   var typTxt = groupTypingText(g.id);
   var draft = getGroupDraft(g.id);
@@ -1370,6 +1377,7 @@ function render() {
     var nm = document.createElement("p");
     nm.className = "name";
     nm.textContent = c.other_name;
+        if (Number(c.disap_secs) > 0) nm.appendChild(timerIcon());
     var ls = document.createElement("p");
     if (typingMap[c.id]) {
       ls.className = "last typingtxt";
