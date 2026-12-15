@@ -179,7 +179,7 @@ function toggleSelect(key) {
   updateSelUI();
   render();
 }
-function clearSelection() { toast0("cleared"); selected = {}; updateSelUI(); render(); }
+function clearSelection() { selected = {}; updateSelUI(); render(); }
 function toast0(t) { var d = document.createElement("div"); d.textContent = t; d.style.cssText = "position:fixed;top:10px;left:10px;background:#000;color:#fff;padding:6px 10px;z-index:99999"; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 2000); }
 document.getElementById("selClose").onclick = clearSelection;
 document.getElementById("selNone").onclick = clearSelection;
@@ -283,7 +283,9 @@ function makeRow(o) {
   a.addEventListener("touchcancel", pressEnd);
   a.addEventListener("contextmenu", function (ev) {
     ev.preventDefault();
-    if (selectedKeys().length === 0) { ignoreClickUntil = Date.now() + 400; toggleSelect(o.key); }
+    clearTimeout(pressTimer);
+    if (window.__lp) return;
+    if (selectedKeys().length === 0) { window.__lp = true; ignoreClickUntil = Date.now() + 600; toggleSelect(o.key); }
   });
   a.onclick = function (ev) {
     ev.preventDefault();
