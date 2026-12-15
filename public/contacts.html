@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contacts - MyChat</title>
+<link rel="manifest" href="/manifest.json">
+<script src="lock.js"></script>
+<script src="invite.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 14px; background: #f1f5f1; color: #1c2a21; display: flex; flex-direction: column; overflow: hidden; }
+  .hd {
+    flex: none; display: flex; align-items: center; gap: 8px; height: 84px; padding: 0 14px 26px;
+    font-size: 22px; font-weight: 700; color: #1c2a21;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 340 84' preserveAspectRatio='none'%3E%3Cpath d='M0 66C70 56 130 82 210 72S300 60 340 68V84H0Z' fill='%23c6efc2'/%3E%3Cpath d='M0 77C80 70 150 84 230 78S310 75 340 77V84H0Z' fill='%23f1f5f1'/%3E%3C/svg%3E") center / 100% 100% no-repeat, #e3f7e0;
+  }
+  .hd button { border: 0; background: none; color: #1f9d55; display: flex; padding: 4px; cursor: pointer; }
+  .sb { flex: none; position: relative; margin: 4px 14px 8px; }
+  .sb svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #0a9d12; pointer-events: none; }
+  .sb input { width: 100%; padding: 12px 14px 12px 42px; border: 1px solid #dcebe0; border-radius: 24px; font-size: 15px; outline: none; background: #fff; color: #1c2a21; box-shadow: 0 2px 6px rgba(0,0,0,.08); font-family: inherit; }
+  .sb input:focus { border-color: #0a9d12; }
+  .note { flex: none; display: none; margin: 0 14px 8px; padding: 12px 14px; background: #e9f7e6; border: 1px solid #d6efd2; border-radius: 14px; font-size: 13px; color: #333; line-height: 1.45; }
+  .note button { margin-top: 8px; padding: 8px 18px; border: 0; border-radius: 18px; background: #cdeccb; color: #146317; font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit; }
+  .list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 14px 24px; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 10px 4px; border-bottom: 1px solid #e6efe8; }
+  .av { width: 46px; height: 46px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 500; color: #111; }
+  .mid { flex: 1; min-width: 0; }
+  .nm { font-size: 16px; font-weight: 600; color: #111; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sub { font-size: 13px; color: #6b7b71; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .act { flex: none; padding: 8px 18px; border: 0; border-radius: 18px; font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; }
+  .act.chat { background: #e4fbe4; color: #0a7d10; }
+  .act.inv { background: #eef2ee; color: #3f6b4f; }
+  .act:disabled { opacity: .6; }
+  .empty { padding: 30px 10px; text-align: center; color: #6b7b71; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: rgba(30,40,35,.92); color: #fff; font-size: 13px; padding: 8px 14px; border-radius: 16px; display: none; max-width: 90%; text-align: center; z-index: 5; }
+</style>
+</head>
+<body>
+<div class="hd">
+  <button id="back" type="button" aria-label="Back"><svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg></button>
+  <div>Contacts</div>
+</div>
+<div class="sb">
+  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+  <input id="q" type="text" placeholder="Search name, number or username" autocomplete="off">
+</div>
+<div class="note" id="note"></div>
+<div class="list" id="list"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+var token = localStorage.getItem("mychat_token");
+if (!token) { window.location.href = "login.html"; return; }
+var P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.MCContacts;
+
+var items = [];      // phone contacts: { name, number, user }
+var looked = {};     // typed numbers: number -> username or ""
+var q = "";
+var loaded = false;
+var failed = false;
+var COLS = ["#e1fbe1", "#eee0fd", "#fdf4d5", "#ddf2fd", "#fde2e8"];
+
+function $(id) { return document.getElementById(id); }
+function toast(t) {
+  var e = $("toast");
+  e.textContent = t;
+  e.style.display = "block";
+  clearTimeout(toast.t);
+  toast.t = setTimeout(function () { e.style.display = "none"; }, 2600);
+}
+function clean(v) {
+  var d = String(v || "").replace(/[\s\-()]/g, "").replace(/^(\+91|91|0)(?=[6-9][0-9]{9}$)/, "");
+  return /^[6-9][0-9]{9}$/.test(d) ? d : "";
+}
+function setNote(html, btnText, fn) {
+  var n = $("note");
+  if (!html) { n.style.display = "none"; return; }
+  n.textContent = html;
+  if (btnText) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.textContent = btnText;
+    b.onclick = fn;
+    n.appendChild(document.createElement("br"));
+    n.appendChild(b);
+  }
+  n.style.display = "block";
+}
+async function match(numbers) {
+  var res = await fetch("/api/invite/match", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+    body: JSON.stringify({ numbers: numbers })
+  });
+  if (res.status === 401) { window.location.href = "login.html"; throw new Error("login"); }
+  if (!res.ok) throw new Error("fail");
+  var d = await res.json();
+  var map = {};
+  (d.users || []).forEach(function (u) { map[String(u.mobile)] = u.username; });
+  return map;
+}
+async function startChat(username, btn) {
+  btn.disabled = true;
+  try {
+    var res = await fetch("/api/chats", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+      body: JSON.stringify({ username: username })
+    });
+    if (res.status === 401) { window.location.href = "login.html"; return; }
+    var d = await res.json();
+    if (!res.ok) { toast(d.error || "Something went wrong"); btn.disabled = false; return; }
+    if (window.matchMedia("(min-width: 900px)").matches) {
+      window.location.href = "index.html?open=" + encodeURIComponent(d.chatId) + "&name=" + encodeURIComponent(d.name);
+    } else {
+      window.location.href = "chat.html?id=" + encodeURIComponent(d.chatId) + "&name=" + encodeURIComponent(d.name);
+    }
+  } catch (e) {
+    toast("Cannot reach the server");
+    btn.disabled = false;
+  }
+}
+
+function mkRow(name, sub, user, number, idx) {
+  var r = document.createElement("div");
+  r.className = "row";
+  var av = document.createElement("div");
+  av.className = "av";
+  av.style.background = COLS[idx % COLS.length];
+  av.textContent = String(name || "?").replace(/[^A-Za-z0-9]/g, "").slice(0, 2).toUpperCase() || "?";
+  var mid = document.createElement("div");
+  mid.className = "mid";
+  var nm = document.createElement("div");
+  nm.className = "nm";
+  nm.textContent = name;
+  var sb = document.createElement("div");
+  sb.className = "sub";
+  sb.textContent = sub;
+  mid.appendChild(nm);
+  mid.appendChild(sb);
+  var b = document.createElement("button");
+  b.type = "button";
+  if (user) {
+    b.className = "act chat";
+    b.textContent = "Chat";
+    b.onclick = function () { startChat(user, b); };
+  } else {
+    b.className = "act inv";
+    b.textContent = "Invite";
+    b.onclick = function () { window.MCInvite.open(number); };
+  }
+  r.appendChild(av);
+  r.appendChild(mid);
+  r.appendChild(b);
+  return r;
+}
+
+function render() {
+  var list = $("list");
+  list.innerHTML = "";
+  var s = q.trim().toLowerCase();
+  var digits = s.replace(/[^0-9]/g, "");
+  var rows = items.filter(function (it) {
+    if (!s) return true;
+    return it.name.toLowerCase().indexOf(s) >= 0 || (digits && it.number.indexOf(digits) >= 0) ||
+      (it.user && it.user.toLowerCase().indexOf(s) >= 0);
+  });
+  rows.sort(function (a, b) {
+    if (!!b.user !== !!a.user) return a.user ? -1 : 1;
+    return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1;
+  });
+  var i = 0;
+
+  // a typed number that is not in the phone contacts
+  var typed = clean(q);
+  if (typed && !items.some(function (it) { return it.number === typed; }) && typed in looked) {
+    list.appendChild(mkRow(typed, "Not in your contacts", looked[typed], typed, i++));
+  }
+  // a typed username (letters) that is not a contact
+  if (s && /^[A-Za-z_][A-Za-z0-9_ ]*$/.test(q.trim()) && !rows.some(function (it) { return it.user && it.user.toLowerCase() === s; })) {
+    list.appendChild(mkRow(q.trim(), "Username", q.trim(), "", i++));
+  }
+  rows.forEach(function (it) {
+    list.appendChild(mkRow(it.name, it.user ? it.number + " - @" + it.user : it.number, it.user, it.number, i++));
+  });
+  if (!list.firstChild) {
+    var e = document.createElement("div");
+    e.className = "empty";
+    e.textContent = failed ? "Cannot reach the server. Go back and open again."
+      : (loaded || !P) ? "No contacts found." : "Loading...";
+    list.appendChild(e);
+  }
+}
+
+var typeT = null;
+$("q").oninput = function () {
+  q = this.value;
+  render();
+  clearTimeout(typeT);
+  var n = clean(q);
+  if (!n || (n in looked) || items.some(function (it) { return it.number === n; })) return;
+  typeT = setTimeout(async function () {
+    try {
+      var m = await match([n]);
+      looked[n] = m[n] || "";
+      render();
+    } catch (e) {}
+  }, 350);
+};
+
+async function loadList() {
+  try {
+    var r = await P.list();
+    var seen = {};
+    var arr = [];
+    (r.contacts || []).forEach(function (c) {
+      var n = clean(c.number);
+      if (!n || seen[n]) return;
+      seen[n] = 1;
+      arr.push({ name: String(c.name || n), number: n, user: "" });
+    });
+    var map = {};
+    var nums = arr.map(function (x) { return x.number; });
+    if (nums.length) map = await match(nums);   // only numbers go to the server
+    arr.forEach(function (x) { x.user = map[x.number] || ""; });
+    items = arr;
+    loaded = true;
+    failed = false;
+  } catch (e) {
+    failed = true;
+  }
+  render();
+}
+
+function showDenied() {
+  setNote("Contacts are off. You can still search a number or username above and invite.", "Allow contacts", async function () {
+    try {
+      var st = await P.ask();
+      if (st.granted) { setNote(""); loadList(); }
+      else toast("Allow it in phone Settings > Apps > MyChat > Permissions");
+    } catch (e) {}
+  });
+}
+
+async function init() {
+  render();
+  if (!P) {
+    setNote("Contact list works in the Android app. You can still search a number or username above and invite.");
+    return;
+  }
+  try {
+    var st = await P.status();
+    if (!st.granted) st = await P.ask();
+    if (!st.granted) { loaded = true; render(); showDenied(); return; }
+  } catch (e) { loaded = true; render(); showDenied(); return; }
+  loadList();
+}
+
+$("back").onclick = function () { window.location.href = "index.html"; };
+window.__mcBack = function () { window.location.href = "index.html"; return "handled"; };
+init();
+})();
+</script>
+</body>
+</html>
