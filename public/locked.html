@@ -292,6 +292,12 @@ function makeRow(o) {
 
   var av = document.createElement("div");
   av.className = "avatar";
+  av.style.cursor = "pointer";
+  av.onclick = function (ev) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    toggleSelect(o.key);
+  };
   setAv(av, o.avatar, o.name);
   if (isSel) {
     var ck = document.createElement("span");
@@ -375,6 +381,10 @@ function groupLast(g, unread) {
 
 /* ---------- Draw the list ---------- */
 function render() {
+  if (window.__rq) return;
+  window.__rq = requestAnimationFrame(function () { window.__rq = 0; draw(); });
+}
+function draw() {
   var keepTop = list.scrollTop;
   list.innerHTML = "";
   if (chats.length === 0 && groups.length === 0) {
