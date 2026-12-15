@@ -414,8 +414,10 @@
       updateUI();
     } else if (m.t === "emoji") {
       emoShow(String(m.e || ""), !!m.a);
-    } else if (m.t === "restart" && c.caller && c.pc) {
+       } else if (m.t === "restart" && c.caller && c.pc) {
       sendOffer(c, true);
+       } else if (m.t === "ctl") {
+      onCtl(c, m);
     }
   }
 
@@ -1393,7 +1395,151 @@
       "#mcCall.mc-r180:not(.mc-mini) #mcRV{transform:rotate(180deg)}";
     document.head.appendChild(s);
   })();
-  /* ---------- Call screen ---------- */
+  var CURS = '<path d="M3 3l7 17 2.5-7.5L20 10z"/>';
+
+  function ctlBox(msg, btns) {
+    if (!ui) return;
+    var old = ui.root.querySelector(".mc-cb");
+    if (old) old.remove();
+    if (!msg) return;
+    var b = el("div", "mc-cb");
+    b.style.cssText = "position:absolute;z-index:10;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 70px);background:rgba(20,28,24,.96);color:#fff;border-radius:14px;padding:12px;text-align:center;font-size:14px";
+    var t = el("div");
+    t.textContent = msg;
+    b.appendChild(t);
+    var row = el("div");
+    row.style.cssText = "display:flex;gap:10px;justify-content:center;margin-top:10px";
+    btns.forEach(function (d) {
+      var x = el("button", "", d[0]);
+      x.type = "button";
+      x.style.cssText = "border:0;border-radius:18px;padding:8px 18px;font-size:14px;font-family:inherit;color:#fff;background:" + d[2];
+      x.onclick = function (e) { e.stopPropagation(); d[1](); };
+      row.appendChild(x);
+    });
+    b.appendChild(row);
+    ui.root.appendChild(b);
+  }
+
+  // B taps the Control button: ask, or stop
+  function toggleCtl() {
+    var c = call;
+    if (!c || !c.remoteShare) return;
+    if (c.ctlOn) {
+      c.ctlOn = false;
+      sig(c, { t: "ctl", a: "stop" });
+      toast("Control stopped");
+      updateUI();
+      return;
+    }
+    if (c.ctlReq) return;
+    c.ctlReq = true;
+    sig(c, { t: "ctl", a: "req" });
+    toast("Request sent. Waiting for answer");
+    setTimeout(function () { c.ctlReq = false; }, 20000);
+  }
+
+  // A allows: check the Android setting first
+  function ctlAccept(c) {
+    var P = shareNative();
+    if (!P || !P.isControlOn) { ctlBox(""); sig(c, { t: "ctl", a: "no", r: "na" }); return; }
+    P.isControlOn().then(function (r) {
+      if (r && r.on) {
+        c.ctlAllowed = true;
+        sig(c, { t: "ctl", a: "ok" });
+        ctlBox("Remote control is ON", [["Stop control", function () {
+          c.ctlAllowed = false;
+          ctlBox("");
+          sig(c, { t: "ctl", a: "stop" });
+          updateUI();
+        }, "#e5484d"]]);
+        updateUI();
+      } else {
+        ctlBox("");
+        sig(c, { t: "ctl", a: "no", r: "setup" });
+        toast("Turn on MyChat in Accessibility settings, then ask again");
+        P.openSettings().catch(function () {});
+      }
+    }).catch(function () { ctlBox(""); sig(c, { t: "ctl", a: "no" }); });
+  }
+
+  function ctlDo(c, m) {
+    if (!c.ctlAllowed || !c.sharing) return;
+    var P = shareNative();
+    if (!P) return;
+    var n = function (v) { v = Number(v); return isFinite(v) ? Math.max(0, Math.min(1, v)) : 0; };
+    try {
+      if (m.a === "tap") {
+        P.tap({ x: n(m.x), y: n(m.y), d: Math.max(50, Math.min(1000, Number(m.d) || 50)) }).catch(function () {});
+      } else {
+        P.swipe({ x1: n(m.x1), y1: n(m.y1), x2: n(m.x2), y2: n(m.y2), d: Math.max(80, Math.min(3000, Number(m.d) || 300)) }).catch(function () {});
+      }
+    } catch (e) {}
+  }
+
+  function onCtl(c, m) {
+    if (m.a === "req") {
+      if (!c.sharing || !c.shareNat) { sig(c, { t: "ctl", a: "no", r: "na" }); return; }
+      ctlBox((c.name || "The other person") + " wants to control your screen", [
+        ["Decline", function () { ctlBox(""); sig(c, { t: "ctl", a: "no" }); }, "#e5484d"],
+        ["Accept", function () { ctlAccept(c); }, "#2fbf6b"]
+      ]);
+    } else if (m.a === "ok") {
+      c.ctlReq = false;
+      c.ctlOn = true;
+      c.rot = 0;
+      toast("You can control the screen now");
+      updateUI();
+    } else if (m.a === "no") {
+      c.ctlReq = false;
+      c.ctlOn = false;
+      toast(m.r === "setup" ? "They must turn on Accessibility first. Ask again after that"
+        : m.r === "na" ? "Only the Android app screen can be controlled" : "Request declined");
+      updateUI();
+    } else if (m.a === "stop") {
+      c.ctlOn = false;
+      c.ctlAllowed = false;
+      ctlBox("");
+      toast("Control stopped");
+      updateUI();
+    } else if (m.a === "tap" || m.a === "swipe") {
+      ctlDo(c, m);
+    }
+  }
+
+  // B touches the shared screen: send tap or swipe to A
+  (function () {
+    var g = null;
+    function map(e, clamp) {
+      var c = call;
+      if (!c || !c.ctlOn || !ui || !ui.root.contains(e.target)) return null;
+      if (e.target.closest && e.target.closest(".mc-ctl,.mc-min,.mc-fx,.mc-cb")) return null;
+      var v = ui.rv, r = v.getBoundingClientRect(), vw = v.videoWidth, vh = v.videoHeight;
+      if (!vw || !vh) return null;
+      var k = Math.min(r.width / vw, r.height / vh), dw = vw * k, dh = vh * k;
+      var x = (e.clientX - (r.left + (r.width - dw) / 2)) / dw;
+      var y = (e.clientY - (r.top + (r.height - dh) / 2)) / dh;
+      if (clamp) return { x: Math.max(0, Math.min(1, x)), y: Math.max(0, Math.min(1, y)) };
+      return x < 0 || x > 1 || y < 0 || y > 1 ? null : { x: x, y: y };
+    }
+    document.addEventListener("pointerdown", function (e) {
+      var p = map(e, false);
+      g = p && e.isPrimary ? { x: p.x, y: p.y, t: Date.now(), id: e.pointerId } : null;
+    }, true);
+    document.addEventListener("pointerup", function (e) {
+      if (!g || g.id !== e.pointerId) return;
+      var s = g;
+      g = null;
+      var p = map(e, true), c = call;
+      if (!p || !c || !c.ctlOn) return;
+      var ms = Date.now() - s.t;
+      if (Math.hypot(p.x - s.x, p.y - s.y) < 0.02) {
+        sig(c, { t: "ctl", a: "tap", x: s.x, y: s.y, d: ms > 500 ? 700 : 50 });
+      } else {
+        sig(c, { t: "ctl", a: "swipe", x1: s.x, y1: s.y, x2: p.x, y2: p.y, d: Math.max(80, Math.min(1500, ms)) });
+      }
+    }, true);
+    document.addEventListener("pointercancel", function () { g = null; }, true);
+  })();
   function openCallUI() {
     if (ui) return;
     injectCss();
@@ -1435,8 +1581,8 @@
     fxCss();
     ui.ctl.classList.toggle("five", !!c.videoMode);
     var defs = c.videoMode
-      ? [["mic", MIC, "Mute", toggleMic], ["cam", VID, "Camera", toggleCam], ["flip", FLIP, "Flip", flipCam], ["fx", SPARK, "Effects", openFx], ["share", SHARE, "Share", toggleShare], ["rot", ROT, "Rotate", rotateView], ["end", PHONE, "End", endCall]]
-      : [["mic", MIC, "Mute", toggleMic], ["spk", SPK, "Speaker", toggleSpeaker], ["vid", VID, "Video", toggleCam], ["share", SHARE, "Share", toggleShare], ["rot", ROT, "Rotate", rotateView], ["end", PHONE, "End", endCall]];
+      ? [["mic", MIC, "Mute", toggleMic], ["cam", VID, "Camera", toggleCam], ["flip", FLIP, "Flip", flipCam], ["fx", SPARK, "Effects", openFx], ["share", SHARE, "Share", toggleShare], ["rot", ROT, "Rotate", rotateView], ["ctl", CURS, "Control", toggleCtl], ["end", PHONE, "End", endCall]]
+      : [["mic", MIC, "Mute", toggleMic], ["spk", SPK, "Speaker", toggleSpeaker], ["vid", VID, "Video", toggleCam], ["share", SHARE, "Share", toggleShare], ["rot", ROT, "Rotate", rotateView], ["ctl", CURS, "Control", toggleCtl], ["end", PHONE, "End", endCall]];
     defs.forEach(function (d) {
       var b = el("button", "mc-b" + (d[0] === "end" ? " end" : ""), "<span>" + ic(d[1]) + "</span>" + d[2]);
       b.type = "button";
@@ -1460,7 +1606,13 @@ if (!c.remoteShare) c.rot = 0;
 cl.toggle("mc-r90", c.rot === 90);
 cl.toggle("mc-r180", c.rot === 180);
 cl.toggle("mc-r270", c.rot === 270);
-if (ui.btn.rot) ui.btn.rot.style.display = c.remoteShare ? "" : "none";
+if (ui.btn.rot) ui.btn.rot.style.display = c.remoteShare && !c.ctlOn ? "" : "none";
+if (!c.remoteShare) { c.ctlOn = false; c.ctlReq = false; }
+if (!c.sharing && c.ctlAllowed) { c.ctlAllowed = false; ctlBox(""); }
+if (ui.btn.ctl) {
+  ui.btn.ctl.style.display = c.remoteShare ? "" : "none";
+  ui.btn.ctl.classList.toggle("on", !!c.ctlOn);
+}
        cl.toggle("mc-up", !!c.t0);
         if (cl.contains("mc-swap") && !(c.remoteCam && c.camOn)) { cl.remove("mc-swap"); resetPos(ui.root); }
     showCtl();
