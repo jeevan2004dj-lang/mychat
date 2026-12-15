@@ -1603,7 +1603,45 @@ router.post("/:id/clear", async function (req, res) {
     res.status(500).json({ error: "Server error" });
   }
 });
+/* ---------- Disappearing messages (only for me) ---------- */
+const DISAP_OK = [0, 86400, 604800, 7776000];
 
+router.get("/:id/disappear", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const gid = toId(req.params.id);
+    if (!gid) return res.status(400).json({ error: "Invalid group" });
+    if (!(await isMemberOf(gid, me))) return res.status(403).json({ error: "Not allowed" });
+    const [r] = await db.query("SELECT disap_secs FROM group_prefs WHERE group_id = ? AND user_id = ?", [gid, me]);
+    res.json({ secs: r.length ? Number(r[0].disap_secs) || 0 : 0 });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.post("/:id/disappear", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const gid = toId(req.params.id);
+    if (!gid) return res.status(400).json({ error: "Invalid group" });
+    if (!(await isMemberOf(gid, me))) return res.status(403).json({ error: "Not allowed" });
+    const secs = Number(req.body && req.body.secs);
+    if (DISAP_OK.indexOf(secs) < 0) return res.status(400).json({ error: "Invalid time" });
+    const [cur] = await db.query("SELECT disap_secs FROM group_prefs WHERE group_id = ? AND user_id = ?", [gid, me]);
+    if (cur.length && Number(cur[0].disap_secs) === secs) return res.json({ ok: true, secs: secs });
+    const [mx] = await db.query("SELECT COALESCE(MAX(id), 0) AS n FROM group_messages WHERE group_id = ?", [gid]);
+    await db.query(
+      "INSERT INTO group_prefs (group_id, user_id, disap_secs, disap_from) VALUES (?, ?, ?, ?) " +
+      "ON DUPLICATE KEY UPDATE disap_secs = VALUES(disap_secs), disap_from = VALUES(disap_from)",
+      [gid, me, secs, Number(mx[0].n)]
+    );
+    res.json({ ok: true, secs: secs });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
 /* ---------- appearance (look) of this group ---------- */
 // Priority: my own look > admin's group look > my normal "all chats" look (the page falls back to that when effective is null)
 router.get("/:id/appearance", async function (req, res) {
