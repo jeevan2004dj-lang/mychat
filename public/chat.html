@@ -36,7 +36,7 @@
   #selbar .count { flex: 1 0 auto; min-width: 30px; }
     #selbar { gap: 8px; padding-right: 10px; }
   #selbar .iconbtn { padding: 9px 10px !important; }
-    #selAll, #selStar, #selPin, #selRemind { display: none !important; }
+    #selAll, #selPin, #selRemind { display: none !important; }
   .iconbtn svg, .back svg { display: block; }
   .inputbar { flex: none; align-items: center; }
   .inputbar .iconbtn { flex: none; }
@@ -729,9 +729,10 @@ html[data-theme="light"]:not(.live) .inputbar .send { background: #0a9d12 !impor
     linear-gradient(180deg, #f3fcf1, #e3f7e0);
 }
 html[data-theme="light"]:not(.live) #selbar .iconbtn, html[data-theme="light"]:not(.live) #selbar .count { color: #0a5d10; }
-.meta .stm { display: inline-flex; align-items: center; animation: starpop .4s cubic-bezier(.2,.9,.3,1.4); }
-.meta .stm svg { width: 12px; height: 12px; }
-@keyframes starpop { 0% { transform: scale(0); } 70% { transform: scale(1.6); } 100% { transform: scale(1); } }
+.meta .stm { display: inline-flex; align-items: center; }
+.meta .stm svg { width: 10px; height: 10px; }
+.starfly { position: fixed; z-index: 200; pointer-events: none; animation: starfly .8s ease-out forwards; }
+@keyframes starfly { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(-38px); opacity: 0; } }
 </style>
 </head>
 <body>
@@ -987,7 +988,7 @@ window.__mcBack = function () {
     p.remove();
     return "handled";
   }
-  location.replace("index.html");
+if (history.length > 1) history.back(); else location.replace("index.html");
   return "handled";
 };
 
@@ -1115,7 +1116,7 @@ $("selMore").onclick = function (ev) {
   gm.innerHTML = "";
   var sm = selectedIds().map(function (id) { return byId[id]; }).filter(Boolean);
   var allStar = sm.length > 0 && sm.every(function (m) { return m.starred; });
-  [["Select all", "selAll"], [allStar ? "Unstar" : "Star", "selStar"], ["Pin", "selPin"], ["Remind me", "selRemind"]].forEach(function (it) {
+  [["Select all", "selAll"], ["Pin", "selPin"], ["Remind me", "selRemind"]].forEach(function (it) {
     var src = $(it[1]);
     if (src.style.display === "none") return;
     var label = it[1] === "selPin" ? src.getAttribute("aria-label") : it[0];
@@ -2647,7 +2648,7 @@ if (window.twemoji) twemoji.parse(qt);
   if (m.starred && !m.deleted) {
     var stm = document.createElement("span");
     stm.className = "stm";
-      stm.innerHTML = smallIcon(P.star, 12).replace('fill="none"', 'fill="#e0a800"').replace('stroke="currentColor"', 'stroke="#e0a800"');
+      stm.innerHTML = smallIcon(P.star, 10).replace('fill="none"', 'fill="#e0a800"').replace('stroke="currentColor"', 'stroke="#e0a800"');
     meta.appendChild(stm);
   }
   if (m.edited && !m.deleted) {
@@ -3559,7 +3560,21 @@ $("selStar").onclick = async function () {
       okAll = false;
     }
   }
-  render("keep");
+   render("keep");
+  if (want) {
+    list.slice(0, 5).forEach(function (m) {
+      var r = msgs.querySelector('.mrow[data-id="' + m.id + '"] .msg');
+      if (!r) return;
+      var b = r.getBoundingClientRect();
+      var s = document.createElement("div");
+      s.className = "starfly";
+      s.innerHTML = smallIcon(P.star, 16).replace('fill="none"', 'fill="#e0a800"').replace('stroke="currentColor"', 'stroke="#e0a800"');
+      s.style.left = (b.left + b.width / 2 - 8) + "px";
+      s.style.top = (b.top + b.height / 2 - 8) + "px";
+      document.body.appendChild(s);
+      setTimeout(function () { s.remove(); }, 900);
+    });
+  }
   toast(okAll ? (want ? "Starred" : "Removed from starred") : "Could not star some messages");
 };
 $("selPin").onclick = async function () {
@@ -4505,6 +4520,16 @@ document.addEventListener("click", function () { $("gmenu").style.display = "non
 $("infoBtn").onclick = openMenu;
 $("closeBtn").innerHTML = icon(P.close);
 $("closeBtn").onclick = function () { try { window.parent.MyChatPanel.close(); } catch (e) {} };
+ $("backBtn").addEventListener("click", function (e) {
+  if (window.__mini) return;
+  try {
+    var ref = document.referrer ? new URL(document.referrer) : null;
+    if (history.length > 1 && ref && ref.origin === location.origin && /(index\.html|\/)$/.test(ref.pathname)) {
+      e.preventDefault();
+      history.back();
+    }
+  } catch (x) {}
+});
   $("backBtn").addEventListener("click", function (e) {
   if (!window.__mini) return;
   e.preventDefault();
