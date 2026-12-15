@@ -118,5 +118,24 @@ router.recordSignup = async function (userId, mobile, invitedBy) {
     console.error("Referral save failed", e);
   }
 };
-
+/* ---------- Which of these numbers are on MyChat? Nothing is saved ---------- */
+router.post("/match", async (req, res) => {
+  let me;
+  try {
+    const h = String(req.headers.authorization || "");
+    me = jwt.verify(h.startsWith("Bearer ") ? h.slice(7) : "", process.env.JWT_SECRET).id;
+  } catch (e) {
+    return res.status(401).json({ error: "Please login again" });
+  }
+  try {
+    const list = Array.isArray(req.body && req.body.numbers) ? req.body.numbers : [];
+    const nums = [...new Set(list.map(String).filter((n) => mobileRegex.test(n)))].slice(0, 5000);
+    if (!nums.length) return res.json({ users: [] });
+    const [rows] = await db.query("SELECT username, mobile FROM users WHERE mobile IN (?) AND id <> ?", [nums, me]);
+    res.json({ users: rows.map((r) => ({ mobile: String(r.mobile), username: r.username })) });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
 module.exports = router;
