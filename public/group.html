@@ -518,6 +518,21 @@ html[data-theme="light"]:not(.live) #nm { color: #0a5d10; font-weight: 700; }
 html[data-theme="light"]:not(.live) #st { color: #4b2a8c; font-weight: 400; }
 html[data-theme="light"]:not(.live) #normalbar .iconbtn { color: #0a9d12; }
 html[data-theme="light"]:not(.live) .inputbar .send { background: #0a9d12 !important; }
+html[data-theme="light"]:not(.live):not(.mini) #selbar {
+  position: relative; z-index: 3; border-bottom: 0;
+  height: 80px; padding: 8px 6px 20px 8px; box-sizing: border-box;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 340 80' preserveAspectRatio='none'%3E%3Cpath d='M0 62C70 52 130 78 210 68S300 56 340 64V80H0Z' fill='%23c6efc2'/%3E%3Cpath d='M0 73C80 66 150 80 230 74S310 71 340 73V80H0Z' fill='%23fff'/%3E%3C/svg%3E") center / 100% 100% no-repeat,
+    linear-gradient(180deg, #f3fcf1, #e3f7e0);
+}
+html[data-theme="light"]:not(.live) #selbar .iconbtn, html[data-theme="light"]:not(.live) #selbar .count { color: #0a5d10; }
+html[data-theme="light"]:not(.live) #normalbar .iconbtn,
+html[data-theme="light"]:not(.live) #normalbar .iconbtn svg,
+html[data-theme="light"]:not(.live) #calBtn,
+html[data-theme="light"]:not(.live) #calBtn svg,
+html[data-theme="light"]:not(.live) #meetBtn,
+html[data-theme="light"]:not(.live) #meetBtn svg { color: #0a9d12 !important; stroke: #0a9d12 !important; }
+#backBtn { touch-action: manipulation; -webkit-tap-highlight-color: transparent; min-width: 44px; min-height: 44px; justify-content: center; padding: 10px !important; margin-right: 2px !important; }
 </style>
 </head>
 <body>
@@ -4958,6 +4973,16 @@ $("backBtn").addEventListener("click", function (e) {
   if (!MINI) return;
   e.preventDefault();
   try { window.parent.MyChatPanel.back(); } catch (x) {}
+});
+    $("backBtn").addEventListener("click", function (e) {
+  if (MINI || EMBED) return;
+  try {
+    var ref = document.referrer ? new URL(document.referrer) : null;
+    if (history.length > 1 && ref && ref.origin === location.origin && /(index\.html|\/)$/.test(ref.pathname)) {
+      e.preventDefault();
+      history.back();
+    }
+  } catch (x) {}
 });
 $("pmEmoji").onclick = function () { pickMode = "input"; reactTarget = null; openEmoji(); };
 window.__liveRefresh = function () { selected = {}; render("bottom"); updateSelUI(); };
