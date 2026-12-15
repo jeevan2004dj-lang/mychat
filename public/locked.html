@@ -263,11 +263,12 @@ function makeRow(o) {
   a.draggable = false;
 
   var pressTimer = null, sx = 0, sy = 0;
-  function pressStart(x, y) {
+    function pressStart(x, y) {
+    window.__lp = false;
     if (selectedKeys().length > 0) return;
     sx = x; sy = y;
     clearTimeout(pressTimer);
-    pressTimer = setTimeout(function () { ignoreClickUntil = Date.now() + 600; toggleSelect(o.key); }, 450);
+      pressTimer = setTimeout(function () { window.__lp = true; ignoreClickUntil = Date.now() + 600; toggleSelect(o.key); }, 450);
   }
   function pressMove(x, y) { if (Math.abs(x - sx) > 10 || Math.abs(y - sy) > 10) clearTimeout(pressTimer); }
   function pressEnd() { clearTimeout(pressTimer); }
@@ -286,7 +287,8 @@ function makeRow(o) {
   });
   a.onclick = function (ev) {
     ev.preventDefault();
-    if (Date.now() < ignoreClickUntil) return;
+      if (Date.now() < ignoreClickUntil) return;
+    if (window.__lp) { window.__lp = false; return; }
     if (selectedKeys().length > 0) toggleSelect(o.key);
     else o.open();
   };
