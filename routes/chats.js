@@ -560,7 +560,45 @@ router.post("/:id/prefs", async (req, res) => {
     res.status(500).json({ error: "Server error" });
   }
 });
+// ---------- Disappearing messages (only for me) ----------
+const DISAP_OK = [0, 86400, 604800, 7776000];
 
+router.get("/:id/disappear", async (req, res) => {
+  try {
+    const me = req.user.id;
+    const chatId = Number(req.params.id);
+    const chat = await memberChat(me, chatId);
+    if (!chat) return res.status(404).json({ error: "Chat not found" });
+    const [r] = await db.query("SELECT disap_secs FROM chat_prefs WHERE chat_id = ? AND user_id = ?", [chatId, me]);
+    res.json({ secs: r.length ? Number(r[0].disap_secs) || 0 : 0 });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.post("/:id/disappear", async (req, res) => {
+  try {
+    const me = req.user.id;
+    const chatId = Number(req.params.id);
+    const chat = await memberChat(me, chatId);
+    if (!chat) return res.status(404).json({ error: "Chat not found" });
+    const secs = Number(req.body && req.body.secs);
+    if (DISAP_OK.indexOf(secs) < 0) return res.status(400).json({ error: "Invalid time" });
+    await db.query("INSERT IGNORE INTO chat_prefs (chat_id, user_id) VALUES (?, ?)", [chatId, me]);
+    const [cur] = await db.query("SELECT disap_secs FROM chat_prefs WHERE chat_id = ? AND user_id = ?", [chatId, me]);
+    if (cur.length && Number(cur[0].disap_secs) === secs) return res.json({ ok: true, secs: secs });
+    const [mx] = await db.query("SELECT COALESCE(MAX(id), 0) AS mx FROM messages WHERE chat_id = ?", [chatId]);
+    await db.query(
+      "UPDATE chat_prefs SET disap_secs = ?, disap_from = ? WHERE chat_id = ? AND user_id = ?",
+      [secs, Number(mx[0].mx), chatId, me]
+    );
+    res.json({ ok: true, secs: secs });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
 // Delete chat (clears the messages only for me)
 router.post("/:id/clear", async (req, res) => {
   try {
