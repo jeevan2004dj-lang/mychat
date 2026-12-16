@@ -1392,7 +1392,7 @@
       "#mcCall.mc-r90:not(.mc-mini) #mcRV,#mcCall.mc-r270:not(.mc-mini) #mcRV{inset:auto;left:50%;top:50%;width:100vh;height:100vw}" +
       "#mcCall.mc-r90:not(.mc-mini) #mcRV{transform:translate(-50%,-50%) rotate(90deg)}" +
       "#mcCall.mc-r270:not(.mc-mini) #mcRV{transform:translate(-50%,-50%) rotate(270deg)}" +
-    #mcCall.mc-r180:not(.mc-mini) #mcRV{transform:rotate(180deg)}" +
+      "#mcCall.mc-r180:not(.mc-mini) #mcRV{transform:rotate(180deg)}" +
       ".mc-tags{top:calc(env(safe-area-inset-top,0px) + 126px)}" +
       ".mc-mn{display:none;position:absolute;inset:0;z-index:12}" +
       ".mc-mini .mc-mn{display:none!important}" +
