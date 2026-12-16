@@ -39,7 +39,7 @@
   #selbar .count { flex: 1 0 auto; min-width: 30px; }
     #selbar { gap: 8px; padding-right: 10px; }
   #selbar .iconbtn { padding: 9px 10px !important; }
-    #selAll, #selPin, #selRemind { display: none !important; }
+    #selAll, #selReply, #selPin, #selRemind { display: none !important; }
   .iconbtn svg, .back svg { display: block; }
   .inputbar { flex: none; align-items: center; }
   .inputbar .iconbtn { flex: none; }
@@ -1122,7 +1122,7 @@ $("selMore").onclick = function (ev) {
   gm.innerHTML = "";
   var sm = selectedIds().map(function (id) { return byId[id]; }).filter(Boolean);
   var allStar = sm.length > 0 && sm.every(function (m) { return m.starred; });
-  [["Select all", "selAll"], ["Pin", "selPin"], ["Remind me", "selRemind"]].forEach(function (it) {
+  [["Reply", "selReply"], ["Select all", "selAll"], ["Pin", "selPin"], ["Remind me", "selRemind"]].forEach(function (it) {
     var src = $(it[1]);
     if (src.style.display === "none") return;
     var label = it[1] === "selPin" ? src.getAttribute("aria-label") : it[0];
