@@ -39,6 +39,7 @@
   }
 
   async function allow() {
+    if (apk()) { alert("Turn on Alerts in MyChat Settings first"); return false; }
     if (!("Notification" in window)) { alert("Alerts not supported here"); return false; }
     if (Notification.permission === "default") await Notification.requestPermission();
     if (Notification.permission !== "granted") { alert("Alerts are blocked in browser settings"); return false; }
@@ -62,7 +63,11 @@
     return allow();
   }
 
+  function apk() {
+    try { var C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform()); } catch (e) { return false; }
+  }
   function isOn() {
+    if (apk()) return !!localStorage.getItem("mychat_fcm") && localStorage.getItem("mychat_alerts_off") !== "1";
     return Notification.permission === "granted" && localStorage.getItem("mychat_alerts_off") !== "1";
   }
 
