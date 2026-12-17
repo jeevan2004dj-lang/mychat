@@ -1,5 +1,5 @@
 // App shell cache (works offline). Not related to push.
-var SHELL = "mychat-shell-v65";
+var SHELL = "mychat-shell-v66";
 var SHELL_FILES = [
    "/invite.js", "/contacts.html",
   "/swipe.js",
@@ -495,6 +495,17 @@ self.addEventListener("fetch", function (event) {
   }
   if (req.method !== "GET") return;
   var url = new URL(req.url);
+     if (url.hostname === "cdn.jsdelivr.net" && url.pathname.indexOf("/npm/twemoji") === 0) {
+    event.respondWith(caches.open("mychat-fx-v2").then(function (c) {
+      return c.match(req.url).then(function (hit) {
+        return hit || fetch(req).then(function (res) {
+          if (res && (res.ok || res.type === "opaque")) c.put(req.url, res.clone()).catch(function () {});
+          return res;
+        });
+      });
+    }));
+    return;
+  }
   // Effect files: save once, keep across app updates
   if ((url.hostname === "cdn.jsdelivr.net" && url.pathname.indexOf("/npm/@mediapipe/") === 0) ||
       (url.hostname === "storage.googleapis.com" && url.pathname.indexOf("/mediapipe-models/") === 0) ||
@@ -530,26 +541,31 @@ self.addEventListener("fetch", function (event) {
   }
   if (url.pathname.indexOf("/api/") === 0) return;
   if (url.pathname.indexOf("/socket.io/") === 0 && url.pathname !== "/socket.io/socket.io.js") return;
-  event.respondWith(
-    new Promise(function (resolve, reject) {
-      var t = setTimeout(function () { reject(new Error("slow")); }, 4000);
-      fetch(req).then(function (r) { clearTimeout(t); resolve(r); }, function (e) { clearTimeout(t); reject(e); });
-    }).then(function (res) {
-      if (res && res.ok) {
-        var copy = res.clone();
-        caches.open(SHELL).then(function (c) { c.put(url.pathname, copy); }).catch(function () {});
-      }
-      return res;
-    }).catch(function () {
-      return caches.match(url.pathname).then(function (r) {
-        if (r) return r;
-        if (req.mode === "navigate") return caches.match("/index.html");
-        return Response.error();
-      });
-    })
-  );
-});
+     var fast = req.cache !== "no-store" && (url.pathname === "/" || url.pathname === "/manifest.json" ||
+    /\.(html|js|css|png|jpg|webp|svg)$/.test(url.pathname));
+  var net = fetch(req).then(function (res) {
+    if (res && res.ok && !res.redirected) {
+      var copy = res.clone();
+      event.waitUntil(caches.open(SHELL).then(function (c) { return c.put(url.pathname, copy); }).catch(function () {}));
+    }
+    return res;
+  });
+  event.waitUntil(net.catch(function () {}));
 
+  function saved() { return caches.match(url.pathname); }
+  function offline() {
+    return saved().then(function (r) {
+      if (r) return r;
+      if (req.mode === "navigate") return caches.match("/index.html");
+      return Response.error();
+    });
+  }
+  if (fast) {
+    event.respondWith(saved().then(function (hit) { return hit || net.catch(offline); }));
+  } else {
+    event.respondWith(net.catch(offline));
+  }
+});
 // Background Sync wakes an open page to send waiting messages
 self.addEventListener("sync", function (event) {
   if (event.tag !== "mychat-outbox") return;
