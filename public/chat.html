@@ -11,8 +11,7 @@
 <link rel="stylesheet" href="style.css">
 <script src="appearance.js"></script>
 <script src="badge.js"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" rel="stylesheet">
-
+   <link href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
  .mrow.anim-lift .msg, .mrow.anim-pop .msg { animation: none !important; }
   #err { position: absolute; left: 0; right: 0; bottom: 76px; z-index: 40; margin: 0; text-align: center; pointer-events: none; }
@@ -5613,7 +5612,7 @@ async function loadOld() {
        mergeFresh(data.messages || []);
     window.__quick = false;
     hasOlder = !!data.has_older;
-    await loadLive(true);
+    loadLive();
     // first message from him that I have not read yet: the "unread" line goes above it
     for (var i = 0; i < messages.length; i++) {
       var x = messages[i];
