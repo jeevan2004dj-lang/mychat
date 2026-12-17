@@ -202,9 +202,14 @@ function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;
 function toast(t){var e=$("toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(function(){e.style.display="none"},2600)}
 function logout(){try{if(socket)socket.disconnect();localStorage.removeItem("mychat_token");localStorage.removeItem("mychat_user")}catch(e){}location.href="login.html"}
 function fail(e){if(e&&e.message&&e.message!="auth")toast(e.message)}
-async function api(p,m,b){var r=await fetch("/api/tasks"+p,{method:m||"GET",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:b?JSON.stringify(b):undefined});
-if(r.status==401){logout();throw new Error("auth")}var d={};try{d=await r.json()}catch(e){}if(!r.ok)throw new Error(d.error||"Something went wrong");return d}
-async function contacts(){var r=await fetch("/api/chats",{headers:{Authorization:"Bearer "+token}});if(r.status==401){logout();return[]}var d=await r.json();return(d.chats||[]).map(function(c){return{id:+c.other_id,name:String(c.other_name)}})}
+async function api(p,m,b){var get=!m||m=="GET",key="mychat_tk_"+myId+p,old=null,r,t,c=window.AbortController?new AbortController():null;
+if(get){try{old=JSON.parse(localStorage.getItem(key))}catch(e){}if(old&&!navigator.onLine)return old}
+if(old&&c)t=setTimeout(function(){c.abort()},5000);
+try{r=await fetch("/api/tasks"+p,{method:m||"GET",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:b?JSON.stringify(b):undefined,signal:c?c.signal:undefined})}
+catch(e){if(old)return old;throw new Error("No internet")}finally{clearTimeout(t)}
+if(r.status==401){logout();throw new Error("auth")}if(old&&r.status>=500)return old;
+var d={};try{d=await r.json()}catch(e){}if(!r.ok)throw new Error(d.error||"Something went wrong");
+if(get){try{localStorage.setItem(key,JSON.stringify(d))}catch(e){}}return d}async function contacts(){var r=await fetch("/api/chats",{headers:{Authorization:"Bearer "+token}});if(r.status==401){logout();return[]}var d=await r.json();return(d.chats||[]).map(function(c){return{id:+c.other_id,name:String(c.other_name)}})}
 function today(){return new Date(Date.now()+IST).toISOString().slice(0,10)}
 function addD(s,n){var p=s.split("-");return new Date(Date.UTC(+p[0],p[1]-1,+p[2]+n)).toISOString().slice(0,10)}
 function dayL(s){var t=today();return s==t?"Today":s==addD(t,1)?"Tomorrow":s==addD(t,-1)?"Yesterday":+s.slice(8)+" "+MO[+s.slice(5,7)-1]}
