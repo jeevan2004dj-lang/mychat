@@ -1490,9 +1490,10 @@ function prefetchOne(c) {
   });
 }
 function prefetchChats() {
-  if (!navigator.onLine || window.__pf) return;
+  if (!navigator.onLine || window.__pf || Date.now() - Number(localStorage.getItem("mychat_pf") || 0) < 600000) return;
   window.__pf = true;
-  var top = chats.slice(0, 5);
+  localStorage.setItem("mychat_pf", String(Date.now()));
+  var top = chats.slice(0, 20);
   (function next(i) {
     if (i >= top.length || !navigator.onLine) { setTimeout(function () { window.__pf = false; }, 300000); return; }
     prefetchOne(top[i]).then(function () { next(i + 1); }, function () { next(i + 1); });
