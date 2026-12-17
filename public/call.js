@@ -1299,7 +1299,7 @@
     c.sharing = true;
     c.videoMode = true;
     t.onended = function () { if (c.sharing && c.shareTrack === t) stopShare(c, c.camBefore); };
-    return c.vSender.replaceTrack(t).then(function () { sendState(c); updateUI(); });
+    return c.vSender.replaceTrack(t).then(function () { sendState(c); updateUI(); if (c.shareNat) ctlAsk(c); });
   }
 
   function startNative(c, P) {
@@ -1445,7 +1445,18 @@
     toast("Request sent. Waiting for answer");
     setTimeout(function () { c.ctlReq = false; }, 20000);
   }
-
+  function ctlAsk(c) {
+    if (call !== c || !c.sharing || c.ctlAllowed || !ui) return;
+    c.ctlAgain = false;
+    ui.root.classList.remove("mc-mini");
+    ctlBox("Allow " + (c.name || "the other person") + " to control your screen?", [
+      ["Decline", function () { ctlBox(""); sig(c, { t: "ctl", a: "no" }); }, "#e5484d"],
+      ["Accept", function () { if (c.sharing) ctlAccept(c); else ctlBox(""); }, "#2fbf6b"]
+    ]);
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible" && call && call.ctlAgain) ctlAsk(call);
+  });
   // A allows: check the Android setting first
   function ctlAccept(c) {
     var P = shareNative();
@@ -1464,7 +1475,8 @@
       } else {
         ctlBox("");
         sig(c, { t: "ctl", a: "no", r: "setup" });
-        toast("Turn on MyChat in Accessibility settings, then ask again");
+               c.ctlAgain = true;
+        toast("Turn on MyChat in Accessibility, then come back");
         P.openSettings().catch(function () {});
       }
     }).catch(function () { ctlBox(""); sig(c, { t: "ctl", a: "no" }); });
@@ -1597,8 +1609,8 @@ function buildCtl() {
     var top = c.videoMode
       ? [["mic", MIC, "Mute", toggleMic], ["cam", VID, "Camera", toggleCam]]
       : [["mic", MIC, "Mute", toggleMic], ["vid", VID, "Video", toggleCam]];
+       top.push(["end", PHONE, "End", endCall]);
     top.push(["more", DOTS, "More", function () { mn.style.display = mn.style.display === "block" ? "none" : "block"; }]);
-    top.push(["end", PHONE, "End", endCall]);
     var more = c.videoMode
       ? [["flip", FLIP, "Flip", flipCam], ["fx", SPARK, "Effects", openFx], ["share", SHARE, "Share", toggleShare], ["rot", ROT, "Rotate", rotateView], ["ctl", CURS, "Control", toggleCtl]]
       : [["spk", SPK, "Speaker", toggleSpeaker], ["share", SHARE, "Share", toggleShare], ["rot", ROT, "Rotate", rotateView], ["ctl", CURS, "Control", toggleCtl]];
