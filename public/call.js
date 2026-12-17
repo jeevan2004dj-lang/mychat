@@ -197,8 +197,7 @@
   function getLocal(video) {
     var base = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
     if (!video) return navigator.mediaDevices.getUserMedia({ audio: base });
-    return navigator.mediaDevices.getUserMedia({ audio: base, video: { facingMode: "user", width: { ideal: 1920 }, height: { ideal: 1080 } } })
-      .catch(function () {
+       return navigator.mediaDevices.getUserMedia({ audio: base, video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } } })      .catch(function () {
         toast("Camera not available. Starting with sound only");
         return navigator.mediaDevices.getUserMedia({ audio: base });
       });
@@ -250,9 +249,24 @@
     inc = { callId: id, chatId: d.chatId, fromName: d.fromName || "MyChat", fromAvatar: d.fromAvatar || "", video: !!d.video };
     showIncoming();
     startTone("in");
+    warm(inc);
     if (autoId && autoId === id) { autoId = 0; accept(); }
   }
-
+  function warm(d) {
+    if (!d || d.media || document.visibilityState !== "visible") return;
+    d.media = getLocal(d.video);
+    d.media.catch(function () {});
+  }
+  function dropMedia(d) {
+    if (d && d.media) d.media.then(stopStream).catch(function () {});
+  }
+  function takeMedia(d) {
+    if (!d.media) return getLocal(d.video);
+    return d.media.catch(function () { return getLocal(d.video); });
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (inc) warm(inc);
+  });
   function showIncoming() {
     injectCss();
     hideIncoming();
@@ -283,6 +297,7 @@
   function decline() {
     var d = inc;
     if (!d) return;
+    dropMedia(d);
     inc = null;
     hideIncoming();
     stopTone();
@@ -297,7 +312,7 @@
     stopTone();
     var c = newCall({ id: d.callId, chatId: d.chatId, name: d.fromName, avatar: d.fromAvatar, video: d.video, caller: false });
     call = c;
-    getLocal(d.video).then(function (s) {
+    takeMedia(d).then(function (s) {
       if (call !== c) { stopStream(s); return; }
       setLocal(c, s);
       openCallUI();
@@ -494,13 +509,54 @@
 
   function sendState(c) { sig(c, { t: "state", cam: !!(c.camOn || c.sharing), share: !!c.sharing, mic: !!c.micOn }); }
 
-  function setQuality(c) {
+  // 0 = 720p, 1 = 480p, 2 = 360p
+  function applyQuality(c) {
     try {
       var p = c.vSender.getParameters();
       if (!p.encodings || !p.encodings.length) return;
-      p.encodings[0].maxBitrate = 4000000;
+      var t = c.vSender.track;
+      var s = t && t.getSettings ? t.getSettings() : {};
+      var side = Math.min(s.width || 720, s.height || 720);
+      var lv = c.q || 0;
+      var scale = c.sharing ? 1 : Math.max(1, side / [720, 480, 360][lv]);
+      var rate = c.sharing ? 4000000 : [2000000, 900000, 450000][lv];
+      var e = p.encodings[0];
+      if (e.maxBitrate === rate && e.scaleResolutionDownBy === scale) return;
+      e.maxBitrate = rate;
+      e.scaleResolutionDownBy = scale;
       c.vSender.setParameters(p).catch(function () {});
-    } catch (e) {}
+    } catch (x) {}
+  }
+
+  function setQuality(c) {
+    var bad = 0, good = 0, n = 0;
+    c.q = 0;
+    applyQuality(c);
+    clearInterval(c.qIv);
+    c.qIv = setInterval(function () {
+      if (call !== c || c.over) { clearInterval(c.qIv); return; }
+      if (!c.camOn || c.sharing) { applyQuality(c); return; }
+      c.pc.getStats().then(function (st) {
+        var loss = 0, rtt = 0, free = 0;
+        st.forEach(function (r) {
+          if (r.type === "remote-inbound-rtp" && r.kind === "video") {
+            loss = r.fractionLost || 0;
+            rtt = r.roundTripTime || 0;
+          }
+          if (r.type === "candidate-pair" && r.nominated && r.state === "succeeded") free = r.availableOutgoingBitrate || 0;
+        });
+        n++;
+        var weak = loss > 0.08 || rtt > 0.6 || (n > 3 && free > 0 && free < [900000, 450000, 0][c.q]);
+        var fine = loss < 0.03 && rtt < 0.35;
+        bad = weak ? bad + 1 : 0;
+        good = !weak && fine ? good + 1 : 0;
+        var old = c.q;
+        if (bad >= 2 && c.q < 2) { c.q++; bad = 0; }
+        else if (good >= 5 && c.q > 0) { c.q--; good = 0; }
+        applyQuality(c);
+        if (old !== c.q) setNote("Video: " + ["720p", "480p", "360p"][c.q]);
+      }).catch(function () {});
+    }, 4000);
   }
 
   function resetPos(r) {
@@ -1209,8 +1265,8 @@
   function startCam(c, facing) {
     fxStop(c, false);     var old = c.local.getVideoTracks()[0];
     if (old) { old.stop(); c.local.removeTrack(old); }
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: facing || c.facing, width: { ideal: 1920 }, height: { ideal: 1080 } } })
-      .then(function (s) {
+       navigator.mediaDevices.getUserMedia({ video: { facingMode: facing || c.facing, width: { ideal: 1280 }, height: { ideal: 720 } } })
+          .then(function (s) {
         var t = s.getVideoTracks()[0];
         if (!t || call !== c || c.over) { stopStream(s); return; }
               t = fxWrap(c, t);
@@ -1739,6 +1795,7 @@ if (ui.btn.ctl) {
   function onEnded(d) {
     var id = Number(d.callId);
     if (inc && inc.callId === id) {
+             dropMedia(inc);
       inc = null;
       hideIncoming();
       stopTone();
