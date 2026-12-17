@@ -4927,7 +4927,7 @@ setInterval(function () { if (!viewer && document.visibilityState === "visible")
   }).catch(function () {});
 })();
 
-loadFeed();
+loadSavedFeed(function () { loadFeed(); });
 })();
 </script>
 <script>
