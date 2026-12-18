@@ -509,7 +509,11 @@
 
   function sendState(c) { sig(c, { t: "state", cam: !!(c.camOn || c.sharing), share: !!c.sharing, mic: !!c.micOn }); }
 
-  // 0 = 720p, 1 = 480p, 2 = 360p
+   // 0 = 1080p, 1 = 720p, 2 = 480p, 3 = 360p
+  var QN = ["1080p", "720p", "480p", "360p"];
+  var QH = [1080, 720, 480, 360];
+  var QR = [3500000, 2000000, 900000, 450000];
+
   function applyQuality(c) {
     try {
       var p = c.vSender.getParameters();
@@ -517,9 +521,9 @@
       var t = c.vSender.track;
       var s = t && t.getSettings ? t.getSettings() : {};
       var side = Math.min(s.width || 720, s.height || 720);
-      var lv = c.q || 0;
-      var scale = c.sharing ? 1 : Math.max(1, side / [720, 480, 360][lv]);
-      var rate = c.sharing ? 4000000 : [2000000, 900000, 450000][lv];
+      var lv = c.q == null ? 1 : c.q;
+      var scale = c.sharing ? 1 : Math.max(1, side / QH[lv]);
+      var rate = c.sharing ? 4000000 : QR[lv];
       var e = p.encodings[0];
       if (e.maxBitrate === rate && e.scaleResolutionDownBy === scale) return;
       e.maxBitrate = rate;
@@ -528,9 +532,19 @@
     } catch (x) {}
   }
 
+  // change the real camera size (only for the plain camera, not effects)
+  function camRes(c, h) {
+    var t = c.local && c.local.getVideoTracks()[0];
+    if (!t || c.sharing || (E && E.c === c) || !t.applyConstraints) return;
+    var s = t.getSettings ? t.getSettings() : {};
+    if (Math.min(s.width || 0, s.height || 0) === h) return;
+    t.applyConstraints({ width: { ideal: Math.round(h * 16 / 9) }, height: { ideal: h } })
+      .then(function () { applyQuality(c); }).catch(function () {});
+  }
+
   function setQuality(c) {
-    var bad = 0, good = 0, n = 0;
-    c.q = 0;
+    var bad = 0, good = 0, top = 0, n = 0;
+    c.q = 1;
     applyQuality(c);
     clearInterval(c.qIv);
     c.qIv = setInterval(function () {
@@ -546,15 +560,24 @@
           if (r.type === "candidate-pair" && r.nominated && r.state === "succeeded") free = r.availableOutgoingBitrate || 0;
         });
         n++;
-        var weak = loss > 0.08 || rtt > 0.6 || (n > 3 && free > 0 && free < [900000, 450000, 0][c.q]);
+        var weak = loss > 0.08 || rtt > 0.6 || (n > 3 && free > 0 && free < [2500000, 900000, 450000, 0][c.q]);
         var fine = loss < 0.03 && rtt < 0.35;
+        var strong = loss < 0.01 && rtt < 0.2 && free > 3500000;
         bad = weak ? bad + 1 : 0;
         good = !weak && fine ? good + 1 : 0;
+        top = strong ? top + 1 : 0;
         var old = c.q;
-        if (bad >= 2 && c.q < 2) { c.q++; bad = 0; }
-        else if (good >= 5 && c.q > 0) { c.q--; good = 0; }
+        if (bad >= 2 && c.q < 3) { c.q++; bad = 0; top = 0; }
+        else if (c.q === 1 && top >= 5) { c.q = 0; top = 0; good = 0; }
+        else if (c.q > 1 && good >= 5) { c.q--; good = 0; }
+        if (old !== c.q) {
+          if (c.q === 0) camRes(c, 1080);
+          else if (old === 0) camRes(c, 720);
+          setNote("Video: " + QN[c.q]);
+        } else if (c.q === 0) {
+          camRes(c, 1080);
+        }
         applyQuality(c);
-        if (old !== c.q) setNote("Video: " + ["720p", "480p", "360p"][c.q]);
       }).catch(function () {});
     }, 4000);
   }
