@@ -485,11 +485,49 @@ textarea.st-cap { display: block; resize: none; height: 46px; max-height: 120px;
 .st-cbdg{display:none;position:absolute;top:3px;left:55%;background:#d23b3b;color:#fff;font-size:10px;font-weight:600;line-height:16px;min-width:6px;text-align:center;border-radius:9px;padding:0 5px}
 .st-tdot{display:none;position:absolute;top:6px;left:55%;width:10px;height:10px;border-radius:50%;background:#d23b3b;border:2px solid #fff}
   </style>
+<style>
+html, body, .st-app, .st-top, .st-list, .st-searchbar { background: #f7f4ef; color: #2b2620; }
+.st-title { font-size: 26px; letter-spacing: -.5px; }
+.st-searchbar input { background: #fff; border-color: #e3ddd2; color: #2b2620; }
+.st-list { padding: 8px 0 24px; }
+.st-app .st-gbar { background: #f7f4ef !important; border-top: 1px solid #ebe5db !important; }
+.st-app .st-gbar button { color: #6b6258 !important; }
+.st-app .st-gbar button.on { color: #b4531f !important; }
+
+.lv-rail { display: flex; gap: 16px; padding: 6px 16px 16px; overflow-x: auto; scrollbar-width: none; }
+.lv-rail::-webkit-scrollbar { display: none; }
+.lv-ri { flex: none; width: 64px; display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; }
+.lv-rn { width: 64px; text-align: center; font-size: 12px; color: #5e554b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lv-ya { position: relative; }
+.lv-dash { width: 64px; height: 64px; border-radius: 50%; box-sizing: border-box; border: 2px dashed #b9b2a8; background: #fff; display: flex; align-items: center; justify-content: center; color: #5e554b; }
+.lv-pb, .lv-pe { position: absolute; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #f7f4ef; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.lv-pb { right: -2px; bottom: -2px; background: #22a860; color: #fff; }
+.lv-pe { right: -2px; top: -2px; background: #fff; color: #2b2620; }
+
+.lv-grid { padding: 0 16px; gap: 12px; }
+.lv-card { position: relative; display: block; aspect-ratio: 1 / 1; background: #fff; border-radius: 24px; box-shadow: 0 8px 20px rgba(80,60,30,.10); }
+.lv-card .lv-prev { position: absolute; inset: 0; aspect-ratio: auto; }
+.lv-prev.lv-fit { background-size: cover; }
+.lv-prev.lv-txt { padding: 12px 12px 54px; }
+.lv-t { font-size: 17px; font-weight: 700; -webkit-line-clamp: 4; }
+.lv-body { position: absolute; left: 0; right: 0; bottom: 0; padding: 8px 10px; gap: 8px; background: rgba(255,255,255,.94); }
+.lv-nm { font-size: 13px; line-height: 16px; color: #2b2620; }
+.lv-tm { display: block; font-size: 11px; line-height: 14px; color: #6b6258; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.lv-cnt { flex: none; display: flex; flex-direction: column; }
+.lv-c { display: flex; align-items: center; justify-content: flex-end; gap: 4px; font-weight: 700; }
+.lv-c i { width: 8px; height: 8px; border-radius: 50%; display: block; flex: none; }
+.lv-c.n { height: 16px; font-size: 12px; color: #2b2620; }
+.lv-c.n i { background: #22a860; }
+.lv-c.s { height: 14px; font-size: 11px; color: #6b6258; }
+.lv-c.s i { background: #b8bdc4; }
+.lv-mh { background: #efe7da; border-color: #e0d4c0; color: #6b4a2b; }
+</style>
 </head>
 <body>
 <div class="st-app" id="app">
   <header class="st-top">
-    <div class="st-title">MyChat</div>
+    <div class="st-title">MyChat Status</div>
     <button class="st-btn" id="searchBtn" type="button" aria-label="Search"></button>
     <button class="st-btn" id="privBtn" type="button" aria-label="Status privacy"></button>
   </header>
@@ -1715,39 +1753,34 @@ function makePrev(it) {
   }
   return p;
 }
+function countRow(k, n) {
+  var r = mk("div", "lv-c " + k);
+  if (n) { r.appendChild(document.createElement("i")); r.appendChild(document.createTextNode(n)); }
+  return r;
+}
+function openContact(c, muted) {
+  var g = { user_id: c.user_id, username: c.username, avatar_url: c.avatar_url, items: c.items, mine: false };
+  if (!muted && playOrder.indexOf(c) >= 0) { g.order = playOrder.slice(); g.pos = playOrder.indexOf(c); }
+  openViewer(g);
+}
 function makeCard(c, muted) {
   var items = c.items, it = previewOf(items);
   var card = mk("div", "lv-card" + (muted ? " dim" : ""));
-  var prev = makePrev(it);
-  prev.appendChild(mk("div", "lv-shade"));
-  var bar = mk("div", "lv-bar");
-  var dots = mk("div", "lv-dots");
+  card.appendChild(makePrev(it));
   var seenN = items.filter(function (x) { return x.viewed; }).length;
   var newN = items.length - seenN;
-  if (seenN) { var sn = mk("b"); sn.textContent = seenN; dots.appendChild(sn); dots.appendChild(mk("i", "seen")); }
-  if (newN) { dots.appendChild(mk("i", "new")); var nn = mk("b"); nn.textContent = newN; dots.appendChild(nn); }
-  var meta = mk("div", "lv-meta");
-   meta.textContent = leftS(items[0].expires_ms);
-  bar.appendChild(dots); bar.appendChild(meta);
-  prev.appendChild(bar);
-
   var body = mk("div", "lv-body");
-  body.appendChild(avatarEl(c, "", 32));
+  body.appendChild(avatarEl(c, "", 28));
   var info = mk("div", "lv-info");
-  var top = mk("div", "lv-top");
-  var nm = mk("span", "lv-nm"); nm.textContent = c.username;
-  var tm = mk("span", "lv-tm"); tm.textContent = agoS(c.latest_ms);
-  top.appendChild(nm); top.appendChild(tm);
-  var cp = mk("div", "lv-cap"); cp.textContent = capOf(it);
-  info.appendChild(top); info.appendChild(cp);
-  body.appendChild(info);
-
-  card.appendChild(prev); card.appendChild(body);
-  card.onclick = function () {
-    var g = { user_id: c.user_id, username: c.username, avatar_url: c.avatar_url, items: c.items, mine: false };
-    if (!muted && playOrder.indexOf(c) >= 0) { g.order = playOrder.slice(); g.pos = playOrder.indexOf(c); }
-    openViewer(g);
-  };
+  var nm = mk("div", "lv-nm"); nm.textContent = c.username;
+  var tm = mk("div", "lv-tm"); tm.textContent = agoS(c.latest_ms);
+  info.appendChild(nm); info.appendChild(tm);
+  var cnt = mk("div", "lv-cnt");
+  cnt.appendChild(countRow("n", newN));
+  cnt.appendChild(countRow("s", seenN));
+  body.appendChild(info); body.appendChild(cnt);
+  card.appendChild(body);
+  card.onclick = function () { openContact(c, muted); };
   return card;
 }
 // pencil: pick which of my updates to edit
@@ -1765,32 +1798,7 @@ function drawList() {
   var box = $("list");
   box.innerHTML = "";
 
-  /* my status card */
-  var mine = feed.mine;
-  var my = mk("div", "lv-my");
-  my.appendChild(avatarEl(feed.me, "", 42));
-  var mi = mk("div", "lv-myinfo");
-  var mn = mk("div", "lv-mynm"); mn.textContent = "My Status";
-  var ms = mk("div", "lv-mysub");
-  ms.textContent = mine.length ? nUp(mine.length) + " \u2022 " + leftS(mine[0].expires_ms) : "Tap Add to post a status";
-  mi.appendChild(mn); mi.appendChild(ms);
-  my.appendChild(mi);
-  var add = mk("button", "lv-add"); add.type = "button";
-  add.innerHTML = ico(P.plus, 18) + "<span>Add</span>";
-  add.onclick = function (e) { e.stopPropagation(); openChooser(); };
-  my.appendChild(add);
-  if (mine.length) {
-    var pen = mk("button", "st-btn lv-pen"); pen.type = "button";
-    pen.setAttribute("aria-label", "Edit status");
-    pen.innerHTML = ico(P.pen, 22);
-    pen.onclick = function (e) { e.stopPropagation(); pickEdit(); };
-    my.appendChild(pen);
-  }
-  my.onclick = function () {
-    if (mine.length) openViewer({ user_id: feed.me.id, username: "My status", avatar_url: feed.me.avatar_url, items: mine, mine: true });
-    else openChooser();
-  };
-  box.appendChild(my);
+   var mine = feed.mine;
 
   /* contacts (search by name) */
   function hit(c) { return !q || String(c.username || "").toLowerCase().indexOf(q) >= 0; }
@@ -1799,7 +1807,38 @@ function drawList() {
   live.sort(function (a, b) {
     return (allViewed(a) ? 1 : 0) - (allViewed(b) ? 1 : 0) || b.latest_ms - a.latest_ms;
   });
-  playOrder = live;
+   playOrder = live;
+
+  var rail = mk("div", "lv-rail");
+  var you = mk("div", "lv-ri"), yw = mk("div", "lv-ya");
+  if (mine.length) {
+    yw.appendChild(avatarEl(feed.me, "new", 64));
+    var pb = mk("button", "lv-pb"); pb.type = "button"; pb.setAttribute("aria-label", "Add status");
+    pb.innerHTML = ico(P.plus, 14);
+    pb.onclick = function (e) { e.stopPropagation(); openChooser(); };
+    var pe = mk("button", "lv-pe"); pe.type = "button"; pe.setAttribute("aria-label", "Edit status");
+    pe.innerHTML = ico(P.pen, 12);
+    pe.onclick = function (e) { e.stopPropagation(); pickEdit(); };
+    yw.appendChild(pb); yw.appendChild(pe);
+  } else {
+    var dash = mk("div", "lv-dash"); dash.innerHTML = ico(P.plus, 26); yw.appendChild(dash);
+  }
+  var yn = mk("div", "lv-rn"); yn.textContent = "You";
+  you.appendChild(yw); you.appendChild(yn);
+  you.onclick = function () {
+    if (mine.length) openViewer({ user_id: feed.me.id, username: "My status", avatar_url: feed.me.avatar_url, items: mine, mine: true });
+    else openChooser();
+  };
+  rail.appendChild(you);
+  live.forEach(function (c) {
+    var r = mk("div", "lv-ri");
+    r.appendChild(avatarEl(c, allViewed(c) ? "seen" : "new", 64));
+    var n = mk("div", "lv-rn"); n.textContent = c.username;
+    r.appendChild(n);
+    r.onclick = function () { openContact(c, false); };
+    rail.appendChild(r);
+  });
+  box.appendChild(rail);
 
   if (live.length) {
     var g = mk("div", "lv-grid");
