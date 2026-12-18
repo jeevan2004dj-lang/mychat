@@ -523,6 +523,38 @@ html, body, .st-app, .st-top, .st-list, .st-searchbar { background: #f7f4ef; col
 .lv-c.s i { background: #b8bdc4; }
 .lv-mh { background: #efe7da; border-color: #e0d4c0; color: #6b4a2b; }
 </style>
+<style>
+.st-title { font-size: 26px; letter-spacing: -.5px; }
+.st-list { padding: 8px 0 24px; }
+
+.lv-rail { display: flex; gap: 16px; padding: 6px 16px 16px; overflow-x: auto; scrollbar-width: none; }
+.lv-rail::-webkit-scrollbar { display: none; }
+.lv-ri { flex: none; width: 64px; display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; }
+.lv-rn { width: 64px; text-align: center; font-size: 12px; color: #6b7280; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lv-ya { position: relative; }
+.lv-dash { width: 64px; height: 64px; border-radius: 50%; box-sizing: border-box; border: 2px dashed #b9b2a8; background: #f6f2fd; display: flex; align-items: center; justify-content: center; color: #4a4458; }
+.lv-pb, .lv-pe { position: absolute; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.lv-pb { right: -2px; bottom: -2px; background: #22a860; color: #fff; }
+.lv-pe { right: -2px; top: -2px; background: #fff; color: #2b2620; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+
+.lv-grid { padding: 0 16px; gap: 12px; }
+.lv-card { position: relative; display: block; aspect-ratio: 1 / 1; background: #fff; border-radius: 24px; box-shadow: 0 8px 20px rgba(60,40,110,.18); }
+.lv-card .lv-prev { position: absolute; inset: 0; aspect-ratio: auto; }
+.lv-prev.lv-fit { background-size: cover; }
+.lv-prev.lv-txt { padding: 12px 12px 54px; }
+.lv-t { font-size: 17px; font-weight: 700; -webkit-line-clamp: 4; }
+.lv-body { position: absolute; left: 0; right: 0; bottom: 0; padding: 8px 10px; gap: 8px; background: rgba(255,255,255,.94); }
+.lv-nm { font-size: 13px; line-height: 16px; color: #2b2620; }
+.lv-tm { display: block; font-size: 11px; line-height: 14px; color: #6b6258; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.lv-cnt { flex: none; display: flex; flex-direction: column; }
+.lv-c { display: flex; align-items: center; justify-content: flex-end; gap: 4px; font-weight: 700; }
+.lv-c i { width: 8px; height: 8px; border-radius: 50%; display: block; flex: none; }
+.lv-c.n { height: 16px; font-size: 12px; color: #2b2620; }
+.lv-c.n i { background: #22a860; }
+.lv-c.s { height: 14px; font-size: 11px; color: #6b6258; }
+.lv-c.s i { background: #b8bdc4; }
+</style>
 </head>
 <body>
 <div class="st-app" id="app">
