@@ -2491,6 +2491,7 @@ $("fileIn").onchange = function () {
       return { blob: b, cap: "", dl: dl, sh: false, am: "", ai: [], sc: sched, sv: sv, rp: true };
     })
   });
+};
 function uploadToCloud(file, isVideo) {
   var fd = new FormData();
   fd.append("file", file);
