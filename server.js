@@ -4183,7 +4183,7 @@ async function markPendingGroupDelivered(uid) {
 }
 
 const PORT = process.env.PORT || 3000;
-ensurePrivacyColumns().then(ensureHideTables).then(ensureNotifColumn).then(ensureFeatureTables).then(tasksRoutes.ensureTables).then(ensureGroupTables).then(ensureChatExtras).then(safetripRoutes.ensureTables).then(statusRoutes.ensureTables).then(function () {
+ensurePrivacyColumns().then(ensureHideTables).then(ensureNotifColumn).then(ensureFeatureTables).then(tasksRoutes.ensureTables).then(ensureGroupTables).then(ensureChatExtras).then(safetripRoutes.ensureTables).then(statusRoutes.ensureTables).then(jobsRoutes.ensureTables).then(function () {
   server.listen(PORT, () => {
     console.log("MyChat running on http://localhost:" + PORT);
     setInterval(deliverDueScheduled, 15 * 1000);
