@@ -13,7 +13,7 @@ app.use(express.static(path.join(__dirname, "public")));
 const pushRoutes = require("./routes/push");
 const tasksRoutes = require("./routes/tasks");
 const groupsRoutes = require("./routes/groups"); // GROUPS
-
+const jobsRoutes = require("./routes/jobs");
 app.use("/api/auth", require("./routes/auth"));
 app.use("/api/invite", require("./routes/invite")); // INVITE
 app.use("/api/chats", require("./routes/chats"));
