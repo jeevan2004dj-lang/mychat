@@ -312,7 +312,6 @@ async function runFetch() {
     const key = process.env.JOOBLE_API_KEY;
     if (!key) { console.error("JOOBLE_API_KEY is missing"); return; }
     await db.query("CREATE TABLE IF NOT EXISTS job_meta (k VARCHAR(30) NOT NULL PRIMARY KEY, v BIGINT NOT NULL)");
-       if (!global.__jobMetaReset) { global.__jobMetaReset = true; await db.query("DELETE FROM job_meta WHERE k = 'last_fetch'"); }
     const [m] = await db.query("SELECT v FROM job_meta WHERE k = 'last_fetch'");
     const now = Date.now();
     if (m.length && now - Number(m[0].v) < FETCH_GAP_MS) return;
