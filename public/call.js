@@ -1455,8 +1455,8 @@
     }).catch(function () { toast("Screen share was not started"); }).then(end);
   }
 
-  function toggleSpeaker() {
-    return ui.ra.setSinkId(outs[call.spk].deviceId)
+   function toggleSpeaker() {
+    if (!ui || !ui.ra.setSinkId || !navigator.mediaDevices.enumerateDevices) {
       toast("Speaker switch is not supported in this browser");
       return;
     }
@@ -1464,7 +1464,7 @@
       var outs = list.filter(function (d) { return d.kind === "audiooutput"; });
       if (outs.length < 2) { toast("Speaker switch is not supported on this phone in the browser"); return; }
       call.spk = (call.spk + 1) % outs.length;
-      return ui.rv.setSinkId(outs[call.spk].deviceId).then(function () {
+      return ui.ra.setSinkId(outs[call.spk].deviceId).then(function () {
         toast("Sound: " + (outs[call.spk].label || "device " + (call.spk + 1)));
       });
     }).catch(function () { toast("Could not change the speaker"); });
