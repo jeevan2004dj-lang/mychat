@@ -26,6 +26,7 @@ app.use("/api/youtube", require("./routes/youtube"));
 app.use("/api/backup", require("./routes/backup"));
 const statusRoutes = require("./routes/status"); // STATUS
 app.use("/api/status", statusRoutes); // STATUS
+app.use("/api/jobs", jobsRoutes);
 /* ---------- PIN lock (saved hashed on the server) ---------- */
 const nodeCrypto = require("crypto");
 let pinTableReady = false;
