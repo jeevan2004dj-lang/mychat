@@ -9,7 +9,13 @@
 
   // Free STUN servers. If calls fail on some mobile networks, add a TURN server here:
   // ICE.iceServers.push({ urls: "turn:YOUR_HOST:3478", username: "USER", credential: "PASS" });
-  var ICE = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }] };
+ var ICE = { iceCandidatePoolSize: 2, iceServers: [
+    { urls: "stun:stun.l.google.com:19302" },
+    { urls: "stun:stun1.l.google.com:19302" },
+    { urls: "stun:stun2.l.google.com:19302" },
+    { urls: "stun:stun3.l.google.com:19302" },
+    { urls: "stun:stun.cloudflare.com:3478" }
+  ] };
 
   var EMBED = false;
   try { EMBED = window.self !== window.top; } catch (e) { EMBED = true; }
@@ -209,13 +215,20 @@
   }
 
   /* ---------- Start a call (caller) ---------- */
-  function start(chatId, name, video, avatar) {
+  function start(chatId, name, video, avatar, tryN) {
     if (EMBED) {
       try {
         if (window.parent && window.parent.MyChatCall) { window.parent.MyChatCall.start(chatId, name, video, avatar); return; }
       } catch (e) {}
     }
-    if (!socket || !socket.connected) { toast("Not connected yet. Try again"); return; }
+  if (!socket || !socket.connected) {
+      tryN = tryN || 0;
+      if (tryN >= 3) { toast("Not connected. Check your internet"); return; }
+      toast("Connecting...");
+      try { if (socket && !socket.connected) socket.connect(); } catch (e) {}
+      setTimeout(function () { start(chatId, name, video, avatar, tryN + 1); }, 2000);
+      return;
+    }
     if (call || inc) { toast("You are already in a call"); return; }
     if (!navigator.mediaDevices || !window.RTCPeerConnection) { toast("Calls are not supported in this browser"); return; }
 
@@ -342,12 +355,12 @@
   pc.oniceconnectionstatechange = function () { onIce(c); dbg(c); };
 pc.onconnectionstatechange = function () { dbg(c); };
 pc.onicegatheringstatechange = function () { dbg(c); };
-    c.connT = setTimeout(function () {
+   c.connT = setTimeout(function () {
       if (call === c && !c.t0 && !c.over) {
-        if (socket && c.id) socket.emit("call_end", { callId: c.id });
-        closeSoon(c, "Could not connect. Try again");
+        setNote("Retrying connection...");
+        recover(c);
       }
-    }, 30000);
+    }, 10000);
   }
   function dbgC(c, cand, side) {
     var m = /typ (\w+)/.exec((cand && cand.candidate) || "");
