@@ -1,5 +1,6 @@
 const express = require("express");
 const jwt = require("jsonwebtoken");
+const crypto = require("crypto");-
 const db = require("../db");
 
 // Role channels. "all" and "other" are special: every job is in "all", unmatched jobs go to "other".
@@ -257,7 +258,129 @@ router.post("/countries", wrap(async function (req, res) {
   }
   res.json({ ok: true });
 }));
+/* ---------- Job fetcher (Jooble, India only, every 8 hours) ---------- */
+// [channel, search words, words in the title that match this channel]
+const SEARCHES = [
+  ["software", "software engineer", /software|developer|programmer|full ?stack|backend|frontend|java|python|react|node/i],
+  ["data-analyst", "data analyst", /data analyst|analytics|power ?bi|tableau/i],
+  ["data-science", "data scientist", /data scien|machine learning|\bai\b|\bml\b|nlp/i],
+  ["business-analyst", "business analyst", /business analyst/i],
+  ["testing-qa", "software tester qa", /tester|\bqa\b|quality assurance|automation test/i],
+  ["devops-cloud", "devops cloud engineer", /devops|cloud|aws|azure|sre\b/i],
+  ["cybersecurity", "cyber security", /security|soc analyst|penetration/i],
+  ["design", "ui ux designer", /ui|ux|designer|graphic/i],
+  ["support-it", "it support network engineer", /it support|network|system admin|helpdesk|desktop support/i],
+  ["hr", "hr recruiter", /\bhr\b|recruit|talent|human resource/i],
+  ["sales", "sales business development", /sales|business development|\bbdm?\b/i],
+  ["marketing", "digital marketing content", /marketing|seo|content|social media/i],
+  ["finance", "accountant finance", /account|finance|audit|tax/i],
+  ["banking", "banking insurance", /bank|insurance|loan|credit/i],
+  ["customer-support", "customer support bpo", /customer|bpo|call cent|voice process|support executive/i],
+  ["operations", "operations supply chain", /operations|supply chain|logistics|warehouse|procurement/i],
+  ["mechanical", "mechanical engineer manufacturing", /mechanical|manufactur|production|maintenance/i],
+  ["electrical", "electrical electronics engineer", /electrical|electronic|embedded|\bvlsi\b/i],
+  ["civil", "civil engineer construction", /civil|construction|site engineer|architect/i],
+  ["healthcare", "healthcare pharma nurse", /nurse|pharma|doctor|medical|clinical|hospital/i],
+  ["teaching", "teacher lecturer", /teacher|lecturer|professor|tutor|faculty|trainer/i],
+  ["legal", "legal compliance", /legal|lawyer|advocate|compliance/i],
+  ["hospitality", "hotel hospitality travel", /hotel|hospitality|travel|chef|front office/i],
+  ["retail", "retail ecommerce", /retail|e-?commerce|store|merchandis/i],
+  ["admin", "admin office executive", /admin|office|receptionist|data entry|secretary/i],
+  ["freshers", "fresher", null],
+  ["internships", "internship", null],
+  ["remote", "remote work from home", null]
+];
 
+function classify(title) {
+  for (let i = 0; i < 25; i++) {
+    if (SEARCHES[i][2].test(title)) return SEARCHES[i][0];
+  }
+  return "other";
+}
+
+function cleanText(s, max) {
+  return String(s || "").replace(/<[^>]*>/g, " ").replace(/&nbsp;|&amp;/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+}
+
+let fetching = false;
+const FETCH_GAP_MS = 8 * 3600000;
+
+async function runFetch() {
+  if (fetching) return;
+  fetching = true;
+  try {
+    const key = process.env.JOOBLE_API_KEY;
+    if (!key) { console.error("JOOBLE_API_KEY is missing"); return; }
+    await db.query("CREATE TABLE IF NOT EXISTS job_meta (k VARCHAR(30) NOT NULL PRIMARY KEY, v BIGINT NOT NULL)");
+    const [m] = await db.query("SELECT v FROM job_meta WHERE k = 'last_fetch'");
+    const now = Date.now();
+    if (m.length && now - Number(m[0].v) < FETCH_GAP_MS) return;
+    await db.query("REPLACE INTO job_meta (k, v) VALUES ('last_fetch', ?)", [now]);
+
+    const [chs] = await db.query("SELECT id, slug FROM job_channels");
+    const ids = {};
+    chs.forEach(function (c) { ids[c.slug] = Number(c.id); });
+
+    let requests = 0;
+    let added = 0;
+    for (let i = 0; i < SEARCHES.length; i++) {
+      const s = SEARCHES[i];
+      let data;
+      try {
+        const r = await fetch("https://jooble.org/api/" + key, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ keywords: s[1], location: "India", page: 1 })
+        });
+        requests++;
+        if (r.status === 429 || r.status === 403 || r.status === 401) {
+          console.error("Jooble stopped the run, status " + r.status);
+          break;
+        }
+        if (!r.ok) continue;
+        data = await r.json();
+      } catch (e) {
+        console.error("Jooble request failed", e.message);
+        continue;
+      }
+
+      const jobs = Array.isArray(data && data.jobs) ? data.jobs : [];
+      const isFlag = s[2] === null;
+      for (let k = 0; k < jobs.length; k++) {
+        try {
+          const j = jobs[k];
+          const link = String(j.link || "").trim();
+          const title = cleanText(j.title, 200);
+          if (!title || !link || link.length > 600) continue;
+          const sid = j.id ? String(j.id).slice(0, 120) : crypto.createHash("sha1").update(link).digest("hex");
+          const slug = isFlag ? classify(title) : s[0];
+          let posted = Date.parse(j.updated);
+          if (!posted || posted > now) posted = now;
+          const fresher = s[0] === "freshers" || /fresher/i.test(title) ? 1 : 0;
+          const intern = s[0] === "internships" || /intern/i.test(title) ? 1 : 0;
+          const remote = s[0] === "remote" || /remote|work from home/i.test(title) ? 1 : 0;
+          const [ins] = await db.query(
+            "INSERT IGNORE INTO jobs (source, source_id, title, company, location, country, fresher, remote, internship, " +
+            "description, apply_url, channel_id, posted_ms, created_ms) VALUES ('jooble', ?, ?, ?, ?, 'in', ?, ?, ?, ?, ?, ?, ?, ?)",
+            [sid, title, cleanText(j.company, 150), cleanText(j.location, 150), fresher, remote, intern,
+              cleanText(j.snippet, 1000), link, ids[slug] || ids.other, posted, now]
+          );
+          added += ins.affectedRows;
+        } catch (e) {
+          console.error("Job save failed", e.message);
+        }
+      }
+      await new Promise(function (ok) { setTimeout(ok, 1500); });
+    }
+    console.log("Jobs fetched: " + added + " new, " + requests + " requests");
+  } catch (e) {
+    console.error("Job fetch failed", e);
+  } finally {
+    fetching = false;
+  }
+}
+
+router.runFetch = runFetch;
 router.ensureTables = ensureTables;
 router.CHANNELS = CHANNELS;
 router.COUNTRIES = COUNTRIES;
