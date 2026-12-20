@@ -372,7 +372,7 @@ pc.onicegatheringstatechange = function () { dbg(c); };
   }
   function dbg(c) {
     if (!ui || call !== c || !c.pc || !ui.dbg) return;
-    ui.dbg.textContent = "";
+   ui.dbg.textContent = "ice:" + c.pc.iceConnectionState + " conn:" + c.pc.connectionState + " gather:" + c.pc.iceGatheringState + " | me:" + JSON.stringify(c.dbgL || {}) + " | them:" + JSON.stringify(c.dbgR || {});
   }
    function attachRemote(c) {
     if (!ui || call !== c) return;
