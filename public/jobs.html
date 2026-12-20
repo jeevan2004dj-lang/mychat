@@ -8,6 +8,9 @@
 <script src="lock.js"></script>
 <link rel="stylesheet" href="style.css">
 <script src="appearance.js"></script>
+<script>
+try { var sb = localStorage.getItem("mychat_sb"); if (sb) document.documentElement.style.setProperty("--sb", sb + "px"); } catch (e) {}
+</script>
 <style>
 html,body{position:fixed;inset:0;width:100%;height:100%;margin:0;overflow:hidden}
 .app{position:fixed;top:0;left:0;right:0;bottom:0;width:100%;display:flex;flex-direction:column;background:var(--inb);color:var(--txt)}
@@ -21,6 +24,7 @@ html,body{position:fixed;inset:0;width:100%;height:100%;margin:0;overflow:hidden
 .jnote{padding:30px 20px;text-align:center;color:var(--sub);font-size:14px;line-height:1.5}
 .jrow{display:flex;align-items:center;gap:12px;padding:11px 14px;border-bottom:1px solid var(--bd);cursor:pointer;-webkit-tap-highlight-color:transparent}
 .jrow:active{background:rgba(128,128,128,.15)}
+.jrow.act{background:rgba(10,157,18,.12)}
 .jav{flex:none;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:600;background:#e1fbe1;color:#0a7d10}
 .jbd{flex:1;min-width:0}
 .jt{font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -41,9 +45,23 @@ html,body{position:fixed;inset:0;width:100%;height:100%;margin:0;overflow:hidden
 .gbar button b{display:block;width:44px;height:30px;margin:0 auto 2px}
 .gbar button svg{display:block;width:24px;height:24px;margin:3px auto}
 .gbar button.on{color:#0a9d12}
+
+/* right panel: only on wide screens */
+.rp,.split{display:none}
 @media (min-width:900px){
-  .app{width:var(--sb,380px);right:auto;box-shadow:0 0 24px rgba(0,0,0,.30)}
-  body::after{content:"Jobs from many places, in one list";position:fixed;top:0;bottom:0;left:var(--sb,380px);right:0;display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:18px;background:color-mix(in srgb,var(--bg) 86%,#000);z-index:1}
+  .app{width:var(--sb,380px);right:auto;z-index:3;box-shadow:0 0 24px rgba(0,0,0,.30)}
+  .rp{display:flex;position:fixed;top:0;bottom:0;left:var(--sb,380px);right:0;justify-content:center;background:color-mix(in srgb,var(--bg) 86%,#000);z-index:1}
+  .rbox{display:flex;flex-direction:column;width:100%;max-width:820px;height:100%;background:var(--inb);color:var(--txt);box-shadow:0 0 28px rgba(0,0,0,.32)}
+  .rtop{flex:none;height:56px;box-sizing:border-box;display:none;align-items:center;padding:0 16px;border-bottom:1px solid var(--bd)}
+  .rtop h2{margin:0;font-size:19px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rmain{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+  .rph{height:100%;display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:18px;text-align:center;padding:20px}
+  .rmain .jmore{margin-bottom:30px}
+  .rmain .jgap{height:30px}
+  .split{display:block;position:fixed;top:0;bottom:0;left:var(--sb,380px);width:0;z-index:6}
+  .split::before{content:"";position:absolute;top:0;bottom:0;left:-6px;width:12px;cursor:col-resize}
+  .split::after{content:"";position:absolute;top:0;bottom:0;left:-1px;width:3px;background:transparent;transition:background .15s;pointer-events:none}
+  .split:hover::after,.split.drag::after{background:#e6007e}
 }
 </style>
 </head>
@@ -68,15 +86,29 @@ html,body{position:fixed;inset:0;width:100%;height:100%;margin:0;overflow:hidden
   </nav>
 </div>
 
+<section class="rp" id="rp">
+  <div class="rbox">
+    <div class="rtop" id="rtop"><h2 id="rtitle"></h2></div>
+    <div class="rmain" id="rmain"><div class="rph">Jobs from many places, in one list</div></div>
+  </div>
+</section>
+<div class="split" id="split"></div>
+
 <script>
 (function () {
 var token = localStorage.getItem("mychat_token");
 var main = document.getElementById("main");
+var rmain = document.getElementById("rmain");
+var rtop = document.getElementById("rtop");
+var rtitle = document.getElementById("rtitle");
 var titleEl = document.getElementById("title");
 var chipsEl = document.getElementById("chips");
 var chans = [], view = "ch", filter = "all", cur = null, before = 0, busy = false;
 var COLORS = [["#e1fbe1", "#0a7d10"], ["#eee0fd", "#6a4fb0"], ["#fdf4d5", "#7a6200"], ["#ddf2fd", "#1d7787"], ["#fde2e8", "#b3402f"], ["#e6effc", "#2c64b8"]];
+var mq = window.matchMedia("(min-width: 900px)");
 
+function W() { return mq.matches; }
+function box() { return W() ? rmain : main; }
 function mk(tag, cls, txt) {
   var e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -101,9 +133,15 @@ function api(path, method, body) {
     });
   });
 }
-function note(t) {
-  main.innerHTML = "";
-  main.appendChild(mk("div", "jnote", t));
+function note(t, el) {
+  el = el || box();
+  el.innerHTML = "";
+  el.appendChild(mk("div", "jnote", t));
+}
+function placeholder() {
+  rmain.innerHTML = "";
+  rmain.appendChild(mk("div", "rph", "Jobs from many places, in one list"));
+  rtop.style.display = "none";
 }
 function ago(ms) {
   var m = Math.floor((Date.now() - ms) / 60000);
@@ -115,21 +153,22 @@ function ago(ms) {
   return d === 1 ? "Yesterday" : d + " days ago";
 }
 
-/* ---------- channel list ---------- */
+/* ---------- channel list (left side) ---------- */
 function drawChannels() {
   view = "ch";
-  cur = null;
+  if (!W()) cur = null;
   titleEl.textContent = "Jobs";
   chipsEl.style.display = "flex";
   var list = chans.filter(function (c) { return filter === "all" || c.followed; });
   if (!list.length) {
-    note(filter === "mine" ? "You are not following any channel yet. Open All channels and tap Follow." : "No channels found.");
+    note(filter === "mine" ? "You are not following any channel yet. Open All channels and tap Follow." : "No channels found.", main);
     return;
   }
   list = list.slice().sort(function (a, b) { return (b.followed ? 1 : 0) - (a.followed ? 1 : 0); });
+  var keep = main.scrollTop;
   main.innerHTML = "";
   list.forEach(function (c) {
-    var row = mk("div", "jrow");
+    var row = mk("div", "jrow" + (W() && cur && cur.id === c.id ? " act" : ""));
     row.appendChild(mk("div", "jav", c.icon || "\uD83D\uDCBC"));
     var bd = mk("div", "jbd");
     bd.appendChild(mk("div", "jt", c.name));
@@ -158,29 +197,44 @@ function drawChannels() {
     main.appendChild(row);
   });
   main.appendChild(mk("div", "jgap"));
+  main.scrollTop = keep;
 }
 function loadChannels() {
-  note("Loading...");
+  if (!chans.length) note("Loading...", main);
   api("/channels").then(function (d) {
     chans = d.channels || [];
+    if (cur) {
+      var same = chans.filter(function (x) { return x.id === cur.id; })[0];
+      if (same) cur = same;
+    }
     drawChannels();
   }).catch(function (e) {
-    if (e.message !== "auth") note("Could not load jobs. Check your internet and try again.");
+    if (e.message !== "auth") note("Could not load jobs. Check your internet and try again.", main);
   });
 }
 
 /* ---------- jobs of one channel ---------- */
 function openChannel(c) {
-  view = "jobs";
   cur = c;
   before = 0;
-  titleEl.textContent = c.name;
-  chipsEl.style.display = "none";
-  main.scrollTop = 0;
-  note("Loading...");
+  busy = false;
   if (c.followed) {
     api("/read", "POST", { channelId: c.id }).catch(function () {});
     c.new_count = 0;
+  }
+  if (W()) {
+    view = "ch";
+    rtitle.textContent = c.name;
+    rtop.style.display = "flex";
+    rmain.scrollTop = 0;
+    note("Loading...", rmain);
+    drawChannels();
+  } else {
+    view = "jobs";
+    titleEl.textContent = c.name;
+    chipsEl.style.display = "none";
+    main.scrollTop = 0;
+    note("Loading...", main);
   }
   loadJobs(true);
 }
@@ -224,31 +278,33 @@ function loadJobs(first) {
   if (busy || !cur) return;
   busy = true;
   var c = cur;
+  var el = box();
   var path = "/list?channel=" + encodeURIComponent(c.slug) + (before ? "&before=" + before : "");
   api(path).then(function (d) {
     busy = false;
-    if (view !== "jobs" || cur !== c) return;
+    if (cur !== c || box() !== el) return;
+    if (!W() && view !== "jobs") return;
     var jobs = d.jobs || [];
-    var old = main.querySelector(".jmore");
+    var old = el.querySelector(".jmore");
     if (old) old.remove();
-    if (first) main.innerHTML = "";
-    if (first && !jobs.length) { note("No jobs here yet. New jobs come every few hours."); return; }
-    jobs.forEach(function (j) { main.appendChild(jobRow(j)); });
+    if (first) el.innerHTML = "";
+    if (first && !jobs.length) { note("No jobs here yet. New jobs come every few hours.", el); return; }
+    jobs.forEach(function (j) { el.appendChild(jobRow(j)); });
     if (jobs.length) before = jobs[jobs.length - 1].posted_ms;
     if (d.more) {
       var mb = mk("button", "jmore", "Load more");
       mb.type = "button";
       mb.onclick = function () { mb.disabled = true; mb.textContent = "Loading..."; loadJobs(false); };
-      main.appendChild(mb);
+      el.appendChild(mb);
     } else {
-      main.appendChild(mk("div", "jgap"));
+      el.appendChild(mk("div", "jgap"));
     }
   }).catch(function (e) {
     busy = false;
     if (e.message === "auth") return;
-    if (first) note("Could not load jobs. Check your internet and try again.");
+    if (first) note("Could not load jobs. Check your internet and try again.", el);
     else {
-      var mb = main.querySelector(".jmore");
+      var mb = el.querySelector(".jmore");
       if (mb) { mb.disabled = false; mb.textContent = "Load more"; }
     }
   });
@@ -256,7 +312,7 @@ function loadJobs(first) {
 
 /* ---------- navigation ---------- */
 function back() {
-  if (view === "jobs") {
+  if (view === "jobs" && !W()) {
     drawChannels();
     return true;
   }
@@ -275,6 +331,38 @@ window.__mcBack = function () { back(); return "handled"; };
 document.addEventListener("visibilitychange", function () {
   if (document.visibilityState === "visible" && view === "ch") loadChannels();
 });
+/* screen size changed (phone <-> wide): start clean */
+function onSize() {
+  cur = null;
+  busy = false;
+  view = "ch";
+  placeholder();
+  drawChannels();
+}
+if (mq.addEventListener) mq.addEventListener("change", onSize);
+else if (mq.addListener) mq.addListener(onSize);
+
+/* drag the line to change the list width (wide screens) */
+(function () {
+  var split = document.getElementById("split");
+  split.addEventListener("pointerdown", function (e) {
+    split.setPointerCapture(e.pointerId);
+    split.classList.add("drag");
+    function mv(ev) {
+      var w = Math.max(280, Math.min(520, ev.clientX));
+      document.documentElement.style.setProperty("--sb", w + "px");
+      try { localStorage.setItem("mychat_sb", w); } catch (x) {}
+    }
+    function up() {
+      split.classList.remove("drag");
+      split.removeEventListener("pointermove", mv);
+      split.removeEventListener("pointerup", up);
+    }
+    split.addEventListener("pointermove", mv);
+    split.addEventListener("pointerup", up);
+  });
+})();
+
 loadChannels();
 })();
 </script>
