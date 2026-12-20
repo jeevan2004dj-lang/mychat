@@ -76,7 +76,8 @@ html,body{position:fixed;inset:0;width:100%;height:100%;margin:0;overflow:hidden
     <button class="jback" id="back" type="button" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg></button>
     <h1 class="jtitle" id="title">Jobs</h1>
   </header>
-  <div class="jchips" id="chips">
+<div class="jsw" id="jsw"><input id="jq" type="text" placeholder="Search job channels" autocomplete="off"><button class="jsx" id="jx" type="button" aria-label="Clear">&#10005;</button></div>
+<div class="jchips" id="chips">
     <button type="button" class="on" data-f="all">All channels</button>
     <button type="button" data-f="mine">Following</button>
   </div>
@@ -162,8 +163,10 @@ function drawChannels() {
   view = "ch";
   if (!W()) cur = null;
   titleEl.textContent = "Jobs";
-  chipsEl.style.display = "flex";
-  var list = chans.filter(function (c) { return filter === "all" || c.followed; });
+chipsEl.style.display = "flex";
+  document.getElementById("jsw").style.display = "block";
+var qs = document.getElementById("jq").value.trim().toLowerCase();
+  var list = chans.filter(function (c) { return (filter === "all" || c.followed) && (!qs || c.name.toLowerCase().indexOf(qs) >= 0); });
   if (!list.length) {
     note(filter === "mine" ? "You are not following any channel yet. Open All channels and tap Follow." : "No channels found.", main);
     return;
@@ -236,7 +239,8 @@ function openChannel(c) {
   } else {
     view = "jobs";
     titleEl.textContent = c.name;
-    chipsEl.style.display = "none";
+  chipsEl.style.display = "none";
+    document.getElementById("jsw").style.display = "none";
     main.scrollTop = 0;
     note("Loading...", main);
   }
@@ -331,6 +335,9 @@ chipsEl.onclick = function (e) {
   Array.prototype.forEach.call(chipsEl.children, function (x) { x.classList.toggle("on", x === b); });
   drawChannels();
 };
+  var jq = document.getElementById("jq"), jx = document.getElementById("jx");
+jq.oninput = function () { jx.style.display = jq.value ? "block" : "none"; drawChannels(); };
+jx.onclick = function () { jq.value = ""; jx.style.display = "none"; drawChannels(); jq.focus(); };
 window.__mcBack = function () { back(); return "handled"; };
 document.addEventListener("visibilitychange", function () {
   if (document.visibilityState === "visible" && view === "ch") loadChannels();
