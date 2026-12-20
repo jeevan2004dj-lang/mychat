@@ -334,12 +334,14 @@
     var pc = new RTCPeerConnection(ICE);
     c.pc = pc;
     c.rs = new MediaStream();
-    pc.onicecandidate = function (e) { if (e.candidate) sig(c, { t: "ice", c: e.candidate }); };
+    pc.onicecandidate = function (e) { if (e.candidate) { dbgC(c, e.candidate, "L"); sig(c, { t: "ice", c: e.candidate }); } };
     pc.ontrack = function (e) {
       if (c.rs.getTracks().indexOf(e.track) < 0) c.rs.addTrack(e.track);
       attachRemote(c);
     };
-    pc.oniceconnectionstatechange = function () { onIce(c); };
+  pc.oniceconnectionstatechange = function () { onIce(c); dbg(c); };
+pc.onconnectionstatechange = function () { dbg(c); };
+pc.onicegatheringstatechange = function () { dbg(c); };
     c.connT = setTimeout(function () {
       if (call === c && !c.t0 && !c.over) {
         if (socket && c.id) socket.emit("call_end", { callId: c.id });
@@ -347,7 +349,18 @@
       }
     }, 30000);
   }
-
+  function dbgC(c, cand, side) {
+    var m = /typ (\w+)/.exec((cand && cand.candidate) || "");
+    var t = m ? m[1] : "?";
+    var k = side === "L" ? "dbgL" : "dbgR";
+    c[k] = c[k] || {};
+    c[k][t] = (c[k][t] || 0) + 1;
+    dbg(c);
+  }
+  function dbg(c) {
+    if (!ui || call !== c || !c.pc || !ui.dbg) return;
+    ui.dbg.textContent = "ice:" + c.pc.iceConnectionState + " conn:" + c.pc.connectionState + " gather:" + c.pc.iceGatheringState + " | me:" + JSON.stringify(c.dbgL || {}) + " | them:" + JSON.stringify(c.dbgR || {});
+  }
    function attachRemote(c) {
     if (!ui || call !== c) return;
     var vt = c.rs.getVideoTracks();
@@ -429,7 +442,8 @@
     if (m.t === "offer" && !c.caller && c.pc) onOffer(c, m.d);
     else if (m.t === "answer" && c.caller && c.pc) {
       c.pc.setRemoteDescription(m.d).then(function () { return flushIce(c); }).catch(function () {});
-    } else if (m.t === "ice" && c.pc) {
+  } else if (m.t === "ice" && c.pc) {
+      dbgC(c, m.c, "R");
       if (c.pc.remoteDescription && c.pc.remoteDescription.type) c.pc.addIceCandidate(m.c).catch(function () {});
       else c.pend.push(m.c);
     } else if (m.t === "state") {
@@ -1660,7 +1674,7 @@
     r.innerHTML =
      '<audio id="mcRA" autoplay></audio>' +
       '<video id="mcRV" autoplay muted playsinline></video>' +
-      '<div class="mc-top"><div class="mc-name"></div><div class="mc-st"></div><div class="mc-note"></div></div>' +
+     '<div class="mc-top"><div class="mc-name"></div><div class="mc-st"></div><div class="mc-note"></div><div class="mc-dbg" style="font-size:11px;padding:4px 12px;word-break:break-all"></div></div>' +
       '<div class="mc-tags"></div>' +
       '<div class="mc-stage"><div class="mc-avw"><div class="mc-ring"></div><div class="mc-ring"></div><div class="mc-ring"></div><div class="mc-av"></div></div>' +
       '<div class="mc-wave"><i></i><i></i><i></i><i></i><i></i></div></div>' +
@@ -1672,7 +1686,7 @@
     document.body.appendChild(r);
     ui = {
      root: r, rv: r.querySelector("#mcRV"), ra: r.querySelector("#mcRA"), lv: r.querySelector("#mcLV"),
-      st: r.querySelector(".mc-st"), note: r.querySelector(".mc-note"),
+   st: r.querySelector(".mc-st"), note: r.querySelector(".mc-note"), dbg: r.querySelector(".mc-dbg"),
       tags: r.querySelector(".mc-tags"), ctl: r.querySelector(".mc-ctl"),
       mode: null, btn: {}
     };
