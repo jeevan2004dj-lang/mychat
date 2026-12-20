@@ -312,10 +312,11 @@ async function runFetch() {
     const key = process.env.JOOBLE_API_KEY;
     if (!key) { console.error("JOOBLE_API_KEY is missing"); return; }
     await db.query("CREATE TABLE IF NOT EXISTS job_meta (k VARCHAR(30) NOT NULL PRIMARY KEY, v BIGINT NOT NULL)");
+       if (!global.__jobMetaReset) { global.__jobMetaReset = true; await db.query("DELETE FROM job_meta WHERE k = 'last_fetch'"); }
     const [m] = await db.query("SELECT v FROM job_meta WHERE k = 'last_fetch'");
     const now = Date.now();
     if (m.length && now - Number(m[0].v) < FETCH_GAP_MS) return;
-    await db.query("REPLACE INTO job_meta (k, v) VALUES ('last_fetch', ?)", [now]);
+    console.log("Job fetch started");
 
     const [chs] = await db.query("SELECT id, slug FROM job_channels");
     const ids = {};
@@ -372,7 +373,8 @@ async function runFetch() {
       }
       await new Promise(function (ok) { setTimeout(ok, 1500); });
     }
-    console.log("Jobs fetched: " + added + " new, " + requests + " requests");
+      console.log("Jobs fetched: " + added + " new, " + requests + " requests");
+    if (requests > 0) await db.query("REPLACE INTO job_meta (k, v) VALUES ('last_fetch', ?)", [Date.now()]);
   } catch (e) {
     console.error("Job fetch failed", e);
   } finally {
