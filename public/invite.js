@@ -1,7 +1,7 @@
 /* MyChat invite: SMS, WhatsApp, Copy link, QR code.
    Use: MCInvite.open()  or  MCInvite.open("9876543210") */
 (function () {
-  var SITE = "https://mychat-3awz.onrender.com";
+  var SITE = "https://mychat-okno.onrender.com";
   var QR_LIB = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
 
   function myName() { return localStorage.getItem("mychat_user") || ""; }
