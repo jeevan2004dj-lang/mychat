@@ -348,11 +348,22 @@
     }, 30000);
   }
 
-  function attachRemote(c) {
+   function attachRemote(c) {
     if (!ui || call !== c) return;
-    ui.rv.srcObject = c.rs;
-    var p = ui.rv.play();
-    if (p && p.catch) p.catch(function () { setNote("Tap the screen to hear sound"); });
+    var vt = c.rs.getVideoTracks();
+    var at = c.rs.getAudioTracks();
+    if (vt.length && ui.rvN !== vt.length) {
+      ui.rvN = vt.length;
+      ui.rv.muted = true;
+      ui.rv.srcObject = new MediaStream(vt);
+      ui.rv.play().catch(function () {});
+    }
+    if (at.length && ui.raN !== at.length) {
+      ui.raN = at.length;
+      ui.ra.srcObject = new MediaStream(at);
+      var p = ui.ra.play();
+      if (p && p.catch) p.catch(function () { setNote("Tap the screen to hear sound"); });
+    }
   }
 
   // The caller starts the connection after the other person accepts
@@ -1445,7 +1456,7 @@
   }
 
   function toggleSpeaker() {
-    if (!ui || !ui.rv.setSinkId || !navigator.mediaDevices.enumerateDevices) {
+    return ui.ra.setSinkId(outs[call.spk].deviceId)
       toast("Speaker switch is not supported in this browser");
       return;
     }
@@ -1647,7 +1658,8 @@
       r.id = "mcCall";
     hideWait();
     r.innerHTML =
-      '<video id="mcRV" autoplay playsinline></video>' +
+     '<audio id="mcRA" autoplay></audio>' +
+      '<video id="mcRV" autoplay muted playsinline></video>' +
       '<div class="mc-top"><div class="mc-name"></div><div class="mc-st"></div><div class="mc-note"></div></div>' +
       '<div class="mc-tags"></div>' +
       '<div class="mc-stage"><div class="mc-avw"><div class="mc-ring"></div><div class="mc-ring"></div><div class="mc-ring"></div><div class="mc-av"></div></div>' +
@@ -1659,14 +1671,14 @@
     setAvatar(r.querySelector(".mc-av"), c.avatar, c.name);
     document.body.appendChild(r);
     ui = {
-      root: r, rv: r.querySelector("#mcRV"), lv: r.querySelector("#mcLV"),
+     root: r, rv: r.querySelector("#mcRV"), ra: r.querySelector("#mcRA"), lv: r.querySelector("#mcLV"),
       st: r.querySelector(".mc-st"), note: r.querySelector(".mc-note"),
       tags: r.querySelector(".mc-tags"), ctl: r.querySelector(".mc-ctl"),
       mode: null, btn: {}
     };
     ui.lv.srcObject = c.local;
     setupMoves(r);
-    r.addEventListener("click", function () { try { ui.rv.play().catch(function () {}); } catch (e) {} });
+  r.addEventListener("click", function () { try { ui.rv.play().catch(function () {}); ui.ra.play().catch(function () {}); } catch (e) {} });
     // Back button asks "End call?"
     try { history.pushState({ mc: 1 }, ""); pushed = true; } catch (e) {}
     updateUI();
@@ -1775,7 +1787,7 @@ if (ui.btn.ctl) {
       fxEnd(c);
       shareClean(c);
     if (c.local) stopStream(c.local);
-    try { if (ui) { ui.rv.srcObject = null; ui.lv.srcObject = null; } } catch (e) {}
+    try { if (ui) { ui.rv.srcObject = null; ui.ra.srcObject = null; ui.lv.srcObject = null; } } catch (e) {}
   }
 
    function closeUI() {
