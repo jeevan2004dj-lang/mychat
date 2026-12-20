@@ -1,0 +1,326 @@
+// routes/jobsources.js
+// Jobs straight from company career systems (no keys, no signup).
+// Every company is tried on its own. If one fails it is skipped.
+// Jobs that disappear from a company page are closed, so only live jobs show.
+
+const crypto = require("crypto");
+
+const UA = "Mozilla/5.0 (compatible; MyChatJobs/1.0)";
+const GAP_MS = 6 * 3600000;
+const INDIA = /\bindia\b|bengaluru|bangalore|hyderabad|pune|chennai|mumbai|new delhi|delhi|gurgaon|gurugram|noida|kolkata|ahmedabad|kochi|cochin|coimbatore|trivandrum|thiruvananthapuram|jaipur|chandigarh|indore|nagpur|vadodara|mysore|mysuru|bhubaneswar|lucknow|visakhapatnam|mohali|vijayawada|mangalore|nashik/i;
+
+/* ---------- company lists: [name, id] ---------- */
+const GREENHOUSE = [
+  ["Stripe", "stripe"], ["Airbnb", "airbnb"], ["Databricks", "databricks"], ["Cloudflare", "cloudflare"],
+  ["Coinbase", "coinbase"], ["Datadog", "datadog"], ["Elastic", "elastic"], ["MongoDB", "mongodb"],
+  ["Twilio", "twilio"], ["Okta", "okta"], ["Zscaler", "zscaler"], ["GitLab", "gitlab"],
+  ["Dropbox", "dropbox"], ["Pinterest", "pinterest"], ["HubSpot", "hubspot"], ["Postman", "postman"],
+  ["BrowserStack", "browserstack"], ["Sprinklr", "sprinklr"], ["Druva", "druva"],
+  ["Razorpay", "razorpaysoftwareprivatelimited"], ["Groww", "groww"], ["PhonePe", "phonepe"],
+  ["Lyft", "lyft"], ["Squarespace", "squarespace"], ["Samsara", "samsara"], ["Grammarly", "grammarly"],
+  ["Rubrik", "rubrik"], ["Confluent", "confluent"], ["Fivetran", "fivetran"], ["Asana", "asana"],
+  ["Figma", "figma"], ["Roblox", "roblox"], ["Unity", "unity3d"], ["Toast", "toast"],
+  ["Brex", "brex"], ["Carta", "carta"], ["Gusto", "gusto"], ["Amplitude", "amplitude"],
+  ["Mixpanel", "mixpanel"], ["New Relic", "newrelic"], ["PagerDuty", "pagerduty"], ["Cohesity", "cohesity"],
+  ["Pure Storage", "purestorage"], ["DocuSign", "docusign"], ["Anthropic", "anthropic"], ["Scale AI", "scaleai"],
+  ["Instacart", "instacart"], ["DoorDash", "doordash"], ["Robinhood", "robinhood"], ["Reddit", "reddit"],
+  ["Discord", "discord"], ["Duolingo", "duolingo"], ["Chime", "chime"], ["Flexport", "flexport"],
+  ["Vimeo", "vimeo"], ["Medallia", "medallia"], ["Sumo Logic", "sumologic"], ["Netskope", "netskope"]
+];
+const LEVER = [
+  ["Meesho", "meesho"], ["CRED", "dreamplug"], ["Spotify", "spotify"], ["Palantir", "palantir"],
+  ["Mindtickle", "mindtickle"], ["Whatfix", "whatfix"], ["CleverTap", "clevertap"], ["Gojek", "gojek"],
+  ["upGrad", "upgrad"], ["Highspot", "highspot"], ["Kong", "kong"], ["Outreach", "outreach"],
+  ["Plaid", "plaid"], ["Paytm", "paytm"], ["Zeta", "zeta"], ["ShareChat", "sharechat"]
+];
+const ASHBY = [
+  ["Notion", "notion"], ["Ramp", "ramp"], ["OpenAI", "openai"], ["Linear", "linear"], ["Deel", "deel"],
+  ["Zapier", "zapier"], ["Retool", "retool"], ["Supabase", "supabase"], ["Snowflake", "snowflake"],
+  ["Vercel", "vercel"], ["Cohere", "cohere"], ["Rippling", "rippling"], ["Replit", "replit"], ["Mercury", "mercury"]
+];
+const SMART = [
+  ["Visa", "Visa"], ["Bosch", "BoschGroup"], ["Ubisoft", "Ubisoft2"], ["Experian", "Experian"],
+  ["ServiceNow", "ServiceNow"], ["Skechers", "Skechers"], ["Square", "Square"], ["McDonalds", "McDonalds"],
+  ["LVMH", "LVMH"], ["Sodexo", "Sodexo"], ["Equinix", "Equinix"], ["Western Union", "WesternUnion"],
+  ["Wipro", "WiproLimited"], ["Infosys", "Infosys"], ["Freshworks", "Freshworks"]
+];
+// [name, tenant, data centre, site]
+const WORKDAY = [
+  ["Philips", "philips", "wd3", "jobs-and-careers"],
+  ["NVIDIA", "nvidia", "wd5", "NVIDIAExternalCareerSite"],
+  ["Salesforce", "salesforce", "wd12", "External_Career_Site"],
+  ["Adobe", "adobe", "wd5", "external_experienced"],
+  ["Dell", "dell", "wd1", "External"],
+  ["Intel", "intel", "wd1", "External"],
+  ["Qualcomm", "qualcomm", "wd5", "External"],
+  ["Mastercard", "mastercard", "wd1", "CorporateCareers"],
+  ["Walmart", "walmart", "wd5", "WalmartExternal"],
+  ["Capital One", "capitalone", "wd12", "Capital_One"],
+  ["Wells Fargo", "wellsfargo", "wd1", "WellsFargoJobs"],
+  ["HP", "hp", "wd5", "ExternalCareerSite"],
+  ["PwC", "pwc", "wd3", "Global_Experienced_Careers"],
+  ["KPMG", "kpmg", "wd3", "KPMG"],
+  ["Workday", "workday", "wd5", "Workday"],
+  ["Thomson Reuters", "thomsonreuters", "wd5", "External_Career_Site"],
+  ["Autodesk", "autodesk", "wd1", "Ext"],
+  ["Honeywell", "honeywell", "wd5", "Honeywell"],
+  ["Citi", "citi", "wd5", "2"],
+  ["VMware", "vmware", "wd1", "VMware"],
+  ["Boeing", "boeing", "wd1", "EXTERNAL_CAREERS"],
+  ["NetApp", "netapp", "wd1", "Careers"],
+  ["Broadcom", "broadcom", "wd1", "External_Career"],
+  ["AMD", "amd", "wd1", "External"],
+  ["Micron", "micron", "wd1", "External"],
+  ["PayPal", "paypal", "wd1", "jobs"],
+  ["Target", "target", "wd5", "targetcareers"],
+  ["Cisco", "cisco", "wd5", "Cisco_Careers"],
+  ["Fiserv", "fiserv", "wd5", "EXT"],
+  ["FIS", "fis", "wd5", "SearchJobs"],
+  ["State Street", "statestreet", "wd1", "Global"],
+  ["Cadence", "cadence", "wd1", "External_Careers"],
+  ["Synopsys", "synopsys", "wd1", "External"],
+  ["Emerson", "emerson", "wd1", "Emerson"],
+  ["Nutanix", "nutanix", "wd1", "Nutanix_Careers"],
+  ["Zebra", "zebra", "wd1", "Zebra_Careers"],
+  ["Western Digital", "wdc", "wd1", "WDC"],
+  ["Accenture", "accenture", "wd103", "AccentureCareers"],
+  ["Deloitte", "deloitteus", "wd1", "DeloitteCareers"],
+  ["EY", "ey", "wd3", "EY_External"]
+];
+
+/* ---------- helpers ---------- */
+function getJson(url, body) {
+  const o = { signal: AbortSignal.timeout(20000), headers: { "User-Agent": UA, Accept: "application/json" } };
+  if (body) {
+    o.method = "POST";
+    o.headers["Content-Type"] = "application/json";
+    o.body = JSON.stringify(body);
+  }
+  return fetch(url, o).then(function (r) {
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.json();
+  });
+}
+function sleep(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
+function clean(s, max) {
+  return String(s || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+}
+function wdPosted(t, now) {
+  t = String(t || "");
+  if (/today/i.test(t)) return now;
+  if (/yesterday/i.test(t)) return now - 86400000;
+  const m = /(\d+)\+?\s*day/i.exec(t);
+  return m ? now - Number(m[1]) * 86400000 : now;
+}
+
+/* ---------- one fetcher per system. Each gives { jobs: [{id,title,location,url,posted}], complete } ---------- */
+async function fGreenhouse(token) {
+  const d = await getJson("https://boards-api.greenhouse.io/v1/boards/" + token + "/jobs");
+  const jobs = [];
+  (d.jobs || []).forEach(function (j) {
+    const loc = j.location && j.location.name ? j.location.name : "";
+    if (!INDIA.test(loc)) return;
+    jobs.push({ id: String(j.id), title: j.title, location: loc, url: j.absolute_url, posted: Date.parse(j.updated_at) });
+  });
+  return { jobs: jobs, complete: true };
+}
+async function fLever(slug) {
+  const d = await getJson("https://api.lever.co/v0/postings/" + slug + "?mode=json");
+  const jobs = [];
+  (Array.isArray(d) ? d : []).forEach(function (j) {
+    const c = j.categories || {};
+    const loc = [c.location].concat(c.allLocations || []).filter(Boolean).join(", ");
+    if (!INDIA.test(loc)) return;
+    jobs.push({ id: String(j.id), title: j.text, location: loc, url: j.hostedUrl, posted: Number(j.createdAt) });
+  });
+  return { jobs: jobs, complete: true };
+}
+async function fAshby(name) {
+  const d = await getJson("https://api.ashbyhq.com/posting-api/job-board/" + name);
+  const jobs = [];
+  (d.jobs || []).forEach(function (j) {
+    const loc = [j.location].concat((j.secondaryLocations || []).map(function (x) { return x.location; })).filter(Boolean).join(", ");
+    if (!INDIA.test(loc)) return;
+    jobs.push({ id: String(j.id), title: j.title, location: loc, url: j.jobUrl || j.applyUrl, posted: Date.parse(j.publishedAt) });
+  });
+  return { jobs: jobs, complete: true };
+}
+async function fSmart(id) {
+  const jobs = [];
+  let total = 0;
+  for (let off = 0; off < 500; off += 100) {
+    const d = await getJson("https://api.smartrecruiters.com/v1/companies/" + id + "/postings?limit=100&offset=" + off + "&country=in");
+    total = Number(d.totalFound) || 0;
+    (d.content || []).forEach(function (j) {
+      const l = j.location || {};
+      jobs.push({
+        id: String(j.id), title: j.name, location: [l.city, "India"].filter(Boolean).join(", "),
+        url: "https://jobs.smartrecruiters.com/" + id + "/" + j.id, posted: Date.parse(j.releasedDate)
+      });
+    });
+    if (off + 100 >= total) break;
+    await sleep(300);
+  }
+  return { jobs: jobs, complete: jobs.length >= total };
+}
+async function fWorkday(t, dc, site) {
+  const host = t + "." + dc + ".myworkdayjobs.com";
+  const jobs = [];
+  const now = Date.now();
+  let total = 0;
+  for (let p = 0; p < 15; p++) {
+    const d = await getJson("https://" + host + "/wday/cxs/" + t + "/" + site + "/jobs",
+      { appliedFacets: {}, limit: 20, offset: p * 20, searchText: "India" });
+    if (p === 0) total = Number(d.total) || 0;
+    const list = d.jobPostings || [];
+    list.forEach(function (j) {
+      const loc = String(j.locationsText || "");
+      if (!(INDIA.test(loc) || /\d+\s+locations?/i.test(loc))) return;
+      jobs.push({
+        id: crypto.createHash("sha1").update(String(j.externalPath)).digest("hex").slice(0, 20),
+        title: j.title, location: loc,
+        url: "https://" + host + "/en-US/" + site + j.externalPath,
+        posted: wdPosted(j.postedOn, now)
+      });
+    });
+    if (list.length < 20 || (p + 1) * 20 >= total) return { jobs: jobs, complete: true };
+    await sleep(300);
+  }
+  return { jobs: jobs, complete: false };
+}
+async function fMicrosoft() {
+  const jobs = [];
+  let total = 0;
+  for (let pg = 1; pg <= 10; pg++) {
+    const d = await getJson("https://gcsservices.careers.microsoft.com/search/api/v1/search?lc=India&l=en_us&pg=" + pg + "&pgSz=20&o=Recent&flt=true");
+    const r = d && d.operationResult && d.operationResult.result ? d.operationResult.result : {};
+    total = Number(r.totalJobs) || 0;
+    const list = r.jobs || [];
+    list.forEach(function (j) {
+      const locs = j.properties && j.properties.locations ? j.properties.locations : [];
+      jobs.push({
+        id: String(j.jobId), title: j.title, location: locs.join(", ") || "India",
+        url: "https://jobs.careers.microsoft.com/global/en/job/" + j.jobId, posted: Date.parse(j.postingDate)
+      });
+    });
+    if (list.length < 20 || jobs.length >= total) break;
+    await sleep(300);
+  }
+  return { jobs: jobs, complete: jobs.length >= total };
+}
+async function fAmazon() {
+  const jobs = [];
+  let total = 0;
+  for (let off = 0; off < 500; off += 100) {
+    const d = await getJson("https://www.amazon.jobs/en/search.json?normalized_country_code%5B%5D=IND&result_limit=100&offset=" + off + "&sort=recent");
+    total = Number(d.hits) || 0;
+    const list = d.jobs || [];
+    list.forEach(function (j) {
+      jobs.push({
+        id: String(j.id_icims || j.id), title: j.title, location: j.normalized_location || j.location || "India",
+        url: "https://www.amazon.jobs" + j.job_path, posted: Date.parse(j.posted_date)
+      });
+    });
+    if (list.length < 100 || jobs.length >= total) break;
+    await sleep(300);
+  }
+  return { jobs: jobs, complete: jobs.length >= total };
+}
+
+/* ---------- save and close ---------- */
+async function save(db, classify, ids, company, prefix, list, now) {
+  const seen = [];
+  const rows = [];
+  list.forEach(function (j) {
+    const title = clean(j.title, 200);
+    const url = String(j.url || "").trim();
+    if (!title || !url || url.length > 600 || j.id === undefined || j.id === "undefined") return;
+    let sid = prefix + j.id;
+    if (sid.length > 120) sid = prefix + crypto.createHash("sha1").update(String(j.id)).digest("hex");
+    seen.push(sid);
+    let posted = Number(j.posted);
+    if (!posted || posted > now) posted = now;
+    const loc = clean(j.location, 150);
+    const slug = classify(title);
+    rows.push([
+      "ats", sid, title, company, loc, "in",
+      /fresher|graduate|entry.level|trainee|campus|new grad|early career/i.test(title) ? 1 : 0,
+      /remote|work from home/i.test(title + " " + loc) ? 1 : 0,
+      /intern/i.test(title) ? 1 : 0,
+      "", url, ids[slug] || ids.other, posted, now
+    ]);
+  });
+  let added = 0;
+  for (let i = 0; i < rows.length; i += 200) {
+    const [r] = await db.query(
+      "INSERT IGNORE INTO jobs (source, source_id, title, company, location, country, fresher, remote, internship, " +
+      "description, apply_url, channel_id, posted_ms, created_ms) VALUES ?",
+      [rows.slice(i, i + 200)]
+    );
+    added += r.affectedRows;
+  }
+  return { added: added, seen: seen };
+}
+async function closeGone(db, prefix, seen, now) {
+  if (!seen.length) return 0;
+  const [r] = await db.query(
+    "UPDATE jobs SET status = 'closed', closed_ms = ? WHERE source = 'ats' AND source_id LIKE ? AND status = 'open' AND source_id NOT IN (?)",
+    [now, prefix + "%", seen]
+  );
+  return r.affectedRows;
+}
+
+/* ---------- main run ---------- */
+let running = false;
+async function run(db, classify) {
+  if (running) return;
+  running = true;
+  try {
+    await db.query("CREATE TABLE IF NOT EXISTS job_meta (k VARCHAR(30) NOT NULL PRIMARY KEY, v BIGINT NOT NULL)");
+    const [m] = await db.query("SELECT v FROM job_meta WHERE k = 'last_src'");
+    const now = Date.now();
+    if (m.length && now - Number(m[0].v) < GAP_MS) return;
+    await db.query("REPLACE INTO job_meta (k, v) VALUES ('last_src', ?)", [now]);
+    console.log("Careers fetch started");
+
+    const [chs] = await db.query("SELECT id, slug FROM job_channels");
+    const ids = {};
+    chs.forEach(function (c) { ids[c.slug] = Number(c.id); });
+
+    const tasks = [
+      { name: "Microsoft", prefix: "ms:", fn: fMicrosoft },
+      { name: "Amazon", prefix: "amz:", fn: fAmazon }
+    ];
+    WORKDAY.forEach(function (c) { tasks.push({ name: c[0], prefix: "wd:" + c[1] + ":", fn: function () { return fWorkday(c[1], c[2], c[3]); } }); });
+    GREENHOUSE.forEach(function (c) { tasks.push({ name: c[0], prefix: "gh:" + c[1] + ":", fn: function () { return fGreenhouse(c[1]); } }); });
+    LEVER.forEach(function (c) { tasks.push({ name: c[0], prefix: "lv:" + c[1] + ":", fn: function () { return fLever(c[1]); } }); });
+    ASHBY.forEach(function (c) { tasks.push({ name: c[0], prefix: "ab:" + c[1] + ":", fn: function () { return fAshby(c[1]); } }); });
+    SMART.forEach(function (c) { tasks.push({ name: c[0], prefix: "sr:" + c[1] + ":", fn: function () { return fSmart(c[1]); } }); });
+
+    let totalNew = 0, withJobs = 0, failed = 0, closedAll = 0;
+    for (let i = 0; i < tasks.length; i++) {
+      const t = tasks[i];
+      try {
+        const res = await t.fn();
+        const sv = await save(db, classify, ids, t.name, t.prefix, res.jobs, now);
+        let closed = 0;
+        if (res.complete && sv.seen.length) closed = await closeGone(db, t.prefix, sv.seen, now);
+        totalNew += sv.added;
+        closedAll += closed;
+        if (sv.seen.length) withJobs++;
+        console.log("Careers " + t.name + ": " + sv.seen.length + " India jobs, " + sv.added + " new" + (closed ? ", " + closed + " closed" : ""));
+      } catch (e) {
+        failed++;
+        console.error("Careers " + t.name + " failed: " + e.message);
+      }
+      await sleep(300);
+    }
+    console.log("Careers done: " + totalNew + " new, " + closedAll + " closed, " + withJobs + " of " + tasks.length + " companies gave jobs, " + failed + " failed");
+  } catch (e) {
+    console.error("Careers fetch failed", e);
+  } finally {
+    running = false;
+  }
+}
+
+module.exports = { run: run };
