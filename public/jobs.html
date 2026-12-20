@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Jobs - MyChat</title>
+<link rel="manifest" href="/manifest.json">
+<script src="lock.js"></script>
+<link rel="stylesheet" href="style.css">
+<script src="appearance.js"></script>
+<style>
+html,body{position:fixed;inset:0;width:100%;height:100%;margin:0;overflow:hidden}
+.app{position:fixed;top:0;left:0;right:0;bottom:0;width:100%;display:flex;flex-direction:column;background:var(--inb);color:var(--txt)}
+.jtop{flex:none;height:56px;box-sizing:border-box;display:flex;align-items:center;gap:6px;padding:0 10px 0 4px;border-bottom:1px solid var(--bd)}
+.jback{flex:none;width:40px;height:44px;border:0;background:none;color:var(--txt);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.jtitle{flex:1;min-width:0;margin:0;font-size:19px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jchips{flex:none;display:flex;gap:8px;padding:8px 12px;border-bottom:1px solid var(--bd)}
+.jchips button{padding:5px 16px;border:1px solid var(--bd);border-radius:16px;background:var(--inb);color:var(--sub);font-size:13px;font-weight:600;font-family:inherit;cursor:pointer}
+.jchips button.on{background:#e4fbe4;border-color:#0a9d12;color:#0a7d10}
+.jmain{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;background:var(--inb)}
+.jnote{padding:30px 20px;text-align:center;color:var(--sub);font-size:14px;line-height:1.5}
+.jrow{display:flex;align-items:center;gap:12px;padding:11px 14px;border-bottom:1px solid var(--bd);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.jrow:active{background:rgba(128,128,128,.15)}
+.jav{flex:none;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:600;background:#e1fbe1;color:#0a7d10}
+.jbd{flex:1;min-width:0}
+.jt{font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.js{font-size:13px;color:var(--sub);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jtag{display:inline-block;font-size:11px;margin-top:3px;margin-right:4px;padding:0 7px;border-radius:9px;line-height:17px;background:#e4fbe4;color:#0a7d10}
+.jtag.r{background:#e6effc;color:#2c64b8}
+.jtag.i{background:#fff2cc;color:#6b5200}
+.jrt{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.jtm{font-size:11px;color:var(--sub);white-space:nowrap}
+.jbtn{height:28px;padding:0 14px;border:1px solid #0a9d12;border-radius:14px;background:none;color:#0a9d12;font-size:12px;font-weight:600;font-family:inherit;cursor:pointer}
+.jbtn.on{background:#0a9d12;color:#fff}
+.jnew{background:#0a9d12;color:#fff;font-size:11px;font-weight:600;line-height:17px;min-width:8px;text-align:center;border-radius:9px;padding:0 6px}
+.jmore{display:block;margin:14px auto 90px;height:34px;padding:0 22px;border:1px solid #0a9d12;border-radius:17px;background:none;color:#0a9d12;font-size:13px;font-weight:600;font-family:inherit;cursor:pointer}
+.jmore:disabled{opacity:.5}
+.jgap{height:90px}
+.gbar{flex:none;display:flex;background:#fff;border-top:1px solid #e2e6e3;padding-bottom:env(safe-area-inset-bottom,0)}
+.gbar button{flex:1;min-width:0;min-height:52px;padding:6px 0;border:0;background:none;color:#111;font-family:inherit;font-size:11px;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.gbar button b{display:block;width:44px;height:30px;margin:0 auto 2px}
+.gbar button svg{display:block;width:24px;height:24px;margin:3px auto}
+.gbar button.on{color:#0a9d12}
+@media (min-width:900px){
+  .app{width:var(--sb,380px);right:auto;box-shadow:0 0 24px rgba(0,0,0,.30)}
+  body::after{content:"Jobs from many places, in one list";position:fixed;top:0;bottom:0;left:var(--sb,380px);right:0;display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:18px;background:color-mix(in srgb,var(--bg) 86%,#000);z-index:1}
+}
+</style>
+</head>
+<body>
+<script>if(!localStorage.getItem("mychat_token")){location.href="login.html"}</script>
+<div class="app">
+  <header class="jtop">
+    <button class="jback" id="back" type="button" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg></button>
+    <h1 class="jtitle" id="title">Jobs</h1>
+  </header>
+  <div class="jchips" id="chips">
+    <button type="button" class="on" data-f="all">All channels</button>
+    <button type="button" data-f="mine">Following</button>
+  </div>
+  <main class="jmain" id="main"></main>
+  <nav class="gbar">
+    <button type="button" onclick="location.href='index.html'"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.6A8.4 8.4 0 1 1 21 11.5z"/></svg></b>Chats</button>
+    <button type="button" onclick="location.href='status.html'"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9" stroke-dasharray="11 3"/><circle cx="12" cy="12" r="3"/></svg></b>Status</button>
+    <button type="button" onclick="location.href='entertainment.html'"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/></svg></b>Entertainment</button>
+    <button type="button" onclick="location.href='tasks.html'"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 12l3 3 5-6"/></svg></b>Tasks</button>
+    <button type="button" class="on"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/></svg></b>Jobs</button>
+  </nav>
+</div>
+
+<script>
+(function () {
+var token = localStorage.getItem("mychat_token");
+var main = document.getElementById("main");
+var titleEl = document.getElementById("title");
+var chipsEl = document.getElementById("chips");
+var chans = [], view = "ch", filter = "all", cur = null, before = 0, busy = false;
+var COLORS = [["#e1fbe1", "#0a7d10"], ["#eee0fd", "#6a4fb0"], ["#fdf4d5", "#7a6200"], ["#ddf2fd", "#1d7787"], ["#fde2e8", "#b3402f"], ["#e6effc", "#2c64b8"]];
+
+function mk(tag, cls, txt) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (txt !== undefined) e.textContent = txt;
+  return e;
+}
+function logout() {
+  localStorage.removeItem("mychat_token");
+  localStorage.removeItem("mychat_user");
+  location.href = "login.html";
+}
+function api(path, method, body) {
+  return fetch("/api/jobs" + path, {
+    method: method || "GET",
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+    body: body ? JSON.stringify(body) : undefined
+  }).then(function (r) {
+    if (r.status === 401) { logout(); throw new Error("auth"); }
+    return r.json().catch(function () { return {}; }).then(function (d) {
+      if (!r.ok) throw new Error(d.error || "Something went wrong");
+      return d;
+    });
+  });
+}
+function note(t) {
+  main.innerHTML = "";
+  main.appendChild(mk("div", "jnote", t));
+}
+function ago(ms) {
+  var m = Math.floor((Date.now() - ms) / 60000);
+  if (m < 1) return "Just now";
+  if (m < 60) return m + " min ago";
+  var h = Math.floor(m / 60);
+  if (h < 24) return h + " hr ago";
+  var d = Math.floor(h / 24);
+  return d === 1 ? "Yesterday" : d + " days ago";
+}
+
+/* ---------- channel list ---------- */
+function drawChannels() {
+  view = "ch";
+  cur = null;
+  titleEl.textContent = "Jobs";
+  chipsEl.style.display = "flex";
+  var list = chans.filter(function (c) { return filter === "all" || c.followed; });
+  if (!list.length) {
+    note(filter === "mine" ? "You are not following any channel yet. Open All channels and tap Follow." : "No channels found.");
+    return;
+  }
+  list = list.slice().sort(function (a, b) { return (b.followed ? 1 : 0) - (a.followed ? 1 : 0); });
+  main.innerHTML = "";
+  list.forEach(function (c) {
+    var row = mk("div", "jrow");
+    row.appendChild(mk("div", "jav", c.icon || "\uD83D\uDCBC"));
+    var bd = mk("div", "jbd");
+    bd.appendChild(mk("div", "jt", c.name));
+    bd.appendChild(mk("div", "js", c.followed ? "Following" : "Tap to see jobs"));
+    row.appendChild(bd);
+    var rt = mk("div", "jrt");
+    if (c.followed && c.new_count > 0) rt.appendChild(mk("span", "jnew", c.new_count > 99 ? "99+" : String(c.new_count)));
+    var fb = mk("button", "jbtn" + (c.followed ? " on" : ""), c.followed ? "Following" : "Follow");
+    fb.type = "button";
+    fb.onclick = function (e) {
+      e.stopPropagation();
+      var want = !c.followed;
+      fb.disabled = true;
+      api("/follow", "POST", { channelId: c.id, follow: want }).then(function () {
+        c.followed = want;
+        if (!want) c.new_count = 0;
+        drawChannels();
+      }).catch(function (err) {
+        fb.disabled = false;
+        if (err.message !== "auth") alert(err.message);
+      });
+    };
+    rt.appendChild(fb);
+    row.appendChild(rt);
+    row.onclick = function () { openChannel(c); };
+    main.appendChild(row);
+  });
+  main.appendChild(mk("div", "jgap"));
+}
+function loadChannels() {
+  note("Loading...");
+  api("/channels").then(function (d) {
+    chans = d.channels || [];
+    drawChannels();
+  }).catch(function (e) {
+    if (e.message !== "auth") note("Could not load jobs. Check your internet and try again.");
+  });
+}
+
+/* ---------- jobs of one channel ---------- */
+function openChannel(c) {
+  view = "jobs";
+  cur = c;
+  before = 0;
+  titleEl.textContent = c.name;
+  chipsEl.style.display = "none";
+  main.scrollTop = 0;
+  note("Loading...");
+  if (c.followed) {
+    api("/read", "POST", { channelId: c.id }).catch(function () {});
+    c.new_count = 0;
+  }
+  loadJobs(true);
+}
+function safeUrl(u) {
+  u = String(u || "");
+  return /^https?:\/\//i.test(u) ? u : "";
+}
+function jobRow(j) {
+  var row = mk("div", "jrow");
+  var ch = String(j.company || j.title || "?").trim().charAt(0).toUpperCase() || "?";
+  var av = mk("div", "jav", ch);
+  var col = COLORS[ch.charCodeAt(0) % COLORS.length];
+  av.style.background = col[0];
+  av.style.color = col[1];
+  row.appendChild(av);
+  var bd = mk("div", "jbd");
+  bd.appendChild(mk("div", "jt", j.title));
+  var sub = [j.company, j.location].filter(Boolean).join(" - ");
+  bd.appendChild(mk("div", "js", sub));
+  var tags = mk("div");
+  if (j.fresher) tags.appendChild(mk("span", "jtag", "Fresher"));
+  if (j.remote) tags.appendChild(mk("span", "jtag r", "Remote"));
+  if (j.internship) tags.appendChild(mk("span", "jtag i", "Internship"));
+  if (tags.childNodes.length) bd.appendChild(tags);
+  row.appendChild(bd);
+  var rt = mk("div", "jrt");
+  rt.appendChild(mk("span", "jtm", ago(j.posted_ms)));
+  var url = safeUrl(j.apply_url);
+  var ap = mk("button", "jbtn", "Apply");
+  ap.type = "button";
+  ap.onclick = function (e) {
+    e.stopPropagation();
+    if (url) window.open(url, "_blank", "noopener");
+  };
+  rt.appendChild(ap);
+  row.appendChild(rt);
+  row.onclick = function () { if (url) window.open(url, "_blank", "noopener"); };
+  return row;
+}
+function loadJobs(first) {
+  if (busy || !cur) return;
+  busy = true;
+  var c = cur;
+  var path = "/list?channel=" + encodeURIComponent(c.slug) + (before ? "&before=" + before : "");
+  api(path).then(function (d) {
+    busy = false;
+    if (view !== "jobs" || cur !== c) return;
+    var jobs = d.jobs || [];
+    var old = main.querySelector(".jmore");
+    if (old) old.remove();
+    if (first) main.innerHTML = "";
+    if (first && !jobs.length) { note("No jobs here yet. New jobs come every few hours."); return; }
+    jobs.forEach(function (j) { main.appendChild(jobRow(j)); });
+    if (jobs.length) before = jobs[jobs.length - 1].posted_ms;
+    if (d.more) {
+      var mb = mk("button", "jmore", "Load more");
+      mb.type = "button";
+      mb.onclick = function () { mb.disabled = true; mb.textContent = "Loading..."; loadJobs(false); };
+      main.appendChild(mb);
+    } else {
+      main.appendChild(mk("div", "jgap"));
+    }
+  }).catch(function (e) {
+    busy = false;
+    if (e.message === "auth") return;
+    if (first) note("Could not load jobs. Check your internet and try again.");
+    else {
+      var mb = main.querySelector(".jmore");
+      if (mb) { mb.disabled = false; mb.textContent = "Load more"; }
+    }
+  });
+}
+
+/* ---------- navigation ---------- */
+function back() {
+  if (view === "jobs") {
+    drawChannels();
+    return true;
+  }
+  location.href = "index.html";
+  return false;
+}
+document.getElementById("back").onclick = back;
+chipsEl.onclick = function (e) {
+  var b = e.target.closest("button");
+  if (!b) return;
+  filter = b.getAttribute("data-f");
+  Array.prototype.forEach.call(chipsEl.children, function (x) { x.classList.toggle("on", x === b); });
+  drawChannels();
+};
+window.__mcBack = function () { back(); return "handled"; };
+document.addEventListener("visibilitychange", function () {
+  if (document.visibilityState === "visible" && view === "ch") loadChannels();
+});
+loadChannels();
+})();
+</script>
+<script src="alert.js"></script>
+<script src="swipe.js"></script>
+</body>
+</html>
