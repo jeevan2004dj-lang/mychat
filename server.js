@@ -4200,6 +4200,8 @@ ensurePrivacyColumns().then(ensureHideTables).then(ensureNotifColumn).then(ensur
       setInterval(safetripRoutes.runTimer, 15 * 1000);
     setInterval(statusRoutes.cleanup, 5 * 60 * 1000); // STATUS
      setInterval(statusRoutes.runScheduled, 15 * 1000); // STATUS
+        setInterval(jobsRoutes.runFetch, 10 * 60 * 1000);
+    setTimeout(jobsRoutes.runFetch, 90000);
     if (process.env.RENDER_EXTERNAL_URL) {
       setInterval(function () {
         fetch(process.env.RENDER_EXTERNAL_URL + "/api/health").catch(function () {});
