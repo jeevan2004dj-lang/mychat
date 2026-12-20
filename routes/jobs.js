@@ -381,7 +381,11 @@ async function runFetch() {
   }
 }
 
-router.runFetch = runFetch;
+const jobsources = require("./jobsources");
+router.runFetch = async function () {
+  try { await runFetch(); } catch (e) { console.error(e); }
+  try { await jobsources.run(db, classify); } catch (e) { console.error(e); }
+};
 router.ensureTables = ensureTables;
 router.CHANNELS = CHANNELS;
 router.COUNTRIES = COUNTRIES;
