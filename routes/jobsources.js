@@ -396,6 +396,17 @@ async function run(db, classify) {
       }
       await sleep(300);
     }
+      try {
+      const [dd] = await db.query(
+        "UPDATE jobs j JOIN jobs a ON a.source = 'ats' AND a.status = 'open' AND LOWER(a.title) = LOWER(j.title) " +
+        "AND (LOWER(j.company) LIKE CONCAT(LOWER(a.company), '%') OR LOWER(a.company) LIKE CONCAT(LOWER(j.company), '%')) " +
+        "SET j.status = 'closed', j.closed_ms = ? WHERE j.source = 'jooble' AND j.status = 'open' AND j.company <> ''",
+        [now]
+      );
+      console.log("Duplicates hidden: " + dd.affectedRows);
+    } catch (e) {
+      console.error("Duplicate check failed: " + e.message);
+    }
     console.log("Careers done: " + totalNew + " new, " + closedAll + " closed, " + withJobs + " of " + tasks.length + " companies gave jobs, " + failed + " failed");
   } catch (e) {
     console.error("Careers fetch failed", e);
