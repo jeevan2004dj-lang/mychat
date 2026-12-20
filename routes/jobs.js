@@ -1,6 +1,6 @@
 const express = require("express");
 const jwt = require("jsonwebtoken");
-const crypto = require("crypto");-
+const crypto = require("crypto");
 const db = require("../db");
 
 // Role channels. "all" and "other" are special: every job is in "all", unmatched jobs go to "other".
