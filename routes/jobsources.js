@@ -358,10 +358,10 @@ async function run(db, classify) {
   running = true;
   try {
     await db.query("CREATE TABLE IF NOT EXISTS job_meta (k VARCHAR(30) NOT NULL PRIMARY KEY, v BIGINT NOT NULL)");
-    const [m] = await db.query("SELECT v FROM job_meta WHERE k = 'last_src'");
+    const [m] = await db.query("SELECT v FROM job_meta WHERE k = 'last_src2'");
     const now = Date.now();
     if (m.length && now - Number(m[0].v) < GAP_MS) return;
-    await db.query("REPLACE INTO job_meta (k, v) VALUES ('last_src', ?)", [now]);
+    await db.query("REPLACE INTO job_meta (k, v) VALUES ('last_src2', ?)", [now]);
     console.log("Careers fetch started");
 
     const [chs] = await db.query("SELECT id, slug FROM job_channels");
