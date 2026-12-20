@@ -220,7 +220,7 @@ app.post("/api/lock/an/reset", apiAuth, async function (req, res) {
 });
 
 /* ---------- Google Meet (group video calls) ---------- */
-const GOOGLE_REDIRECT = "https://mychat-3awz.onrender.com/google/callback";
+const GOOGLE_REDIRECT = "https://mychat-okno.onrender.com/google/callback";
 let gTokReady = false;
 async function gTokTable() {
   if (gTokReady) return;
