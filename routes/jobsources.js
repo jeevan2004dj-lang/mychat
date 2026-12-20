@@ -261,6 +261,7 @@ async function fJoobleCo(key, words, re) {
   for (let pg = 1; pg <= 2; pg++) {
     const d = await getJson("https://jooble.org/api/" + key, { keywords: words, location: "India", page: pg });
     const list = Array.isArray(d && d.jobs) ? d.jobs : [];
+       console.log("Jooble " + words + " p" + pg + ": " + list.length + " results, e.g. " + list.slice(0, 3).map(function (x) { return x.company; }).join(" | "));
     list.forEach(function (j) {
       if (!re.test(String(j.company || ""))) return;
       const link = String(j.link || "").trim();
@@ -281,10 +282,10 @@ async function runCo(db, classify) {
     const key = process.env.JOOBLE_API_KEY;
     if (!key) return;
     await db.query("CREATE TABLE IF NOT EXISTS job_meta (k VARCHAR(30) NOT NULL PRIMARY KEY, v BIGINT NOT NULL)");
-    const [m] = await db.query("SELECT v FROM job_meta WHERE k = 'last_jco'");
+    const [m] = await db.query("SELECT v FROM job_meta WHERE k = 'last_jco2'");
     const now = Date.now();
     if (m.length && now - Number(m[0].v) < 24 * 3600000) return;
-    await db.query("REPLACE INTO job_meta (k, v) VALUES ('last_jco', ?)", [now]);
+    await db.query("REPLACE INTO job_meta (k, v) VALUES ('last_jco2', ?)", [now]);
     console.log("Company search started");
     const [chs] = await db.query("SELECT id, slug FROM job_channels");
     const ids = {};
