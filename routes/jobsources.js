@@ -226,7 +226,28 @@ async function fAmazon() {
   }
   return { jobs: jobs, complete: jobs.length >= total };
 }
-
+const JIBE = [["Cognizant", "careers.cognizant.com"]];
+async function fJibe(host) {
+  const jobs = [];
+  let total = 0;
+  let all = false;
+  for (let pg = 1; pg <= 20; pg++) {
+    const d = await getJson("https://" + host + "/api/jobs?country=India&limit=100&page=" + pg);
+    total = Number(d.totalCount) || 0;
+    const list = d.jobs || [];
+    list.forEach(function (x) {
+      const j = x.data || x;
+      const loc = j.location_name || [j.city, j.state, j.country].filter(Boolean).join(", ");
+      if (!INDIA.test(loc + " " + (j.country || ""))) return;
+      const id = String(j.slug || j.req_id || "");
+      if (!id) return;
+      jobs.push({ id: id, title: j.title, location: loc, url: "https://" + host + "/jobs/" + id, posted: Date.parse(j.posted_date || j.update_date) });
+    });
+    if (list.length < 100 || pg * 100 >= total) { all = true; break; }
+    await sleep(300);
+  }
+  return { jobs: jobs, complete: all };
+}
 /* ---------- save and close ---------- */
 async function save(db, classify, ids, company, prefix, list, now) {
   const seen = [];
@@ -296,7 +317,7 @@ async function run(db, classify) {
     LEVER.forEach(function (c) { tasks.push({ name: c[0], prefix: "lv:" + c[1] + ":", fn: function () { return fLever(c[1]); } }); });
     ASHBY.forEach(function (c) { tasks.push({ name: c[0], prefix: "ab:" + c[1] + ":", fn: function () { return fAshby(c[1]); } }); });
     SMART.forEach(function (c) { tasks.push({ name: c[0], prefix: "sr:" + c[1] + ":", fn: function () { return fSmart(c[1]); } }); });
-
+    JIBE.forEach(function (c) { tasks.push({ name: c[0], prefix: "jb:" + c[1] + ":", fn: function () { return fJibe(c[1]); } }); });
     let totalNew = 0, withJobs = 0, failed = 0, closedAll = 0;
     for (let i = 0; i < tasks.length; i++) {
       const t = tasks[i];
