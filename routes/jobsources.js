@@ -248,6 +248,65 @@ async function fJibe(host) {
   }
   return { jobs: jobs, complete: all };
 }
+// Jooble by company name: [name, search words, company name match]
+const JOOBLE_CO = [
+  ["TCS", "Tata Consultancy Services", /tata consultancy|\btcs\b/i],
+  ["Google", "Google", /^google\b/i],
+  ["Capgemini", "Capgemini", /capgemini/i],
+  ["HCLTech", "HCLTech", /\bhcl/i],
+  ["Tech Mahindra", "Tech Mahindra", /tech mahindra/i]
+];
+async function fJoobleCo(key, words, re) {
+  const jobs = [];
+  for (let pg = 1; pg <= 2; pg++) {
+    const d = await getJson("https://jooble.org/api/" + key, { keywords: words, location: "India", page: pg });
+    const list = Array.isArray(d && d.jobs) ? d.jobs : [];
+    list.forEach(function (j) {
+      if (!re.test(String(j.company || ""))) return;
+      const link = String(j.link || "").trim();
+      if (!link) return;
+      const id = j.id ? String(j.id) : crypto.createHash("sha1").update(link).digest("hex");
+      jobs.push({ id: id, title: j.title, location: j.location, url: link, posted: Date.parse(j.updated) });
+    });
+    if (list.length < 10) break;
+    await sleep(1500);
+  }
+  return { jobs: jobs, complete: false };
+}
+let runningCo = false;
+async function runCo(db, classify) {
+  if (runningCo) return;
+  runningCo = true;
+  try {
+    const key = process.env.JOOBLE_API_KEY;
+    if (!key) return;
+    await db.query("CREATE TABLE IF NOT EXISTS job_meta (k VARCHAR(30) NOT NULL PRIMARY KEY, v BIGINT NOT NULL)");
+    const [m] = await db.query("SELECT v FROM job_meta WHERE k = 'last_jco'");
+    const now = Date.now();
+    if (m.length && now - Number(m[0].v) < 24 * 3600000) return;
+    await db.query("REPLACE INTO job_meta (k, v) VALUES ('last_jco', ?)", [now]);
+    console.log("Company search started");
+    const [chs] = await db.query("SELECT id, slug FROM job_channels");
+    const ids = {};
+    chs.forEach(function (c) { ids[c.slug] = Number(c.id); });
+    for (let i = 0; i < JOOBLE_CO.length; i++) {
+      const c = JOOBLE_CO[i];
+      try {
+        const res = await fJoobleCo(key, c[1], c[2]);
+        const sv = await save(db, classify, ids, c[0], "jo:" + c[0].toLowerCase().replace(/\W/g, "") + ":", res.jobs, now);
+        console.log("Company " + c[0] + ": " + sv.seen.length + " jobs, " + sv.added + " new");
+      } catch (e) {
+        console.error("Company " + c[0] + " failed: " + e.message);
+        if (/429|403|401/.test(e.message)) break;
+      }
+      await sleep(1500);
+    }
+  } catch (e) {
+    console.error("Company search failed", e);
+  } finally {
+    runningCo = false;
+  }
+}
 /* ---------- save and close ---------- */
 async function save(db, classify, ids, company, prefix, list, now) {
   const seen = [];
@@ -344,4 +403,4 @@ async function run(db, classify) {
   }
 }
 
-module.exports = { run: run };
+module.exports = { run: run, runCo: runCo };
