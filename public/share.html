@@ -158,13 +158,23 @@ function setAv(el, url, name) {
 }
 
 /* ---------- clean up what was shared to us ---------- */
+var fromJob = false;
+function readJob() {
+  var t = "";
+  try { t = sessionStorage.getItem("mychat_jobshare") || ""; sessionStorage.removeItem("mychat_jobshare"); } catch (e) {}
+  if (!t) return false;
+  text = t;
+  fromJob = true;
+  return true;
+}
 function cleanup() {
+  if (fromJob) return;
   try { if (window.MCShare) window.MCShare.done(); } catch (e) {}
   try { if (window.caches) caches.delete("mychat-share"); } catch (e) {}
 }
 function cancelShare() {
   cleanup();
-  window.location.replace("index.html");
+  window.location.replace(fromJob ? "jobs.html" : "index.html");
 }
 function isAlive(n) { return !!(n && n.isConnected && n.getClientRects().length > 0); }
 function snapshotNodes() {
@@ -490,7 +500,7 @@ function connect() {
 }
 async function init() {
   var ok = false;
-  try { ok = window.MCShare ? await readNative() : await readWeb(); } catch (e) { ok = false; }
+  try { ok = readJob() || (window.MCShare ? await readNative() : await readWeb()); } catch (e) { ok = false; }
   if (!ok || (!items.length && !text)) {
     $("load").innerHTML = '<div>Nothing to share</div><button type="button" id="loadBack">Go to chats</button>';
     $("loadBack").onclick = function () { window.location.replace("index.html"); };
