@@ -2472,6 +2472,7 @@ function render(mode) {
   var divDone = false;
   var lastDay = "";
   var prevM = null;
+   var callSkip = {};
   grpMap = {};
   (function () {
     var lead = 0, prev = null;
@@ -3177,7 +3178,7 @@ function selectedIds() {
     .map(Number).sort(function (a, b) { return a - b; });
 }
 function selCount() { return selectedIds().length; }
-
+function setSelected(id, on) {
   (grpMap[id] || []).forEach(function (k) { if (on) selected[k] = true; else delete selected[k]; });
   if (on) selected[id] = true;
   else delete selected[id];
