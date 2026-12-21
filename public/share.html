@@ -64,12 +64,24 @@
   #load { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: var(--inb); text-align: center; padding: 20px; color: var(--sub); }
   #load button { padding: 10px 22px; border: 0; border-radius: 22px; background: var(--accent); color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }
   .sh-toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: rgba(30,40,35,.92); color: #fff; font-size: 13px; padding: 8px 14px; border-radius: 16px; z-index: 2147483000; display: none; max-width: 90%; text-align: center; }
+  .sh-ck { border-color: #5f6f65; }
+  .sh-side { display: none; }
+  @media (min-width: 900px) {
+    html, body { background: #cfd8d1; }
+    .sh-app { width: 94%; max-width: 1200px; height: 96%; margin: 2vh auto; box-shadow: 0 6px 30px rgba(0,0,0,.28); }
+    .sh-side { display: flex; position: absolute; top: 0; bottom: 0; left: 0; width: 45%; align-items: center; justify-content: center; padding: 24px; overflow-y: auto; background: var(--bg); border-right: 1px solid #b9c6bd; }
+    .sh-step { left: 45%; }
+    .sh-card { width: 100%; max-width: 420px; margin: auto; background: var(--inb); border: 1px solid #9aaba0; border-radius: 14px; padding: 18px; box-shadow: 0 4px 14px rgba(0,0,0,.18); overflow-wrap: anywhere; }
+    .sh-card h3 { margin: 0 0 10px; font-size: 18px; }
+    .sh-card p { margin: 0; font-size: 13px; color: var(--sub); white-space: pre-wrap; }
+  }
 </style>
 </head>
 <body>
 
 <div class="sh-app" id="app">
   <div id="load"><div id="loadMsg">Loading...</div></div>
+  <div class="sh-side"><div class="sh-card"><h3 id="sideTitle"></h3><p id="sideText"></p></div></div>
 
   <div class="sh-step" id="pick">
     <div class="sh-hd">
@@ -507,6 +519,10 @@ async function init() {
     return;
   }
   $("load").style.display = "none";
+  var lines = text.split("\n");
+  $("sideTitle").textContent = fromJob ? lines[0] : "Sharing";
+  $("sideText").textContent = fromJob ? lines.slice(1).join("\n") :
+    items.map(function (it) { return it.name; }).concat(text).filter(Boolean).join("\n");
   connect();
   loadList();
   showStep(1);
