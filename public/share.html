@@ -113,18 +113,23 @@ body.job .sh-jobs .sh-bot{display:flex}
 .chip span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chip button{position:absolute;top:-4px;right:0;width:18px;height:18px;padding:0;border:0;border-radius:50%;background:#8a998f;color:#fff;font-size:10px;cursor:pointer}
 @media (min-width:900px){
-  body.job .sh-jobs,body.job.p2 .sh-jobs{right:360px;width:auto;box-shadow:none;background:color-mix(in srgb,var(--bg) 86%,#000)}
+  body.job .sh-jobs,body.job.p2 .sh-jobs{right:var(--sr,460px);width:auto;box-shadow:none;background:color-mix(in srgb,var(--bg) 86%,#000)}
+  body.job .sh-split{display:block;position:absolute;top:0;bottom:0;right:var(--sr,460px);width:12px;margin-right:-6px;cursor:col-resize;touch-action:none;z-index:4}
+  .sh-split::after{content:"";position:absolute;top:0;bottom:0;left:5px;width:3px}
+  .sh-split:hover::after,.sh-split.drag::after{background:#e6007e}
   body.job .sh-jobs>*{width:calc(100% - 2 * clamp(12px,3vw,60px));margin:0 auto;background:var(--inb)}
   body.job .sh-jobs>.sh-hd,body.job .sh-jobs>.sh-bot{background:var(--bar)}
-  body.job .sh-step{left:auto;width:360px;box-shadow:0 0 24px rgba(0,0,0,.3)}
+   body.job .sh-step{left:auto;width:var(--sr,460px);box-shadow:0 0 24px rgba(0,0,0,.3)}
   body.job .sh-step>*{width:100%;margin:0}
 }
+  .sh-split{display:none}
 </style>
 </head>
 <body>
 
 <div class="sh-app" id="app">
   <div id="load"><div id="loadMsg">Loading...</div></div>
+  <div class="sh-split" id="shSplit"></div>
    <div class="sh-jobs">
     <div class="sh-hd"><div class="t">Jobs<div class="s" id="jCount"></div></div></div>
       <div class="sh-sb"><div class="sh-sbox"><input id="jSearch" type="text" placeholder="Search jobs" autocomplete="off" style="padding-left:16px"></div></div>
@@ -258,6 +263,22 @@ function jobCount() {
 }
 function showCards() {
   document.body.classList.add("job");
+  var sp = $("shSplit"), root = document.documentElement.style;
+  var saved = localStorage.getItem("mychat_sr");
+  if (saved) root.setProperty("--sr", saved + "px");
+  sp.onpointerdown = function (e) {
+    sp.setPointerCapture(e.pointerId);
+    sp.classList.add("drag");
+    sp.onpointermove = function (ev) {
+      var w = Math.max(340, Math.min(720, window.innerWidth - 300, window.innerWidth - ev.clientX));
+      root.setProperty("--sr", w + "px");
+      localStorage.setItem("mychat_sr", w);
+    };
+    sp.onpointerup = sp.onpointercancel = function () {
+      sp.classList.remove("drag");
+      sp.onpointermove = null;
+    };
+  };
   var sb = localStorage.getItem("mychat_sb");
   if (sb) document.documentElement.style.setProperty("--sb", sb + "px");
   $("nextBtn").innerHTML = IC_SEND;
