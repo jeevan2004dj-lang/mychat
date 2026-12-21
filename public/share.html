@@ -64,24 +64,55 @@
   #load { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: var(--inb); text-align: center; padding: 20px; color: var(--sub); }
   #load button { padding: 10px 22px; border: 0; border-radius: 22px; background: var(--accent); color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }
   .sh-toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: rgba(30,40,35,.92); color: #fff; font-size: 13px; padding: 8px 14px; border-radius: 16px; z-index: 2147483000; display: none; max-width: 90%; text-align: center; }
-  .sh-ck { border-color: #5f6f65; }
-  .sh-side { display: none; }
-  @media (min-width: 900px) {
-    html, body { background: #cfd8d1; }
-    .sh-app { width: 94%; max-width: 1200px; height: 96%; margin: 2vh auto; box-shadow: 0 6px 30px rgba(0,0,0,.28); }
-    .sh-side { display: flex; position: absolute; top: 0; bottom: 0; left: 0; width: 45%; align-items: center; justify-content: center; padding: 24px; overflow-y: auto; background: var(--bg); border-right: 1px solid #b9c6bd; }
-    .sh-step { left: 45%; }
-    .sh-card { width: 100%; max-width: 420px; margin: auto; background: var(--inb); border: 1px solid #9aaba0; border-radius: 14px; padding: 18px; box-shadow: 0 4px 14px rgba(0,0,0,.18); overflow-wrap: anywhere; }
-    .sh-card h3 { margin: 0 0 10px; font-size: 18px; }
-    .sh-card p { margin: 0; font-size: 13px; color: var(--sub); white-space: pre-wrap; }
-  }
+ .sh-ck{border-color:#5f6f65}
+.sh-jobs{display:none}
+body.job .sh-app{max-width:none;height:100%;margin:0;border-radius:0;box-shadow:none}
+body.job .sh-jobs{display:flex;flex-direction:column;position:absolute;inset:0;z-index:2;background:var(--inb)}
+body.job.p2 .sh-jobs{display:none}
+body.job .sh-jobs .sh-bot{display:flex}
+.jgrid{display:flex;flex-direction:column;gap:10px;padding:10px 12px}
+.jcard{box-shadow:0 2px 6px rgba(0,0,0,.14);background:var(--inb);border:1px solid color-mix(in srgb,var(--txt) 30%,transparent);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:12px;cursor:pointer}
+.jcard *{pointer-events:none}
+.jcard.sel{outline:3px solid #0a9d12;position:relative}
+.jcard.sel::after{content:"\2713";position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;background:#0a9d12;color:#fff;display:flex;align-items:center;justify-content:center}
+.jch{display:flex;gap:12px;align-items:flex-start}
+.jcav{flex:none;position:relative;overflow:hidden;width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:600}
+.jcav img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff}
+.jcb{flex:1;min-width:0}
+.jcn{font-size:17px;font-weight:600;line-height:1.3;min-height:2.6em;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.jcc{font-size:15px;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jcl{font-size:14px;color:var(--sub);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jtm{flex:none;font-size:13px;color:var(--sub);white-space:nowrap}
+.jcf{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:30px}
+.jtags{flex:1;display:flex;flex-wrap:wrap;gap:4px}
+.jtag{font-size:13px;line-height:22px;padding:0 7px;border-radius:9px;background:#e4fbe4;color:#0a7d10}
+.jtag.r{background:#e6effc;color:#2c64b8}
+.jtag.i{background:#fff2cc;color:#6b5200}
+.jtag.x{background:#fdeaea;color:#b3402f}
+.jbtn,.jdone{height:34px;padding:0 20px;border:1px solid #0a9d12;border-radius:17px;background:none;color:#0a9d12;font-size:14px;font-weight:600}
+.jdone{border:0;background:#e4fbe4}
+.jacts{display:flex;gap:6px;border-top:1px solid var(--bd);padding-top:8px}
+.jacts button{flex:1;height:32px;border:0;border-radius:16px;background:none;color:var(--sub);font-size:13px;font-weight:600}
+.jacts button.on.lk{color:#e0245e;background:rgba(224,36,94,.1)}
+.jacts button.on.sv{color:#d98a00;background:rgba(245,166,35,.14)}
+@media (min-width:900px){
+  body.job .sh-jobs,body.job.p2 .sh-jobs{display:flex;right:auto;width:var(--sb,380px);box-shadow:0 0 24px rgba(0,0,0,.3)}
+  body.job .sh-jobs .sh-go{display:none}
+  body.job .sh-step{left:var(--sb,380px);background:color-mix(in srgb,var(--bg) 86%,#000)}
+  body.job .sh-step>*{width:calc(100% - 2 * clamp(12px,9.8vw - 76px,200px));margin:0 auto;background:var(--inb)}
+  body.job .sh-step>.sh-hd,body.job .sh-step>.sh-bot{background:var(--bar)}
+}
 </style>
 </head>
 <body>
 
 <div class="sh-app" id="app">
   <div id="load"><div id="loadMsg">Loading...</div></div>
-  <div class="sh-side"><div class="sh-card"><h3 id="sideTitle"></h3><p id="sideText"></p></div></div>
+   <div class="sh-jobs">
+    <div class="sh-hd"><div class="t">Jobs<div class="s" id="jCount"></div></div></div>
+    <div class="sh-list"><div class="jgrid" id="jcards"></div></div>
+    <div class="sh-bot"><div class="names"></div><button type="button" class="sh-go" id="jNext" aria-label="Next"></button></div>
+  </div>
 
   <div class="sh-step" id="pick">
     <div class="sh-hd">
@@ -170,17 +201,54 @@ function setAv(el, url, name) {
 }
 
 /* ---------- clean up what was shared to us ---------- */
-var fromJob = false;
+var fromJob = false, jobs = [];
 function readJob() {
-  var t = "";
-  try { t = sessionStorage.getItem("mychat_jobshare") || ""; sessionStorage.removeItem("mychat_jobshare"); } catch (e) {}
-  if (!t) return false;
-  text = t;
+  try { jobs = JSON.parse(sessionStorage.getItem("mychat_jobshare") || "[]"); } catch (e) { jobs = []; }
+  if (!jobs.length) return false;
+  text = jobs[0].text;
   fromJob = true;
   return true;
 }
+function jobCount() {
+  var n = jobs.filter(function (j) { return j.on; }).length;
+  $("jCount").textContent = n + " selected";
+  $("jNext").disabled = !n;
+}
+function showCards() {
+  document.body.classList.add("job");
+  var sb = localStorage.getItem("mychat_sb");
+  if (sb) document.documentElement.style.setProperty("--sb", sb + "px");
+  $("nextBtn").innerHTML = IC_SEND;
+  $("jNext").innerHTML = IC_NEXT;
+  $("jNext").onclick = function () { document.body.classList.add("p2"); };
+  jobs.forEach(function (j) {
+    var w = document.createElement("div");
+    w.innerHTML = j.html;
+    var c = w.firstElementChild;
+    Array.prototype.forEach.call(c.querySelectorAll("img"), function (im) { im.onerror = function () { im.remove(); }; });
+    c.classList.toggle("sel", j.on);
+    c.onclick = function () { j.on = !j.on; c.classList.toggle("sel", j.on); jobCount(); };
+    $("jcards").appendChild(c);
+  });
+  jobCount();
+}
+async function sendJobs() {
+  if (busy) return;
+  var list = jobs.filter(function (j) { return j.on; });
+  if (!list.length) { toast("Tick at least one job"); return; }
+  if (!window.MyChatOffline || !MyChatOffline.enqueue) { toast("Sending is not ready. Refresh the page"); return; }
+  busy = true;
+  try {
+    for (var i = 0; i < list.length; i++) await enqueueEmit({ text: list[i].text });
+  } catch (e) {
+    busy = false;
+    toast("Could not send. Try again");
+    return;
+  }
+  finish();
+}
 function cleanup() {
-  if (fromJob) return;
+  if (fromJob) { try { sessionStorage.removeItem("mychat_jobshare"); } catch (e) {} return; }
   try { if (window.MCShare) window.MCShare.done(); } catch (e) {}
   try { if (window.caches) caches.delete("mychat-share"); } catch (e) {}
 }
@@ -206,6 +274,7 @@ window.__mcBack = function () {
     return "handled";
   }
   if (busy || cbCount > 0) return "handled";
+  if (fromJob && window.innerWidth < 900 && document.body.classList.contains("p2")) { document.body.classList.remove("p2"); return "handled"; }
   if (step === 2) { showStep(1); return "handled"; }
   if (q) { $("searchInp").value = ""; q = ""; renderList(); return "handled"; }
   cancelShare();
@@ -469,7 +538,8 @@ function showStep(n) {
 }
 $("nextBtn").onclick = function () {
   if (!selected().length) { toast("Choose at least one chat"); return; }
-  if (items.length) openMediaPreview();
+  if (fromJob) sendJobs();
+  else if (items.length) openMediaPreview();
   else showStep(2);
 };
 $("capInp").oninput = function () {
@@ -518,11 +588,8 @@ async function init() {
     $("loadBack").onclick = function () { window.location.replace("index.html"); };
     return;
   }
-  $("load").style.display = "none";
-  var lines = text.split("\n");
-  $("sideTitle").textContent = fromJob ? lines[0] : "Sharing";
-  $("sideText").textContent = fromJob ? lines.slice(1).join("\n") :
-    items.map(function (it) { return it.name; }).concat(text).filter(Boolean).join("\n");
+   $("load").style.display = "none";
+  if (fromJob) showCards();
   connect();
   loadList();
   showStep(1);
