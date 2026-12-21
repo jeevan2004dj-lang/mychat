@@ -263,7 +263,7 @@ router.post("/react", wrap(async function (req, res) {
 
 // How many jobs I saved and liked
 router.get("/counts", wrap(async function (req, res) {
-  const [m] = await db.query("SELECT kind, COUNT(*) AS n FROM job_marks WHERE user_id = ? GROUP BY kind", [Number(req.user.id)]);
+  const [m] = await db.query("SELECT s.kind, COUNT(*) AS n FROM job_marks s JOIN jobs j ON j.id = s.job_id WHERE s.user_id = ? AND j.status = 'open' GROUP BY s.kind", [Number(req.user.id)]);
   const o = { saved: 0, liked: 0 };
   m.forEach(function (r) { if (r.kind === "save") o.saved = Number(r.n); if (r.kind === "like") o.liked = Number(r.n); });
   res.json(o);
