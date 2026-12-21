@@ -101,7 +101,11 @@ async function ensureTables() {
       "country VARCHAR(4) NOT NULL, " +
       "PRIMARY KEY (user_id, country))"
     );
-
+    await db.query(
+      "CREATE TABLE IF NOT EXISTS job_actions (" +
+      "user_id INT NOT NULL, job_id BIGINT NOT NULL, action VARCHAR(10) NOT NULL, created_ms BIGINT NOT NULL, " +
+      "PRIMARY KEY (user_id, job_id), INDEX idx_job_act (job_id, action))"
+    );
     // Channels (only adds the missing ones, never changes existing)
     const rows = CHANNELS.map(function (c, i) { return [c[0], c[1], c[2], i]; });
     await db.query("INSERT IGNORE INTO job_channels (slug, name, icon, sort_order) VALUES ?", [rows]);
@@ -211,11 +215,13 @@ router.get("/list", wrap(async function (req, res) {
 
   const [rows] = await db.query(
     "SELECT j.id, j.title, j.company, j.location, j.country, j.qualification, j.experience, " +
-    "j.fresher, j.remote, j.internship, j.apply_url, j.posted_ms, j.expires_ms, j.expiry_known " +
+      "j.fresher, j.remote, j.internship, j.apply_url, j.posted_ms, j.expires_ms, j.expiry_known, " +
+    "(SELECT a.action FROM job_actions a WHERE a.user_id = ? AND a.job_id = j.id) AS my " +
     "FROM jobs j WHERE j.status = 'open' AND j.country IN (?)" + cf.sql +
+    " AND (SELECT COUNT(*) FROM job_actions u WHERE u.job_id = j.id AND u.action = 'unavail') < 5" +
     (before ? " AND j.posted_ms < ?" : "") +
     " ORDER BY j.posted_ms DESC LIMIT 21",
-    [countries].concat(cf.params, before ? [before] : [])
+    [me, countries].concat(cf.params, before ? [before] : [])
   );
   const more = rows.length > 20;
   res.json({
@@ -226,7 +232,8 @@ router.get("/list", wrap(async function (req, res) {
         qualification: r.qualification, experience: r.experience,
         fresher: Number(r.fresher) === 1, remote: Number(r.remote) === 1, internship: Number(r.internship) === 1,
         apply_url: r.apply_url, posted_ms: Number(r.posted_ms),
-        expires_ms: r.expiry_known ? Number(r.expires_ms) : 0
+               expires_ms: r.expiry_known ? Number(r.expires_ms) : 0,
+        mine: r.my || ""
       };
     })
   });
@@ -241,7 +248,21 @@ router.post("/read", wrap(async function (req, res) {
   );
   res.json({ ok: true });
 }));
-
+// Applied / Not available. 5 different people saying "unavail" hides the job for everyone.
+router.post("/mark", wrap(async function (req, res) {
+  const me = Number(req.user.id);
+  const jid = Number(req.body && req.body.jobId);
+  const act = String((req.body && req.body.action) || "");
+  if (!jid || ["applied", "unavail", "clear"].indexOf(act) < 0) return res.status(400).json({ error: "Invalid request" });
+  const [j] = await db.query("SELECT id FROM jobs WHERE id = ?", [jid]);
+  if (!j.length) return res.status(404).json({ error: "Job not found" });
+  if (act === "clear") {
+    await db.query("DELETE FROM job_actions WHERE user_id = ? AND job_id = ?", [me, jid]);
+  } else {
+    await db.query("REPLACE INTO job_actions (user_id, job_id, action, created_ms) VALUES (?, ?, ?, ?)", [me, jid, act, Date.now()]);
+  }
+  res.json({ ok: true });
+}));
 // My countries (India is always on)
 router.get("/countries", wrap(async function (req, res) {
   res.json({ all: COUNTRIES, mine: await myCountries(Number(req.user.id)) });
