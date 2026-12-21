@@ -106,6 +106,7 @@ async function ensureTables() {
       "user_id INT NOT NULL, job_id BIGINT NOT NULL, action VARCHAR(10) NOT NULL, created_ms BIGINT NOT NULL, " +
       "PRIMARY KEY (user_id, job_id), INDEX idx_job_act (job_id, action))"
     );
+    await db.query("CREATE TABLE IF NOT EXISTS job_marks (user_id INT NOT NULL, job_id BIGINT NOT NULL, kind VARCHAR(5) NOT NULL, PRIMARY KEY (user_id, job_id, kind))");
     // Channels (only adds the missing ones, never changes existing)
     const rows = CHANNELS.map(function (c, i) { return [c[0], c[1], c[2], i]; });
     await db.query("INSERT IGNORE INTO job_channels (slug, name, icon, sort_order) VALUES ?", [rows]);
@@ -207,21 +208,31 @@ router.get("/list", wrap(async function (req, res) {
   const me = Number(req.user.id);
   const slug = String(req.query.channel || "all");
   const before = Number(req.query.before) || 0;
-  const cf = await chanFilter(slug);
+  const cf = slug === "saved"
+    ? { sql: " AND EXISTS (SELECT 1 FROM job_marks s WHERE s.job_id = j.id AND s.kind = 'save' AND s.user_id = ?)", params: [me] }
+    : await chanFilter(slug);
   if (!cf) return res.status(404).json({ error: "Channel not found" });
-  let countries = await myCountries(me);
-  const only = String(req.query.country || "");
-  if (only && countries.indexOf(only) >= 0) countries = [only];
+  const countries = await myCountries(me);
+  const q = req.query, old = q.sort === "old";
+  let extra = "";
+  const ex = [];
+  if (q.city) { extra += " AND j.location LIKE ?"; ex.push("%" + String(q.city).slice(0, 60) + "%"); }
+  if (Number(q.days) > 0) { extra += " AND j.posted_ms > ?"; ex.push(Date.now() - Number(q.days) * 86400000); }
+  if (q.type === "fresher") extra += " AND j.fresher = 1";
+  if (q.type === "internship") extra += " AND j.internship = 1";
+  if (q.mode === "remote") extra += " AND j.remote = 1";
+  if (before) { extra += old ? " AND j.posted_ms > ?" : " AND j.posted_ms < ?"; ex.push(before); }
 
   const [rows] = await db.query(
     "SELECT j.id, j.title, j.company, j.location, j.country, j.qualification, j.experience, " +
-      "j.fresher, j.remote, j.internship, j.apply_url, j.posted_ms, j.expires_ms, j.expiry_known, " +
-    "(SELECT a.action FROM job_actions a WHERE a.user_id = ? AND a.job_id = j.id) AS my " +
-    "FROM jobs j WHERE j.status = 'open' AND j.country IN (?)" + cf.sql +
+    "j.fresher, j.remote, j.internship, j.apply_url, j.posted_ms, j.expires_ms, j.expiry_known, " +
+    "(SELECT a.action FROM job_actions a WHERE a.user_id = ? AND a.job_id = j.id) AS my, " +
+    "EXISTS (SELECT 1 FROM job_marks l WHERE l.user_id = ? AND l.job_id = j.id AND l.kind = 'like') AS liked, " +
+    "EXISTS (SELECT 1 FROM job_marks v WHERE v.user_id = ? AND v.job_id = j.id AND v.kind = 'save') AS saved " +
+    "FROM jobs j WHERE j.status = 'open' AND j.country IN (?)" + cf.sql + extra +
     " AND (SELECT COUNT(*) FROM job_actions u WHERE u.job_id = j.id AND u.action = 'unavail') < 5" +
-    (before ? " AND j.posted_ms < ?" : "") +
-    " ORDER BY j.posted_ms DESC LIMIT 21",
-    [me, countries].concat(cf.params, before ? [before] : [])
+    " ORDER BY j.posted_ms " + (old ? "ASC" : "DESC") + " LIMIT 21",
+    [me, me, me, countries].concat(cf.params, ex)
   );
   const more = rows.length > 20;
   res.json({
@@ -233,10 +244,20 @@ router.get("/list", wrap(async function (req, res) {
         fresher: Number(r.fresher) === 1, remote: Number(r.remote) === 1, internship: Number(r.internship) === 1,
         apply_url: r.apply_url, posted_ms: Number(r.posted_ms),
                expires_ms: r.expiry_known ? Number(r.expires_ms) : 0,
-        mine: r.my || ""
+        mine: r.my || "", liked: !!Number(r.liked), saved: !!Number(r.saved)
       };
     })
   });
+}));
+
+router.post("/react", wrap(async function (req, res) {
+  const me = Number(req.user.id);
+  const jid = Number(req.body && req.body.jobId);
+  const kind = String((req.body && req.body.kind) || "");
+  if (!jid || ["like", "save"].indexOf(kind) < 0) return res.status(400).json({ error: "Invalid request" });
+  if (req.body.on) await db.query("INSERT IGNORE INTO job_marks (user_id, job_id, kind) VALUES (?, ?, ?)", [me, jid, kind]);
+  else await db.query("DELETE FROM job_marks WHERE user_id = ? AND job_id = ? AND kind = ?", [me, jid, kind]);
+  res.json({ ok: true });
 }));
 
 // I opened a channel: clear its "new" number
