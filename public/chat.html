@@ -2709,6 +2709,7 @@ if (window.twemoji) twemoji.parse(qt);
       ev.stopPropagation();
            openViewer(m.id);
     };
+   b.appendChild(im);
        if (!m.text) b.classList.add("imgonly");
   }
   if ((m.media_url || (m.view_once && m.once_kind !== "image")) && !m.deleted && !m.file_removed && window.MyChatMedia) {
