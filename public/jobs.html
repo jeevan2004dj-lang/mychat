@@ -24,7 +24,7 @@ html,body{position:fixed;inset:0;width:100%;height:100%;margin:0;overflow:hidden
 .jsw input{width:100%;box-sizing:border-box;padding:10px 40px 10px 14px;border:1px solid var(--bd);border-radius:22px;font-size:14px;font-family:inherit;outline:none;background:var(--inb);color:var(--txt)}
 .jsw input:focus{border-color:#0a9d12}
 .jsx{position:absolute;right:18px;top:13px;width:28px;height:28px;border:0;border-radius:50%;background:var(--bar);color:var(--txt);font-size:12px;cursor:pointer;display:none;padding:0}
-  .jmain{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;background:var(--inb)}
+.jmain{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;background:var(--inb)}
 .jnote{padding:30px 20px;text-align:center;color:var(--sub);font-size:14px;line-height:1.5}
 .jrow{display:flex;align-items:center;gap:12px;padding:11px 14px;border-bottom:1px solid var(--bd);cursor:pointer;-webkit-tap-highlight-color:transparent}
 .jrow:active{background:rgba(128,128,128,.15)}
@@ -33,17 +33,42 @@ html,body{position:fixed;inset:0;width:100%;height:100%;margin:0;overflow:hidden
 .jbd{flex:1;min-width:0}
 .jt{font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .js{font-size:13px;color:var(--sub);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.jtag{display:inline-block;font-size:11px;margin-top:3px;margin-right:4px;padding:0 7px;border-radius:9px;line-height:17px;background:#e4fbe4;color:#0a7d10}
+.jtag{display:inline-block;font-size:11px;margin-right:4px;padding:0 7px;border-radius:9px;line-height:18px;background:#e4fbe4;color:#0a7d10}
 .jtag.r{background:#e6effc;color:#2c64b8}
 .jtag.i{background:#fff2cc;color:#6b5200}
+.jtag.x{background:#fdeaea;color:#b3402f}
 .jrt{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
-.jtm{font-size:11px;color:var(--sub);white-space:nowrap}
+.jtm{flex:none;font-size:11px;color:var(--sub);white-space:nowrap}
 .jbtn{height:28px;padding:0 14px;border:1px solid #0a9d12;border-radius:14px;background:none;color:#0a9d12;font-size:12px;font-weight:600;font-family:inherit;cursor:pointer}
 .jbtn.on{background:#0a9d12;color:#fff}
 .jnew{background:#0a9d12;color:#fff;font-size:11px;font-weight:600;line-height:17px;min-width:8px;text-align:center;border-radius:9px;padding:0 6px}
-.jmore{display:block;margin:14px auto 90px;height:34px;padding:0 22px;border:1px solid #0a9d12;border-radius:17px;background:none;color:#0a9d12;font-size:13px;font-weight:600;font-family:inherit;cursor:pointer}
-.jmore:disabled{opacity:.5}
 .jgap{height:90px}
+
+/* job cards: 1 column on phone, more columns on wide screens */
+.jgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:10px 12px}
+.jcard{background:var(--inb);border:1px solid var(--bd);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:12px;cursor:pointer;min-width:0;-webkit-tap-highlight-color:transparent}
+.jcard:active{background:rgba(128,128,128,.10)}
+.jch{display:flex;gap:12px;align-items:flex-start}
+.jcav{flex:none;width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:600;background:#e1fbe1;color:#0a7d10}
+.jcb{flex:1;min-width:0}
+.jcn{font-size:15px;font-weight:600;line-height:1.3;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.jcc{font-size:13px;color:var(--txt);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jcl{font-size:12px;color:var(--sub);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jcf{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:30px}
+.jtags{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:4px}
+.jtags .jtag{margin:0}
+.jdone{height:30px;padding:0 14px;border:0;border-radius:15px;background:#e4fbe4;color:#0a7d10;font-size:13px;font-weight:600;font-family:inherit;cursor:pointer}
+.jfoot{padding:16px;text-align:center;color:var(--sub);font-size:13px;min-height:70px}
+
+/* popup: did you apply? */
+.jov{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;display:flex;align-items:center;justify-content:center;padding:16px}
+.jpop{width:100%;max-width:320px;background:var(--inb);color:var(--txt);border-radius:16px;padding:18px 16px;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+.jpq{font-size:13px;color:var(--sub);margin-bottom:12px}
+.jpr{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.jpb{display:block;width:100%;height:42px;margin-bottom:8px;border:1px solid var(--bd);border-radius:21px;background:var(--bar);color:var(--txt);font-size:14px;font-weight:600;font-family:inherit;cursor:pointer}
+.jpb:last-child{margin-bottom:0}
+.jpb.g{background:#0a9d12;border-color:#0a9d12;color:#fff}
+
 .gbar{flex:none;display:flex;background:#fff;border-top:1px solid #e2e6e3;padding-bottom:env(safe-area-inset-bottom,0)}
 .gbar button{flex:1;min-width:0;min-height:52px;padding:6px 0;border:0;background:none;color:#111;font-family:inherit;font-size:11px;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .gbar button b{display:block;width:44px;height:30px;margin:0 auto 2px}
@@ -60,8 +85,7 @@ html,body{position:fixed;inset:0;width:100%;height:100%;margin:0;overflow:hidden
   .rtop h2{margin:0;font-size:19px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .rmain{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
   .rph{height:100%;display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:18px;text-align:center;padding:20px}
-  .rmain .jmore{margin-bottom:30px}
-  .rmain .jgap{height:30px}
+  .rmain .jgrid{grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;padding:14px}
   .split{display:block;position:fixed;top:0;bottom:0;left:var(--sb,380px);width:0;z-index:6}
   .split::before{content:"";position:absolute;top:0;bottom:0;left:-6px;width:12px;cursor:col-resize}
   .split::after{content:"";position:absolute;top:0;bottom:0;left:-1px;width:3px;background:transparent;transition:background .15s;pointer-events:none}
@@ -76,8 +100,8 @@ html,body{position:fixed;inset:0;width:100%;height:100%;margin:0;overflow:hidden
     <button class="jback" id="back" type="button" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg></button>
     <h1 class="jtitle" id="title">Jobs</h1>
   </header>
-<div class="jsw" id="jsw"><input id="jq" type="text" placeholder="Search job channels" autocomplete="off"><button class="jsx" id="jx" type="button" aria-label="Clear">&#10005;</button></div>
-<div class="jchips" id="chips">
+  <div class="jsw" id="jsw"><input id="jq" type="text" placeholder="Search job channels" autocomplete="off"><button class="jsx" id="jx" type="button" aria-label="Clear">&#10005;</button></div>
+  <div class="jchips" id="chips">
     <button type="button" class="on" data-f="all">All channels</button>
     <button type="button" data-f="mine">Following</button>
   </div>
@@ -108,7 +132,8 @@ var rtop = document.getElementById("rtop");
 var rtitle = document.getElementById("rtitle");
 var titleEl = document.getElementById("title");
 var chipsEl = document.getElementById("chips");
-var chans = [], view = "ch", filter = "all", cur = null, before = 0, busy = false;
+var chans = [], view = "ch", filter = "all", cur = null, before = 0, busy = false, hasMore = false, jobMap = {};
+var PEND = "mychat_jobpend";
 var COLORS = [["#e1fbe1", "#0a7d10"], ["#eee0fd", "#6a4fb0"], ["#fdf4d5", "#7a6200"], ["#ddf2fd", "#1d7787"], ["#fde2e8", "#b3402f"], ["#e6effc", "#2c64b8"]];
 var mq = window.matchMedia("(min-width: 900px)");
 
@@ -163,9 +188,9 @@ function drawChannels() {
   view = "ch";
   if (!W()) cur = null;
   titleEl.textContent = "Jobs";
-chipsEl.style.display = "flex";
+  chipsEl.style.display = "flex";
   document.getElementById("jsw").style.display = "block";
-var qs = document.getElementById("jq").value.trim().toLowerCase();
+  var qs = document.getElementById("jq").value.trim().toLowerCase();
   var list = chans.filter(function (c) { return (filter === "all" || c.followed) && (!qs || c.name.toLowerCase().indexOf(qs) >= 0); });
   if (!list.length) {
     note(filter === "mine" ? "You are not following any channel yet. Open All channels and tap Follow." : "No channels found.", main);
@@ -225,6 +250,8 @@ function openChannel(c) {
   cur = c;
   before = 0;
   busy = false;
+  hasMore = false;
+  jobMap = {};
   if (c.followed) {
     api("/read", "POST", { channelId: c.id }).catch(function () {});
     c.new_count = 0;
@@ -239,7 +266,7 @@ function openChannel(c) {
   } else {
     view = "jobs";
     titleEl.textContent = c.name;
-  chipsEl.style.display = "none";
+    chipsEl.style.display = "none";
     document.getElementById("jsw").style.display = "none";
     main.scrollTop = 0;
     note("Loading...", main);
@@ -250,37 +277,78 @@ function safeUrl(u) {
   u = String(u || "");
   return /^https?:\/\//i.test(u) ? u : "";
 }
-function jobRow(j) {
-  var row = mk("div", "jrow");
+
+/* tap Apply: open the company page and remember it, so we can ask when you come back */
+function openJob(j) {
+  var url = safeUrl(j.apply_url);
+  if (!url) return;
+  if (j.mine !== "applied") {
+    try { localStorage.setItem(PEND, JSON.stringify({ id: j.id, title: j.title, company: j.company || "", t: Date.now() })); } catch (e) {}
+  }
+  window.open(url, "_blank", "noopener");
+}
+function setMine(j, v) {
+  j.mine = v;
+  if (j._el && j._el.parentNode) {
+    var n = jobCard(j);
+    j._el.replaceWith(n);
+  }
+}
+function markJob(id, action) {
+  var j = jobMap[id];
+  var prev = j ? j.mine : "";
+  if (j) setMine(j, action === "clear" ? "" : action);
+  api("/mark", "POST", { jobId: id, action: action }).catch(function (e) {
+    if (j) setMine(j, prev);
+    if (e.message !== "auth") alert(e.message);
+  });
+}
+function jobCard(j) {
+  var card = mk("div", "jcard");
+  var head = mk("div", "jch");
   var ch = String(j.company || j.title || "?").trim().charAt(0).toUpperCase() || "?";
-  var av = mk("div", "jav", ch);
+  var av = mk("div", "jcav", ch);
   var col = COLORS[ch.charCodeAt(0) % COLORS.length];
   av.style.background = col[0];
   av.style.color = col[1];
-  row.appendChild(av);
-  var bd = mk("div", "jbd");
-  bd.appendChild(mk("div", "jt", j.title));
-  var sub = [j.company, j.location].filter(Boolean).join(" - ");
-  bd.appendChild(mk("div", "js", sub));
-  var tags = mk("div");
+  head.appendChild(av);
+  var bd = mk("div", "jcb");
+  bd.appendChild(mk("div", "jcn", j.title));
+  if (j.company) bd.appendChild(mk("div", "jcc", j.company));
+  if (j.location) bd.appendChild(mk("div", "jcl", j.location));
+  head.appendChild(bd);
+  head.appendChild(mk("span", "jtm", ago(j.posted_ms)));
+  card.appendChild(head);
+
+  var foot = mk("div", "jcf");
+  var tags = mk("div", "jtags");
   if (j.fresher) tags.appendChild(mk("span", "jtag", "Fresher"));
   if (j.remote) tags.appendChild(mk("span", "jtag r", "Remote"));
   if (j.internship) tags.appendChild(mk("span", "jtag i", "Internship"));
-  if (tags.childNodes.length) bd.appendChild(tags);
-  row.appendChild(bd);
-  var rt = mk("div", "jrt");
-  rt.appendChild(mk("span", "jtm", ago(j.posted_ms)));
-  var url = safeUrl(j.apply_url);
-  var ap = mk("button", "jbtn", "Apply");
-  ap.type = "button";
-  ap.onclick = function (e) {
-    e.stopPropagation();
-    if (url) window.open(url, "_blank", "noopener");
-  };
-  rt.appendChild(ap);
-  row.appendChild(rt);
-  row.onclick = function () { if (url) window.open(url, "_blank", "noopener"); };
-  return row;
+  if (j.mine === "unavail") tags.appendChild(mk("span", "jtag x", "Reported"));
+  foot.appendChild(tags);
+  if (j.mine === "applied") {
+    var dn = mk("button", "jdone", "\u2713 Applied");
+    dn.type = "button";
+    dn.onclick = function (e) {
+      e.stopPropagation();
+      if (confirm("Remove the Applied tag?")) markJob(j.id, "clear");
+    };
+    foot.appendChild(dn);
+  } else {
+    var ap = mk("button", "jbtn", "Apply");
+    ap.type = "button";
+    ap.onclick = function (e) { e.stopPropagation(); openJob(j); };
+    foot.appendChild(ap);
+  }
+  card.appendChild(foot);
+  card.onclick = function () { openJob(j); };
+  j._el = card;
+  return card;
+}
+function nearEnd(el) {
+  if (!hasMore || busy || !cur) return;
+  if (el.scrollHeight - el.scrollTop - el.clientHeight < 400) loadJobs(false);
 }
 function loadJobs(first) {
   if (busy || !cur) return;
@@ -293,30 +361,78 @@ function loadJobs(first) {
     if (cur !== c || box() !== el) return;
     if (!W() && view !== "jobs") return;
     var jobs = d.jobs || [];
-    var old = el.querySelector(".jmore");
-    if (old) old.remove();
-    if (first) el.innerHTML = "";
-    if (first && !jobs.length) { note("No jobs here yet. New jobs come every few hours.", el); return; }
-    jobs.forEach(function (j) { el.appendChild(jobRow(j)); });
+    var oldFoot = el.querySelector(".jfoot");
+    if (oldFoot) oldFoot.remove();
+    var grid = el.querySelector(".jgrid");
+    if (first) { el.innerHTML = ""; grid = null; jobMap = {}; }
+    if (first && !jobs.length) { hasMore = false; note("No jobs here yet. New jobs come every few hours.", el); return; }
+    if (!grid) { grid = mk("div", "jgrid"); el.appendChild(grid); }
+    jobs.forEach(function (j) { jobMap[j.id] = j; grid.appendChild(jobCard(j)); });
     if (jobs.length) before = jobs[jobs.length - 1].posted_ms;
-    if (d.more) {
-      var mb = mk("button", "jmore", "Load more");
-      mb.type = "button";
-      mb.onclick = function () { mb.disabled = true; mb.textContent = "Loading..."; loadJobs(false); };
-      el.appendChild(mb);
-    } else {
-      el.appendChild(mk("div", "jgap"));
-    }
+    hasMore = !!d.more;
+    el.appendChild(mk("div", "jfoot", hasMore ? "Loading more..." : ""));
+    setTimeout(function () { nearEnd(el); }, 50);
   }).catch(function (e) {
     busy = false;
     if (e.message === "auth") return;
     if (first) note("Could not load jobs. Check your internet and try again.", el);
     else {
-      var mb = el.querySelector(".jmore");
-      if (mb) { mb.disabled = false; mb.textContent = "Load more"; }
+      var f = el.querySelector(".jfoot");
+      if (f) f.textContent = "Could not load more. Scroll again to retry.";
     }
   });
 }
+main.addEventListener("scroll", function () { if (view === "jobs" && !W()) nearEnd(main); });
+rmain.addEventListener("scroll", function () { if (W() && cur) nearEnd(rmain); });
+
+/* ---------- popup: did you apply? ---------- */
+function askApplied(p) {
+  if (document.getElementById("jask")) return;
+  var ov = mk("div", "jov");
+  ov.id = "jask";
+  var pop = mk("div", "jpop");
+  pop.appendChild(mk("div", "jpq", "Did you apply for this job?"));
+  var row = mk("div", "jpr");
+  var ch = String(p.company || p.title || "?").trim().charAt(0).toUpperCase() || "?";
+  var av = mk("div", "jcav", ch);
+  var col = COLORS[ch.charCodeAt(0) % COLORS.length];
+  av.style.background = col[0];
+  av.style.color = col[1];
+  row.appendChild(av);
+  var bd = mk("div", "jcb");
+  bd.appendChild(mk("div", "jcn", p.title));
+  if (p.company) bd.appendChild(mk("div", "jcc", p.company));
+  row.appendChild(bd);
+  pop.appendChild(row);
+  function btn(txt, cls, fn) {
+    var b = mk("button", "jpb" + (cls ? " " + cls : ""), txt);
+    b.type = "button";
+    b.onclick = function () { ov.remove(); fn(); };
+    pop.appendChild(b);
+  }
+  btn("Applied", "g", function () { markJob(p.id, "applied"); });
+  btn("Not applied", "", function () {});
+  btn("Not available", "", function () { markJob(p.id, "unavail"); });
+  ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
+  ov.appendChild(pop);
+  document.body.appendChild(ov);
+}
+function checkPending() {
+  var raw = null;
+  try { raw = localStorage.getItem(PEND); } catch (e) {}
+  if (!raw) return;
+  var p = null;
+  try { p = JSON.parse(raw); } catch (e) {}
+  if (!p || !p.id) { try { localStorage.removeItem(PEND); } catch (e) {} return; }
+  if (Date.now() - Number(p.t) < 2500) return;
+  try { localStorage.removeItem(PEND); } catch (e) {}
+  askApplied(p);
+}
+document.addEventListener("visibilitychange", function () {
+  if (document.visibilityState === "visible") setTimeout(checkPending, 300);
+});
+window.addEventListener("pageshow", function () { setTimeout(checkPending, 500); });
+window.addEventListener("focus", function () { setTimeout(checkPending, 300); });
 
 /* ---------- navigation ---------- */
 function back() {
@@ -335,7 +451,7 @@ chipsEl.onclick = function (e) {
   Array.prototype.forEach.call(chipsEl.children, function (x) { x.classList.toggle("on", x === b); });
   drawChannels();
 };
-  var jq = document.getElementById("jq"), jx = document.getElementById("jx");
+var jq = document.getElementById("jq"), jx = document.getElementById("jx");
 jq.oninput = function () { jx.style.display = jq.value ? "block" : "none"; drawChannels(); };
 jx.onclick = function () { jq.value = ""; jx.style.display = "none"; drawChannels(); jq.focus(); };
 window.__mcBack = function () { back(); return "handled"; };
@@ -346,6 +462,7 @@ document.addEventListener("visibilitychange", function () {
 function onSize() {
   cur = null;
   busy = false;
+  hasMore = false;
   view = "ch";
   placeholder();
   drawChannels();
@@ -375,6 +492,7 @@ else if (mq.addListener) mq.addListener(onSize);
 })();
 
 loadChannels();
+setTimeout(checkPending, 800);
 })();
 </script>
 <script src="alert.js"></script>
