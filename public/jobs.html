@@ -125,6 +125,12 @@ html,body{position:fixed;inset:0;width:100%;height:100%;margin:0;overflow:hidden
 .jst{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;border:1px solid var(--bd);border-radius:14px;background:var(--inb);color:var(--txt);font-size:12px;font-weight:600;font-family:inherit;cursor:pointer}
 .jst.main{background:#e4fbe4;border-color:#0a9d12;color:#0a7d10;box-shadow:0 0 0 2px rgba(10,157,18,.25)}
 .jsi{font-size:24px}
+.jpick{display:none;position:fixed;right:16px;bottom:calc(68px + env(safe-area-inset-bottom,0px));gap:8px;z-index:20}
+@media(min-width:900px){.jpick{bottom:20px}}
+.jpick button{height:44px;padding:0 20px;border:1px solid #0a9d12;border-radius:22px;background:var(--inb);color:var(--txt);font:600 14px system-ui;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.25)}
+.jpick button.g{background:#0a9d12;color:#fff}
+.jcard.sel{outline:3px solid #0a9d12;position:relative}
+.jcard.sel::after{content:"\2713";position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;background:#0a9d12;color:#fff;display:flex;align-items:center;justify-content:center}
 </style>
 </head>
 <body>
@@ -158,6 +164,7 @@ html,body{position:fixed;inset:0;width:100%;height:100%;margin:0;overflow:hidden
     <div class="rmain" id="rmain"><div class="rph"><div><h2>Jobs</h2><p>Select a job channel to see jobs and apply</p></div></div></div>
   </div>
 </section>
+<div class="jpick" id="jpick"><button type="button" id="jsel">Select jobs</button><button type="button" id="jsend" class="g" style="display:none"></button></div>
 <div class="split" id="split"></div>
 
 <script>
@@ -270,16 +277,52 @@ function shareJob(j) {
     t.onclick = function () { s.ov.remove(); fn(); };
     grid.appendChild(t);
   }
-  tile("\uD83D\uDCAC", "MyChat", true, function () {
-    try { sessionStorage.setItem("mychat_jobshare", all); } catch (e) { alert("Could not open MyChat share. Use Copy link."); return; }
-    location.href = "share.html";
-  });
+  tile("\uD83D\uDCAC", "MyChat", true, function () { toMyChat([j._el]); });
   tile("\uD83D\uDFE2", "WhatsApp", false, function () { window.open("https://wa.me/?text=" + encodeURIComponent(all), "_blank", "noopener"); });
   tile("\uD83D\uDD17", "Copy link", false, function () { copy(function () { alert("Link copied"); }); });
   if (navigator.share) tile("\u2197", "More", false, function () { navigator.share({ title: j.title, text: text, url: url }).catch(function () {}); });
   s.pop.appendChild(grid);
   s.btn("Cancel", "");
 }
+
+var picking = false;
+function picked() { return Array.prototype.slice.call(box().querySelectorAll(".jcard.sel")); }
+function pickCount() {
+  var n = picking ? picked().length : 0;
+  var b = document.getElementById("jsend");
+  b.style.display = n ? "block" : "none";
+  b.textContent = "Share (" + n + ")";
+}
+function setPick(v) {
+  picking = v;
+  document.getElementById("jsel").textContent = v ? "Cancel" : "Select jobs";
+  if (!v) Array.prototype.forEach.call(document.querySelectorAll(".jcard.sel"), function (c) { c.classList.remove("sel"); });
+  pickCount();
+}
+function toMyChat(chosen) {
+  var jobs = Object.keys(jobMap).map(function (k) { return jobMap[k]; });
+  var list = [];
+  Array.prototype.forEach.call(box().querySelectorAll(".jcard"), function (el) {
+    var j = jobs.filter(function (x) { return x._el === el; })[0];
+    if (!j) return;
+    var c = el.cloneNode(true);
+    c.classList.remove("sel");
+    var text = j.title + (j.company ? " - " + j.company : "") + (j.location ? " (" + j.location + ")" : "") + "\n" + safeUrl(j.apply_url);
+    list.push({ text: text, html: c.outerHTML, on: chosen.indexOf(el) >= 0 });
+  });
+  try { sessionStorage.setItem("mychat_jobshare", JSON.stringify(list)); } catch (e) { alert("Could not open MyChat share."); return; }
+  location.href = "share.html";
+}
+document.getElementById("jsel").onclick = function () { setPick(!picking); };
+document.getElementById("jsend").onclick = function () { toMyChat(picked()); };
+document.addEventListener("click", function (e) {
+  var c = picking && e.target.closest(".jcard");
+  if (!c) return;
+  e.stopPropagation();
+  e.preventDefault();
+  c.classList.toggle("sel");
+  pickCount();
+}, true);
 
 var cnt = { saved: 0, liked: 0 };
 function loadCounts() {
@@ -341,6 +384,8 @@ function filterCount() {
   return Object.keys(F).filter(function (k) { return F[k]; }).length;
 }
 function showFilterBtn(show) {
+  setPick(false);
+  document.getElementById("jpick").style.display = show ? "flex" : "none";
   var n = filterCount();
   [document.getElementById("fbtn"), document.getElementById("rfbtn")].forEach(function (b, i) {
     b.style.display = show && (i === 1) === W() ? "block" : "none";
