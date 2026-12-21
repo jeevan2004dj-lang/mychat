@@ -208,8 +208,9 @@ router.get("/list", wrap(async function (req, res) {
   const me = Number(req.user.id);
   const slug = String(req.query.channel || "all");
   const before = Number(req.query.before) || 0;
-  const cf = slug === "saved"
-    ? { sql: " AND EXISTS (SELECT 1 FROM job_marks s WHERE s.job_id = j.id AND s.kind = 'save' AND s.user_id = ?)", params: [me] }
+  const cf = (slug === "saved" || slug === "liked")
+    ? { sql: " AND EXISTS (SELECT 1 FROM job_marks s WHERE s.job_id = j.id AND s.kind = ? AND s.user_id = ?)",
+        params: [slug === "saved" ? "save" : "like", me] }
     : await chanFilter(slug);
   if (!cf) return res.status(404).json({ error: "Channel not found" });
   const countries = await myCountries(me);
@@ -243,7 +244,7 @@ router.get("/list", wrap(async function (req, res) {
         qualification: r.qualification, experience: r.experience,
         fresher: Number(r.fresher) === 1, remote: Number(r.remote) === 1, internship: Number(r.internship) === 1,
         apply_url: r.apply_url, posted_ms: Number(r.posted_ms),
-               expires_ms: r.expiry_known ? Number(r.expires_ms) : 0,
+        expires_ms: r.expiry_known ? Number(r.expires_ms) : 0,
         mine: r.my || "", liked: !!Number(r.liked), saved: !!Number(r.saved)
       };
     })
@@ -260,6 +261,14 @@ router.post("/react", wrap(async function (req, res) {
   res.json({ ok: true });
 }));
 
+// How many jobs I saved and liked
+router.get("/counts", wrap(async function (req, res) {
+  const [m] = await db.query("SELECT kind, COUNT(*) AS n FROM job_marks WHERE user_id = ? GROUP BY kind", [Number(req.user.id)]);
+  const o = { saved: 0, liked: 0 };
+  m.forEach(function (r) { if (r.kind === "save") o.saved = Number(r.n); if (r.kind === "like") o.liked = Number(r.n); });
+  res.json(o);
+}));
+
 // I opened a channel: clear its "new" number
 router.post("/read", wrap(async function (req, res) {
   const cid = Number(req.body && req.body.channelId);
@@ -269,6 +278,7 @@ router.post("/read", wrap(async function (req, res) {
   );
   res.json({ ok: true });
 }));
+
 // Applied / Not available. 5 different people saying "unavail" hides the job for everyone.
 router.post("/mark", wrap(async function (req, res) {
   const me = Number(req.user.id);
@@ -284,6 +294,7 @@ router.post("/mark", wrap(async function (req, res) {
   }
   res.json({ ok: true });
 }));
+
 // My countries (India is always on)
 router.get("/countries", wrap(async function (req, res) {
   res.json({ all: COUNTRIES, mine: await myCountries(Number(req.user.id)) });
@@ -300,6 +311,7 @@ router.post("/countries", wrap(async function (req, res) {
   }
   res.json({ ok: true });
 }));
+
 /* ---------- Job fetcher (Jooble, India only, every 8 hours) ---------- */
 // [channel, search words, words in the title that match this channel]
 const SEARCHES = [
@@ -414,7 +426,7 @@ async function runFetch() {
       }
       await new Promise(function (ok) { setTimeout(ok, 1500); });
     }
-      console.log("Jobs fetched: " + added + " new, " + requests + " requests");
+    console.log("Jobs fetched: " + added + " new, " + requests + " requests");
     if (requests > 0) await db.query("REPLACE INTO job_meta (k, v) VALUES ('last_fetch', ?)", [Date.now()]);
   } catch (e) {
     console.error("Job fetch failed", e);
@@ -427,7 +439,7 @@ const jobsources = require("./jobsources");
 router.runFetch = async function () {
   try { await runFetch(); } catch (e) { console.error(e); }
   try { await jobsources.run(db, classify); } catch (e) { console.error(e); }
-    try { await jobsources.runCo(db, classify); } catch (e) { console.error(e); }
+  try { await jobsources.runCo(db, classify); } catch (e) { console.error(e); }
 };
 router.ensureTables = ensureTables;
 router.CHANNELS = CHANNELS;
