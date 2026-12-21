@@ -2396,7 +2396,8 @@ function liveMark() {
   for (var i = 0; i < rows.length; i++) rows[i].classList.toggle("lv", i >= rows.length - 6);
 }
 window.__liveRefresh = function () { selected = {}; render("bottom"); updateSelUI(); };
-var grpMap = {};
+var rowCache = {};
+ var grpMap = {};
 function buildGrid(m) {
   var list = (grpMap[m.id] || [m.id]).map(function (i) { return byId[i]; }).filter(Boolean);
   var g = document.createElement("div");
