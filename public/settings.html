@@ -4890,23 +4890,21 @@ function renderMenu() {
     })));
   });
 
-   if (UPD.show) {
-    var uc = updateCard();
-    uc.style.marginTop = "20px";
-    m.appendChild(uc);
+    if (DG && (DG.icon_on || DG.dummy_on || DG.icon_rm || DG.dummy_rm)) {
+    m.appendChild(mk("div", "sec", "App lock"));
+    m.appendChild(disguiseCard());
   }
 
-  if (DG && (DG.icon_on || DG.dummy_on || DG.icon_rm || DG.dummy_rm)) {
-    var dc = disguiseCard();
-    dc.style.marginTop = "20px";
-    m.appendChild(dc);
-  }
-var inv = card([
+  m.appendChild(mk("div", "sec", "Make New Friends"));
+  m.appendChild(card([
     row({ icon: "phone", title: "Contacts", sub: "Find friends and invite", chev: true, onclick: function () { window.location.href = "contacts.html"; } }),
     row({ icon: "user", title: "Invite friends", chev: true, onclick: function () { MCInvite.open(); } })
-  ]);
-  inv.style.marginTop = "20px";
-  m.appendChild(inv);
+  ]));
+
+  if (UPD.show) {
+    m.appendChild(mk("div", "sec", "Update"));
+    m.appendChild(updateCard());
+  }
   var out = mk("button", "so-out");
   out.type = "button";
   out.innerHTML = svg("logout", 18) + "<span>Log out</span>";
