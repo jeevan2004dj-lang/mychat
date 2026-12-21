@@ -321,7 +321,16 @@
 
   .toast { position: absolute; left: 50%; bottom: 80px; transform: translateX(-50%); background: rgba(30,40,35,0.92); color: #ffffff; font-size: 13px; padding: 8px 14px; border-radius: 16px; z-index: 90; display: none; max-width: 90%; text-align: center; }
   .dateinp { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; right: 40px; top: 40px; }
-  .mimg { display: block; max-width: 100%; max-height: 260px; object-fit: contain; border-radius: 8px; margin-bottom: 3px; cursor: pointer; }
+  .mimg { display: block; width: 100%; height: auto; max-height: 340px; object-fit: cover; border-radius: 9px; margin-bottom: 3px; cursor: pointer; }
+  .mcol .msg:has(> .mimg) { width: 240px; max-width: 100%; padding: 3px; }
+  .mcol .msg:has(> .mgrid) { width: 260px; max-width: 100%; padding: 3px; }
+  .mgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; border-radius: 9px; overflow: hidden; }
+  .mgrid .gt { position: relative; aspect-ratio: 1 / 1; background: rgba(128,128,128,0.18); cursor: pointer; overflow: hidden; }
+  .mgrid .gt img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+  .mgrid.n3 .gt:first-child { grid-column: 1 / 3; aspect-ratio: 4 / 3; }
+  .mgrid .gmore { position: absolute; inset: 0; background: rgba(0,0,0,.5); color: #fff; font-size: 30px; display: flex; align-items: center; justify-content: center; }
+  .msg.imgonly > .mtext { display: none; }
+  .mcol .msg.imgonly > .meta { position: absolute; right: 8px; bottom: 8px; margin: 0; float: none; color: #fff; background: rgba(0,0,0,.4); border-radius: 10px; padding: 2px 6px; }
    .imgview { position: absolute; inset: 0; background: #000; display: none; flex-direction: column; z-index: 70; }
   .iv-top { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 8px; color: #fff; }
   .iv-btn { border: 0; background: none; color: #fff; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; cursor: pointer; flex: none; }
@@ -537,7 +546,6 @@ html[data-theme="light"]:not(.live) #meetBtn svg { color: #0a9d12 !important; st
 .meta .stm svg { width: 10px; height: 10px; }
 .starfly { position: fixed; z-index: 200; pointer-events: none; animation: starfly .8s ease-out forwards; }
 @keyframes starfly { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(-38px); opacity: 0; } }
-.mimg { min-height: 150px; background: rgba(128,128,128,0.12); }
   #nm.disap::after { width: 16px !important; height: 16px !important; filter: brightness(0.3); }
 html:not([data-theme="light"]) #nm.disap::after { filter: none; }
   #nm.disap::after { content: ""; display: inline-block; width: 14px; height: 14px; margin-left: 5px; vertical-align: -2px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8a8a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='13' r='8'/%3E%3Cpath d='M12 9v4l2 2'/%3E%3Cpath d='M9 2h6'/%3E%3C/svg%3E") center / contain no-repeat; }
@@ -1899,6 +1907,56 @@ function pendRing(m) {
   o.innerHTML = '<div class="pend-ring"><svg width="56" height="56" viewBox="0 0 56 56"><circle cx="28" cy="28" r="23" fill="rgba(255,255,255,0.92)" stroke="rgba(128,128,128,0.4)" stroke-width="3"/><circle class="pr-c" cx="28" cy="28" r="23" fill="none" stroke="#4caf7a" stroke-width="3" stroke-linecap="round" stroke-dasharray="144.5" stroke-dashoffset="' + (144.5 - 144.5 * p / 100) + '" transform="rotate(-90 28 28)"/></svg><span class="pr-t">' + p + '%</span></div>';
   return o;
 }
+var grpMap = {};
+// photos from one person, sent close together, become one block
+function groupPhotos() {
+  grpMap = {};
+  var hidden = {}, lead = null, prev = null;
+  messages.forEach(function (x) {
+    var ok = x.image_url && !x.text && !x.is_system && !x.deleted && !x.pending && !x.failed && !x.file_removed &&
+      !x.reply_to && !x.forwarded && !x.poll && !hasLoc(x) && !x.starred && !(x.reactions || []).length;
+    if (!ok) { lead = null; return; }
+    var t = new Date(x.created_at);
+    var p = lead ? new Date(prev.created_at) : null;
+    if (lead && prev.sender_id === x.sender_id && t - p <= 120000 && t.toDateString() === p.toDateString() &&
+        !(unreadFrom && prev.id <= unreadFrom && x.id > unreadFrom)) {
+      grpMap[lead].push(x.id);
+      hidden[x.id] = true;
+    } else {
+      lead = x.id;
+      grpMap[lead] = [x.id];
+    }
+    prev = x;
+  });
+  Object.keys(grpMap).forEach(function (k) { if (grpMap[k].length < 2) delete grpMap[k]; });
+  return hidden;
+}
+function buildGrid(m) {
+  var list = grpMap[m.id].map(function (i) { return byId[i]; }).filter(Boolean);
+  var g = document.createElement("div");
+  g.className = "mgrid" + (list.length === 3 ? " n3" : "");
+  list.slice(0, 4).forEach(function (x, i) {
+    var t = document.createElement("div");
+    t.className = "gt";
+    var im = document.createElement("img");
+    im.draggable = false;
+    loadLocal(x, im);
+    t.appendChild(im);
+    if (i === 3 && list.length > 4) {
+      var mo = document.createElement("div");
+      mo.className = "gmore";
+      mo.textContent = "+" + (list.length - 4);
+      t.appendChild(mo);
+    }
+    t.onclick = function (ev) {
+      if (selCount() > 0) return;
+      ev.stopPropagation();
+      openViewer(x.id, list);
+    };
+    g.appendChild(t);
+  });
+  return g;
+}
 function buildRow(m, showName) {
   if (m.is_system) {
     var nr = document.createElement("div");
@@ -1954,7 +2012,10 @@ if (window.twemoji) twemoji.parse(qt);
     };
     b.appendChild(q);
   }
-  if (m.image_url && !m.deleted) {
+  if (grpMap[m.id] && !m.deleted) {
+    b.appendChild(buildGrid(m));
+    b.classList.add("imgonly");
+  } else if (m.image_url && !m.deleted) {
     var im = document.createElement("img");
     im.className = "mimg";
        loadLocal(m, im);
@@ -1967,6 +2028,7 @@ if (window.twemoji) twemoji.parse(qt);
           openViewer(m.id);
     };
     b.appendChild(im);
+    if (!m.text) b.classList.add("imgonly");
   }
   if (m.media_url && !m.deleted && window.MyChatMedia) {
        window.MyChatMedia.bubble(b, m, selCount);
@@ -2008,7 +2070,8 @@ if (window.twemoji) twemoji.parse(qt);
     meta.appendChild(ed);
   }
   var tm = document.createElement("span");
-  tm.textContent = fmtTime(m.created_at);
+  var gl = grpMap[m.id];
+  tm.textContent = fmtTime(((gl && byId[gl[gl.length - 1]]) || m).created_at);
     meta.appendChild(tm);
     if (m.pending || m.failed) {
     var ck = document.createElement("span");
@@ -2155,7 +2218,7 @@ var userMoving = false, dragging = false, userTimer = null;
 var rowCache = {};
 var buildRowRaw = buildRow;
 buildRow = function (m, showName) {
-  var sig = JSON.stringify([m.text, m.edited, m.deleted, m.starred, m.reactions, m.poll, m.lat, m.lng, m.loc_label, m.image_url, m.media_url, m.media_type, m.media_name, m.file_removed, m.forwarded, m.reply_text, m.reply_deleted, m.reply_sender_name, m.sender_name, m.is_system, m.pending, m.failed, m.fail_error, !!showName]);
+  var sig = JSON.stringify([m.text, m.edited, m.deleted, m.starred, m.reactions, m.poll, m.lat, m.lng, m.loc_label, m.image_url, m.media_url, m.media_type, m.media_name, m.file_removed, m.forwarded, m.reply_text, m.reply_deleted, m.reply_sender_name, m.sender_name, m.is_system, m.pending, m.failed, m.fail_error, !!showName, grpMap[m.id] || null]);
   var c = rowCache[m.id];
   if (searching || !c || c.sig !== sig || c.m !== m) {
     var el = buildRowRaw(m, showName);
@@ -2208,7 +2271,9 @@ function render(mode) {
   var divDone = false;
   var lastDay = "";
   var prevM = null;
+  var hiddenPics = groupPhotos();
   messages.forEach(function (m) {
+    if (hiddenPics[m.id]) return;
     var d = new Date(m.created_at);
     var key = d.toDateString();
     if (key !== lastDay) {
@@ -2255,7 +2320,7 @@ function render(mode) {
 }
 function redrawRow(m) {
   var old = msgs.querySelector('.mrow[data-id="' + m.id + '"]');
-  if (!old || searching) { render("keep"); return; }
+  if (!old || searching || grpMap[m.id]) { render("keep"); return; }
   var el = buildRow(m, !!old.querySelector(".sname"));
   el.style.paddingTop = old.style.paddingTop;
   el.style.paddingBottom = old.style.paddingBottom;
@@ -2393,6 +2458,7 @@ async function getOlder() {
 }
 
 function jumpTo(id) {
+  Object.keys(grpMap).forEach(function (k) { if (grpMap[k].indexOf(Number(id)) >= 0) id = k; });
   var el = msgs.querySelector('.mrow[data-id="' + id + '"]');
   if (!el) { toast("Older message. Scroll up to load it"); return; }
   el.scrollIntoView({ block: "center" });
@@ -2503,6 +2569,7 @@ function selectedIds() {
 }
 function selCount() { return selectedIds().length; }
 function setSelected(id, on) {
+  (grpMap[id] || []).forEach(function (k) { if (on) selected[k] = true; else delete selected[k]; });
   if (on) selected[id] = true;
   else delete selected[id];
   var el = msgs.querySelector('.mrow[data-id="' + id + '"]');
@@ -6223,8 +6290,8 @@ $("ivShare").innerHTML = icon('<circle cx="18" cy="5" r="3"/><circle cx="6" cy="
 $("ivSave").innerHTML = icon(P.download) + "<span>Save</span>";
 $("ivDel").innerHTML = icon(P.del) + "<span>Delete</span>";
 
-function openViewer(id) {
-  ivList = messages.filter(function (x) { return x.image_url && !x.deleted && !x.pending && !x.failed; });
+function openViewer(id, list) {
+  ivList = list || messages.filter(function (x) { return x.image_url && !x.deleted && !x.pending && !x.failed; });
   ivPos = 0;
   for (var i = 0; i < ivList.length; i++) if (ivList[i].id === id) ivPos = i;
   $("imgView").style.display = "flex";
