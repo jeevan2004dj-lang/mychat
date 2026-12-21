@@ -270,7 +270,10 @@ function shareJob(j) {
     t.onclick = function () { s.ov.remove(); fn(); };
     grid.appendChild(t);
   }
-  tile("\uD83D\uDCAC", "MyChat", true, function () { copy(function () { alert("Job copied. Open a chat and paste it."); location.href = "index.html"; }); });
+  tile("\uD83D\uDCAC", "MyChat", true, function () {
+    try { sessionStorage.setItem("mychat_jobshare", all); } catch (e) { alert("Could not open MyChat share. Use Copy link."); return; }
+    location.href = "share.html";
+  });
   tile("\uD83D\uDFE2", "WhatsApp", false, function () { window.open("https://wa.me/?text=" + encodeURIComponent(all), "_blank", "noopener"); });
   tile("\uD83D\uDD17", "Copy link", false, function () { copy(function () { alert("Link copied"); }); });
   if (navigator.share) tile("\u2197", "More", false, function () { navigator.share({ title: j.title, text: text, url: url }).catch(function () {}); });
