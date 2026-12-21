@@ -110,6 +110,21 @@ html,body{position:fixed;inset:0;width:100%;height:100%;margin:0;overflow:hidden
   .split::after{content:"";position:absolute;top:0;bottom:0;left:-1px;width:3px;background:transparent;transition:background .15s;pointer-events:none}
   .split:hover::after,.split.drag::after{background:#e6007e}
 }
+.jacts button{position:relative}
+.jacts button.pop{animation:jpop .45s ease}
+.jacts button.on.lk{color:#e0245e;background:rgba(224,36,94,.1)}
+.jacts button.on.sv{color:#d98a00;background:rgba(245,166,35,.14)}
+@keyframes jpop{0%{transform:scale(1)}30%{transform:scale(1.35)}60%{transform:scale(.9)}100%{transform:scale(1)}}
+.jbp{position:absolute;left:50%;top:50%;font-size:11px;pointer-events:none;animation:jfly .55s ease-out forwards}
+@keyframes jfly{from{transform:translate(-50%,-50%) scale(1);opacity:1}to{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(.4);opacity:0}}
+.jsh{align-items:flex-end;padding:0}
+.jshare{max-width:none;border-radius:20px 20px 0 0;padding:18px 16px calc(16px + env(safe-area-inset-bottom,0px));animation:jslide .25s ease-out}
+@media(min-width:600px){.jsh{align-items:center}.jshare{max-width:380px;border-radius:16px}}
+@keyframes jslide{from{transform:translateY(100%)}to{transform:none}}
+.jsg{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:8px;margin-bottom:12px}
+.jst{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;border:1px solid var(--bd);border-radius:14px;background:var(--inb);color:var(--txt);font-size:12px;font-weight:600;font-family:inherit;cursor:pointer}
+.jst.main{background:#e4fbe4;border-color:#0a9d12;color:#0a7d10;box-shadow:0 0 0 2px rgba(10,157,18,.25)}
+.jsi{font-size:24px}
 </style>
 </head>
 <body>
@@ -124,7 +139,8 @@ html,body{position:fixed;inset:0;width:100%;height:100%;margin:0;overflow:hidden
   <div class="jchips" id="chips">
     <button type="button" class="on" data-f="all">All channels</button>
     <button type="button" data-f="mine">Following</button>
-    <button type="button" data-f="saved">Saved</button>
+       <button type="button" data-f="saved" style="display:none">Saved</button>
+    <button type="button" data-f="liked" style="display:none">Liked</button>
   </div>
   <main class="jmain" id="main"></main>
   <nav class="gbar">
@@ -236,11 +252,62 @@ function shareJob(j) {
     navigator.clipboard.writeText(all).then(then, function () { prompt("Copy this:", all); });
   }
   var s = sheet("Share job");
-  s.btn("WhatsApp", "g", function () { window.open("https://wa.me/?text=" + encodeURIComponent(all), "_blank", "noopener"); });
-  s.btn("Copy link", "", function () { copy(function () { alert("Link copied"); }); });
-  s.btn("MyChat chat", "", function () { copy(function () { alert("Job copied. Open a chat and paste it."); location.href = "index.html"; }); });
-  if (navigator.share) s.btn("Other apps", "", function () { navigator.share({ title: j.title, text: text, url: url }).catch(function () {}); });
+  s.ov.classList.add("jsh");
+  s.pop.classList.add("jshare");
+  var pv = mk("div", "jpr");
+  pv.appendChild(avatar(j.company, j.title));
+  var pb = mk("div", "jcb");
+  pb.appendChild(mk("div", "jcn", j.title));
+  if (j.company) pb.appendChild(mk("div", "jcc", j.company));
+  pv.appendChild(pb);
+  s.pop.appendChild(pv);
+  var grid = mk("div", "jsg");
+  function tile(icon, label, main, fn) {
+    var t = mk("button", "jst" + (main ? " main" : ""));
+    t.type = "button";
+    t.appendChild(mk("span", "jsi", icon));
+    t.appendChild(mk("span", "", label));
+    t.onclick = function () { s.ov.remove(); fn(); };
+    grid.appendChild(t);
+  }
+  tile("\uD83D\uDCAC", "MyChat", true, function () { copy(function () { alert("Job copied. Open a chat and paste it."); location.href = "index.html"; }); });
+  tile("\uD83D\uDFE2", "WhatsApp", false, function () { window.open("https://wa.me/?text=" + encodeURIComponent(all), "_blank", "noopener"); });
+  tile("\uD83D\uDD17", "Copy link", false, function () { copy(function () { alert("Link copied"); }); });
+  if (navigator.share) tile("\u2197", "More", false, function () { navigator.share({ title: j.title, text: text, url: url }).catch(function () {}); });
+  s.pop.appendChild(grid);
   s.btn("Cancel", "");
+}
+
+var cnt = { saved: 0, liked: 0 };
+function loadCounts() {
+  api("/counts").then(function (d) { cnt = d; drawChips(); }).catch(function () {});
+}
+function drawChips() {
+  if (!chans.length || (!W() && view === "jobs")) return;
+  var any = chans.some(function (c) { return c.followed; });
+  var show = { all: true, mine: any, saved: cnt.saved > 0, liked: cnt.liked > 0 };
+  if (!show[filter]) filter = "all";
+  var n = 0;
+  Array.prototype.forEach.call(chipsEl.children, function (b) {
+    var k = b.getAttribute("data-f");
+    b.style.display = show[k] ? "" : "none";
+    b.classList.toggle("on", k === filter);
+    if (show[k]) n++;
+  });
+  chipsEl.style.display = n > 1 ? "flex" : "none";
+}
+
+function burst(b, kind) {
+  b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop");
+  for (var i = 0; i < 6; i++) {
+    var p = mk("span", "jbp", kind === "like" ? "\u2665" : "\u2605");
+    var a = i / 6 * 6.283;
+    p.style.setProperty("--dx", Math.cos(a) * 28 + "px");
+    p.style.setProperty("--dy", Math.sin(a) * 28 + "px");
+    p.style.color = kind === "like" ? "#e0245e" : "#f5a623";
+    b.appendChild(p);
+    setTimeout(p.remove.bind(p), 600);
+  }
 }
 
 function react(j, kind, b) {
@@ -249,11 +316,14 @@ function react(j, kind, b) {
   function paint() {
     b.textContent = kind === "like" ? (j[key] ? "\u2665 Liked" : "\u2661 Like") : (j[key] ? "\u2605 Saved" : "\u2606 Save");
     b.classList.toggle("on", !!j[key]);
+    b.classList.toggle("lk", kind === "like" && !!j[key]);
+    b.classList.toggle("sv", kind === "save" && !!j[key]);
   }
   if (b.getAttribute("data-ready")) {
     j[key] = on;
     paint();
-    api("/react", "POST", { jobId: j.id, kind: kind, on: on }).catch(function (e) {
+    if (on) burst(b, kind);
+    api("/react", "POST", { jobId: j.id, kind: kind, on: on }).then(loadCounts).catch(function (e) {
       j[key] = !on;
       paint();
       if (e.message !== "auth") alert(e.message);
@@ -332,7 +402,7 @@ function drawChannels() {
   view = "ch";
   if (!W()) { cur = null; showFilterBtn(false); }
   titleEl.textContent = "Jobs";
-  chipsEl.style.display = "flex";
+  drawChips();
   document.getElementById("jsw").style.display = "block";
   var qs = document.getElementById("jq").value.trim().toLowerCase();
   var list = chans.filter(function (c) { return (filter === "all" || c.followed) && (!qs || c.name.toLowerCase().indexOf(qs) >= 0); });
@@ -522,7 +592,7 @@ function loadJobs(first) {
     if (oldFoot) oldFoot.remove();
     var grid = el.querySelector(".jgrid");
     if (first) { el.innerHTML = ""; grid = null; jobMap = {}; }
-    if (first && !jobs.length) { hasMore = false; note(filterCount() ? "No jobs match these filters." : c.slug === "saved" ? "No saved jobs yet. Tap Save on a job." : "No jobs here yet. New jobs come every few hours.", el); return; }
+    if (first && !jobs.length) { hasMore = false; note(filterCount() ? "No jobs match these filters." : c.slug === "saved" ? "No saved jobs yet. Tap Save on a job." : c.slug === "liked" ? "No liked jobs yet. Tap Like on a job." : "No jobs here yet. New jobs come every few hours.", el); return; }
     if (!grid) { grid = mk("div", "jgrid"); el.appendChild(grid); }
     jobs.forEach(function (j) { jobMap[j.id] = j; grid.appendChild(jobCard(j)); });
     if (jobs.length) before = jobs[jobs.length - 1].posted_ms;
@@ -596,12 +666,10 @@ document.getElementById("rfbtn").onclick = openFilters;
 chipsEl.onclick = function (e) {
   var b = e.target.closest("button");
   if (!b) return;
-  if (b.getAttribute("data-f") === "saved") {
-    openChannel({ id: 0, slug: "saved", name: "Saved jobs" });
-    return;
-  }
-  filter = b.getAttribute("data-f");
-  Array.prototype.forEach.call(chipsEl.children, function (x) { x.classList.toggle("on", x === b); });
+   var f = b.getAttribute("data-f");
+  if (f === "saved") { openChannel({ id: 0, slug: "saved", name: "Saved jobs" }); return; }
+  if (f === "liked") { openChannel({ id: 0, slug: "liked", name: "Liked jobs" }); return; }
+  filter = f;
   drawChannels();
 };
 var jq = document.getElementById("jq"), jx = document.getElementById("jx");
@@ -609,7 +677,7 @@ jq.oninput = function () { jx.style.display = jq.value ? "block" : "none"; drawC
 jx.onclick = function () { jq.value = ""; jx.style.display = "none"; drawChannels(); jq.focus(); };
 window.__mcBack = function () { back(); return "handled"; };
 document.addEventListener("visibilitychange", function () {
-  if (document.visibilityState === "visible" && view === "ch") loadChannels();
+  if (document.visibilityState === "visible" && view === "ch") { loadChannels(); loadCounts(); }
 });
 /* screen size changed (phone <-> wide): start clean */
 function onSize() {
@@ -645,6 +713,7 @@ else if (mq.addListener) mq.addListener(onSize);
 })();
 
 loadChannels();
+loadCounts();
 setTimeout(checkPending, 800);
 })();
 </script>
