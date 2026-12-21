@@ -45,17 +45,17 @@ html,body{position:fixed;inset:0;width:100%;height:100%;margin:0;overflow:hidden
 .jgap{height:90px}
 
 /* job cards: 1 column on phone, more columns on wide screens */
-.jgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:10px 12px;align-items:start}
+.jgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:10px 12px}
 .jcard{box-shadow:0 2px 6px rgba(0,0,0,.14);background:var(--inb);border:1px solid color-mix(in srgb,var(--txt) 30%,transparent);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:12px;cursor:pointer;min-width:0;-webkit-tap-highlight-color:transparent}
 .jcard:active{background:rgba(128,128,128,.10)}
   .jcard:hover{box-shadow:0 4px 12px rgba(0,0,0,.20)}
 .jch{display:flex;gap:12px;align-items:flex-start}
 .jcav{flex:none;width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:600;background:#e1fbe1;color:#0a7d10}
 .jcb{flex:1;min-width:0}
-.jcn{font-size:17px;font-weight:600;line-height:1.3;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.jcn{font-size:17px;font-weight:600;line-height:1.3;min-height:2.6em;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .jcc{font-size:15px;color:var(--txt);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .jcl{font-size:14px;color:var(--sub);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.jcf{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:30px}
+.jcf{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:30px;margin-top:auto}
 .jtags{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:4px}
 .jtags .jtag{margin:0;font-size:13px;line-height:22px}
 .jcf .jbtn{height:34px;padding:0 20px;font-size:14px;border-radius:17px}
