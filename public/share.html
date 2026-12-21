@@ -102,6 +102,23 @@ body.job .sh-jobs .sh-bot{display:flex}
   body.job .sh-step>*{width:calc(100% - 2 * clamp(12px,9.8vw - 76px,200px));margin:0 auto;background:var(--inb)}
   body.job .sh-step>.sh-hd,body.job .sh-step>.sh-bot{background:var(--bar)}
 }
+.jgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));align-content:start;gap:14px}
+.jcard.sel{outline:2px solid #8fd19a;background:#f3fcf4}
+.jcard.sel::after{background:#7cc98a}
+.sh-row.on{background:#f0faf2}
+.sh-row.on .sh-ck{background:#7cc98a;border-color:#7cc98a}
+.sh-bot .names{display:flex;gap:8px;overflow-x:auto;padding-top:4px}
+.chip{flex:none;position:relative;width:52px;text-align:center;font-size:11px}
+.chip .jcav,.chip .sh-av{width:40px;height:40px;margin:0 auto}
+.chip span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip button{position:absolute;top:-4px;right:0;width:18px;height:18px;padding:0;border:0;border-radius:50%;background:#8a998f;color:#fff;font-size:10px;cursor:pointer}
+@media (min-width:900px){
+  body.job .sh-jobs,body.job.p2 .sh-jobs{right:360px;width:auto;box-shadow:none;background:color-mix(in srgb,var(--bg) 86%,#000)}
+  body.job .sh-jobs>*{width:calc(100% - 2 * clamp(12px,3vw,60px));margin:0 auto;background:var(--inb)}
+  body.job .sh-jobs>.sh-hd,body.job .sh-jobs>.sh-bot{background:var(--bar)}
+  body.job .sh-step{left:auto;width:360px;box-shadow:0 0 24px rgba(0,0,0,.3)}
+  body.job .sh-step>*{width:100%;margin:0}
+}
 </style>
 </head>
 <body>
@@ -110,6 +127,7 @@ body.job .sh-jobs .sh-bot{display:flex}
   <div id="load"><div id="loadMsg">Loading...</div></div>
    <div class="sh-jobs">
     <div class="sh-hd"><div class="t">Jobs<div class="s" id="jCount"></div></div></div>
+      <div class="sh-sb"><div class="sh-sbox"><input id="jSearch" type="text" placeholder="Search jobs" autocomplete="off" style="padding-left:16px"></div></div>
     <div class="sh-list"><div class="jgrid" id="jcards"></div></div>
     <div class="sh-bot"><div class="names"></div><button type="button" class="sh-go" id="jNext" aria-label="Next"></button></div>
   </div>
@@ -209,10 +227,34 @@ function readJob() {
   fromJob = true;
   return true;
 }
+function chip(av, name, off) {
+  var d = document.createElement("div");
+  d.className = "chip";
+  var x = document.createElement("button");
+  x.type = "button";
+  x.textContent = "\u2715";
+  x.onclick = off;
+  var s = document.createElement("span");
+  s.textContent = name;
+  d.appendChild(av);
+  d.appendChild(x);
+  d.appendChild(s);
+  return d;
+}
 function jobCount() {
-  var n = jobs.filter(function (j) { return j.on; }).length;
-  $("jCount").textContent = n + " selected";
-  $("jNext").disabled = !n;
+  var on = jobs.filter(function (j) { return j.on; });
+  $("jCount").textContent = on.length + " selected";
+  $("jNext").disabled = !on.length;
+  var bar = document.querySelector(".sh-jobs .names");
+  bar.innerHTML = "";
+  on.forEach(function (j) {
+    var n = j.el.querySelector(".jcc") || j.el.querySelector(".jcn");
+    bar.appendChild(chip(j.el.querySelector(".jcav").cloneNode(true), n.textContent, function () {
+      j.on = false;
+      j.el.classList.remove("sel");
+      jobCount();
+    }));
+  });
 }
 function showCards() {
   document.body.classList.add("job");
@@ -228,8 +270,13 @@ function showCards() {
     Array.prototype.forEach.call(c.querySelectorAll("img"), function (im) { im.onerror = function () { im.remove(); }; });
     c.classList.toggle("sel", j.on);
     c.onclick = function () { j.on = !j.on; c.classList.toggle("sel", j.on); jobCount(); };
+       j.el = c;
     $("jcards").appendChild(c);
   });
+  $("jSearch").oninput = function () {
+    var v = this.value.trim().toLowerCase();
+    jobs.forEach(function (j) { j.el.style.display = j.el.textContent.toLowerCase().indexOf(v) >= 0 ? "" : "none"; });
+  };
   jobCount();
 }
 async function sendJobs() {
@@ -370,7 +417,16 @@ function selected() {
 function updateBot() {
   var s = selected();
   $("bot").style.display = s.length ? "flex" : "none";
-  $("botNames").textContent = s.map(function (x) { return x.name; }).join(", ");
+   $("botNames").innerHTML = "";
+  s.forEach(function (x) {
+    var av = document.createElement("div");
+    av.className = "sh-av";
+    setAv(av, x.av, x.name);
+    $("botNames").appendChild(chip(av, x.name, function () {
+      delete sel[x.t + x.id];
+      renderList();
+    }));
+  });
   $("pickSub").textContent = s.length ? s.length + " selected" : "Tap to choose";
 }
 function makeRow(x) {
