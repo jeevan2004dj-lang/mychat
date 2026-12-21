@@ -13,7 +13,7 @@ try { var sb = localStorage.getItem("mychat_sb"); if (sb) document.documentEleme
 </script>
 <style>
 html,body{position:fixed;inset:0;width:100%;height:100%;margin:0;overflow:hidden}
-.app{position:fixed;top:0;left:0;right:0;bottom:0;width:100%;display:flex;flex-direction:column;background:var(--inb);color:var(--txt)}
+.app{position:fixed;top:0;left:0;right:0;bottom:0;width:100%;height:auto;max-width:none!important;margin:0!important;border-radius:0!important;box-shadow:none!important;display:flex;flex-direction:column;background:var(--inb);color:var(--txt)}
 .jtop{flex:none;height:56px;box-sizing:border-box;display:flex;align-items:center;gap:6px;padding:0 10px 0 4px;border-bottom:1px solid var(--bd)}
 .jback{flex:none;width:40px;height:44px;border:0;background:none;color:var(--txt);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
 .jtitle{flex:1;min-width:0;margin:0;font-size:19px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -46,8 +46,9 @@ html,body{position:fixed;inset:0;width:100%;height:100%;margin:0;overflow:hidden
 
 /* job cards: 1 column on phone, more columns on wide screens */
 .jgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:10px 12px}
-.jcard{background:var(--inb);border:1px solid var(--bd);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:12px;cursor:pointer;min-width:0;-webkit-tap-highlight-color:transparent}
+.jcard{box-shadow:0 2px 6px rgba(0,0,0,.14);background:var(--inb);border:1px solid color-mix(in srgb,var(--txt) 30%,transparent);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:12px;cursor:pointer;min-width:0;-webkit-tap-highlight-color:transparent}
 .jcard:active{background:rgba(128,128,128,.10)}
+  .jcard:hover{box-shadow:0 4px 12px rgba(0,0,0,.20)}
 .jch{display:flex;gap:12px;align-items:flex-start}
 .jcav{flex:none;width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:600;background:#e1fbe1;color:#0a7d10}
 .jcb{flex:1;min-width:0}
@@ -78,7 +79,7 @@ html,body{position:fixed;inset:0;width:100%;height:100%;margin:0;overflow:hidden
 /* right panel: only on wide screens */
 .rp,.split{display:none}
 @media (min-width:900px){
-  .app{width:var(--sb,380px);right:auto;z-index:3;box-shadow:0 0 24px rgba(0,0,0,.30)}
+  .app{width:var(--sb,380px);right:auto;z-index:3;box-shadow:0 0 24px rgba(0,0,0,.30)!important}
   .rp{display:flex;position:fixed;top:0;bottom:0;left:var(--sb,380px);right:0;justify-content:center;background:color-mix(in srgb,var(--bg) 86%,#000);z-index:1}
   .rbox{display:flex;flex-direction:column;width:calc(100% - 2 * clamp(12px, 9.8vw - 76px, 200px));max-width:none;height:100%;background:var(--inb);color:var(--txt);box-shadow:0 0 28px rgba(0,0,0,.32)}
   .rtop{flex:none;height:56px;box-sizing:border-box;display:none;align-items:center;padding:0 16px;border-bottom:1px solid var(--bd)}
@@ -87,6 +88,9 @@ html,body{position:fixed;inset:0;width:100%;height:100%;margin:0;overflow:hidden
   .rph{height:100%;display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:18px;text-align:center;padding:20px}
   .rmain .jgrid{grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;padding:14px}
   .split{display:block;position:fixed;top:0;bottom:0;left:var(--sb,380px);width:0;z-index:6}
+    .rph h2{margin:0 0 8px;color:var(--txt);font-size:26px;font-weight:600}
+  .rph p{margin:0;font-size:15px}
+  .rp.empty .rbox{width:100%;background:transparent;box-shadow:none}
   .split::before{content:"";position:absolute;top:0;bottom:0;left:-6px;width:12px;cursor:col-resize}
   .split::after{content:"";position:absolute;top:0;bottom:0;left:-1px;width:3px;background:transparent;transition:background .15s;pointer-events:none}
   .split:hover::after,.split.drag::after{background:#e6007e}
@@ -115,10 +119,10 @@ html,body{position:fixed;inset:0;width:100%;height:100%;margin:0;overflow:hidden
   </nav>
 </div>
 
-<section class="rp" id="rp">
+<section class="rp empty" id="rp">
   <div class="rbox">
     <div class="rtop" id="rtop"><h2 id="rtitle"></h2></div>
-    <div class="rmain" id="rmain"><div class="rph">Jobs from many places, in one list</div></div>
+    <div class="rmain" id="rmain"><div class="rph"><div><h2>Jobs</h2><p>Select a job channel to see jobs and apply</p></div></div></div>
   </div>
 </section>
 <div class="split" id="split"></div>
@@ -170,7 +174,13 @@ function note(t, el) {
 }
 function placeholder() {
   rmain.innerHTML = "";
-  rmain.appendChild(mk("div", "rph", "Jobs from many places, in one list"));
+  document.getElementById("rp").classList.add("empty");
+  var ph = mk("div", "rph");
+  var pb = mk("div");
+  pb.appendChild(mk("h2", "", "Jobs"));
+  pb.appendChild(mk("p", "", "Select a job channel to see jobs and apply"));
+  ph.appendChild(pb);
+  rmain.appendChild(ph);
   rtop.style.display = "none";
 }
 function ago(ms) {
@@ -259,6 +269,7 @@ function openChannel(c) {
   if (W()) {
     view = "ch";
     rtitle.textContent = c.name;
+        document.getElementById("rp").classList.remove("empty");
     rtop.style.display = "flex";
     rmain.scrollTop = 0;
     note("Loading...", rmain);
