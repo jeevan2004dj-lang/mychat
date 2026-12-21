@@ -88,7 +88,7 @@ sx = t.screenX; x = 0; // page starts exactly under the finger, no jump
       var b = e.target.closest("button");
       if (!b) return;
       var i = Array.prototype.indexOf.call(own.querySelectorAll("button"), b);
-      if (i < 0 || i === here) return;
+      if (i < 0 || i === here || i >= PAGES.length) return;
       e.preventDefault();
       e.stopPropagation();
       location.href = tabUrl(i);
@@ -324,6 +324,7 @@ sx = t.screenX; x = 0; // page starts exactly under the finger, no jump
   };
 
   bar.addEventListener("click", function (e) {
+      if (e.target.closest("button") && Array.prototype.indexOf.call(buttons, e.target.closest("button")) >= PAGES.length) return;
     var b = e.target.closest("button");
     if (!b) return;
     e.preventDefault();
