@@ -87,7 +87,79 @@ const WORKDAY = [
   ["Deloitte", "deloitteus", "wd1", "DeloitteCareers"],
   ["EY", "ey", "wd3", "EY_External"]
 ];
-
+/* ---------- more companies ---------- */
+GREENHOUSE.push(
+  ["Airtable","airtable"],["Webflow","webflow"],["Twitch","twitch"],["Affirm","affirm"],["SoFi","sofi"],
+  ["Etsy","etsy"],["Wayfair","wayfair"],["Nextdoor","nextdoor"],["HashiCorp","hashicorp"],["Sentry","sentry"],
+  ["LaunchDarkly","launchdarkly"],["Intercom","intercom"],["Contentful","contentful"],["Celonis","celonis"],
+  ["Monzo","monzo"],["Revolut","revolut"],["Klaviyo","klaviyo"],["Snyk","snyk"],["SentinelOne","sentinelone"],
+  ["Tenable","tenableinc"],["Rapid7","rapid7"],["Verkada","verkada"],["Anduril","andurilindustries"],
+  ["Rivian","rivian"],["Epic Games","epicgames"],["Riot Games","riotgames"],["Glassdoor","glassdoor"],
+  ["Udemy","udemy"],["Coursera","coursera"],["Chegg","chegg"],["Yext","yext"],["Thoughtworks","thoughtworks"],
+  ["InMobi","inmobi"],["Uniphore","uniphore"],["Observe.AI","observeai"],["Chargebee","chargebee"],
+  ["Zenoti","zenoti"],["Hasura","hasura"],["Khatabook","khatabook"],["Pocket FM","pocketfm"],
+  ["Lenskart","lenskart"],["Delhivery","delhivery"],["Zoomcar","zoomcar"],["Cars24","cars24gh"],
+  ["Gupshup","gupshup"],["Yellow.ai","yellowai"],["Darwinbox","darwinbox"],["Capillary","capillarytechnologies"],
+  ["Mindbody","mindbody"],["Veeva","veeva"],["Qualtrics","qualtrics"],["Zuora","zuora"],["Anaplan","anaplan"],
+  ["Coupa","coupa"],["Medidata","medidata"],["Blend","blend"],["Opendoor","opendoor"],["Peloton","peloton"],
+  ["Stitch Fix","stitchfix"],["Scopely","scopely"],["Zynga","zynga"],["Khan Academy","khanacademy"],
+  ["Cockroach Labs","cockroachlabs"],["Pendo","pendo"],["Gong","gongio"],["Lucid","lucidsoftware"],
+  ["Appian","appian"],["Sprout Social","sproutsocial"],["Zendesk","zendesk"],["Wiz","wizinc"],
+  ["Checkmarx","checkmarx"],["Cybereason","cybereason"],["Tanium","tanium"],["Illumio","illumio"],
+  ["Arista","aristanetworks"],["Palo Alto","paloaltonetworks"],["Nutanix GH","nutanixgh"],["Moveworks","moveworks"],
+  ["Postman GH","postmanhq"],["Rapido","rapido"],["Ather","atherenergy"],["Zepto","zepto"]
+);
+LEVER.push(
+  ["Cars24 LV","cars24"],["Zetwerk","zetwerk"],["Dunzo","dunzo"],["Unacademy","unacademy"],["Vedantu","vedantu"],
+  ["Lendingkart","lendingkart"],["Navi","navi"],["Slice","sliceit"],["Jar","jar"],["Wealthfront","wealthfront"],
+  ["Affinity","affinity"],["Mattermost","mattermost"],["Toptal","toptal"],["Gopuff","gopuff"],["Nykaa","nykaa"],
+  ["PharmEasy","pharmeasy"],["Urban Company","urbancompany"],["Licious","licious"],["Dream11","dreamsports"],
+  ["Ola","olacabs"],["Lucidchart","lucid"],["Mural","mural"],["Webflow LV","webflowlv"],["Eightfold","eightfold"],
+  ["Innovaccer","innovaccer"],["Nutanix LV","nutanixlv"]
+);
+ASHBY.push(
+  ["Perplexity","perplexity-ai"],["Cursor","anysphere"],["ElevenLabs","elevenlabs"],["Harvey","harvey"],
+  ["ClickHouse","clickhouse"],["PostHog","posthog"],["Benchling","benchling"],["Modal","modal"],
+  ["Temporal","temporal"],["Neon","neon"],["PlanetScale","planetscale"],["Hightouch","hightouch"],
+  ["dbt Labs","dbtlabs"],["Airbyte","airbyte"],["Writer","writer"],["Runway","runway"],["Glean","glean"],
+  ["Sierra","sierra"],["Decagon","decagon"],["Cognition","cognition"],["Mistral","mistral"],
+  ["Cresta","cresta"],["Abnormal Security","abnormalsecurity"],["Lattice","lattice"],["Ironclad","ironclad"]
+);
+SMART.push(
+  ["Adidas","adidas"],["Publicis","PublicisGroupe"],["Sopra Steria","SopraSteria"],["Atos","Atos"],
+  ["Kantar","Kantar"],["Persistent","PersistentSystems"],["Cyient","Cyient"],["Zensar","Zensar"],
+  ["Hexaware","Hexaware"],["Mphasis","Mphasis"],["Burberry","Burberry"],["IKEA","IKEA"],
+  ["Cushman","CushmanWakefield"],["Nielsen","Nielsen"],["Siemens Energy","SiemensEnergy"]
+);
+WORKDAY.push(
+  ["Pfizer","pfizer","wd1","PfizerCareers"],["Merck","msd","wd5","SearchJobs"],
+  ["Novartis","novartis","wd3","Novartis_Careers"],["Sanofi","sanofi","wd3","SanofiCareers"],
+  ["AstraZeneca","astrazeneca","wd3","Careers"],["Bristol Myers","bms","wd5","BMS"],
+  ["3M","3m","wd1","Search"],["Schneider Electric","schneiderelectric","wd3","careers"],
+  ["Medtronic","medtronic","wd1","MedtronicCareers"],["Thermo Fisher","thermofisher","wd5","ThermoFisherCareers"],
+  ["Danaher","danaher","wd1","DanaherJobs"],["Johnson Controls","jci","wd5","JCI"],
+  ["Lam Research","lamresearch","wd1","LamCareers"],["Applied Materials","amat","wd1","External"],
+  ["Analog Devices","analogdevices","wd1","External"],["NXP","nxp","wd3","careers"],
+  ["Marvell","marvell","wd1","MarvellCareers"],["Juniper","juniper","wd5","Juniper"],
+  ["Splunk","splunk","wd1","Splunk_Careers"],["Genpact","genpact","wd108","genpact"],
+  ["Standard Chartered","scb","wd3","External"],["HSBC","hsbc","wd3","External"],
+  ["Nomura","nomura","wd3","Nomura"],["Fidelity","fmr","wd1","FidelityCareers"],
+  ["Northern Trust","ntrs","wd1","northerntrust"],["BNY","bnymellon","wd1","Global"],
+  ["Moody's","moodys","wd5","Moodys_Careers"],["S&P Global","spgi","wd5","SPGI_Careers"],
+  ["Verizon","verizon","wd12","verizon-careers"],["Comcast","comcast","wd5","Comcast_Careers"],
+  ["Expedia","expedia","wd5","search"],["GM","generalmotors","wd5","Careers_GM"],
+  ["Caterpillar","cat","wd5","CaterpillarCareers"],["Cummins","cummins","wd5","Cummins"],
+  ["Dolby","dolby","wd1","dolby"],["Ansys","ansys","wd1","ansys"],["Zoetis","zoetis","wd5","zoetis"],
+  ["McKesson","mckesson","wd3","External"],["Cigna","cigna","wd5","cignacareers"],
+  ["Elevance","elevancehealth","wd1","ANT"],["Kyndryl","kyndryl","wd5","KyndrylProfessionalCareers"],
+  ["DXC","dxctechnology","wd1","DXCJobs"],["NTT Data","nttdata","wd3","nttdata-careers"],
+  ["Lowe's","lowes","wd5","LWS_External_CS"],["American Express","aexp","wd5","Amex"],
+  ["Prudential","pru","wd5","Careers"],["Lloyds","lbg","wd3","External"],
+  ["Barclays","barclays","wd3","External"],["Mercer","mercer","wd3","Mercer"],
+  ["Aon","aon","wd1","External"],["Marsh","mmc","wd1","MMC"],["Visa WD","visa","wd5","Visa"],
+  ["Ford","ford","wd5","FordCareers"],["Lenovo","lenovo","wd3","LenovoCareers"],
+  ["Yahoo","yahoo","wd5","careers"],["Uber WD","uber","wd5","Uber"]
+);
 /* ---------- helpers ---------- */
 function getJson(url, body) {
   const o = { signal: AbortSignal.timeout(20000), headers: { "User-Agent": UA, Accept: "application/json" } };
