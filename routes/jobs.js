@@ -35,6 +35,7 @@ const CHANNELS = [
   ["freshers", "Fresher Jobs", "\uD83C\uDF31"],
   ["internships", "Internships", "\uD83C\uDF93"],
   ["remote", "Remote Jobs", "\uD83C\uDFE0"],
+  ["govt", "Government Jobs", "\uD83C\uDFDB\uFE0F"],
   ["other", "Other Jobs", "\uD83D\uDCCC"]
 ];
 
@@ -449,7 +450,9 @@ async function runFetch() {
 }
 
 const jobsources = require("./jobsources");
+const govjobs = require("./govjobs");
 router.runFetch = async function () {
+  try { await govjobs.run(db); } catch (e) { console.error("Govt jobs failed: " + e.message); }
   try { await runFetch(); } catch (e) { console.error(e); }
   try { await jobsources.run(db, classify); } catch (e) { console.error(e); }
   try { await jobsources.runCo(db, classify); } catch (e) { console.error(e); }
