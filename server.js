@@ -298,11 +298,6 @@ app.post("/api/meet/create", apiAuth, async function (req, res) {
     res.status(500).json({ error: "Server error" });
   }
 });
-// TEMPORARY: preview government notices
-app.get("/api/gov-test", async function (req, res) {
-  if (!process.env.GOOGLE_SETUP_KEY || req.query.key !== process.env.GOOGLE_SETUP_KEY) return res.status(403).send("Wrong key");
-  res.type("text/plain").send(await require("./routes/govjobs").preview());
-});
 app.get("/api/health", async (req, res) => {
   try {
     await db.query("SELECT 1");
