@@ -639,6 +639,7 @@ html:not([data-theme="light"]) #nm.disap::after { filter: none; }
     <button class="iconbtn" id="plusBtn" type="button" aria-label="Attach"></button>
     <button class="iconbtn" id="emojiBtn" type="button" aria-label="Emoji"></button>
     <textarea id="inp" rows="1" placeholder="Type a message" autocomplete="off" maxlength="2000"></textarea>
+    <button class="iconbtn" id="clockBtn" type="button" aria-label="Schedule">🕒</button>
     <button class="send" id="send" type="button" aria-label="Send"></button>
   </footer>
 
@@ -4867,7 +4868,8 @@ function drawInfo() {
     body.appendChild(swRow("Only admins can edit group info", "Name, photo and description", perms.edit, function () { savePerm("only_admins_edit", !perms.edit); }));
     body.appendChild(swRow("Only admins can add people", "", perms.add, function () { savePerm("only_admins_add", !perms.add); }));
     body.appendChild(swRow("Only admins can pin messages", "", perms.pin, function () { savePerm("only_admins_pin", !perms.pin); }));
-    body.appendChild(swRow("Approve new members", "Admins accept people who join with the link", perms.approval, function () { savePerm("join_approval", !perms.approval); }));
+      body.appendChild(swRow("Approve new members", "Admins accept people who join with the link", perms.approval, function () { savePerm("join_approval", !perms.approval); }));
+    schedSwitch(body);
   }
 
   // admin: older messages for people who join later
@@ -5076,7 +5078,8 @@ function openMenu(ev) {
     ["Group info", openInfo],
     ["Starred messages", openStarred],
     ["Appearance", openLook],
-    ["Reminders", openReminders],
+       ["Reminders", openReminders],
+    ["Scheduled messages", showSched],
     [gmuted ? "Unmute notifications" : "Mute notifications", toggleMute],
     ["Clear chat", clearChat],
        ["Disappearing messages", openDisappear],
@@ -6421,6 +6424,191 @@ document.addEventListener("paste", function (e) {
     }
   }
 });
+
+/* ---------- Scheduled messages ---------- */
+function sApi(method, path, body) { return apiAt("/api/group-schedule", method, "/" + gid + (path || ""), body); }
+
+function schedSwitch(body) {
+  var holder = document.createElement("div");
+  body.appendChild(holder);
+  sApi("GET").then(function (r) {
+    if (!r.ok) return;
+    holder.appendChild(swRow("Members can schedule messages", "", r.data.allow, async function () {
+      var s = await sApi("POST", "/allow", { on: !r.data.allow });
+      if (!s.ok) toast(s.data.error || "Could not save");
+      drawInfo();
+    }));
+  });
+}
+
+async function showSched() {
+  var bx = openBox("Scheduled messages");
+  var list = document.createElement("div");
+  list.className = "memlist";
+  bx.box.appendChild(list);
+  bx.box.appendChild(btnRow([mkBtn("Close", "", bx.close)]));
+  var r = await sApi("GET");
+  if (!r.ok) { list.appendChild(noteLine(r.data.error || "Could not load")); return; }
+  if (!r.data.items.length) list.appendChild(noteLine("Nothing scheduled"));
+  r.data.items.forEach(function (it) {
+    var row = document.createElement("div");
+    row.className = "irow";
+    var a = document.createElement("div");
+    a.className = "in";
+    a.textContent = it.text || it.media_name || it.media_type;
+    var b = document.createElement("div");
+    b.className = "it";
+    b.textContent = (it.mine ? "You" : it.username) + " · " + new Date(Number(it.send_ms)).toLocaleString() + " · " + it.repeat_type;
+    row.append(a, b);
+    if (it.mine) row.appendChild(mkBtn("Edit", "gi-mk", function () { bx.close(); scheduleSheet(it); }));
+    if (it.canDelete) row.appendChild(mkBtn("Delete", "gi-rm", async function () {
+      if (!confirm("Delete this scheduled message?")) return;
+      var d = await sApi("DELETE", "/" + it.id);
+      if (!d.ok) toast(d.data.error || "Could not delete");
+      bx.close();
+      showSched();
+    }));
+    list.appendChild(row);
+  });
+}
+
+function scheduleSheet(item) {
+  var bx = openBox(item ? "Edit schedule" : "Schedule message");
+  bx.box.style.overflowY = "auto";
+  function add(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text) n.textContent = text;
+    bx.box.appendChild(n);
+    return n;
+  }
+  function row() { var d = add("div", "pm-seg"); d.style.margin = "4px 14px"; return d; }
+
+  var txt = add("textarea", "fld");
+  txt.placeholder = "Message or caption";
+  txt.maxLength = 2000;
+  txt.style.flex = "none";
+  txt.value = item ? item.text : inp.value;
+  var pick = null;
+  if (!item) { pick = add("input", "fld"); pick.type = "file"; pick.accept = "image/*,video/*,audio/*"; }
+
+  function ymd(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function plus(n) { var d = new Date(); d.setDate(d.getDate() + n); return ymd(d); }
+  var start = new Date(item ? Number(item.send_ms) : Date.now() + 3600000);
+  var chips = row();
+  var dt = add("input", "fld");
+  dt.type = "date"; dt.min = plus(0); dt.max = plus(365); dt.value = ymd(start);
+  var picking = dt.value !== plus(0) && dt.value !== plus(1);
+  var dayB = ["Today", "Tomorrow", "Select date"].map(function (name, i) {
+    var b = mkBtn(name, "pm-chip", function () {
+      picking = i === 2;
+      if (!picking) dt.value = plus(i);
+      paintDays();
+    });
+    chips.appendChild(b);
+    return b;
+  });
+  function paintDays() {
+    dayB.forEach(function (b, i) { b.classList.toggle("on", picking ? i === 2 : dt.value === plus(i)); });
+    dt.style.display = picking ? "" : "none";
+  }
+
+  var h = start.getHours() % 12 || 12, m = start.getMinutes(), pm = start.getHours() >= 12, mode = "h";
+  var top = add("div", "pm-clk-top");
+  var hi = document.createElement("input"), mi = document.createElement("input");
+  [hi, mi].forEach(function (x) { x.inputMode = "numeric"; x.maxLength = 2; });
+  var apB = mkBtn("", "pm-chip", function () { pm = !pm; draw(); });
+  top.append(hi, mi, apB);
+  var dial = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  dial.setAttribute("viewBox", "0 0 240 240");
+  dial.style.cssText = "width:220px;height:220px;flex:none;align-self:center;touch-action:none";
+  bx.box.appendChild(dial);
+  function draw() {
+    if (document.activeElement !== hi) hi.value = String(h);
+    if (document.activeElement !== mi) mi.value = pad(m);
+    hi.className = "pm-clk-in" + (mode === "h" ? " on" : "");
+    mi.className = "pm-clk-in" + (mode === "m" ? " on" : "");
+    apB.textContent = pm ? "PM" : "AM";
+    function xy(a, r) { return [120 + r * Math.sin(a), 120 - r * Math.cos(a)]; }
+    var p = xy((mode === "h" ? h * 30 : m * 6) * Math.PI / 180, 90);
+    var s = '<circle cx="120" cy="120" r="116" fill="rgba(128,128,128,.14)"/><line x1="120" y1="120" x2="' + p[0] + '" y2="' + p[1] + '" stroke="#4caf7a" stroke-width="2"/><circle cx="' + p[0] + '" cy="' + p[1] + '" r="18" fill="#4caf7a"/>';
+    for (var i = 1; i <= 12; i++) {
+      var q = xy(i * Math.PI / 6, 90);
+      s += '<text x="' + q[0] + '" y="' + q[1] + '" text-anchor="middle" dominant-baseline="central" fill="currentColor">' + (mode === "h" ? i : pad(i % 12 * 5)) + '</text>';
+    }
+    dial.innerHTML = s;
+  }
+  function setFrom(e) {
+    var r = dial.getBoundingClientRect();
+    var a = Math.atan2(e.clientX - r.left - r.width / 2, r.top + r.height / 2 - e.clientY) * 180 / Math.PI;
+    a = (a + 360) % 360;
+    if (mode === "h") h = Math.round(a / 30) % 12 || 12;
+    else m = Math.round(a / 6) % 60;
+    draw();
+  }
+  dial.onpointerdown = function (e) { dial.setPointerCapture(e.pointerId); setFrom(e); };
+  dial.onpointermove = function (e) { if (e.buttons) setFrom(e); };
+  dial.onpointerup = function () { mode = "m"; draw(); };
+  hi.onfocus = function () { mode = "h"; draw(); hi.select(); };
+  mi.onfocus = function () { mode = "m"; draw(); mi.select(); };
+  hi.oninput = function () { var v = Number(hi.value); if (v >= 1 && v <= 12) { h = v; draw(); } };
+  mi.oninput = function () { var v = Number(mi.value); if (mi.value && v >= 0 && v <= 59) { m = v; draw(); } };
+
+  var rep = add("select", "fld");
+  [["once", "Once"], ["daily", "Daily"], ["days", "Selected days"]].forEach(function (o) { rep.add(new Option(o[1], o[0])); });
+  rep.value = item ? item.repeat_type : "once";
+  var days = String((item && item.repeat_days) || "").split(",").filter(Boolean).map(Number);
+  var dbox = row();
+  ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].forEach(function (name, i) {
+    var b = mkBtn(name, "pm-chip" + (days.indexOf(i) >= 0 ? " on" : ""), function () {
+      var k = days.indexOf(i);
+      if (k >= 0) days.splice(k, 1); else days.push(i);
+      b.classList.toggle("on", k < 0);
+    });
+    dbox.appendChild(b);
+  });
+  rep.onchange = function () { dbox.style.display = rep.value === "days" ? "" : "none"; };
+  if (!amAdmin) add("div", "remnote", "Admins can see your waiting message.");
+  var er = add("div", "remerr");
+
+  var ok = mkBtn("OK", "main", async function () {
+    var at = new Date(dt.value + "T" + pad(h % 12 + (pm ? 12 : 0)) + ":" + pad(m)).getTime();
+    if (!(at > Date.now() + 60000)) { er.textContent = "Pick a time in the future"; return; }
+    var body = { sendAt: at, repeatType: rep.value, repeatDays: days, text: txt.value.trim() };
+    var f = pick && pick.files[0];
+    if (!f && !body.text && !(item && item.media_url)) { er.textContent = "Type a message or pick a file"; return; }
+    ok.disabled = true;
+    try {
+      if (f) {
+        er.textContent = "Uploading...";
+        var type = f.type.split("/")[0];
+        var fd = new FormData();
+        fd.append("file", f);
+        fd.append("upload_preset", "mychat_upload");
+        var up = await fetch("https://api.cloudinary.com/v1_1/t2npjdqf/" + (type === "image" ? "image" : "video") + "/upload", { method: "POST", body: fd });
+        var d = await up.json();
+        if (!d.secure_url) throw new Error("Upload failed");
+        body.media = { url: d.secure_url, type: type, name: f.name };
+      }
+      var r = await sApi(item ? "PUT" : "POST", item ? "/" + item.id : "", body);
+      if (!r.ok) throw new Error(r.data.error || "Could not schedule");
+      if (!item) { inp.value = ""; saveDraft(""); autosize(); }
+      bx.close();
+      toast("Scheduled");
+    } catch (e) {
+      er.textContent = e.message;
+      ok.disabled = false;
+    }
+  });
+  bx.box.appendChild(btnRow([ok, mkBtn("Cancel", "", bx.close)]));
+  rep.onchange(); paintDays(); draw();
+}
+$("clockBtn").onclick = async function () {
+  var r = await sApi("GET");
+  if (!r.ok) { toast(r.data.error || "Could not load"); return; }
+  if (!r.data.canSchedule) { toast("Scheduling is turned off by admins"); return; }
+  scheduleSheet(null);
+};
 
 /* ---------- Page events ---------- */
 window.addEventListener("pagehide", function () {
