@@ -298,7 +298,33 @@ app.post("/api/meet/create", apiAuth, async function (req, res) {
     res.status(500).json({ error: "Server error" });
   }
 });
-
+// TEMPORARY: test which official sites our server can open. Remove after the test.
+app.get("/api/gov-test", async function (req, res) {
+  if (!process.env.GOOGLE_SETUP_KEY || req.query.key !== process.env.GOOGLE_SETUP_KEY) return res.status(403).send("Wrong key");
+  const sites = [
+    ["UPSC", "https://upsc.gov.in/"],
+    ["SSC", "https://ssc.gov.in/"],
+    ["IBPS", "https://www.ibps.in/"],
+    ["RRB", "https://www.rrbcdg.gov.in/"],
+    ["NCS", "https://www.ncs.gov.in/"],
+    ["India Post", "https://www.indiapost.gov.in/"]
+  ];
+  const out = [];
+  for (let i = 0; i < sites.length; i++) {
+    try {
+      const r = await fetch(sites[i][1], {
+        signal: AbortSignal.timeout(15000),
+        headers: { "User-Agent": "Mozilla/5.0 (compatible; MyChatJobs/1.0)" }
+      });
+      const t = await r.text();
+      const m = /<title[^>]*>([^<]*)/i.exec(t);
+      out.push({ site: sites[i][0], status: r.status, size: t.length, title: m ? m[1].trim().slice(0, 80) : "" });
+    } catch (e) {
+      out.push({ site: sites[i][0], error: String(e.message).slice(0, 80) });
+    }
+  }
+  res.json(out);
+});
 app.get("/api/health", async (req, res) => {
   try {
     await db.query("SELECT 1");
