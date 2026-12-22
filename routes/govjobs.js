@@ -3,6 +3,7 @@ const crypto = require("crypto");
 
 const LIVE = false; // true = show the new sites to users
 const GAP_MS = 6 * 3600000;
+const MAX_AGE_DAYS = 90; // older notices are skipped
 const UPSC_FEED = "https://www.upsc.gov.in/rss-feed/";
 
 // [name, state, page]
@@ -28,7 +29,7 @@ const SITES = [
 ];
 
 const GOOD = /recruit|advertis|advt|vacanc|notification/i;
-const BAD = /result|admit|hall ?ticket|answer key|tender|syllabus|selection list|merit|interview|cut ?off|marks|web ?note|medical board|verification|cancel|corrigendum|schedule|shortlist/i;
+const BAD = /result|admit|hall.?ticket|answer key|response sheet|question paper|final key|tender|syllabus|selection (list|panel)|selected|list of|merit|interview|cut.?off|\bmarks\b|web ?note|medical board|verification|certificate|cancel|corrigendum|addendum|\bschedule\b|reschedul|postpone|exten[ds]|press (release|note)|important notice|notice regarding|consequent|shortlist/i;
 
 async function get(url) {
   const r = await fetch(url, {
@@ -40,7 +41,7 @@ async function get(url) {
 }
 function clean(s) {
   return String(s || "").replace(/<!\[CDATA\[|\]\]>/g, "").replace(/<[^>]*>/g, " ")
-    .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+    .replace(/&nbsp;/g, " ").replace(/&amp;|&#0?38;/g, "&").replace(/\s+/g, " ").trim();
 }
 function official(link, page) {
   try {
@@ -51,23 +52,53 @@ function official(link, page) {
   } catch (e) { return false; }
 }
 
+// oldest past date written in the text (the publish date), or 0
+function findDate(text) {
+  const months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+  const found = [];
+  let m;
+  const a = /\b(\d{1,2})[.\/-](\d{1,2})[.\/-](20\d\d)\b/g;
+  while ((m = a.exec(text))) {
+    if (Number(m[2]) >= 1 && Number(m[2]) <= 12) found.push(Date.UTC(Number(m[3]), Number(m[2]) - 1, Number(m[1])));
+  }
+  const b = /\b(\d{1,2})(?:st|nd|rd|th)?[\s-]+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[\s,-]+(20\d\d)\b/gi;
+  while ((m = b.exec(text))) {
+    found.push(Date.UTC(Number(m[3]), months.indexOf(m[2].toLowerCase()), Number(m[1])));
+  }
+  const past = found.filter(function (t) { return t <= Date.now(); });
+  return past.length ? Math.min.apply(null, past) : 0;
+}
+
+// the table row or list item around a link (dates are often written there)
+function around(html, from, to) {
+  const tags = ["tr", "li"];
+  for (let i = 0; i < tags.length; i++) {
+    const start = html.lastIndexOf("<" + tags[i], from);
+    if (start < 0 || html.lastIndexOf("</" + tags[i], from) > start) continue;
+    const end = html.indexOf("</" + tags[i], to);
+    if (end > 0 && end - start < 2500) return clean(html.slice(start, end));
+  }
+  return "";
+}
+
 async function readSite(site) {
   const d = await get(site[2]);
-  const year = new Date().getFullYear();
-  const now = new RegExp("\\b(" + year + "|" + (year + 1) + ")\\b");
   const re = /<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
-  const out = [], seen = {};
+  const out = [], seen = {}, noDate = [];
   let m;
   while ((m = re.exec(d.text)) && out.length < 15) {
     const title = clean(m[2]);
     let link = "";
     try { link = new URL(m[1].replace(/&amp;/g, "&"), d.url).href; } catch (e) { continue; }
-    if (title.length < 25 || !GOOD.test(title) || BAD.test(title) || !now.test(title + " " + link)) continue;
+    if (title.length < 25 || !GOOD.test(title) || BAD.test(title)) continue;
     if (seen[link] || !official(link, d.url)) continue;
     seen[link] = true;
-    out.push({ name: title, url: link });
+    const posted = findDate(title) || findDate(around(d.text, m.index, re.lastIndex));
+    if (!posted) { noDate.push(title); continue; }
+    if (Date.now() - posted > MAX_AGE_DAYS * 86400000) continue;
+    out.push({ name: title, url: link, posted: posted });
   }
-  return out;
+  return { list: out, noDate: noDate };
 }
 
 async function upsc() {
@@ -117,7 +148,7 @@ async function run(db) {
   for (let i = 0; i < SITES.length; i++) {
     const s = SITES[i];
     try {
-      console.log("Govt " + s[0] + ": " + await save(db, cid, s[0], s[1], await readSite(s)) + " new");
+      console.log("Govt " + s[0] + ": " + await save(db, cid, s[0], s[1], (await readSite(s)).list) + " new");
     } catch (e) { console.error("Govt " + s[0] + " failed: " + e.message); }
   }
 }
@@ -126,8 +157,12 @@ async function run(db) {
 async function preview() {
   const out = await Promise.all(SITES.map(async function (s) {
     try {
-      const list = await readSite(s);
-      return "== " + s[0] + ": " + list.length + list.slice(0, 5).map(function (j) { return "\n- " + j.name.slice(0, 120); }).join("");
+      const r = await readSite(s);
+      return "== " + s[0] + ": " + r.list.length + " (no date: " + r.noDate.length + ")" +
+        r.list.slice(0, 5).map(function (j) {
+          return "\n- [" + new Date(j.posted).toISOString().slice(0, 10) + "] " + j.name.slice(0, 120);
+        }).join("") +
+        r.noDate.slice(0, 2).map(function (t) { return "\n? " + t.slice(0, 120); }).join("");
     } catch (e) { return "== " + s[0] + ": FAIL " + e.message; }
   }));
   return out.join("\n");
