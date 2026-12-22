@@ -1,35 +1,20 @@
 // Government jobs from official websites only
 const crypto = require("crypto");
 
-const LIVE = false; // true = show the new sites to users
+const LIVE = true; // false = show only UPSC
 const GAP_MS = 6 * 3600000;
 const MAX_AGE_DAYS = 90; // older notices are skipped
 const UPSC_FEED = "https://www.upsc.gov.in/rss-feed/";
 
 // [name, state, page]
 const SITES = [
-  ["IBPS", "All India", "https://www.ibps.in/"],
-  ["ISRO", "All India", "https://www.isro.gov.in/Careers.html"],
-  ["India Post", "All India", "https://www.indiapost.gov.in/"],
-  ["NCS", "All India", "https://www.ncs.gov.in/"],
-  ["AIIMS", "All India", "https://www.aiimsexams.ac.in/"],
-  ["BARC", "All India", "https://www.barc.gov.in/"],
-  ["ONGC", "All India", "https://ongcindia.com/"],
   ["Coal India", "All India", "https://www.coalindia.in/"],
   ["TGPSC", "Telangana", "https://websitenew.tgpsc.gov.in/directRecruitment"],
-  ["Singareni", "Telangana", "https://scclmines.com/"],
-  ["AP High Court", "Andhra Pradesh", "https://aphc.gov.in/"],
-  ["BPSC", "Bihar", "https://bpsc.bihar.gov.in/"],
-  ["JPSC", "Jharkhand", "https://jpsc.gov.in/"],
-  ["Kerala PSC", "Kerala", "https://www.keralapsc.gov.in/"],
-  ["Manipur PSC", "Manipur", "https://mpscmanipur.gov.in/"],
-  ["UPPSC", "Uttar Pradesh", "https://uppsc.up.nic.in/"],
-  ["Meghalaya PSC", "Meghalaya", "https://mpsc.meghalaya.gov.in/advertisements.html"],
   ["DSSSB", "Delhi", "https://dsssb.delhi.gov.in/"]
 ];
 
 const GOOD = /recruit|advertis|advt|vacanc|notification/i;
-const BAD = /result|admit|hall.?ticket|answer key|response sheet|question paper|final key|tender|syllabus|selection (list|panel)|selected|list of|merit|interview|cut.?off|\bmarks\b|web ?note|medical board|verification|certificate|cancel|corrigendum|addendum|\bschedule\b|reschedul|postpone|exten[ds]|press (release|note)|important notice|notice regarding|consequent|shortlist/i;
+const BAD = /result|admit|hall.?ticket|answer key|response sheet|question paper|final key|tender|syllabus|selection (list|panel)|selected|list of|merit|interview|cut.?off|\bmarks\b|web ?note|medical board|verification|certificate|cancel|corrigendum|addendum|\bschedule\b|reschedul|postpone|extension of|extended|press (release|note)|important notice|notice regarding|consequent|shortlist/i;
 
 async function get(url) {
   const r = await fetch(url, {
@@ -94,8 +79,9 @@ async function readSite(site) {
     if (seen[link] || !official(link, d.url)) continue;
     seen[link] = true;
     const posted = findDate(title) || findDate(around(d.text, m.index, re.lastIndex));
-    if (!posted) { noDate.push(title); continue; }
-    if (Date.now() - posted > MAX_AGE_DAYS * 86400000) continue;
+    // no date: keep only if this year's number is in the title or link
+    if (!posted && !new RegExp("\\b" + new Date().getFullYear() + "\\b").test(title + " " + link)) { noDate.push(title); continue; }
+    if (posted && Date.now() - posted > MAX_AGE_DAYS * 86400000) continue;
     out.push({ name: title, url: link, posted: posted });
   }
   return { list: out, noDate: noDate };
@@ -160,7 +146,7 @@ async function preview() {
       const r = await readSite(s);
       return "== " + s[0] + ": " + r.list.length + " (no date: " + r.noDate.length + ")" +
         r.list.slice(0, 5).map(function (j) {
-          return "\n- [" + new Date(j.posted).toISOString().slice(0, 10) + "] " + j.name.slice(0, 120);
+          return "\n- [" + (j.posted ? new Date(j.posted).toISOString().slice(0, 10) : "no date") + "] " + j.name.slice(0, 120);
         }).join("") +
         r.noDate.slice(0, 2).map(function (t) { return "\n? " + t.slice(0, 120); }).join("");
     } catch (e) { return "== " + s[0] + ": FAIL " + e.message; }
