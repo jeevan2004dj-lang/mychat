@@ -604,6 +604,14 @@ html:not([data-theme="light"]) #nm.disap::after { filter: none; }
   .irow .gi-mk, .irow .gi-rm { margin: 8px 8px 0 0; }
   #selbar { padding-left: 12px !important; padding-right: 12px !important; gap: clamp(2px, 1vw, 8px); }
   #selbar .iconbtn { padding: 8px clamp(5px, 1.6vw, 11px) !important; }
+  .lrow { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--bd); max-width: 700px; margin: 0 auto; box-sizing: border-box; cursor: pointer; }
+  .lthumb { width: 44px; height: 44px; border-radius: 8px; flex: none; background: var(--bar) center/cover no-repeat; }
+  .lmain { flex: 1; min-width: 0; }
+  .ltop { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 600; }
+  .lsub { font-size: 12px; font-weight: 400; color: var(--sub); }
+  .ltext { font-size: 14px; margin: 2px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lrow .gi-mk, .lrow .gi-rm { flex: none; }
+  .lstar { margin-left: auto; padding: 8px; display: flex; }
 </style>
 </head>
 <body>
@@ -5147,9 +5155,18 @@ async function openDisappear() {
   toast("Chat cleared");
   reloadMessages();
 }
+function lthumb(url) {
+  var t = document.createElement("div");
+  t.className = "lthumb";
+  t.style.backgroundImage = 'url("' + url.replace("/upload/", "/upload/w_100,h_100,c_fill/") + '")';
+  return t;
+}
 async function openStarred() {
   var pg = makePage("Starred messages");
-  pg.classList.add("fpage");
+  var st = document.createElement("span");
+  st.className = "lstar";
+  st.innerHTML = icon(P.star).replace('fill="none"', 'fill="#e0a800"').replace('stroke="currentColor"', 'stroke="#e0a800"');
+  pg.querySelector(".ihead").appendChild(st);
   var list = document.createElement("div");
   list.className = "ibody";
   pg.appendChild(list);
@@ -5163,22 +5180,24 @@ async function openStarred() {
   items.forEach(function (raw) {
     var m = norm(raw);
     var row = document.createElement("div");
-    row.className = "starrow";
-    var sh = document.createElement("div");
-    sh.className = "sh";
+    row.className = "lrow";
+    if (m.image_url && !m.file_removed) row.appendChild(lthumb(m.image_url));
+    var main = document.createElement("div");
+    main.className = "lmain";
+    var top = document.createElement("div");
+    top.className = "ltop";
     var a = document.createElement("span");
     a.textContent = senderLabel(m);
     var b = document.createElement("span");
+    b.className = "lsub";
     b.textContent = shortDate(m.created_at);
-    sh.append(a, b);
-    var sb = document.createElement("div");
-    sb.className = "sb";
-    sb.textContent = snippet(m);
-    row.append(sh, sb);
-    row.onclick = function () {
-      pg.remove();
-      goToMessage(m.id, m.created_at);
-    };
+    top.append(a, b);
+    var tx = document.createElement("div");
+    tx.className = "ltext";
+    tx.textContent = snippet(m);
+    main.append(top, tx);
+    row.appendChild(main);
+    row.onclick = function () { pg.remove(); goToMessage(m.id, m.created_at); };
     list.appendChild(row);
   });
 }
@@ -6581,7 +6600,6 @@ function schedSwitch(body) {
 
 async function showSched() {
   var pg = makePage("Scheduled messages");
-  pg.classList.add("fpage");
   var list = document.createElement("div");
   list.className = "ibody";
   pg.appendChild(list);
@@ -6595,14 +6613,21 @@ async function showSched() {
     if (!r.data.items.length) list.appendChild(noteLine("Nothing scheduled"));
     r.data.items.forEach(function (it) {
       var row = document.createElement("div");
-      row.className = "irow";
-      var a = document.createElement("div");
-      a.className = "in";
-      a.textContent = it.text || it.media_name || it.media_type;
-      var b = document.createElement("div");
-      b.className = "it";
-      b.textContent = (it.mine ? "You" : it.username) + " · " + new Date(Number(it.send_ms)).toLocaleString() + " · " + it.repeat_type;
-      row.append(a, b);
+      row.className = "lrow";
+      row.style.cursor = "default";
+      if (it.media_type === "image" && it.media_url) row.appendChild(lthumb(it.media_url));
+      var main = document.createElement("div");
+      main.className = "lmain";
+      var tx = document.createElement("div");
+      tx.className = "ltext";
+      tx.textContent = it.text || it.media_name || it.media_type;
+      var when = new Date(Number(it.send_ms)).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
+      var rep = { once: "Once", daily: "Daily", days: "Selected days" }[it.repeat_type] || it.repeat_type;
+      var sub = document.createElement("div");
+      sub.className = "lsub";
+      sub.textContent = (it.mine ? "You" : it.username) + ", " + when + ", " + rep;
+      main.append(tx, sub);
+      row.appendChild(main);
       if (it.mine) row.appendChild(mkBtn("Edit", "gi-mk", function () { pg.remove(); scheduleSheet(it); }));
       if (it.canDelete) row.appendChild(mkBtn("Delete", "gi-rm", async function () {
         if (!(await askConfirm("Delete scheduled message?", "It will not be sent.", "Delete", true))) return;
