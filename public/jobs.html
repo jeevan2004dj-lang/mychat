@@ -151,6 +151,7 @@ html,body{position:fixed;inset:0;width:100%;height:100%;margin:0;overflow:hidden
     <button type="button" data-f="mine">Following</button>
        <button type="button" data-f="saved" style="display:none">Saved</button>
     <button type="button" data-f="liked" style="display:none">Liked</button>
+    <button type="button" data-f="applied" style="display:none">Applied</button>
   </div>
   <main class="jmain" id="main"></main>
   <nav class="gbar">
@@ -330,14 +331,14 @@ document.addEventListener("click", function (e) {
   pickCount();
 }, true);
 
-var cnt = { saved: 0, liked: 0 };
+var cnt = { saved: 0, liked: 0, applied: 0 };
 function loadCounts() {
   api("/counts").then(function (d) { cnt = d; drawChips(); }).catch(function () {});
 }
 function drawChips() {
   if (!chans.length || (!W() && view === "jobs")) return;
   var any = chans.some(function (c) { return c.followed; });
-  var show = { all: true, mine: any, saved: cnt.saved > 0, liked: cnt.liked > 0 };
+  var show = { all: true, mine: any, saved: cnt.saved > 0, liked: cnt.liked > 0, applied: cnt.applied > 0 };
   if (!show[filter]) filter = "all";
   var n = 0;
   Array.prototype.forEach.call(chipsEl.children, function (b) {
@@ -560,17 +561,16 @@ function openJob(j) {
 }
 function setMine(j, v) {
   j.mine = v;
-   var old = j._el;
-  if (old && old.parentNode) {
-    var n = jobCard(j);
-    old.replaceWith(n);
-  }
+  var old = j._el;
+  if (!old || !old.parentNode) return;
+  if (cur && cur.slug === "applied" && v !== "applied") { old.remove(); return; }
+  old.replaceWith(jobCard(j));
 }
 function markJob(id, action) {
   var j = jobMap[id];
   var prev = j ? j.mine : "";
   if (j) setMine(j, action === "clear" ? "" : action);
-  api("/mark", "POST", { jobId: id, action: action }).catch(function (e) {
+  api("/mark", "POST", { jobId: id, action: action }).then(loadCounts).catch(function (e) {
     if (j) setMine(j, prev);
     if (e.message !== "auth") alert(e.message);
   });
@@ -732,6 +732,7 @@ chipsEl.onclick = function (e) {
    var f = b.getAttribute("data-f");
   if (f === "saved") { openChannel({ id: 0, slug: "saved", name: "Saved jobs" }); return; }
   if (f === "liked") { openChannel({ id: 0, slug: "liked", name: "Liked jobs" }); return; }
+  if (f === "applied") { openChannel({ id: 0, slug: "applied", name: "Applied jobs" }); return; }
   filter = f;
   drawChannels();
 };
