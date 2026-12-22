@@ -578,7 +578,7 @@ html:not([data-theme="light"]) #nm.disap::after { filter: none; }
   .sch .pm-clk-in { width: 56px; height: 46px; font-size: 24px; }
   .sch .pm-seg { justify-content: center; margin: 10px 0; }
   .sch .fld { width: 100%; margin: 0 0 8px; box-sizing: border-box; }
-  .sch .compose { border: 1px solid var(--bd); border-radius: 16px; padding: 10px 12px; }
+   .sch .compose { border: 1px solid color-mix(in srgb, var(--txt) 35%, var(--inb)); border-radius: 16px; padding: 10px 12px; }
   .sch .compose textarea { width: 100%; box-sizing: border-box; border: 0; outline: 0; resize: none; background: none; color: var(--txt); font: inherit; font-size: 16px; }
   .sch .clip { display: flex; align-items: center; gap: 8px; }
   .sch .clip button { border: 0; background: none; color: var(--txt); font-size: 20px; padding: 4px; cursor: pointer; }
@@ -592,7 +592,7 @@ html:not([data-theme="light"]) #nm.disap::after { filter: none; }
   .sch .col .pm-seg { justify-content: flex-start; margin: 0 0 10px; }
   .sch .pm-ap { gap: 0; border: 1px solid var(--bd); border-radius: 10px; overflow: hidden; }
   .sch .pm-ap button { border: 0; border-radius: 0; padding: 5px 14px; font-size: 14px; background: var(--inb); }
-  .sch .pm-ap button.on { background: color-mix(in srgb, var(--accent) 22%, var(--inb)); font-weight: 700; }
+   .sch .pm-ap button.on { background: var(--bar); font-weight: 700; }
   .schpg .foot { justify-content: flex-end; padding-left: max(16px, calc((100% - 760px) / 2)); padding-right: max(16px, calc((100% - 760px) / 2)); }
   @media (min-width: 720px) { .schpg .foot button, .schpg .foot button.ok { flex: 0 0 160px; } }
 </style>
