@@ -177,7 +177,20 @@ const BROKEN = [
 });
 
 /* ---------- helpers ---------- */
-function getJson(url, body) {
+async function getJson(url, body) {
+  const wd = url.includes("myworkdayjobs.com");
+  const ms = url.includes("gcsservices.careers.microsoft.com");
+  if (wd) await sleep(1500);
+  try {
+    return await getOnce(url, body);
+  } catch (e) {
+    if (wd && e.message === "HTTP 429") await sleep(20000);
+    else if (ms) await sleep(3000);
+    else throw e;
+    return getOnce(url, body);
+  }
+}
+function getOnce(url, body) {
   const o = { signal: AbortSignal.timeout(20000), headers: { "User-Agent": UA, Accept: "application/json" } };
   if (body) {
     o.method = "POST";
