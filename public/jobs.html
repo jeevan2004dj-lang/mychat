@@ -81,8 +81,9 @@ html,body{position:fixed;inset:0;width:100%;height:100%;margin:0;overflow:hidden
 .jcav{position:relative;overflow:hidden}
 .jcav img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff}
 .jacts{display:flex;gap:6px;border-top:1px solid var(--bd);padding-top:8px}
-.jacts button{flex:1;height:38px;border:0;border-radius:19px;background:none;color:var(--txt);font-size:15px;font-weight:700;font-family:inherit;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px}
+.jacts button{flex:1;height:38px;border:0;border-radius:19px;background:none;color:#0a9d12;font-size:15px;font-weight:700;font-family:inherit;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px}
 .jacts button svg{width:18px;height:18px;flex:none}
+  .jacts button svg{color:var(--txt)}
 .jacts button.on{color:#0a9d12;background:rgba(10,157,18,.1)}
 .jfb{margin-left:auto;flex:none;height:32px;padding:0 14px;border:1px solid var(--bd);border-radius:16px;background:none;color:var(--txt);font-size:13px;font-weight:600;font-family:inherit;cursor:pointer;display:none}
 .jfb.on{border-color:#0a9d12;color:#0a9d12}
@@ -273,7 +274,9 @@ function shareJob(j) {
   function tile(icon, label, main, fn) {
     var t = mk("button", "jst" + (main ? " main" : ""));
     t.type = "button";
-    t.appendChild(mk("span", "jsi", icon));
+    var ic = mk("span", "jsi");
+    if (icon.indexOf("<svg") === 0) ic.innerHTML = icon; else ic.textContent = icon;
+    t.appendChild(ic);
     t.appendChild(mk("span", "", label));
     t.onclick = function () { s.ov.remove(); fn(); };
     grid.appendChild(t);
@@ -281,7 +284,7 @@ function shareJob(j) {
   tile("\uD83D\uDCAC", "MyChat", true, function () { toMyChat([j._el]); });
   tile("\uD83D\uDFE2", "WhatsApp", false, function () { window.open("https://wa.me/?text=" + encodeURIComponent(all), "_blank", "noopener"); });
   tile("\uD83D\uDD17", "Copy link", false, function () { copy(function () { alert("Link copied"); }); });
-  if (navigator.share) tile("\u2197", "More", false, function () { navigator.share({ title: j.title, text: text, url: url }).catch(function () {}); });
+  if (navigator.share) tile('<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M14 4l7.5 6.8L14 17.6v-4.2c-5.2 0-8.7 1.6-11.5 5.6C3.2 13 7.2 8 14 7.2V4z"/></svg>', "More", false, function () { navigator.share({ title: j.title, text: text, url: url }).catch(function () {}); });
   s.pop.appendChild(grid);
   s.btn("Cancel", "");
 }
