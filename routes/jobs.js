@@ -174,7 +174,7 @@ router.get("/channels", wrap(async function (req, res) {
     let fresh = 0;
     if (followed && cf) {
       const [n] = await db.query(
-        "SELECT COUNT(*) AS n FROM jobs j WHERE j.status = 'open' AND j.country IN (?) AND j.posted_ms > ?" + cf.sql,
+        "SELECT COUNT(*) AS n FROM jobs j WHERE j.status = 'open' AND j.country IN (?) AND j.created_ms > ?" + cf.sql,
         [countries, fmap[Number(c.id)]].concat(cf.params)
       );
       fresh = Number(n[0].n);
