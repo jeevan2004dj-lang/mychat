@@ -301,30 +301,45 @@ app.post("/api/meet/create", apiAuth, async function (req, res) {
 // TEMPORARY: test which official sites our server can open. Remove after the test.
 app.get("/api/gov-test", async function (req, res) {
   if (!process.env.GOOGLE_SETUP_KEY || req.query.key !== process.env.GOOGLE_SETUP_KEY) return res.status(403).send("Wrong key");
-  const sites = [
-    ["UPSC", "https://upsc.gov.in/"],
-    ["SSC", "https://ssc.gov.in/"],
-    ["IBPS", "https://www.ibps.in/"],
-    ["RRB", "https://www.rrbcdg.gov.in/"],
-    ["NCS", "https://www.ncs.gov.in/"],
-    ["India Post", "https://www.indiapost.gov.in/"]
-  ];
-  const out = [];
-  for (let i = 0; i < sites.length; i++) {
+  const list = (
+    "IBPS=www.ibps.in SBI=sbi.bank.in/web/careers IndiaPost=www.indiapost.gov.in NCS=www.ncs.gov.in " +
+    "ISRO=www.isro.gov.in/Careers.html DRDO=www.drdo.gov.in EmpNews=www.employmentnews.gov.in " +
+    "KVS=kvsangathan.nic.in NVS=navodaya.gov.in AIIMS=www.aiimsexams.ac.in " +
+    "TGPSC=www.tgpsc.gov.in TGPolice=www.tgprb.in TGHealth=mhsrb.telangana.gov.in " +
+    "TGSchool=schooledu.telangana.gov.in TGCourt=tshc.gov.in " +
+    "APPSC=psc.ap.gov.in APPolice=slprb.ap.gov.in/UI/index APDSC=apdsc.apcfss.in " +
+    "APHealth=hmfw.ap.gov.in APCourt=aphc.gov.in " +
+    "Arunachal=appsc.gov.in Assam=apsc.nic.in Bihar=bpsc.bihar.gov.in Chhattisgarh=psc.cg.gov.in " +
+    "Goa=gpsc.goa.gov.in Gujarat=gpsc.gujarat.gov.in Haryana=hpsc.gov.in Himachal=hppsc.hp.gov.in " +
+    "Jharkhand=jpsc.gov.in Karnataka=kpsc.kar.nic.in Kerala=www.keralapsc.gov.in MP=mppsc.mp.gov.in " +
+    "Maharashtra=mpsc.gov.in Manipur=mpscmanipur.gov.in Meghalaya=mpsc.nic.in Mizoram=mpsc.mizoram.gov.in " +
+    "Nagaland=npsc.nagaland.gov.in Odisha=www.opsc.gov.in Punjab=ppsc.gov.in Rajasthan=rpsc.rajasthan.gov.in " +
+    "Sikkim=spsc.sikkim.gov.in TamilNadu=www.tnpsc.gov.in Tripura=tpsc.tripura.gov.in UP=uppsc.up.nic.in " +
+    "Uttarakhand=psc.uk.gov.in WestBengal=psc.wb.gov.in JK=jkpsc.nic.in"
+  ).split(" ");
+  async function check(item) {
+    const i = item.indexOf("=");
+    const name = item.slice(0, i);
     try {
-      const r = await fetch(sites[i][1], {
-        signal: AbortSignal.timeout(15000),
+      const r = await fetch("https://" + item.slice(i + 1), {
+        signal: AbortSignal.timeout(20000),
         headers: { "User-Agent": "Mozilla/5.0 (compatible; MyChatJobs/1.0)" }
       });
-      const t = await r.text();
-      const m = /<title[^>]*>([^<]*)/i.exec(t);
-      out.push({ site: sites[i][0], status: r.status, size: t.length, title: m ? m[1].trim().slice(0, 80) : "" });
+      const html = await r.text();
+      const links = (html.match(/<a\s[\s\S]*?<\/a>/gi) || []).filter(function (a) {
+        return /recruit|notif|advertis|advt|vacanc/i.test(a);
+      });
+      return name + ": " + r.status + ", notices " + links.length;
     } catch (e) {
       const c = e.cause || {};
-      out.push({ site: sites[i][0], error: String(c.code || c.message || e.message).slice(0, 80) });
+      return name + ": FAIL " + (c.code || e.message);
     }
   }
-  res.json(out);
+  const out = [];
+  for (let i = 0; i < list.length; i += 8) {
+    out.push.apply(out, await Promise.all(list.slice(i, i + 8).map(check)));
+  }
+  res.type("text/plain").send(out.join("\n"));
 });
 app.get("/api/health", async (req, res) => {
   try {
