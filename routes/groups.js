@@ -1953,8 +1953,17 @@ router.post("/:id/members", async function (req, res) {
     }
 
     const b = req.body || {};
-    const txt = b.username || b.mobile || b.member || b.identifier || b.query || "";
-    const u = await findUser(txt);
+      const txt = b.username || b.mobile || b.member || b.identifier || b.query || "";
+    let u = null;
+    if (toId(b.chatId)) {
+      const [c] = await db.query(
+        "SELECT u.id, u.username FROM chats c JOIN users u ON u.id = IF(c.user1_id = ?, c.user2_id, c.user1_id) WHERE c.id = ? AND (c.user1_id = ? OR c.user2_id = ?)",
+        [me, toId(b.chatId), me, me]
+      );
+      if (c.length) u = { id: Number(c[0].id), username: c[0].username };
+    } else {
+      u = await findUser(txt);
+    }
     if (!u) return res.status(404).json({ error: "User not found" });
 
     const ids = await memberIds(gid);
