@@ -55,7 +55,7 @@ html,body{position:fixed;inset:0;width:100%;height:100%;margin:0;overflow:hidden
 .jch{display:flex;gap:12px;align-items:flex-start}
 .jcav{flex:none;width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:600;background:#e1fbe1;color:#0a7d10}
 .jcb{flex:1;min-width:0}
-.jcn{font-size:17px;font-weight:600;line-height:1.3;min-height:2.6em;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.jcn{font-size:15px;font-weight:600;line-height:1.35;overflow-wrap:anywhere}
 .jcc{font-size:15px;color:var(--txt);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .jcl{font-size:14px;color:var(--sub);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .jcf{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:30px;margin-top:auto}
@@ -226,7 +226,7 @@ function avatar(company, title) {
   var col = COLORS[ch.charCodeAt(0) % COLORS.length];
   av.style.background = col[0];
   av.style.color = col[1];
-  if (company) {
+  if (company && ["UPSC", "TGPSC", "Coal India", "DSSSB"].indexOf(company) < 0) {
     var im = mk("img");
     im.alt = "";
     im.loading = "lazy";
