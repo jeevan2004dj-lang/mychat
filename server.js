@@ -27,6 +27,8 @@ app.use("/api/backup", require("./routes/backup"));
 const statusRoutes = require("./routes/status"); // STATUS
 app.use("/api/status", statusRoutes); // STATUS
 app.use("/api/jobs", jobsRoutes);
+const broadcastRoutes = require("./routes/broadcast"); // BROADCAST
+app.use("/api/broadcast", broadcastRoutes); // BROADCAST
 /* ---------- PIN lock (saved hashed on the server) ---------- */
 const nodeCrypto = require("crypto");
 let pinTableReady = false;
@@ -3428,6 +3430,7 @@ async function fileInUse(url, selfId, cut, selfGid) {
         (cut ? "AND NOT ((files_saved_at IS NOT NULL AND files_saved_at <= ?) OR (file_sent_at IS NOT NULL AND file_sent_at <= ?)) " : "") + "LIMIT 1",
         cut ? [url, url, Number(selfGid) || 0, cut.saved, cut.old] : [url, url, Number(selfGid) || 0]],
            ["SELECT 1 FROM scheduled_messages WHERE media_url = ? AND status = 'pending' LIMIT 1", [url]],
+    ["SELECT 1 FROM broadcast_scheduled WHERE media_url = ? LIMIT 1", [url]], // BROADCAST
      ["SELECT 1 FROM status_posts WHERE media_url = ? LIMIT 1", [url]],
       ["SELECT 1 FROM status_scheduled WHERE media_url = ? LIMIT 1", [url]],
       ["SELECT 1 FROM users WHERE avatar_url = ? LIMIT 1", [url]],
@@ -3475,6 +3478,7 @@ async function dropFiles(urls) {
   }
 }
 app.set("dropFiles", dropFiles);
+broadcastRoutes.init(app, io, { registerFileNeeds: registerFileNeeds, afterNew: afterNew }); // BROADCAST
 
 // A message with a file was sent: remember which devices must save it
 async function registerFileNeeds(messageId, senderId, otherId, hasFile) {
