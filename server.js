@@ -298,41 +298,10 @@ app.post("/api/meet/create", apiAuth, async function (req, res) {
     res.status(500).json({ error: "Server error" });
   }
 });
-// TEMPORARY: test which official sites our server can open. Remove after the test.
+// TEMPORARY: preview government notices
 app.get("/api/gov-test", async function (req, res) {
   if (!process.env.GOOGLE_SETUP_KEY || req.query.key !== process.env.GOOGLE_SETUP_KEY) return res.status(403).send("Wrong key");
-   const list = (
-    "SBI=sbi.co.in/web/careers RBI=opportunities.rbi.org.in NABARD=www.nabard.org " +
-    "AAI=www.aai.aero BARC=www.barc.gov.in Army=joinindianarmy.nic.in Navy=www.joinindiannavy.gov.in " +
-    "AirForce=afcat.cdac.in ONGC=ongcindia.com CoalIndia=www.coalindia.in " +
-    "TGPSC=websitenew.tgpsc.gov.in/directRecruitment TGHealth=mhsrb.telangana.gov.in/MHSRB " +
-    "Singareni=scclmines.com " +
-    "Meghalaya=mpsc.meghalaya.gov.in/advertisements.html Maharashtra=mpsc.gov.in/adv_notification/8 " +
-    "Delhi=dsssb.delhi.gov.in"
-  ).split(" ");
-  async function check(item) {
-    const i = item.indexOf("=");
-    const name = item.slice(0, i);
-    try {
-      const r = await fetch("https://" + item.slice(i + 1), {
-        signal: AbortSignal.timeout(20000),
-        headers: { "User-Agent": "Mozilla/5.0 (compatible; MyChatJobs/1.0)" }
-      });
-      const html = await r.text();
-      const links = (html.match(/<a\s[\s\S]*?<\/a>/gi) || []).filter(function (a) {
-        return /recruit|notif|advertis|advt|vacanc/i.test(a);
-      });
-      return name + ": " + r.status + ", notices " + links.length;
-    } catch (e) {
-      const c = e.cause || {};
-      return name + ": FAIL " + (c.code || e.message);
-    }
-  }
-  const out = [];
-  for (let i = 0; i < list.length; i += 8) {
-    out.push.apply(out, await Promise.all(list.slice(i, i + 8).map(check)));
-  }
-  res.type("text/plain").send(out.join("\n"));
+  res.type("text/plain").send(await require("./routes/govjobs").preview());
 });
 app.get("/api/health", async (req, res) => {
   try {
