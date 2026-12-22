@@ -839,17 +839,36 @@ function openClock(parent, startVal, local, done) {
   ov.appendChild(card);
   var t1 = mk("div", "ck-t"); t1.textContent = "Post on";
   var days = mk("div", "ck-days");
-  var dayBtns = [];
-  for (var i = 0; i <= 7; i++) {
-    (function (i) {
-      var dd = new Date(mid); dd.setDate(dd.getDate() + i);
-      var b = mk("button", "ck-d"); b.type = "button";
-      b.textContent = i === 0 ? "Today" : dd.toLocaleDateString("en-IN", { weekday: "short", day: "numeric" });
-      b.onclick = function () { day = i; paintDays(); };
-      dayBtns.push(b); days.appendChild(b);
-    })(i);
+  var picking = day > 1;
+  var dayBtns = ["Today", "Tomorrow", "Select date"].map(function (name, i) {
+    var b = mk("button", "ck-d"); b.type = "button"; b.textContent = name;
+    b.onclick = function () {
+      picking = i === 2;
+      if (!picking) day = i;
+      paintDays();
+      if (picking) { try { dateIn.showPicker(); } catch (e) {} }
+    };
+    days.appendChild(b);
+    return b;
+  });
+  function ymd(n) {
+    var d = new Date(mid); d.setDate(d.getDate() + n);
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
   }
-  function paintDays() { dayBtns.forEach(function (b, i) { b.classList.toggle("on", i === day); }); }
+  var dateIn = mk("input"); dateIn.type = "date";
+  dateIn.min = ymd(0); dateIn.max = ymd(7);
+  dateIn.style.cssText = "width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid #d1d7db;border-radius:10px;font-size:16px;";
+  dateIn.onchange = function () {
+    var n = Math.round((new Date(dateIn.value + "T00:00") - mid) / 86400000);
+    if (n >= 0 && n <= 7) { day = n; er.textContent = ""; }
+    else { dateIn.value = ymd(day); er.textContent = TIME_ERR; }
+  };
+  days.appendChild(dateIn);
+  function paintDays() {
+    dayBtns.forEach(function (b, i) { b.classList.toggle("on", picking ? i === 2 : i === day); });
+    dateIn.style.display = picking ? "" : "none";
+    dateIn.value = ymd(day);
+  }
   var t2 = mk("div", "ck-t"); t2.textContent = "Select time";
   var row = mk("div", "ck-row");
   var hi = mk("input", "ck-box"), mi = mk("input", "ck-box");
