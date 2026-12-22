@@ -301,21 +301,14 @@ app.post("/api/meet/create", apiAuth, async function (req, res) {
 // TEMPORARY: test which official sites our server can open. Remove after the test.
 app.get("/api/gov-test", async function (req, res) {
   if (!process.env.GOOGLE_SETUP_KEY || req.query.key !== process.env.GOOGLE_SETUP_KEY) return res.status(403).send("Wrong key");
-  const list = (
-    "IBPS=www.ibps.in SBI=sbi.bank.in/web/careers IndiaPost=www.indiapost.gov.in NCS=www.ncs.gov.in " +
-    "ISRO=www.isro.gov.in/Careers.html DRDO=www.drdo.gov.in EmpNews=www.employmentnews.gov.in " +
-    "KVS=kvsangathan.nic.in NVS=navodaya.gov.in AIIMS=www.aiimsexams.ac.in " +
-    "TGPSC=www.tgpsc.gov.in TGPolice=www.tgprb.in TGHealth=mhsrb.telangana.gov.in " +
-    "TGSchool=schooledu.telangana.gov.in TGCourt=tshc.gov.in " +
-    "APPSC=psc.ap.gov.in APPolice=slprb.ap.gov.in/UI/index APDSC=apdsc.apcfss.in " +
-    "APHealth=hmfw.ap.gov.in APCourt=aphc.gov.in " +
-    "Arunachal=appsc.gov.in Assam=apsc.nic.in Bihar=bpsc.bihar.gov.in Chhattisgarh=psc.cg.gov.in " +
-    "Goa=gpsc.goa.gov.in Gujarat=gpsc.gujarat.gov.in Haryana=hpsc.gov.in Himachal=hppsc.hp.gov.in " +
-    "Jharkhand=jpsc.gov.in Karnataka=kpsc.kar.nic.in Kerala=www.keralapsc.gov.in MP=mppsc.mp.gov.in " +
-    "Maharashtra=mpsc.gov.in Manipur=mpscmanipur.gov.in Meghalaya=mpsc.nic.in Mizoram=mpsc.mizoram.gov.in " +
-    "Nagaland=npsc.nagaland.gov.in Odisha=www.opsc.gov.in Punjab=ppsc.gov.in Rajasthan=rpsc.rajasthan.gov.in " +
-    "Sikkim=spsc.sikkim.gov.in TamilNadu=www.tnpsc.gov.in Tripura=tpsc.tripura.gov.in UP=uppsc.up.nic.in " +
-    "Uttarakhand=psc.uk.gov.in WestBengal=psc.wb.gov.in JK=jkpsc.nic.in"
+   const list = (
+    "SBI=sbi.co.in/web/careers RBI=opportunities.rbi.org.in NABARD=www.nabard.org " +
+    "AAI=www.aai.aero BARC=www.barc.gov.in Army=joinindianarmy.nic.in Navy=www.joinindiannavy.gov.in " +
+    "AirForce=afcat.cdac.in ONGC=ongcindia.com CoalIndia=www.coalindia.in " +
+    "TGPSC=websitenew.tgpsc.gov.in/directRecruitment TGHealth=mhsrb.telangana.gov.in/MHSRB " +
+    "Singareni=scclmines.com " +
+    "Meghalaya=mpsc.meghalaya.gov.in/advertisements.html Maharashtra=mpsc.gov.in/adv_notification/8 " +
+    "Delhi=dsssb.delhi.gov.in"
   ).split(" ");
   async function check(item) {
     const i = item.indexOf("=");
