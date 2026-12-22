@@ -366,6 +366,19 @@
   .starrow:nth-child(3n+2) { border-color: rgba(47,127,240,.5); background: linear-gradient(135deg, rgba(47,127,240,.05), rgba(47,127,240,.16)); }
   .starrow:nth-child(3n) { border-color: rgba(224,81,143,.5); background: linear-gradient(135deg, rgba(224,81,143,.05), rgba(224,81,143,.16)); }
   .starrow:hover { filter: brightness(0.96); }
+   .pm-screen.pvw { background: #ffffff; color: #1c2a21; }
+  .pvw .pm-head { height: 64px; box-sizing: border-box; padding: 0 8px; border: 0; background: #e3f7e0; }
+  .pvw .pm-x { width: 44px; height: 44px; padding: 0; align-items: center; justify-content: center; color: #0a5d10; }
+  .pvw .pm-x svg { width: 22px; height: 22px; }
+  .pvw .pm-title { color: #0a5d10; }
+  .pvw .pv-star { margin-right: 12px; display: flex; }
+  .pv-row { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid #e8eee9; max-width: 700px; margin: 0 auto; box-sizing: border-box; cursor: pointer; }
+  .pv-av { width: 40px; height: 40px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 600; }
+  .pv-main { flex: 1; min-width: 0; }
+  .pv-top { display: flex; justify-content: space-between; gap: 8px; font-size: 15px; font-weight: 600; }
+  .pv-time { flex: none; font-size: 12px; font-weight: 400; color: #5d6b62; }
+  .pv-text { font-size: 14px; color: #3f4d44; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pv-thumb { width: 48px; height: 48px; border-radius: 10px; flex: none; background: center/cover no-repeat; }
   .starrow .sh { display: flex; justify-content: space-between; font-size: 12px; color: var(--sub); }
   .starrow .sb { font-size: 14px; margin-top: 3px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .gal-tabs { display: flex; gap: 6px; padding: 4px 16px 8px; }
@@ -4341,8 +4354,54 @@ function openPageBox(title) {
   app.appendChild(scr);
   return { ov: scr, box: body, close: close };
 }
+function pvTime(s) {
+  var d = new Date(s);
+  if (isNaN(d.getTime())) return "";
+  var now = new Date();
+  var y = new Date(); y.setDate(y.getDate() - 1);
+  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
+  if (d.toDateString() === y.toDateString()) return "Yesterday";
+  if (d.getFullYear() !== now.getFullYear()) return shortDate(s);
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
+function pvRow(m, name) {
+  var bg = ["#dff3e4", "#e4f1fb", "#fdf0d5", "#f3e8ff"];
+  var row = document.createElement("div");
+  row.className = "pv-row";
+  var av = document.createElement("div");
+  av.className = "pv-av";
+  av.style.background = bg[(Number(m.sender_id) || 0) % bg.length];
+  av.textContent = (Array.from(String(name).trim())[0] || "?").toUpperCase();
+  var main = document.createElement("div");
+  main.className = "pv-main";
+  var top = document.createElement("div");
+  top.className = "pv-top";
+  var a = document.createElement("span");
+  a.textContent = name;
+  var b = document.createElement("span");
+  b.className = "pv-time";
+  b.textContent = pvTime(m.created_at);
+  top.append(a, b);
+  var tx = document.createElement("div");
+  tx.className = "pv-text";
+  tx.textContent = snippet(m);
+  main.append(top, tx);
+  row.append(av, main);
+  if (m.image_url && !m.file_removed) {
+    var th = document.createElement("div");
+    th.className = "pv-thumb";
+    th.style.backgroundImage = 'url("' + m.image_url.replace("/upload/", "/upload/w_100,h_100,c_fill/") + '")';
+    row.appendChild(th);
+  }
+  return row;
+}
 async function openStarred() {
   var bx = openPageBox("Starred messages");
+  bx.ov.classList.add("pvw");
+  var st = document.createElement("span");
+  st.className = "pv-star";
+  st.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="#e0a800" stroke="#e0a800" stroke-width="2" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
+  bx.ov.querySelector(".pm-head").appendChild(st);
   var list = document.createElement("div");
   list.className = "memlist";
   list.appendChild(noteLine("Loading..."));
@@ -4354,21 +4413,7 @@ async function openStarred() {
   if (!items.length) { list.appendChild(noteLine("No starred messages")); return; }
   items.forEach(function (raw) {
     var m = norm(raw);
-    var row = document.createElement("div");
-    row.className = "starrow";
-    var sh = document.createElement("div");
-    sh.className = "sh";
-    var a = document.createElement("span");
-    a.textContent = senderName(m.sender_id);
-    var b = document.createElement("span");
-    b.textContent = shortDate(m.created_at);
-    sh.appendChild(a);
-    sh.appendChild(b);
-    var sb = document.createElement("div");
-    sb.className = "sb";
-    sb.textContent = snippet(m);
-    row.appendChild(sh);
-    row.appendChild(sb);
+    var row = pvRow(m, senderName(m.sender_id));
     row.onclick = function () {
       bx.close();
       goToMessage(m.id, m.created_at);
@@ -4376,7 +4421,6 @@ async function openStarred() {
     list.appendChild(row);
   });
 }
-
 /* media, links and docs */
 var GAL_NAMES = { media: "Media", links: "Links", docs: "Docs" };
 function firstUrl(text) {
