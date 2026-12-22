@@ -566,6 +566,18 @@ html:not([data-theme="light"]) #nm.disap::after { filter: none; }
   .chips { flex: none; display: flex; gap: 8px; overflow-x: auto; padding: 0 16px; }
   .chips button { flex: none; margin-bottom: 6px; border: 0; border-radius: 16px; padding: 6px 12px; background: var(--bar); color: var(--txt); }
   .fab { position: absolute; right: 18px; bottom: 20px; width: 56px; height: 56px; border: 0; border-radius: 50%; background: var(--accent); color: #fff; font-size: 26px; cursor: pointer; }
+  .card { margin: 12px; border: 1px solid var(--bd); border-radius: 16px; overflow: hidden; }
+  .card .gi-row { padding: 14px; }
+  .pico { width: 36px; height: 36px; flex: none; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #fff; }
+  .menu-b { display: flex; align-items: center; gap: 14px; width: 100%; padding: 13px 8px; border: 0; background: none; color: var(--txt); font-size: 15px; text-align: left; cursor: pointer; }
+  .menu-b.red { color: #d64533; }
+  .foot { flex: none; display: flex; gap: 10px; padding: 12px 16px; border-top: 1px solid var(--bd); }
+  .foot button { flex: 1; padding: 12px; border: 0; border-radius: 24px; font-size: 15px; font-weight: 600; cursor: pointer; background: rgba(128,128,128,.15); color: var(--txt); }
+  .foot button.ok { flex: 2; background: var(--accent); color: #fff; }
+  .sch { max-width: 360px; margin: 0 auto; padding: 8px 14px 20px; }
+  .sch .pm-clk-in { width: 56px; height: 46px; font-size: 24px; }
+  .sch .pm-seg { justify-content: center; margin: 10px 0; }
+  .sch .fld { width: 100%; margin: 0 0 8px; box-sizing: border-box; }
 </style>
 </head>
 <body>
@@ -4220,54 +4232,41 @@ function askBox(title, text, okLabel, danger, value) {
 function askConfirm(title, text, okLabel, danger) { return askBox(title, text, okLabel, danger); }
 function askText(title, text, value) { return askBox(title, text, "Save", false, value || ""); }
 function openMemberMenu(u, iAmAdmin) {
-  var isAdm = !!u.is_admin;
-  var isOwner = Number(u.id) === adminId;
-  var iAmOwner = myId === adminId;
-  var ov = document.createElement("div");
-  ov.className = "msheet-ov";
-  var sh = document.createElement("div");
-  sh.className = "msheet";
-  ov.appendChild(sh);
-  function close() { ov.remove(); }
-  ov.onclick = function (e) { if (e.target === ov) close(); };
-  var t = document.createElement("div");
-  t.className = "ms-title";
-  t.textContent = u.username;
-  sh.appendChild(t);
-  function item(label, cls, fn) {
-    var b = document.createElement("div");
-    b.className = "ms-item" + (cls ? " " + cls : "");
-    b.textContent = label;
-    b.onclick = function () { close(); fn(); };
-    sh.appendChild(b);
+  var isAdm = !!u.is_admin, isOwner = Number(u.id) === adminId, iAmOwner = myId === adminId;
+  var bx = openBox("", 85);
+  bx.box.className = "box ask";
+  var av = document.createElement("div");
+  av.className = "gi-av";
+  av.style.margin = "0 auto 8px";
+  paintAvatar(av, u.avatar_url, u.username);
+  var h = document.createElement("h3");
+  h.textContent = u.username;
+  bx.box.append(av, h);
+  function item(label, paths, cls, fn) {
+    var b = mkBtn("", "menu-b " + cls, function () { bx.close(); fn(); });
+    b.innerHTML = smallIcon(paths, 20) + "<span></span>";
+    b.lastChild.textContent = label;
+    bx.box.appendChild(b);
   }
   async function setAdm(on) {
-    var ok = await askConfirm(
-      on ? "Make admin?" : "Remove as admin?",
-      on ? u.username + " will be able to add and remove people and change group settings."
-         : u.username + " will no longer be an admin.",
-      on ? "Make admin" : "Remove admin", !on);
-    if (!ok) return;
+    if (!(await askConfirm(on ? "Make admin?" : "Remove as admin?", u.username, on ? "Make admin" : "Remove", !on))) return;
     var r = await api("POST", "/" + gid + "/admins", { userId: u.id, admin: on });
     if (!r.ok) toast(r.data.error || "Could not change");
-    else { toast(on ? u.username + " is now an admin" : u.username + " is no longer an admin"); loadInfo(); }
+    else loadInfo();
   }
   async function removeMember() {
-    var ok = await askConfirm("Remove " + u.username + "?",
-      u.username + " will be removed from this group.", "Remove", true);
-    if (!ok) return;
+    if (!(await askConfirm("Remove " + u.username + "?", "They will be removed from this group.", "Remove", true))) return;
     var r = await api("DELETE", "/" + gid + "/members/" + u.id);
     if (!r.ok) toast(r.data.error || "Could not remove");
-    else { toast(u.username + " removed"); loadInfo(); }
+    else loadInfo();
   }
   if (iAmAdmin && !isOwner) {
-    if (!isAdm) item("Make admin", "", function () { setAdm(true); });
-    else if (iAmOwner) item("Remove as admin", "", function () { setAdm(false); });
-    if (!isAdm || iAmOwner) item("Remove from group", "danger", removeMember);
+    if (!isAdm) item("Make admin", P.star, "", function () { setAdm(true); });
+    else if (iAmOwner) item("Remove as admin", P.star, "", function () { setAdm(false); });
+    if (!isAdm || iAmOwner) item("Remove from group", P.del, "red", removeMember);
   }
-  item(u.blocked ? "Unblock" : "Block", "", function () { blockUser(u, !u.blocked); });
-  item("Cancel", "", function () {});
-  app.appendChild(ov);
+  item(u.blocked ? "Unblock" : "Block", '<circle cx="12" cy="12" r="10"/><line x1="5" y1="5" x2="19" y2="19"/>', "", function () { blockUser(u, !u.blocked); });
+  item("Cancel", P.close, "", function () {});
 }
 function memberRow(u, iAmAdmin) {
   var isAdm = !!u.is_admin;
@@ -4453,51 +4452,113 @@ function toggleOlder() {
   saveOlder(on, mode, ids).then(function (ok) {
     if (!ok) { infoData.older_allowed = !on; drawInfo(); }
   });
-}
-// Admin: tick the people who may get older messages
-async function pickOlderPeople() {
+}async function pickOlderPeople() {
   var r = await api("GET", "/" + gid);
   if (!r.ok) { toast(r.data.error || "Could not load"); return; }
   var all = (r.data.members || []).filter(function (u) { return Number(u.id) !== adminId; });
   if (!all.length) { toast("No other members yet"); return; }
   var sel = {};
   (infoData.older_users || []).forEach(function (id) { sel[Number(id)] = true; });
-  var bx = openBox("Who can get older messages?");
-  var list = document.createElement("div");
-  list.className = "fwdlist";
-  all.forEach(function (u) {
-    var row = document.createElement("div");
-    row.className = "fwdrow" + (sel[Number(u.id)] ? " on" : "");
-    var av = document.createElement("div");
-    av.className = "avatar";
-    av.textContent = String(u.username || "").slice(0, 2).toUpperCase();
-    var fn = document.createElement("div");
-    fn.className = "fn";
-    fn.textContent = u.username;
-    var ck = document.createElement("div");
-    ck.className = "ck";
-    ck.textContent = "\u2713";
-    row.appendChild(av);
-    row.appendChild(fn);
-    row.appendChild(ck);
-    row.onclick = function () {
-      var k = Number(u.id);
-      if (sel[k]) delete sel[k];
-      else sel[k] = true;
-      row.classList.toggle("on", !!sel[k]);
-    };
-    list.appendChild(row);
-  });
-  bx.box.appendChild(list);
-  var save = mkBtn("Save", "main", async function () {
+  var pg = makePage("Pick people");
+  pg.style.zIndex = "75";
+  var search = document.createElement("input");
+  search.className = "gi-search";
+  search.placeholder = "Search name";
+  var body = document.createElement("div");
+  body.className = "ibody";
+  var fab = mkBtn("\u2713", "fab", async function () {
     var ids = Object.keys(sel).map(Number);
     if (!ids.length) { toast("Pick at least one person"); return; }
-    save.disabled = true;
-    var ok = await saveOlder(true, "some", ids);
-    if (ok) bx.close();
-    else save.disabled = false;
+    fab.disabled = true;
+    if (await saveOlder(true, "some", ids)) pg.remove();
+    else fab.disabled = false;
   });
-  bx.box.appendChild(btnRow([save, mkBtn("Cancel", "", bx.close)]));
+  pg.append(search, body, fab);
+  pg.querySelector(".iback").onclick = function () { pg.remove(); };
+  function paint() {
+    body.innerHTML = "";
+    var q = search.value.trim().toLowerCase();
+    all.forEach(function (u) {
+      if (String(u.username).toLowerCase().indexOf(q) < 0) return;
+      var k = Number(u.id);
+      var row = document.createElement("div");
+      row.className = "fwdrow" + (sel[k] ? " on" : "");
+      row.innerHTML = '<div class="gi-av"></div><div class="fn"></div><div class="ck">\u2713</div>';
+      paintAvatar(row.firstChild, u.avatar_url, u.username);
+      row.querySelector(".fn").textContent = u.username;
+      row.onclick = function () {
+        if (sel[k]) delete sel[k]; else sel[k] = true;
+        row.classList.toggle("on", !!sel[k]);
+      };
+      body.appendChild(row);
+    });
+  }
+  search.oninput = paint;
+  paint();
+}
+
+var permPaint = null;
+function openPerms() {
+  var pg = makePage("Group permissions");
+  var body = document.createElement("div");
+  body.className = "ibody";
+  pg.appendChild(body);
+  pg.querySelector(".iback").onclick = function () { permPaint = null; pg.remove(); };
+  var last = "";
+  function row(card, color, paths, label, sub, on, fn) {
+    var r = swRow(label, sub, on, fn);
+    var ic = document.createElement("div");
+    ic.className = "pico";
+    ic.style.background = color;
+    ic.innerHTML = smallIcon(paths, 18);
+    r.insertBefore(ic, r.firstChild);
+    card.appendChild(r);
+  }
+  function card() {
+    var c = document.createElement("div");
+    c.className = "card";
+    body.appendChild(c);
+    return c;
+  }
+  async function toggleSched() {
+    if (schedSaving || schedAllow === null) return;
+    schedSaving = true;
+    schedAllow = !schedAllow;
+    permPaint();
+    var s = await sApi("POST", "/allow", { on: schedAllow });
+    if (!s.ok) { schedAllow = !schedAllow; toast(s.data.error || "Could not save"); }
+    schedSaving = false;
+    if (permPaint) permPaint();
+  }
+  permPaint = function () {
+    var sig = JSON.stringify([perms, infoData.older_allowed, infoData.older_mode, (infoData.older_users || []).length, schedAllow]);
+    if (sig === last) return;
+    last = sig;
+    var top = body.scrollTop;
+    body.innerHTML = "";
+    var c = card();
+    row(c, "#2f7de1", P.send, "Only admins can send messages", "", perms.send, function () { savePerm("only_admins_send", !perms.send); });
+    row(c, "#8f5fe0", P.edit, "Only admins can edit group info", "Name, photo and description", perms.edit, function () { savePerm("only_admins_edit", !perms.edit); });
+    row(c, "#1f9d6b", P.plus, "Only admins can add people", "", perms.add, function () { savePerm("only_admins_add", !perms.add); });
+    row(c, "#d9822b", P.pin, "Only admins can pin messages", "", perms.pin, function () { savePerm("only_admins_pin", !perms.pin); });
+    row(c, "#0e8f9c", P.info, "Approve new members", "For people who join with the link", perms.approval, function () { savePerm("join_approval", !perms.approval); });
+    row(c, "#e0457b", P.cal, "Members can schedule messages", "", !!schedAllow, toggleSched);
+    var o = card();
+    row(o, "#b3402f", P.down, "Allow older messages", "From before they joined", infoData.older_allowed, toggleOlder);
+    if (infoData.older_allowed) {
+      var seg = document.createElement("div");
+      seg.className = "gi-seg";
+      var n = (infoData.older_users || []).length;
+      seg.appendChild(mkBtn("All members", infoData.older_mode === "all" ? "on" : "", function () { saveOlder(true, "all", []); }));
+      seg.appendChild(mkBtn("Pick people" + (infoData.older_mode === "some" && n ? " (" + n + ")" : ""), infoData.older_mode === "some" ? "on" : "", pickOlderPeople));
+      o.appendChild(seg);
+    }
+    body.scrollTop = top;
+  };
+  permPaint();
+  sApi("GET").then(function (r) {
+    if (r.ok && !schedSaving) { schedAllow = r.data.allow; if (permPaint) permPaint(); }
+  });
 }
 
 /* ---------- Group permissions (admins) ---------- */
@@ -4551,48 +4612,45 @@ function loadQR(cb) {
   document.head.appendChild(s);
 }
 async function openInvite() {
-  var bx = openBox("Invite link");
-  var holder = document.createElement("div");
-  holder.appendChild(noteLine("Loading..."));
-  bx.box.appendChild(holder);
-  var code = "";
-  async function fetchCode(reset) {
-    var r = reset ? await api("POST", "/" + gid + "/invite/reset") : await api("GET", "/" + gid + "/invite");
-    if (!r.ok) { holder.innerHTML = ""; holder.appendChild(noteLine(r.data.error || "Could not load the link")); return; }
-    code = r.data.code || "";
-    draw();
-  }
-  function link() { return location.origin + "/join.html?code=" + encodeURIComponent(code); }
-  function draw() {
-    holder.innerHTML = "";
-    var lb = document.createElement("div");
-    lb.className = "linkbox";
-    lb.textContent = link();
-    holder.appendChild(lb);
-    var qb = document.createElement("div");
-    qb.className = "qrbox";
-    holder.appendChild(qb);
+  var pg = makePage("Invite link and QR");
+  var body = document.createElement("div");
+  body.className = "ibody";
+  pg.appendChild(body);
+  pg.querySelector(".iback").onclick = function () { pg.remove(); };
+  body.appendChild(noteLine("Loading..."));
+  function draw(code) {
+    var link = location.origin + "/join.html?code=" + encodeURIComponent(code);
+    body.innerHTML = '<div class="gi-top"><div class="qrbox"></div><div class="gi-count">Scan to join this group</div></div><div class="linkbox" style="margin:14px"></div>';
+    var qb = body.querySelector(".qrbox");
+    body.querySelector(".linkbox").textContent = link;
     loadQR(function (failed) {
       if (failed || !window.QRCode) { qb.textContent = "QR code could not load"; return; }
-      try { new QRCode(qb, { text: link(), width: 200, height: 200 }); } catch (e) { qb.textContent = "QR code could not load"; }
+      new QRCode(qb, { text: link, width: 200, height: 200 });
     });
-    var list = [
-      mkBtn("Copy link", "main", function () { copyText(link()).then(function (ok) { toast(ok ? "Link copied" : "Could not copy"); }); }),
-      mkBtn("Share", "", function () {
-        if (navigator.share) navigator.share({ title: gname, text: "Join my group " + gname, url: link() }).catch(function () {});
-        else copyText(link()).then(function (ok) { toast(ok ? "Link copied" : "Could not copy"); });
-      }),
-       mkBtn("Reset link", "danger", async function () {
-        if (!(await askConfirm("Reset link?", "The old link and QR will stop working.", "Reset", true))) return;
-        fetchCode(true);
-      }),
-      mkBtn("Close", "", bx.close)
-    ];
-    holder.appendChild(btnRow(list));
+    function copy() { copyText(link).then(function (ok) { toast(ok ? "Link copied" : "Could not copy"); }); }
+    function item(label, paths, cls, fn) {
+      var b = mkBtn("", "menu-b " + cls, fn);
+      b.style.padding = "14px 20px";
+      b.innerHTML = smallIcon(paths, 20) + "<span></span>";
+      b.lastChild.textContent = label;
+      body.appendChild(b);
+    }
+    item("Copy link", P.copy, "", copy);
+    item("Share link", P.fwd, "", function () {
+      if (navigator.share) navigator.share({ title: gname, url: link }).catch(function () {});
+      else copy();
+    });
+    item("Reset link", P.del, "red", async function () {
+      if (await askConfirm("Reset link?", "The old link and QR will stop working.", "Reset", true)) load(true);
+    });
   }
-  fetchCode(false);
+  async function load(reset) {
+    var r = reset ? await api("POST", "/" + gid + "/invite/reset") : await api("GET", "/" + gid + "/invite");
+    if (!r.ok) { body.innerHTML = ""; body.appendChild(noteLine(r.data.error || "Could not load the link")); return; }
+    draw(r.data.code);
+  }
+  load(false);
 }
-
 /* ---------- Media, links and docs ---------- */
 var GAL_NAMES = { media: "Media", links: "Links", docs: "Docs" };
 async function galLoad(tab, more) {
@@ -4931,58 +4989,21 @@ function drawInfo() {
   body.appendChild(memBoxEl);
   paintMembers();
 
-  // admin: permissions
   if (iAmAdmin) {
-    var s4 = document.createElement("div");
-    s4.className = "gi-sec";
-    s4.textContent = "Group permissions";
-    body.appendChild(s4);
-    body.appendChild(swRow("Only admins can send messages", "", perms.send, function () { savePerm("only_admins_send", !perms.send); }));
-    body.appendChild(swRow("Only admins can edit group info", "Name, photo and description", perms.edit, function () { savePerm("only_admins_edit", !perms.edit); }));
-    body.appendChild(swRow("Only admins can add people", "", perms.add, function () { savePerm("only_admins_add", !perms.add); }));
-    body.appendChild(swRow("Only admins can pin messages", "", perms.pin, function () { savePerm("only_admins_pin", !perms.pin); }));
-      body.appendChild(swRow("Approve new members", "Admins accept people who join with the link", perms.approval, function () { savePerm("join_approval", !perms.approval); }));
-    schedSwitch(body);
+    var pr = document.createElement("div");
+    pr.className = "gi-row";
+    pr.style.cursor = "pointer";
+    pr.innerHTML = '<div class="gi-nm">Group permissions</div>' + smallIcon('<polyline points="9 18 15 12 9 6"/>', 20);
+    pr.onclick = openPerms;
+    body.appendChild(pr);
   }
-
-  // admin: older messages for people who join later
-  if (iAmAdmin) {
-    var s3 = document.createElement("div");
-    s3.className = "gi-sec";
-    s3.textContent = "Older messages";
-    body.appendChild(s3);
-    body.appendChild(swRow("Allow older messages", "New members can get messages from before they joined", infoData.older_allowed, toggleOlder));
-    if (infoData.older_allowed) {
-      var seg = document.createElement("div");
-      seg.className = "gi-seg";
-      var b1 = document.createElement("button");
-      b1.type = "button";
-      b1.className = infoData.older_mode === "all" ? "on" : "";
-      b1.textContent = "All members";
-      b1.onclick = function () { saveOlder(true, "all", []); };
-      var b2 = document.createElement("button");
-      b2.type = "button";
-      b2.className = infoData.older_mode === "some" ? "on" : "";
-      var nPick = (infoData.older_users || []).length;
-      b2.textContent = "Pick people" + (infoData.older_mode === "some" && nPick ? " (" + nPick + ")" : "");
-      b2.onclick = pickOlderPeople;
-      seg.appendChild(b1);
-      seg.appendChild(b2);
-      body.appendChild(seg);
-    }
-  }
+  if (permPaint) permPaint();
 
   var bt = document.createElement("div");
   bt.className = "gi-btns";
-  if (infoData.has_hidden_older) {
-    bt.appendChild(giBtn("Get older messages", P.down, "", async function () { await getOlder(); }));
-  }
-  if (iAmAdmin) {
-    bt.appendChild(giBtn("Invite link and QR", P_LINK, "", openInvite));
-  }
-    if (canAddPeople()) {
-    bt.appendChild(giBtn("Add person", P_ADD, "", openAddPeople));
-  }
+  if (infoData.has_hidden_older) bt.appendChild(giBtn("Get older messages", P.down, "", getOlder));
+  if (iAmAdmin) bt.appendChild(giBtn("Invite link and QR", P_LINK, "", openInvite));
+  if (canAddPeople()) bt.appendChild(giBtn("Add person", P_ADD, "", openAddPeople));
   bt.appendChild(giBtn("Clear chat", P_TRASH, "", clearChat));
   bt.appendChild(giBtn("Leave group", P_OUT, "danger", async function () {
     if (!(await askConfirm("Leave group?", "You will stop getting messages from this group.", "Leave", true))) return;
@@ -4995,21 +5016,6 @@ function drawInfo() {
       if (!(await askConfirm("Delete group?", "It will be deleted for everyone, with all messages.", "Delete", true))) return;
       var r = await api("POST", "/" + gid + "/delete-group");
       if (!r.ok) { toast(r.data.error || "Could not delete the group"); return; }
-      goHome();
-    }));
-  }
-  bt.appendChild(giBtn("Clear chat", P_TRASH, "", clearChat));
-  bt.appendChild(giBtn("Leave group", P_OUT, "danger", async function () {
-    if (!confirm("Leave this group?")) return;
-    var r = await api("POST", "/" + gid + "/leave");
-    if (!r.ok) { alert(r.data.error || "Could not leave"); return; }
-    goHome();
-  }));
-  if (myId === adminId) {
-    bt.appendChild(giBtn("Delete group", P_TRASH, "danger", async function () {
-      if (!confirm("Delete this group for everyone? All messages will be lost.")) return;
-      var r = await api("POST", "/" + gid + "/delete-group");
-      if (!r.ok) { alert(r.data.error || "Could not delete the group"); return; }
       goHome();
     }));
   }
@@ -6565,29 +6571,41 @@ async function showSched() {
 }
 
 function scheduleSheet(item) {
-  var bx = openBox(item ? "Edit schedule" : "Schedule message");
-  bx.box.style.overflowY = "auto";
+  var pg = makePage(item ? "Edit schedule" : "Schedule message");
+  var scroll = document.createElement("div");
+  scroll.className = "ibody";
+  var box = document.createElement("div");
+  box.className = "sch";
+  scroll.appendChild(box);
+  pg.appendChild(scroll);
+  pg.querySelector(".iback").onclick = function () { pg.remove(); };
   function add(tag, cls, text) {
     var n = document.createElement(tag);
     if (cls) n.className = cls;
     if (text) n.textContent = text;
-    bx.box.appendChild(n);
+    box.appendChild(n);
     return n;
   }
-  function row() { var d = add("div", "pm-seg"); d.style.margin = "4px 14px"; return d; }
 
   var txt = add("textarea", "fld");
   txt.placeholder = "Message or caption";
   txt.maxLength = 2000;
-  txt.style.flex = "none";
   txt.value = item ? item.text : inp.value;
   var pick = null;
-  if (!item) { pick = add("input", "fld"); pick.type = "file"; pick.accept = "image/*,video/*,audio/*"; }
+  if (!item) {
+    pick = document.createElement("input");
+    pick.type = "file";
+    pick.accept = "image/*,video/*,audio/*";
+    var att = add("button", "pm-chip", "\uD83D\uDCCE Add photo, video or audio");
+    att.type = "button";
+    att.onclick = function () { pick.click(); };
+    pick.onchange = function () { att.textContent = "\uD83D\uDCCE " + (pick.files[0] ? pick.files[0].name : "Add photo, video or audio"); };
+  }
 
   function ymd(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
   function plus(n) { var d = new Date(); d.setDate(d.getDate() + n); return ymd(d); }
   var start = new Date(item ? Number(item.send_ms) : Date.now() + 3600000);
-  var chips = row();
+  var chips = add("div", "pm-seg");
   var dt = add("input", "fld");
   dt.type = "date"; dt.min = plus(0); dt.max = plus(365); dt.value = ymd(start);
   var picking = dt.value !== plus(0) && dt.value !== plus(1);
@@ -6613,8 +6631,8 @@ function scheduleSheet(item) {
   top.append(hi, mi, apB);
   var dial = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   dial.setAttribute("viewBox", "0 0 240 240");
-  dial.style.cssText = "width:220px;height:220px;flex:none;align-self:center;touch-action:none";
-  bx.box.appendChild(dial);
+  dial.style.cssText = "display:block;width:230px;height:230px;margin:0 auto;touch-action:none;cursor:pointer";
+  box.appendChild(dial);
   function draw() {
     if (document.activeElement !== hi) hi.value = String(h);
     if (document.activeElement !== mi) mi.value = pad(m);
@@ -6622,11 +6640,18 @@ function scheduleSheet(item) {
     mi.className = "pm-clk-in" + (mode === "m" ? " on" : "");
     apB.textContent = pm ? "PM" : "AM";
     function xy(a, r) { return [120 + r * Math.sin(a), 120 - r * Math.cos(a)]; }
-    var p = xy((mode === "h" ? h * 30 : m * 6) * Math.PI / 180, 90);
-    var s = '<circle cx="120" cy="120" r="116" fill="rgba(128,128,128,.14)"/><line x1="120" y1="120" x2="' + p[0] + '" y2="' + p[1] + '" stroke="#4caf7a" stroke-width="2"/><circle cx="' + p[0] + '" cy="' + p[1] + '" r="18" fill="#4caf7a"/>';
+    var deg = mode === "h" ? (h % 12) * 30 : m * 6;
+    var p = xy(deg * Math.PI / 180, 92);
+    var col = "hsl(" + deg + ",70%,45%)";
+    var s = '<circle cx="120" cy="120" r="118" fill="rgba(128,128,128,.1)"/>';
     for (var i = 1; i <= 12; i++) {
-      var q = xy(i * Math.PI / 6, 90);
-      s += '<text x="' + q[0] + '" y="' + q[1] + '" text-anchor="middle" dominant-baseline="central" fill="currentColor">' + (mode === "h" ? i : pad(i % 12 * 5)) + '</text>';
+      var q = xy(i * Math.PI / 6, 92);
+      s += '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="16" fill="hsl(' + (i * 30) + ',70%,45%)"/>';
+    }
+    s += '<line x1="120" y1="120" x2="' + p[0] + '" y2="' + p[1] + '" stroke="' + col + '" stroke-width="4" stroke-linecap="round"/><circle cx="120" cy="120" r="7" fill="' + col + '"/><circle cx="' + p[0] + '" cy="' + p[1] + '" r="19" fill="' + col + '" stroke="#fff" stroke-width="3"/>';
+    for (var j = 1; j <= 12; j++) {
+      var t = xy(j * Math.PI / 6, 92);
+      s += '<text x="' + t[0] + '" y="' + t[1] + '" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="700" fill="#fff">' + (mode === "h" ? j : pad(j % 12 * 5)) + '</text>';
     }
     dial.innerHTML = s;
   }
@@ -6646,11 +6671,17 @@ function scheduleSheet(item) {
   hi.oninput = function () { var v = Number(hi.value); if (v >= 1 && v <= 12) { h = v; draw(); } };
   mi.oninput = function () { var v = Number(mi.value); if (mi.value && v >= 0 && v <= 59) { m = v; draw(); } };
 
-  var rep = add("select", "fld");
-  [["once", "Once"], ["daily", "Daily"], ["days", "Selected days"]].forEach(function (o) { rep.add(new Option(o[1], o[0])); });
-  rep.value = item ? item.repeat_type : "once";
+  var type = item ? item.repeat_type : "once";
   var days = String((item && item.repeat_days) || "").split(",").filter(Boolean).map(Number);
-  var dbox = row();
+  var reps = add("div", "pm-seg");
+  var dbox = add("div", "pm-seg");
+  function paintRep() {
+    reps.innerHTML = "";
+    [["once", "Once"], ["daily", "Daily"], ["days", "Selected days"]].forEach(function (o) {
+      reps.appendChild(mkBtn(o[1], "pm-chip" + (type === o[0] ? " on" : ""), function () { type = o[0]; paintRep(); }));
+    });
+    dbox.style.display = type === "days" ? "" : "none";
+  }
   ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].forEach(function (name, i) {
     var b = mkBtn(name, "pm-chip" + (days.indexOf(i) >= 0 ? " on" : ""), function () {
       var k = days.indexOf(i);
@@ -6659,41 +6690,43 @@ function scheduleSheet(item) {
     });
     dbox.appendChild(b);
   });
-  rep.onchange = function () { dbox.style.display = rep.value === "days" ? "" : "none"; };
   if (!amAdmin) add("div", "remnote", "Admins can see your waiting message.");
   var er = add("div", "remerr");
 
-  var ok = mkBtn("OK", "main", async function () {
+  var foot = document.createElement("div");
+  foot.className = "foot";
+  var ok = mkBtn("Schedule", "ok", async function () {
     var at = new Date(dt.value + "T" + pad(h % 12 + (pm ? 12 : 0)) + ":" + pad(m)).getTime();
     if (!(at > Date.now() + 60000)) { er.textContent = "Pick a time in the future"; return; }
-    var body = { sendAt: at, repeatType: rep.value, repeatDays: days, text: txt.value.trim() };
+    var body = { sendAt: at, repeatType: type, repeatDays: days, text: txt.value.trim() };
     var f = pick && pick.files[0];
     if (!f && !body.text && !(item && item.media_url)) { er.textContent = "Type a message or pick a file"; return; }
     ok.disabled = true;
     try {
       if (f) {
         er.textContent = "Uploading...";
-        var type = f.type.split("/")[0];
+        var kind = f.type.split("/")[0];
         var fd = new FormData();
         fd.append("file", f);
         fd.append("upload_preset", "mychat_upload");
-        var up = await fetch("https://api.cloudinary.com/v1_1/t2npjdqf/" + (type === "image" ? "image" : "video") + "/upload", { method: "POST", body: fd });
+        var up = await fetch("https://api.cloudinary.com/v1_1/t2npjdqf/" + (kind === "image" ? "image" : "video") + "/upload", { method: "POST", body: fd });
         var d = await up.json();
         if (!d.secure_url) throw new Error("Upload failed");
-        body.media = { url: d.secure_url, type: type, name: f.name };
+        body.media = { url: d.secure_url, type: kind, name: f.name };
       }
       var r = await sApi(item ? "PUT" : "POST", item ? "/" + item.id : "", body);
       if (!r.ok) throw new Error(r.data.error || "Could not schedule");
       if (!item) { inp.value = ""; saveDraft(""); autosize(); }
-      bx.close();
+      pg.remove();
       toast("Scheduled");
     } catch (e) {
       er.textContent = e.message;
       ok.disabled = false;
     }
   });
-  bx.box.appendChild(btnRow([ok, mkBtn("Cancel", "", bx.close)]));
-  rep.onchange(); paintDays(); draw();
+  foot.append(mkBtn("Cancel", "", function () { pg.remove(); }), ok);
+  pg.appendChild(foot);
+  paintRep(); paintDays(); draw();
 }
 $("clockBtn").onclick = async function () {
   var r = await sApi("GET");
