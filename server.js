@@ -3431,6 +3431,7 @@ async function fileInUse(url, selfId, cut, selfGid) {
         cut ? [url, url, Number(selfGid) || 0, cut.saved, cut.old] : [url, url, Number(selfGid) || 0]],
            ["SELECT 1 FROM scheduled_messages WHERE media_url = ? AND status = 'pending' LIMIT 1", [url]],
     ["SELECT 1 FROM broadcast_scheduled WHERE media_url = ? LIMIT 1", [url]], // BROADCAST
+    ["SELECT 1 FROM group_scheduled WHERE media_url = ? LIMIT 1", [url]],
      ["SELECT 1 FROM status_posts WHERE media_url = ? LIMIT 1", [url]],
       ["SELECT 1 FROM status_scheduled WHERE media_url = ? LIMIT 1", [url]],
       ["SELECT 1 FROM users WHERE avatar_url = ? LIMIT 1", [url]],
@@ -3479,6 +3480,19 @@ async function dropFiles(urls) {
 }
 app.set("dropFiles", dropFiles);
 broadcastRoutes.init(app, io, { registerFileNeeds: registerFileNeeds, afterNew: afterNew }); // BROADCAST
+const groupSched = require("./routes/group-schedule");
+app.use("/api/group-schedule", groupSched);
+groupSched.init(app, io, {
+  next: nextRepeatAt,
+  sent: async function (msg, ids) {
+    notifyNewGroup(msg, ids);
+    await registerGroupFileNeeds(msg.id, ids, !!(msg.image_url || msg.media_url));
+    for (const uid of ids) {
+      if (uid === msg.sender_id || !online[uid]) continue;
+      await db.query("INSERT IGNORE INTO group_receipts (group_id, message_id, user_id, delivered_at) VALUES (?, ?, ?, ?)", [msg.group_id, msg.id, uid, new Date()]);
+    }
+  }
+});
 
 // A message with a file was sent: remember which devices must save it
 async function registerFileNeeds(messageId, senderId, otherId, hasFile) {
