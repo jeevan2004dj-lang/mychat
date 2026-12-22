@@ -320,7 +320,8 @@ app.get("/api/gov-test", async function (req, res) {
       const m = /<title[^>]*>([^<]*)/i.exec(t);
       out.push({ site: sites[i][0], status: r.status, size: t.length, title: m ? m[1].trim().slice(0, 80) : "" });
     } catch (e) {
-      out.push({ site: sites[i][0], error: String(e.message).slice(0, 80) });
+      const c = e.cause || {};
+      out.push({ site: sites[i][0], error: String(c.code || c.message || e.message).slice(0, 80) });
     }
   }
   res.json(out);
