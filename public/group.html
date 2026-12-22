@@ -595,6 +595,13 @@ html:not([data-theme="light"]) #nm.disap::after { filter: none; }
    .sch .pm-ap button.on { background: var(--bar); font-weight: 700; }
   .schpg .foot { justify-content: flex-end; padding-left: max(16px, calc((100% - 760px) / 2)); padding-right: max(16px, calc((100% - 760px) / 2)); }
   @media (min-width: 720px) { .schpg .foot button, .schpg .foot button.ok { flex: 0 0 160px; } }
+  .box.ask { overflow-y: auto; }
+  .box.ask > * { flex-shrink: 0; }
+  .ask-opts { display: flex; flex-direction: column; gap: 8px; margin: 0 0 14px; }
+  .ask-opts button { padding: 11px; border: 1.5px solid var(--bd); border-radius: 14px; background: var(--inb); color: var(--txt); font-size: 14px; font-weight: 600; cursor: pointer; }
+  .ask-opts button.on { border-color: var(--accent); background: var(--bar); }
+  .fpage .starrow, .fpage .irow { max-width: 700px; margin: 0 auto; box-sizing: border-box; }
+  .irow .gi-mk, .irow .gi-rm { margin: 8px 8px 0 0; }
 </style>
 </head>
 <body>
@@ -5077,16 +5084,35 @@ async function setMute(on, until) {
   toast(gmuted ? "Notifications muted" : "Notifications on");
   if (infoOv) drawInfo();
 }
+function pickBox(title, text, paths, opts, cur, okLabel, onOk) {
+  var bx = openBox("", 90);
+  bx.box.className = "box ask";
+  bx.box.innerHTML = '<div class="ask-ic">' + icon(paths) + '</div><h3></h3><p></p><div class="ask-opts"></div>';
+  bx.box.querySelector("h3").textContent = title;
+  bx.box.querySelector("p").textContent = text;
+  var list = bx.box.querySelector(".ask-opts");
+  var pick = cur;
+  var btns = opts.map(function (o) {
+    var b = mkBtn(o[0], "", function () { pick = o[1]; paint(); });
+    list.appendChild(b);
+    return b;
+  });
+  function paint() {
+    btns.forEach(function (b, i) { b.className = opts[i][1] === pick ? "on" : ""; });
+  }
+  paint();
+  var row = document.createElement("div");
+  row.className = "ask-row";
+  row.appendChild(mkBtn("Cancel", "", bx.close));
+  row.appendChild(mkBtn(okLabel, "ok", function () { bx.close(); onOk(pick); }));
+  bx.box.appendChild(row);
+}
 function toggleMute() {
   if (gmuted) { setMute(false); return; }
-  var bx = openBox("Mute notifications");
-  var h = 3600000;
-  bx.box.appendChild(btnRow([
-    mkBtn("8 hours", "", function () { bx.close(); setMute(true, new Date(Date.now() + 8 * h).toISOString()); }),
-    mkBtn("1 week", "", function () { bx.close(); setMute(true, new Date(Date.now() + 168 * h).toISOString()); }),
-    mkBtn("Always", "", function () { bx.close(); setMute(true, null); }),
-    mkBtn("Cancel", "", bx.close)
-  ]));
+  pickBox("Mute notifications", "Choose how long to mute this group.", P.bell,
+    [["8 hours", 8], ["1 week", 168], ["Always", 0]], 8, "Mute", function (hrs) {
+      setMute(true, hrs ? new Date(Date.now() + hrs * 3600000).toISOString() : null);
+    });
 }
     function paintDisap(secs) {
   var n = document.getElementById("nm");
@@ -5101,21 +5127,16 @@ window.addEventListener("load", async function () {
 async function openDisappear() {
   var r = await api("GET", "/" + gid + "/disappear");
   var cur = r.ok ? Number(r.data.secs) || 0 : 0;
-  var bx = openBox("Disappearing messages");
-  bx.box.appendChild(noteLine("Only for you. New messages vanish from your phone after this time. Other members keep their messages."));
-  var list = [];
-  [["Never", 0], ["24 hours", 86400], ["7 days", 604800], ["90 days", 7776000]].forEach(function (o) {
-    list.push(mkBtn((o[1] === cur ? "\u2713 " : "") + o[0], o[1] === cur ? "main" : "", async function () {
-      bx.close();
-      if (o[1] === cur) return;
-      var s = await api("POST", "/" + gid + "/disappear", { secs: o[1] });
-      toast(s.ok ? (o[1] ? "Disappearing messages on" : "Disappearing messages off") : (s.data.error || "Could not change"));
-          if (s.ok) paintDisap(o[1]);
-      if (s.ok) { paintDisap(o[1]); try { if (window.parent !== window && window.parent.loadGroups) window.parent.loadGroups(); } catch (e) {} }
-    }));
-  });
-  list.push(mkBtn("Cancel", "", bx.close));
-  bx.box.appendChild(btnRow(list));
+  pickBox("Disappearing messages", "Only for you. New messages vanish from your phone after this time. Others keep them.",
+    '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M9 2h6"/>',
+    [["Never", 0], ["24 hours", 86400], ["7 days", 604800], ["90 days", 7776000]], cur, "Save", async function (secs) {
+      if (secs === cur) return;
+      var s = await api("POST", "/" + gid + "/disappear", { secs: secs });
+      toast(s.ok ? (secs ? "Disappearing messages on" : "Disappearing messages off") : (s.data.error || "Could not change"));
+      if (!s.ok) return;
+      paintDisap(secs);
+      try { if (window.parent !== window && window.parent.loadGroups) window.parent.loadGroups(); } catch (e) {}
+    });
 }
   async function clearChat() {
   if (!(await askConfirm("Clear chat?", "Only for you. Other members keep their messages.", "Clear", true))) return;
@@ -5125,12 +5146,13 @@ async function openDisappear() {
   reloadMessages();
 }
 async function openStarred() {
-  var bx = openBox("Starred messages");
+  var pg = makePage("Starred messages");
+  pg.classList.add("fpage");
   var list = document.createElement("div");
-  list.className = "memlist";
+  list.className = "ibody";
+  pg.appendChild(list);
+  pg.querySelector(".iback").onclick = function () { pg.remove(); };
   list.appendChild(noteLine("Loading..."));
-  bx.box.appendChild(list);
-  bx.box.appendChild(btnRow([mkBtn("Close", "", bx.close)]));
   var r = await api("GET", "/" + gid + "/starred");
   list.innerHTML = "";
   if (!r.ok) { list.appendChild(noteLine(r.data.error || "Could not load")); return; }
@@ -5146,15 +5168,13 @@ async function openStarred() {
     a.textContent = senderLabel(m);
     var b = document.createElement("span");
     b.textContent = shortDate(m.created_at);
-    sh.appendChild(a);
-    sh.appendChild(b);
+    sh.append(a, b);
     var sb = document.createElement("div");
     sb.className = "sb";
     sb.textContent = snippet(m);
-    row.appendChild(sh);
-    row.appendChild(sb);
+    row.append(sh, sb);
     row.onclick = function () {
-      bx.close();
+      pg.remove();
       goToMessage(m.id, m.created_at);
     };
     list.appendChild(row);
@@ -6557,34 +6577,40 @@ function schedSwitch(body) {
 }
 
 async function showSched() {
-  var bx = openBox("Scheduled messages");
+  var pg = makePage("Scheduled messages");
+  pg.classList.add("fpage");
   var list = document.createElement("div");
-  list.className = "memlist";
-  bx.box.appendChild(list);
-  bx.box.appendChild(btnRow([mkBtn("Close", "", bx.close)]));
-  var r = await sApi("GET");
-  if (!r.ok) { list.appendChild(noteLine(r.data.error || "Could not load")); return; }
-  if (!r.data.items.length) list.appendChild(noteLine("Nothing scheduled"));
-  r.data.items.forEach(function (it) {
-    var row = document.createElement("div");
-    row.className = "irow";
-    var a = document.createElement("div");
-    a.className = "in";
-    a.textContent = it.text || it.media_name || it.media_type;
-    var b = document.createElement("div");
-    b.className = "it";
-    b.textContent = (it.mine ? "You" : it.username) + " · " + new Date(Number(it.send_ms)).toLocaleString() + " · " + it.repeat_type;
-    row.append(a, b);
-    if (it.mine) row.appendChild(mkBtn("Edit", "gi-mk", function () { bx.close(); scheduleSheet(it); }));
-    if (it.canDelete) row.appendChild(mkBtn("Delete", "gi-rm", async function () {
-      if (!confirm("Delete this scheduled message?")) return;
-      var d = await sApi("DELETE", "/" + it.id);
-      if (!d.ok) toast(d.data.error || "Could not delete");
-      bx.close();
-      showSched();
-    }));
-    list.appendChild(row);
-  });
+  list.className = "ibody";
+  pg.appendChild(list);
+  pg.querySelector(".iback").onclick = function () { pg.remove(); };
+  async function load() {
+    list.innerHTML = "";
+    list.appendChild(noteLine("Loading..."));
+    var r = await sApi("GET");
+    list.innerHTML = "";
+    if (!r.ok) { list.appendChild(noteLine(r.data.error || "Could not load")); return; }
+    if (!r.data.items.length) list.appendChild(noteLine("Nothing scheduled"));
+    r.data.items.forEach(function (it) {
+      var row = document.createElement("div");
+      row.className = "irow";
+      var a = document.createElement("div");
+      a.className = "in";
+      a.textContent = it.text || it.media_name || it.media_type;
+      var b = document.createElement("div");
+      b.className = "it";
+      b.textContent = (it.mine ? "You" : it.username) + " · " + new Date(Number(it.send_ms)).toLocaleString() + " · " + it.repeat_type;
+      row.append(a, b);
+      if (it.mine) row.appendChild(mkBtn("Edit", "gi-mk", function () { pg.remove(); scheduleSheet(it); }));
+      if (it.canDelete) row.appendChild(mkBtn("Delete", "gi-rm", async function () {
+        if (!(await askConfirm("Delete scheduled message?", "It will not be sent.", "Delete", true))) return;
+        var d = await sApi("DELETE", "/" + it.id);
+        if (!d.ok) toast(d.data.error || "Could not delete");
+        load();
+      }));
+      list.appendChild(row);
+    });
+  }
+  load();
 }
 
 function scheduleSheet(item) {
