@@ -12,6 +12,8 @@
 try { var sb = localStorage.getItem("mychat_sb"); if (sb) document.documentElement.style.setProperty("--sb", sb + "px"); } catch (e) {}
 </script>
 <style>
+.jap{display:flex;align-items:center;gap:6px}
+.jrm{width:28px;height:28px;border:1px solid var(--bd);border-radius:50%;background:none;color:var(--sub);font-size:12px;cursor:pointer;padding:0}  
 html,body{position:fixed;inset:0;width:100%;height:100%;margin:0;overflow:hidden}
 .app{position:fixed;top:0;left:0;right:0;bottom:0;width:100%;height:auto;max-width:none!important;margin:0!important;border-radius:0!important;box-shadow:none!important;display:flex;flex-direction:column;background:var(--inb);color:var(--txt)}
 .jtop{flex:none;height:56px;box-sizing:border-box;display:flex;align-items:center;gap:6px;padding:0 10px 0 4px;border-bottom:1px solid var(--bd)}
@@ -594,13 +596,20 @@ function jobCard(j) {
   if (j.mine === "applied") {
     var dn = mk("button", "jdone", "\u2713 Applied");
     dn.type = "button";
-    dn.onclick = function (e) {
+       dn.onclick = function (e) { e.stopPropagation(); openJob(j); };
+    var rm = mk("button", "jrm", "\u2715");
+    rm.type = "button";
+    rm.title = "Remove Applied tag";
+    rm.onclick = function (e) {
       e.stopPropagation();
       var s = sheet("Remove Applied tag?");
       s.btn("Remove", "g", function () { markJob(j.id, "clear"); });
       s.btn("Cancel", "");
     };
-    foot.appendChild(dn);
+    var wrapA = mk("div", "jap");
+    wrapA.appendChild(dn);
+    wrapA.appendChild(rm);
+    foot.appendChild(wrapA);
   } else {
     var ap = mk("button", "jbtn", "Apply");
     ap.type = "button";
