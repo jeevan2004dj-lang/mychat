@@ -6,7 +6,7 @@
 const crypto = require("crypto");
 
 const UA = "Mozilla/5.0 (compatible; MyChatJobs/1.0)";
-const GAP_MS = 6 * 3600000;
+const GAP_MS = 0;
 const INDIA = /\bindia\b|bengaluru|bangalore|hyderabad|pune|chennai|mumbai|new delhi|delhi|gurgaon|gurugram|noida|kolkata|ahmedabad|kochi|cochin|coimbatore|trivandrum|thiruvananthapuram|jaipur|chandigarh|indore|nagpur|vadodara|mysore|mysuru|bhubaneswar|lucknow|visakhapatnam|mohali|vijayawada|mangalore|nashik/i;
 
 /* ---------- company lists: [name, id] ---------- */
