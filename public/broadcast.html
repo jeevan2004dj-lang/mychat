@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>Broadcast lists - MyChat</title>
+<link rel="manifest" href="/manifest.json">
+<script src="lock.js"></script>
+<script src="panic.js"></script>
+<link rel="stylesheet" href="style.css">
+<script src="appearance.js"></script>
+<style>
+html, body { height: 100%; margin: 0; background: #f4f9f4; color: #111; }
+[hidden] { display: none !important; }
+.wrap { --bg:#f4f9f4; --bar:#e4f6e1; --inb:#fff; --bd:#e2e8e2; --txt:#111; --sub:#666b75; --accent:#2e9e26;
+  width: 100%; height: 100%; display: flex; flex-direction: column; background: var(--bg); color: var(--txt); }
+.hd { flex: none; display: flex; align-items: center; gap: 10px; padding: 12px; min-height: 64px; box-sizing: border-box; background: #e3f7e0; }
+.ttl { flex: 1; min-width: 0; font-size: 19px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ttl small { display: block; font-size: 12px; font-weight: 400; color: var(--sub); }
+.ib { width: 40px; height: 40px; border-radius: 50%; border: 0; background: #fff; color: #146317; flex: none; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+.ib svg { display: block; }
+.body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 10px 12px; }
+.row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; margin-bottom: 8px; border-radius: 16px; background: var(--inb); box-shadow: 0 2px 8px rgba(0,0,0,.06); cursor: pointer; user-select: none; -webkit-user-select: none; }
+.row.on { background: #e9f7e6; box-shadow: inset 0 0 0 2px var(--accent); }
+.av { width: 42px; height: 42px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 13px; font-weight: 700; background: var(--accent) center/cover no-repeat; }
+.info { flex: 1; min-width: 0; }
+.pn, .ps { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pn { font-size: 15px; font-weight: 700; }
+.ps { font-size: 12px; color: var(--sub); }
+.ck { width: 24px; height: 24px; border-radius: 50%; border: 2px solid #b9c0b9; flex: none; display: flex; align-items: center; justify-content: center; color: #fff; box-sizing: border-box; }
+.row.on .ck { background: var(--accent); border-color: var(--accent); }
+.empty { text-align: center; color: var(--sub); font-size: 14px; padding: 24px 14px; }
+.in { width: 100%; box-sizing: border-box; border: 1px solid #d9dfd9; border-radius: 18px; padding: 10px 14px; min-height: 44px; font-size: 16px; background: var(--inb); color: var(--txt); font-family: inherit; outline: none; margin-bottom: 8px; }
+.in:focus { border-color: var(--accent); }
+.lbl { font-size: 13px; color: var(--sub); margin: 6px 4px; }
+.tog { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; margin-bottom: 8px; border-radius: 16px; background: var(--inb); box-shadow: 0 2px 8px rgba(0,0,0,.06); font-size: 15px; font-weight: 600; }
+.tog input { width: 22px; height: 22px; accent-color: #2e9e26; flex: none; }
+.ft { flex: none; padding: 8px 12px calc(10px + env(safe-area-inset-bottom, 0px)); background: var(--inb); }
+.note { text-align: center; font-size: 13px; color: #A32D2D; padding: 0 0 4px; }
+.note:empty { display: none; }
+.note.ok { color: #146317; }
+.btn { width: 100%; height: 48px; border: 0; border-radius: 26px; background: var(--accent); color: #fff; font-size: 16px; font-weight: 700; cursor: pointer; font-family: inherit; }
+.btn:disabled { opacity: .55; }
+.bub { margin: 0 0 8px auto; max-width: 80%; width: fit-content; background: #dff3e4; border-radius: 16px; padding: 8px 12px; font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bub img, .bub video { display: block; max-width: 100%; max-height: 260px; border-radius: 10px; margin-bottom: 4px; }
+.bub audio { display: block; max-width: 100%; }
+.bub a { color: #146317; font-weight: 700; }
+.bub small { display: block; text-align: right; font-size: 11px; color: var(--sub); }
+.comp { display: flex; align-items: flex-end; gap: 6px; }
+.comp textarea { flex: 1; min-width: 0; resize: none; height: 44px; max-height: 110px; margin: 0; }
+.comp .ib.go { background: var(--accent); color: #fff; }
+.chip { display: flex; align-items: center; gap: 8px; font-size: 13px; background: var(--bar); border-radius: 12px; padding: 6px 10px; margin-bottom: 6px; }
+.chip span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chip button { border: 0; background: none; font-size: 13px; font-weight: 700; color: #A32D2D; cursor: pointer; }
+.ov { --accent:#2e9e26; position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.4); display: flex; align-items: flex-end; justify-content: center; }
+.sheet { width: 100%; max-width: 480px; max-height: 88%; overflow-y: auto; box-sizing: border-box; background: #fff; color: #111; border-radius: 22px 22px 0 0; padding: 14px 14px calc(16px + env(safe-area-inset-bottom, 0px)); }
+.sheet h3 { margin: 0 0 10px; font-size: 17px; }
+.mi { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 14px 6px; font-size: 16px; color: var(--txt, #111); cursor: pointer; font-family: inherit; }
+.mi.red { color: #A32D2D; }
+.days { display: flex; justify-content: space-between; margin-bottom: 10px; }
+.days button { width: 40px; height: 40px; border-radius: 50%; border: 1px solid #d9dfd9; background: #fff; color: #111; font-size: 13px; cursor: pointer; }
+.days button.on { background: #2e9e26; border-color: #2e9e26; color: #fff; }
+.two { display: flex; gap: 8px; }
+.two .btn { flex: 1; }
+.btn.gray { background: #eceff0; color: #111; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hd">
+    <button class="ib" id="back" type="button" aria-label="Back"></button>
+    <div class="ttl" id="title">Broadcast lists</div>
+    <button class="ib" id="more" type="button" aria-label="Menu" hidden></button>
+  </header>
+  <main class="body" id="body"></main>
+  <footer class="ft">
+    <div class="note" id="note"></div>
+    <button class="btn" id="main" type="button">New list</button>
+    <div id="compose" hidden>
+      <div class="chip" id="chip" hidden><span id="chipName"></span><button id="chipX" type="button">Remove</button></div>
+      <div class="comp">
+        <button class="ib" id="att" type="button" aria-label="Attach"></button>
+        <textarea class="in" id="text" maxlength="2000" placeholder="Message"></textarea>
+        <button class="ib" id="clock" type="button" aria-label="Schedule"></button>
+        <button class="ib go" id="send" type="button" aria-label="Send"></button>
+      </div>
+      <input type="file" id="file" hidden>
+    </div>
+  </footer>
+</div>
+<div class="ov" id="ov" hidden><div class="sheet" id="sheet"></div></div>
+
+<script>
+(function () {
+var token = localStorage.getItem("mychat_token");
+if (!token) { window.location.href = "login.html"; return; }
+
+var CLOUD = "t2npjdqf";
+var PRESET = "mychat_upload";
+var MAX = 256;
+var EMBED = new URLSearchParams(window.location.search).get("embed") === "1" || window.self !== window.top;
+
+var view = "lists";   // lists | edit | chat | sched
+var lists = [];
+var cur = null;       // open list: { list, members, messages }
+var draft = null;     // create / edit form
+var chats = [];
+var file = null;      // chosen attachment
+var busy = false;
+
+function $(id) { return document.getElementById(id); }
+function el(tag, cls, text) {
+  var d = document.createElement(tag);
+  if (cls) d.className = cls;
+  if (text !== undefined) d.textContent = text;
+  return d;
+}
+
+/* ---------- icons ---------- */
+function svg(p, n) {
+  return '<svg width="' + n + '" height="' + n + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>';
+}
+$("back").innerHTML = svg('<line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>', 18);
+$("more").innerHTML = svg('<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>', 20);
+$("att").innerHTML = svg('<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>', 20);
+$("clock").innerHTML = svg('<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>', 20);
+$("send").innerHTML = svg('<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>', 18);
+var I_CHECK = svg('<polyline points="20 6 9 17 4 12"/>', 13);
+
+/* ---------- server ---------- */
+function logoutNow() {
+  if (window.MyChatPanic && window.MyChatPanic.logout) { window.MyChatPanic.logout(); return; }
+  localStorage.removeItem("mychat_token");
+  localStorage.removeItem("mychat_user");
+  window.location.href = "login.html";
+}
+async function api(path, method, body) {
+  var res;
+  try {
+    res = await fetch(path, {
+      method: method || "GET",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+      body: body ? JSON.stringify(body) : undefined
+    });
+  } catch (e) {
+    throw new Error("No internet. Try again");
+  }
+  if (res.status === 401) { logoutNow(); throw new Error("Please login again"); }
+  var data = await res.json().catch(function () { return {}; });
+  if (!res.ok) throw new Error(data.error || "Something went wrong");
+  return data;
+}
+function note(t, ok) {
+  $("note").textContent = t || "";
+  $("note").className = "note" + (ok ? " ok" : "");
+}
+function when(ms) {
+  return new Date(Number(ms)).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+}
+
+/* ---------- screen frame ---------- */
+function frame(v, title, sub) {
+  view = v;
+  note("");
+  $("title").textContent = title;
+  if (sub) $("title").appendChild(el("small", "", sub));
+  $("body").innerHTML = "";
+  $("more").hidden = v !== "chat";
+  $("compose").hidden = v !== "chat";
+  $("main").hidden = v === "chat" || v === "sched";
+}
+function makeRow(name, sub, avatar) {
+  var r = el("div", "row");
+  var a = el("div", "av", avatar ? "" : String(name).slice(0, 2).toUpperCase());
+  if (avatar) a.style.backgroundImage = 'url("' + String(avatar).replace("/upload/", "/upload/w_150,h_150,c_fill,g_face/") + '")';
+  var i = el("div", "info");
+  i.appendChild(el("div", "pn", name));
+  i.appendChild(el("div", "ps", sub));
+  r.appendChild(a);
+  r.appendChild(i);
+  return r;
+}
+
+/* ---------- bottom sheet ---------- */
+function openSheet(title) {
+  var s = $("sheet");
+  s.innerHTML = "";
+  if (title) s.appendChild(el("h3", "", title));
+  $("ov").hidden = false;
+  return s;
+}
+function closeSheet() { $("ov").hidden = true; }
+$("ov").onclick = function (e) { if (e.target === this && !busy) closeSheet(); };
+function menuItem(s, text, fn, red) {
+  var b = el("button", "mi" + (red ? " red" : ""), text);
+  b.type = "button";
+  b.onclick = fn;
+  s.appendChild(b);
+}
+
+/* ---------- 1. all lists ---------- */
+async function showLists() {
+  cur = null;
+  clearFile();
+  $("text").value = "";
+  frame("lists", "Broadcast lists");
+  $("main").textContent = "New list";
+  $("main").disabled = false;
+  $("body").appendChild(el("div", "empty", "Loading..."));
+  try {
+    var d = await api("/api/broadcast");
+    if (view !== "lists") return;
+    lists = d.lists || [];
+    $("body").innerHTML = "";
+    if (!lists.length) $("body").appendChild(el("div", "empty", "No broadcast lists yet"));
+    lists.forEach(function (l) {
+      var r = makeRow(l.name, l.people + (Number(l.people) === 1 ? " person" : " people"), "");
+      r.onclick = function () { openList(l.id); };
+      $("body").appendChild(r);
+    });
+  } catch (e) {
+    $("body").innerHTML = "";
+    note(e.message);
+  }
+}
+
+/* ---------- 2. create / edit ---------- */
+async function showEdit(existing) {
+  draft = { id: null, name: "", showSent: true, sel: {}, q: "" };
+  if (existing) {
+    draft.id = existing.list.id;
+    draft.name = existing.list.name;
+    draft.showSent = Number(existing.list.show_sent) === 1;
+    existing.members.forEach(function (m) {
+      draft.sel["c" + m.id] = { id: Number(m.id), name: m.name, avatar: m.avatar || "" };
+    });
+  }
+  frame("edit", existing ? "Edit list" : "New list");
+  $("main").textContent = existing ? "Save" : "Create list";
+  $("main").disabled = false;
+  var b = $("body");
+
+  var nm = el("input", "in");
+  nm.placeholder = "List name";
+  nm.maxLength = 60;
+  nm.value = draft.name;
+  nm.oninput = function () { draft.name = this.value; note(""); };
+  b.appendChild(nm);
+
+  var tg = el("label", "tog");
+  tg.appendChild(el("span", "", "Show sent messages"));
+  var cb = el("input");
+  cb.type = "checkbox";
+  cb.checked = draft.showSent;
+  cb.onchange = function () { draft.showSent = this.checked; };
+  tg.appendChild(cb);
+  b.appendChild(tg);
+
+  var q = el("input", "in");
+  q.placeholder = "Search name, username or number";
+  q.oninput = function () { draft.q = this.value.trim(); drawPeople(); };
+  b.appendChild(q);
+
+  var count = el("div", "lbl");
+  count.id = "count";
+  b.appendChild(count);
+  var box = el("div");
+  box.id = "people";
+  b.appendChild(box);
+  drawPeople();
+
+  try {
+    var d = await api("/api/chats");
+    var seen = {};
+    chats = [];
+    (d.chats || []).forEach(function (c) {
+      var id = Number(c.other_id);
+      if (!id || seen[id]) return;
+      seen[id] = true;
+      chats.push({ id: id, name: String(c.other_name || ""), avatar: c.other_avatar || "" });
+    });
+  } catch (e) {
+    note(e.message);
+  }
+  if (view === "edit") drawPeople();
+}
+
+function drawPeople() {
+  var box = $("people");
+  if (!box) return;
+  box.innerHTML = "";
+  var n = Object.keys(draft.sel).length;
+  $("count").textContent = n + " of " + MAX + " selected";
+
+  // chats first, then people already picked who are not in my chats
+  var all = chats.map(function (c) { return { key: "c" + c.id, item: c }; });
+  Object.keys(draft.sel).forEach(function (k) {
+    if (!all.some(function (a) { return a.key === k; })) all.push({ key: k, item: draft.sel[k] });
+  });
+  var q = draft.q.toLowerCase();
+  var shown = all.filter(function (a) { return !q || a.item.name.toLowerCase().indexOf(q) >= 0; });
+
+  shown.forEach(function (a) {
+    var on = !!draft.sel[a.key];
+    var r = makeRow(a.item.name, a.item.extra ? "Added by username or number" : "", a.item.avatar);
+    if (on) r.className = "row on";
+    var ck = el("div", "ck");
+    ck.innerHTML = on ? I_CHECK : "";
+    r.appendChild(ck);
+    r.onclick = function () { pick(a.key, a.item); };
+    box.appendChild(r);
+  });
+
+  var exact = all.some(function (a) { return a.item.name.toLowerCase() === q; });
+  if (q && /^[A-Za-z0-9_ ]+$/.test(draft.q) && !exact) {
+    var add = makeRow('Add "' + draft.q + '"', "Find by username or mobile number", "");
+    add.onclick = function () { pick("x" + q, { name: draft.q, extra: true }); };
+    box.appendChild(add);
+  } else if (!shown.length) {
+    box.appendChild(el("div", "empty", "No chat found"));
+  }
+}
+
+function pick(key, item) {
+  note("");
+  if (draft.sel[key]) {
+    delete draft.sel[key];
+  } else {
+    if (Object.keys(draft.sel).length >= MAX) { note("A list can have only " + MAX + " people"); return; }
+    draft.sel[key] = item;
+  }
+  drawPeople();
+}
+
+async function saveList() {
+  var name = draft.name.trim();
+  var keys = Object.keys(draft.sel);
+  if (!name) { note("Type a list name"); return; }
+  if (!keys.length) { note("Pick at least one person"); return; }
+  var members = keys.map(function (k) {
+    var it = draft.sel[k];
+    return it.extra ? it.name : { id: it.id };
+  });
+  $("main").disabled = true;
+  try {
+    var d = await api(draft.id ? "/api/broadcast/" + draft.id : "/api/broadcast", "POST",
+      { name: name, members: members, showSent: draft.showSent });
+    if (d.notFound && d.notFound.length) alert("Not found: " + d.notFound.join(", "));
+    openList(draft.id || d.id);
+  } catch (e) {
+    note(e.message);
+    $("main").disabled = false;
+  }
+}
+
+/* ---------- 3. one list ---------- */
+async function openList(id, quiet) {
+  if (!quiet) {
+    cur = null;
+    frame("chat", "Broadcast list");
+    $("body").appendChild(el("div", "empty", "Loading..."));
+  }
+  try {
+    var d = await api("/api/broadcast/" + id);
+    if (quiet && (view !== "chat" || !cur || Number(cur.list.id) !== Number(id))) return;
+    var changed = !quiet || JSON.stringify(d) !== JSON.stringify(cur);
+    cur = d;
+    if (changed) drawChat(quiet);
+  } catch (e) {
+    if (!quiet) { $("body").innerHTML = ""; note(e.message); }
+  }
+}
+
+function drawChat(keepNote) {
+  var old = $("note").textContent, oldClass = $("note").className;
+  frame("chat", cur.list.name, cur.members.length + (cur.members.length === 1 ? " person" : " people"));
+  if (keepNote) { $("note").textContent = old; $("note").className = oldClass; }
+  var b = $("body");
+  if (Number(cur.list.show_sent) !== 1) {
+    b.appendChild(el("div", "empty", "Sent messages are hidden"));
+    return;
+  }
+  if (!cur.messages.length) {
+    b.appendChild(el("div", "empty", "Type a message. Each person gets it in their private chat."));
+    return;
+  }
+  cur.messages.forEach(function (m) {
+    var d = el("div", "bub");
+    if (m.media_url) d.appendChild(mediaNode(m));
+    if (m.text) d.appendChild(el("div", "", m.text));
+    d.appendChild(el("small", "", when(m.created_ms) + " · sent to " + m.sent));
+    b.appendChild(d);
+  });
+  b.scrollTop = b.scrollHeight;
+}
+
+function mediaNode(m) {
+  if (m.file_removed) return el("div", "", "File no longer available");
+  var n;
+  if (m.media_type === "image") { n = el("img"); n.alt = "Photo"; }
+  else if (m.media_type === "video" || m.media_type === "audio") { n = el(m.media_type); n.controls = true; n.preload = "metadata"; }
+  else {
+    n = el("a", "", m.media_name || "Open file");
+    n.href = m.media_url;
+    n.target = "_blank";
+    n.rel = "noopener";
+    return n;
+  }
+  n.src = m.media_url;
+  return n;
+}
+
+$("more").onclick = function () {
+  if (!cur) return;
+  var id = cur.list.id;
+  var on = Number(cur.list.show_sent) === 1;
+  var s = openSheet(cur.list.name);
+  menuItem(s, "Edit list", function () { closeSheet(); showEdit(cur); });
+  menuItem(s, "Show sent messages: " + (on ? "ON" : "OFF"), async function () {
+    closeSheet();
+    try { await api("/api/broadcast/" + id, "POST", { showSent: !on }); openList(id); }
+    catch (e) { note(e.message); }
+  });
+  menuItem(s, "Scheduled messages", function () { closeSheet(); showSched(); });
+  menuItem(s, "Clear chat", async function () {
+    closeSheet();
+    if (!confirm("Clear sent messages from this list? People still keep them.")) return;
+    try { await api("/api/broadcast/" + id + "/clear", "POST"); openList(id); }
+    catch (e) { note(e.message); }
+  });
+  menuItem(s, "Delete list", async function () {
+    closeSheet();
+    if (!confirm("Delete this list? Sent messages stay in the private chats.")) return;
+    try { await api("/api/broadcast/" + id, "DELETE"); showLists(); }
+    catch (e) { note(e.message); }
+  }, true);
+};
+
+/* ---------- attachment ---------- */
+function clearFile() {
+  file = null;
+  $("file").value = "";
+  $("chip").hidden = true;
+}
+function fileType(f) {
+  if (/^image\//.test(f.type)) return "image";
+  if (/^video\//.test(f.type)) return "video";
+  if (/^audio\//.test(f.type)) return "audio";
+  return "file";
+}
+$("att").onclick = function () { if (!busy) $("file").click(); };
+$("file").onchange = function () {
+  var f = this.files[0];
+  if (!f) return;
+  var max = fileType(f) === "video" ? 100 : 10;
+  if (f.size > max * 1024 * 1024) { clearFile(); note("File is too big. Limit is " + max + " MB"); return; }
+  file = f;
+  $("chipName").textContent = f.name;
+  $("chip").hidden = false;
+  note("");
+};
+$("chipX").onclick = function () { if (!busy) clearFile(); };
+
+async function upload(f) {
+  var fd = new FormData();
+  fd.append("file", f);
+  fd.append("upload_preset", PRESET);
+  var res, d;
+  try {
+    res = await fetch("https://api.cloudinary.com/v1_1/" + CLOUD + "/auto/upload", { method: "POST", body: fd });
+    d = await res.json();
+  } catch (e) {
+    throw new Error("Upload failed. Check your internet");
+  }
+  if (!res.ok || !d.secure_url) throw new Error("Upload failed");
+  return { url: d.secure_url, type: fileType(f), name: f.name };
+}
+
+function setBusy(v) {
+  busy = v;
+  ["send", "clock", "att", "back", "more"].forEach(function (id) { $(id).disabled = v; });
+}
+
+/* ---------- send now ---------- */
+$("send").onclick = async function () {
+  if (busy || !cur) return;
+  var text = $("text").value.trim();
+  if (!text && !file) return;
+  var id = cur.list.id;
+  setBusy(true);
+  try {
+    var media = null;
+    if (file) { note("Uploading...", true); media = await upload(file); }
+    note("Sending...", true);
+    var r = await api("/api/broadcast/" + id + "/send", "POST", {
+      text: text, media: media,
+      clientId: Date.now().toString(36) + Math.random().toString(36).slice(2, 10)
+    });
+    $("text").value = "";
+    clearFile();
+    await openList(id);
+    note("Sent to " + r.sent + " of " + r.total, true);
+  } catch (e) {
+    note(e.message);
+  }
+  setBusy(false);
+};
+
+/* ---------- schedule ---------- */
+function localValue(ms) {
+  var d = new Date(Number(ms));
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 16);
+}
+
+// item = null for a new one, or the scheduled message being edited
+function scheduleSheet(item) {
+  var id = cur.list.id;
+  var s = openSheet(item ? "Edit scheduled message" : "Schedule message");
+
+  var txt = null;
+  if (item) {
+    txt = el("textarea", "in");
+    txt.maxLength = 2000;
+    txt.value = item.text || "";
+    s.appendChild(txt);
+  }
+
+  s.appendChild(el("div", "lbl", "Date and time"));
+  var dt = el("input", "in");
+  dt.type = "datetime-local";
+  dt.value = localValue(item ? item.send_ms : Date.now() + 3600000);
+  dt.min = localValue(Date.now());
+  s.appendChild(dt);
+
+  s.appendChild(el("div", "lbl", "Repeat"));
+  var rep = el("select", "in");
+  [["once", "Once"], ["daily", "Daily"], ["days", "Selected days"]].forEach(function (o) {
+    var op = el("option", "", o[1]);
+    op.value = o[0];
+    rep.appendChild(op);
+  });
+  rep.value = item ? item.repeat_type : "once";
+  s.appendChild(rep);
+
+  var days = {};
+  String((item && item.repeat_days) || "").split(",").filter(Boolean).forEach(function (n) { days[n] = true; });
+  var dbox = el("div", "days");
+  ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].forEach(function (name, i) {
+    var x = el("button", days[i] ? "on" : "", name);
+    x.type = "button";
+    x.onclick = function () {
+      if (days[i]) delete days[i]; else days[i] = true;
+      x.className = days[i] ? "on" : "";
+    };
+    dbox.appendChild(x);
+  });
+  dbox.hidden = rep.value !== "days";
+  rep.onchange = function () { dbox.hidden = rep.value !== "days"; };
+  s.appendChild(dbox);
+
+  var msg = el("div", "note");
+  s.appendChild(msg);
+
+  var two = el("div", "two");
+  var no = el("button", "btn gray", "Close");
+  var yes = el("button", "btn", item ? "Save" : "Schedule");
+  no.type = yes.type = "button";
+  no.onclick = function () { if (!busy) closeSheet(); };
+  two.appendChild(no);
+  two.appendChild(yes);
+  s.appendChild(two);
+
+  yes.onclick = async function () {
+    if (busy) return;
+    var at = new Date(dt.value).getTime();
+    if (!at) { msg.textContent = "Pick a date and time"; return; }
+    var body = {
+      sendAt: at,
+      repeatType: rep.value,
+      repeatDays: Object.keys(days).map(Number),
+      text: (txt ? txt.value : $("text").value).trim()
+    };
+    setBusy(true);
+    yes.disabled = no.disabled = true;
+    try {
+      if (item) {
+        await api("/api/broadcast/" + id + "/scheduled/" + item.id, "PUT", body);
+        closeSheet();
+        showSched();
+      } else {
+        if (file) { msg.textContent = "Uploading..."; body.media = await upload(file); }
+        await api("/api/broadcast/" + id + "/scheduled", "POST", body);
+        closeSheet();
+        $("text").value = "";
+        clearFile();
+        note("Scheduled for " + when(at), true);
+      }
+    } catch (e) {
+      msg.textContent = e.message;
+      yes.disabled = no.disabled = false;
+    }
+    setBusy(false);
+  };
+}
+
+$("clock").onclick = function () {
+  if (busy || !cur) return;
+  if (file && fileType(file) === "file") { note("PDF and other files can only be sent now"); return; }
+  if (!file && !$("text").value.trim()) { note("Type a message or choose a file first"); return; }
+  note("");
+  scheduleSheet(null);
+};
+
+async function showSched() {
+  var id = cur.list.id;
+  frame("sched", "Scheduled messages", cur.list.name);
+  $("body").appendChild(el("div", "empty", "Loading..."));
+  try {
+    var d = await api("/api/broadcast/" + id + "/scheduled");
+    if (view !== "sched") return;
+    var b = $("body");
+    b.innerHTML = "";
+    if (!d.items.length) b.appendChild(el("div", "empty", "Nothing scheduled"));
+    d.items.forEach(function (it) {
+      var label = it.text || it.media_name || "Attachment";
+      var rep = it.repeat_type === "daily" ? " · Daily" : it.repeat_type === "days" ? " · Selected days" : "";
+      var r = makeRow(label, when(it.send_ms) + rep, "");
+      r.onclick = function () {
+        var s = openSheet(label.slice(0, 60));
+        menuItem(s, "Edit", function () { scheduleSheet(it); });
+        menuItem(s, "Cancel this message", async function () {
+          closeSheet();
+          try { await api("/api/broadcast/" + id + "/scheduled/" + it.id, "DELETE"); showSched(); }
+          catch (e) { note(e.message); }
+        }, true);
+      };
+      b.appendChild(r);
+    });
+  } catch (e) {
+    $("body").innerHTML = "";
+    note(e.message);
+  }
+}
+
+/* ---------- buttons ---------- */
+$("main").onclick = function () {
+  if (view === "lists") showEdit(null);
+  else if (view === "edit") saveList();
+};
+
+function goBack() {
+  if (!$("ov").hidden) { if (!busy) closeSheet(); return; }
+  if (busy) return;
+  if (view === "sched") { openList(cur.list.id); return; }
+  if (view === "edit" && draft.id) { openList(draft.id); return; }
+  if (view !== "lists") { showLists(); return; }
+  if (EMBED) {
+    try { window.parent.closeRight(); return; } catch (e) {}
+  }
+  window.location.href = "index.html";
+}
+$("back").onclick = goBack;
+
+// phone back button goes one screen back, same as the arrow
+if (!EMBED) {
+  history.pushState({ b: 1 }, "");
+  window.addEventListener("popstate", function () {
+    if (view === "lists" && $("ov").hidden) { window.location.replace("index.html"); return; }
+    history.pushState({ b: 1 }, "");
+    goBack();
+  });
+}
+
+// shows scheduled messages after they go out
+setInterval(function () {
+  if (view === "chat" && cur && !busy && $("ov").hidden && !document.hidden) {
+    var playing = Array.prototype.some.call(document.querySelectorAll("video,audio"), function (m) { return !m.paused; });
+    if (!playing) openList(cur.list.id, true);
+  }
+}, 20000);
+
+showLists();
+})();
+</script>
+<script src="ripple.js"></script>
+</body>
+</html>
