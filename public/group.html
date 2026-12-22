@@ -612,6 +612,24 @@ html:not([data-theme="light"]) #nm.disap::after { filter: none; }
   .ltext { font-size: 14px; margin: 2px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .lrow .gi-mk, .lrow .gi-rm { flex: none; }
   .lstar { margin-left: auto; padding: 8px; display: flex; }
+    .ipage.pvw { background: #ffffff; color: #1c2a21; }
+  .pvw .ihead { height: 64px; border: 0; background: #e3f7e0; }
+  .pvw .iback { width: 44px; height: 44px; padding: 0; align-items: center; justify-content: center; color: #0a5d10; }
+  .pvw .iback svg { width: 22px; height: 22px; }
+  .pvw .ititle { font-size: 18px; color: #0a5d10; }
+  .pvw .lstar { padding: 0; margin-right: 12px; }
+  .pv-row { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid #e8eee9; max-width: 700px; margin: 0 auto; box-sizing: border-box; cursor: pointer; }
+  .pv-av { width: 40px; height: 40px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 600; }
+  .pv-main { flex: 1; min-width: 0; }
+  .pv-top { display: flex; justify-content: space-between; gap: 8px; font-size: 15px; font-weight: 600; }
+  .pv-time { flex: none; font-size: 12px; font-weight: 400; color: #5d6b62; }
+  .pv-text { font-size: 14px; color: #3f4d44; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pv-thumb { width: 48px; height: 48px; border-radius: 10px; flex: none; background: center/cover no-repeat; }
+  .pv-row.pv-sc { gap: 8px; padding-right: 8px; cursor: default; }
+  .pv-name { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pv-sub { font-size: 13px; color: #5d6b62; margin-top: 4px; }
+  .pv-btn { flex: none; min-height: 44px; padding: 0 8px; border: 0; background: none; font-size: 13px; font-weight: 600; cursor: pointer; color: #0a5d10; }
+  .pv-btn.del { color: #b3261e; }
 </style>
 </head>
 <body>
@@ -5161,8 +5179,50 @@ function lthumb(url) {
   t.style.backgroundImage = 'url("' + url.replace("/upload/", "/upload/w_100,h_100,c_fill/") + '")';
   return t;
 }
+function pvTime(s) {
+  var d = new Date(s);
+  if (isNaN(d.getTime())) return "";
+  var now = new Date();
+  var y = new Date(); y.setDate(y.getDate() - 1);
+  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
+  if (d.toDateString() === y.toDateString()) return "Yesterday";
+  if (d.getFullYear() !== now.getFullYear()) return shortDate(s);
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
+function pvRow(m, name) {
+  var bg = ["#dff3e4", "#e4f1fb", "#fdf0d5", "#f3e8ff"];
+  var row = document.createElement("div");
+  row.className = "pv-row";
+  var av = document.createElement("div");
+  av.className = "pv-av";
+  av.style.background = bg[(Number(m.sender_id) || 0) % bg.length];
+  av.textContent = (Array.from(String(name).trim())[0] || "?").toUpperCase();
+  var main = document.createElement("div");
+  main.className = "pv-main";
+  var top = document.createElement("div");
+  top.className = "pv-top";
+  var a = document.createElement("span");
+  a.textContent = name;
+  var b = document.createElement("span");
+  b.className = "pv-time";
+  b.textContent = pvTime(m.created_at);
+  top.append(a, b);
+  var tx = document.createElement("div");
+  tx.className = "pv-text";
+  tx.textContent = snippet(m);
+  main.append(top, tx);
+  row.append(av, main);
+  if (m.image_url && !m.file_removed) {
+    var th = document.createElement("div");
+    th.className = "pv-thumb";
+    th.style.backgroundImage = 'url("' + m.image_url.replace("/upload/", "/upload/w_100,h_100,c_fill/") + '")';
+    row.appendChild(th);
+  }
+  return row;
+}
 async function openStarred() {
   var pg = makePage("Starred messages");
+  pg.classList.add("pvw");
   var st = document.createElement("span");
   st.className = "lstar";
   st.innerHTML = icon(P.star).replace('fill="none"', 'fill="#e0a800"').replace('stroke="currentColor"', 'stroke="#e0a800"');
@@ -5179,24 +5239,7 @@ async function openStarred() {
   if (!items.length) { list.appendChild(noteLine("No starred messages")); return; }
   items.forEach(function (raw) {
     var m = norm(raw);
-    var row = document.createElement("div");
-    row.className = "lrow";
-    if (m.image_url && !m.file_removed) row.appendChild(lthumb(m.image_url));
-    var main = document.createElement("div");
-    main.className = "lmain";
-    var top = document.createElement("div");
-    top.className = "ltop";
-    var a = document.createElement("span");
-    a.textContent = senderLabel(m);
-    var b = document.createElement("span");
-    b.className = "lsub";
-    b.textContent = shortDate(m.created_at);
-    top.append(a, b);
-    var tx = document.createElement("div");
-    tx.className = "ltext";
-    tx.textContent = snippet(m);
-    main.append(top, tx);
-    row.appendChild(main);
+    var row = pvRow(m, senderLabel(m));
     row.onclick = function () { pg.remove(); goToMessage(m.id, m.created_at); };
     list.appendChild(row);
   });
@@ -6598,8 +6641,21 @@ function schedSwitch(body) {
   });
 }
 
+function pvWhen(it) {
+  var d = new Date(Number(it.send_ms));
+  var tm = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
+  if (it.repeat_type === "daily") return "Daily, " + tm;
+  if (it.repeat_type === "days") {
+    var full = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"];
+    var ds = String(it.repeat_days || "").split(",").filter(Boolean).map(Number);
+    var names = ds.length === 1 ? full[ds[0]] : ds.map(function (i) { return full[i].slice(0, 3); }).join(", ");
+    return names + ", " + tm;
+  }
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }) + ", " + tm + ", once";
+}
 async function showSched() {
   var pg = makePage("Scheduled messages");
+  pg.classList.add("pvw");
   var list = document.createElement("div");
   list.className = "ibody";
   pg.appendChild(list);
@@ -6613,23 +6669,19 @@ async function showSched() {
     if (!r.data.items.length) list.appendChild(noteLine("Nothing scheduled"));
     r.data.items.forEach(function (it) {
       var row = document.createElement("div");
-      row.className = "lrow";
-      row.style.cursor = "default";
-      if (it.media_type === "image" && it.media_url) row.appendChild(lthumb(it.media_url));
+      row.className = "pv-row pv-sc";
       var main = document.createElement("div");
-      main.className = "lmain";
+      main.className = "pv-main";
       var tx = document.createElement("div");
-      tx.className = "ltext";
+      tx.className = "pv-name";
       tx.textContent = it.text || it.media_name || it.media_type;
-      var when = new Date(Number(it.send_ms)).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
-      var rep = { once: "Once", daily: "Daily", days: "Selected days" }[it.repeat_type] || it.repeat_type;
       var sub = document.createElement("div");
-      sub.className = "lsub";
-      sub.textContent = (it.mine ? "You" : it.username) + ", " + when + ", " + rep;
+      sub.className = "pv-sub";
+      sub.textContent = pvWhen(it) + (it.mine ? "" : ", by " + it.username);
       main.append(tx, sub);
       row.appendChild(main);
-      if (it.mine) row.appendChild(mkBtn("Edit", "gi-mk", function () { pg.remove(); scheduleSheet(it); }));
-      if (it.canDelete) row.appendChild(mkBtn("Delete", "gi-rm", async function () {
+      if (it.mine) row.appendChild(mkBtn("Edit", "pv-btn", function () { pg.remove(); scheduleSheet(it); }));
+      if (it.canDelete) row.appendChild(mkBtn("Delete", "pv-btn del", async function () {
         if (!(await askConfirm("Delete scheduled message?", "It will not be sent.", "Delete", true))) return;
         var d = await sApi("DELETE", "/" + it.id);
         if (!d.ok) toast(d.data.error || "Could not delete");
