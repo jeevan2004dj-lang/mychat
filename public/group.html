@@ -584,7 +584,17 @@ html:not([data-theme="light"]) #nm.disap::after { filter: none; }
   .sch .clip button { border: 0; background: none; color: var(--txt); font-size: 20px; padding: 4px; cursor: pointer; }
   .sch .clip span { flex: 1; min-width: 0; font-size: 13px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sch input[type=date].fld { padding: 10px 12px; border: 1px solid var(--bd); border-radius: 12px; font: inherit; background: var(--inb); color: var(--txt); }
-  .sch .pm-lbl { text-align: center; }
+  .sch { max-width: 800px; }
+  .sch .cols { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 0 40px; }
+  .sch .col { flex: 1 1 300px; max-width: 380px; min-width: 0; }
+  .sch .pm-lbl { font-size: 16px; font-weight: 700; color: var(--txt); margin: 22px 0 10px; }
+  .sch .cols .col:last-child .pm-lbl { margin-top: 22px; }
+  .sch .col .pm-seg { justify-content: flex-start; margin: 0 0 10px; }
+  .sch .pm-ap { gap: 0; border: 1px solid var(--bd); border-radius: 10px; overflow: hidden; }
+  .sch .pm-ap button { border: 0; border-radius: 0; padding: 5px 14px; font-size: 14px; background: var(--inb); }
+  .sch .pm-ap button.on { background: color-mix(in srgb, var(--accent) 22%, var(--inb)); font-weight: 700; }
+  .schpg .foot { justify-content: flex-end; padding-left: max(16px, calc((100% - 760px) / 2)); padding-right: max(16px, calc((100% - 760px) / 2)); }
+  @media (min-width: 720px) { .schpg .foot button, .schpg .foot button.ok { flex: 0 0 160px; } }
 </style>
 </head>
 <body>
@@ -675,7 +685,6 @@ html:not([data-theme="light"]) #nm.disap::after { filter: none; }
     <button class="iconbtn" id="plusBtn" type="button" aria-label="Attach"></button>
     <button class="iconbtn" id="emojiBtn" type="button" aria-label="Emoji"></button>
     <textarea id="inp" rows="1" placeholder="Type a message" autocomplete="off" maxlength="2000"></textarea>
-    <button class="iconbtn" id="clockBtn" type="button" aria-label="Schedule">🕒</button>
     <button class="send" id="send" type="button" aria-label="Send"></button>
   </footer>
 
@@ -5174,6 +5183,7 @@ function openMenu(ev) {
     ["Starred messages", openStarred],
     ["Appearance", openLook],
        ["Reminders", openReminders],
+    ["Schedule message", openSchedule],
     ["Scheduled messages", showSched],
     [gmuted ? "Unmute notifications" : "Mute notifications", toggleMute],
     ["Clear chat", clearChat],
@@ -6581,6 +6591,7 @@ function scheduleSheet(item) {
   var pg = makePage(item ? "Edit schedule" : "Schedule message");
   var scroll = document.createElement("div");
   scroll.className = "ibody";
+  pg.classList.add("schpg");
   var box = document.createElement("div");
   box.className = "sch";
   scroll.appendChild(box);
@@ -6594,8 +6605,13 @@ function scheduleSheet(item) {
     return n;
   }
 
+  // two columns on a wide screen, one column on a phone
+  var cols = add("div", "cols");
+  var colA = add("div", "col", "", cols);
+  var colB = add("div", "col", "", cols);
+
   // message box with attach button inside
-  var comp = add("div", "compose");
+  var comp = add("div", "compose", "", colA);
   var txt = add("textarea", "", "", comp);
   txt.rows = 4;
   txt.placeholder = "Message or caption";
@@ -6628,9 +6644,9 @@ function scheduleSheet(item) {
   function ymd(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
   function plus(n) { var d = new Date(); d.setDate(d.getDate() + n); return ymd(d); }
   var start = new Date(item ? Number(item.send_ms) : Date.now() + 3600000);
-  add("div", "pm-lbl", "Post on");
-  var chips = add("div", "pm-seg");
-  var dt = add("input", "fld");
+  add("div", "pm-lbl", "Post on", colA);
+  var chips = add("div", "pm-seg", "", colA);
+  var dt = add("input", "fld", "", colA);
   dt.type = "date"; dt.min = plus(0); dt.max = plus(365); dt.value = ymd(start);
   var picking = dt.value !== plus(0) && dt.value !== plus(1);
   var dayB = ["Today", "Tomorrow", "Select date"].map(function (name, i) {
@@ -6649,7 +6665,8 @@ function scheduleSheet(item) {
 
   // clock
   var h = start.getHours() % 12 || 12, m = start.getMinutes(), pm = start.getHours() >= 12, mode = "h";
-  var top = add("div", "pm-clk-top");
+  add("div", "pm-lbl", "Time", colB);
+  var top = add("div", "pm-clk-top", "", colB);
   var hi = add("input", "", "", top);
   add("span", "", ":", top).style.fontSize = "26px";
   var mi = add("input", "", "", top);
@@ -6658,7 +6675,7 @@ function scheduleSheet(item) {
   var bAM = mkBtn("AM", "", function () { pm = false; draw(); });
   var bPM = mkBtn("PM", "", function () { pm = true; draw(); });
   apw.append(bAM, bPM);
-  var face = add("div", "pm-face");
+  var face = add("div", "pm-face", "", colB);
   function draw() {
     if (document.activeElement !== hi) hi.value = pad(h);
     if (document.activeElement !== mi) mi.value = pad(m);
@@ -6672,9 +6689,17 @@ function scheduleSheet(item) {
     for (var k = 0; k < 12; k++) {
       var val = mode === "h" ? k || 12 : k * 5;
       var a = k * Math.PI / 6;
+      // hide a number that the selected minute circle would cover
+      var gap = Math.abs(val - m);
+      if (mode === "m" && m % 5 && Math.min(gap, 60 - gap) < 3) continue;
       var n = add("div", "pm-num" + (val === (mode === "h" ? h : m) ? " on" : ""), mode === "h" ? String(val) : pad(val), face);
       n.style.left = (104 + 90 * Math.sin(a)) + "px";
       n.style.top = (104 - 90 * Math.cos(a)) + "px";
+    }
+    if (mode === "m" && m % 5) {
+      var sel = add("div", "pm-num on", pad(m), face);
+      sel.style.left = (104 + 90 * Math.sin(m * Math.PI / 30)) + "px";
+      sel.style.top = (104 - 90 * Math.cos(m * Math.PI / 30)) + "px";
     }
   }
   function setFrom(e) {
@@ -6696,9 +6721,9 @@ function scheduleSheet(item) {
   // repeat (Once by default)
   var type = item ? item.repeat_type : "once";
   var days = String((item && item.repeat_days) || "").split(",").filter(Boolean).map(Number);
-  add("div", "pm-lbl", "Repeat");
-  var reps = add("div", "pm-seg");
-  var dbox = add("div", "pm-seg");
+  add("div", "pm-lbl", "Repeat", colA);
+  var reps = add("div", "pm-seg", "", colA);
+  var dbox = add("div", "pm-seg", "", colA);
   function paintRep() {
     reps.innerHTML = "";
     [["once", "Once"], ["daily", "Daily"], ["days", "Selected days"]].forEach(function (o) {
@@ -6760,12 +6785,12 @@ function scheduleSheet(item) {
   pg.appendChild(foot);
   paintRep(); paintDays(); draw();
 }
-$("clockBtn").onclick = async function () {
+async function openSchedule() {
   var r = await sApi("GET");
   if (!r.ok) { toast(r.data.error || "Could not load"); return; }
   if (!r.data.canSchedule) { toast("Scheduling is turned off by admins"); return; }
   scheduleSheet(null);
-};
+}
 
 /* ---------- Page events ---------- */
 window.addEventListener("pagehide", function () {
