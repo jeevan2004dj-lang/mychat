@@ -3249,6 +3249,7 @@ function reminderItems(rows) {
       id: Number(r.id),
       message_id: Number(r.message_id),
       remind_ms: Number(r.remind_ms),
+      from: r.from_name || "",
       preview: (!r.text && !r.image_url && !r.media_url && Number(r.deleted) !== 0) || Number(r.deleted) === 1
         ? "This message was deleted"
         : previewText(r)
@@ -3268,11 +3269,11 @@ app.get("/api/reminders", apiAuth, async function (req, res) {
       const [gm] = await db.query("SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?", [chatId, me]);
       if (!gm.length) return res.status(403).json({ error: "Not allowed" });
       const [grows] = await db.query(
-        "SELECT r.id, r.message_id, r.remind_ms, m.text, m.image_url, m.media_url, m.media_type, m.deleted " +
-        "FROM reminders r LEFT JOIN group_messages m ON m.id = r.message_id " +
+        "SELECT r.id, r.message_id, r.remind_ms, m.text, m.image_url, m.media_url, m.media_type, m.deleted, IF(m.sender_id = ?, 'You', u.username) AS from_name " +
+        "FROM reminders r LEFT JOIN group_messages m ON m.id = r.message_id LEFT JOIN users u ON u.id = m.sender_id " +
         "WHERE r.user_id = ? AND r.chat_id = ? AND r.is_group = 1 AND r.status = 'pending' " +
         "ORDER BY r.remind_ms ASC, r.id ASC",
-        [me, chatId]
+        [me, me, chatId]
       );
       return res.json({ items: reminderItems(grows), max: REMIND_MAX });
     }
@@ -3281,11 +3282,11 @@ app.get("/api/reminders", apiAuth, async function (req, res) {
     if (!chat || !isMember(chat, me)) return res.status(403).json({ error: "Not allowed" });
 
     const [rows] = await db.query(
-      "SELECT r.id, r.message_id, r.remind_ms, m.text, m.image_url, m.media_url, m.media_type, m.deleted " +
-      "FROM reminders r LEFT JOIN messages m ON m.id = r.message_id " +
+      "SELECT r.id, r.message_id, r.remind_ms, m.text, m.image_url, m.media_url, m.media_type, m.deleted, IF(m.sender_id = ?, 'You', u.username) AS from_name " +
+      "FROM reminders r LEFT JOIN messages m ON m.id = r.message_id LEFT JOIN users u ON u.id = m.sender_id " +
       "WHERE r.user_id = ? AND r.chat_id = ? AND r.is_group = 0 AND r.status = 'pending' " +
       "ORDER BY r.remind_ms ASC, r.id ASC",
-      [me, chatId]
+      [me, me, chatId]
     );
     res.json({ items: reminderItems(rows), max: REMIND_MAX });
   } catch (e) {
