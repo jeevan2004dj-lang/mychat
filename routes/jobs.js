@@ -174,8 +174,9 @@ router.get("/channels", wrap(async function (req, res) {
     let fresh = 0;
     if (followed && cf) {
       const [n] = await db.query(
-        "SELECT COUNT(*) AS n FROM jobs j WHERE j.status = 'open' AND j.country IN (?) AND j.created_ms > ?" + cf.sql,
-        [countries, fmap[Number(c.id)]].concat(cf.params)
+      "SELECT COUNT(*) AS n FROM jobs j WHERE j.status = 'open' AND j.country IN (?) AND j.created_ms > ?" + cf.sql +
+        " AND NOT EXISTS (SELECT 1 FROM job_actions x WHERE x.job_id = j.id AND x.user_id = ? AND x.action IN ('applied','unavail'))",
+        [countries, fmap[Number(c.id)]].concat(cf.params, [me])
       );
       fresh = Number(n[0].n);
     }
@@ -208,10 +209,20 @@ router.get("/list", wrap(async function (req, res) {
   const me = Number(req.user.id);
   const slug = String(req.query.channel || "all");
   const before = Number(req.query.before) || 0;
-  const cf = (slug === "saved" || slug === "liked")
-    ? { sql: " AND EXISTS (SELECT 1 FROM job_marks s WHERE s.job_id = j.id AND s.kind = ? AND s.user_id = ?)",
-        params: [slug === "saved" ? "save" : "like", me] }
-    : await chanFilter(slug);
+  let cf;
+  if (slug === "saved" || slug === "liked") {
+    cf = { sql: " AND EXISTS (SELECT 1 FROM job_marks s WHERE s.job_id = j.id AND s.kind = ? AND s.user_id = ?)",
+      params: [slug === "saved" ? "save" : "like", me] };
+  } else if (slug === "applied") {
+    cf = { sql: " AND EXISTS (SELECT 1 FROM job_actions x WHERE x.job_id = j.id AND x.user_id = ? AND x.action = 'applied')",
+      params: [me] };
+  } else {
+    cf = await chanFilter(slug);
+    if (cf) {
+      cf.sql += " AND NOT EXISTS (SELECT 1 FROM job_actions x WHERE x.job_id = j.id AND x.user_id = ? AND x.action IN ('applied','unavail'))";
+      cf.params = cf.params.concat([me]);
+    }
+  }
   if (!cf) return res.status(404).json({ error: "Channel not found" });
   const countries = await myCountries(me);
   const q = req.query, old = q.sort === "old";
@@ -264,7 +275,9 @@ router.post("/react", wrap(async function (req, res) {
 // How many jobs I saved and liked
 router.get("/counts", wrap(async function (req, res) {
   const [m] = await db.query("SELECT s.kind, COUNT(*) AS n FROM job_marks s JOIN jobs j ON j.id = s.job_id WHERE s.user_id = ? AND j.status = 'open' GROUP BY s.kind", [Number(req.user.id)]);
-  const o = { saved: 0, liked: 0 };
+  const o = { saved: 0, liked: 0, applied: 0 };
+  const [ap] = await db.query("SELECT COUNT(*) AS n FROM job_actions a JOIN jobs j ON j.id = a.job_id WHERE a.user_id = ? AND a.action = 'applied' AND j.status = 'open'", [Number(req.user.id)]);
+  o.applied = Number(ap[0].n);
   m.forEach(function (r) { if (r.kind === "save") o.saved = Number(r.n); if (r.kind === "like") o.liked = Number(r.n); });
   res.json(o);
 }));
