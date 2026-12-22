@@ -869,36 +869,82 @@
     } catch (e) { alert(e.message || "Could not lock this " + (kind === "group" ? "group" : "chat")); }
   }
 
-  // Box to create the secret code (first time only)
-  function askNewCode(onDone) {
-    var ov = mk("div", "position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:300;display:flex;align-items:center;justify-content:center;padding:16px");
-    var box = mk("div", "background:#fff;border-radius:14px;width:100%;max-width:340px;padding:16px;display:flex;flex-direction:column;gap:10px;font-size:15px");
-    var fs = "padding:10px;border:1px solid #d5ded5;border-radius:10px;font-size:15px;width:100%;box-sizing:border-box";
-    box.innerHTML = '<b style="color:#1f5a36">Create your secret code</b>' +
-      '<div style="font-size:13px;color:#6b7b71">Type this code in the home search bar to open your hidden chats. 4 to 30 characters.</div>';
-    var c1 = mk("input", fs); c1.type = "password"; c1.placeholder = "Secret code"; c1.maxLength = 30; c1.autocomplete = "off";
-    var c2 = mk("input", fs); c2.type = "password"; c2.placeholder = "Type it again"; c2.maxLength = 30; c2.autocomplete = "off";
-    var msg = mk("div", "font-size:13px;color:#b3402f;min-height:16px");
-    var go = mk("button", "padding:11px;border:none;border-radius:20px;background:#4caf7a;color:#fff;font-weight:600;font-size:14px;cursor:pointer", "Save and lock chat");
-    var cancel = mk("button", "padding:11px;border:none;border-radius:20px;background:#eaf7ee;color:#1f5a36;font-weight:600;font-size:14px;cursor:pointer", "Cancel");
-    [c1, c2, msg, go, cancel].forEach(function (e) { box.appendChild(e); });
-    ov.appendChild(box);
-    document.body.appendChild(ov);
+  // Popup in the latest style (used by Hide and lock)
+  function lockBox(title, text, okLabel) {
+    if (!document.getElementById("hlCss")) {
+      var css = mk("style");
+      css.id = "hlCss";
+      css.textContent =
+        ".hl-ov{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:300;display:flex;align-items:center;justify-content:center;padding:16px}" +
+        ".hl-box{background:var(--inb,#fff);color:var(--txt,#1c2a21);width:100%;max-width:300px;max-height:100%;overflow-y:auto;box-sizing:border-box;padding:22px 20px 16px;border-radius:22px;text-align:center}" +
+        ".hl-box .hl-ic{width:52px;height:52px;margin:0 auto 12px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#e6f6ec;color:#1f6b40}" +
+        ".hl-box .hl-t{font-size:17px;font-weight:600;margin-bottom:6px}" +
+        ".hl-box .hl-p{font-size:14px;color:var(--sub,#6b7b71);margin-bottom:16px}" +
+        ".hl-box .hl-in{width:100%;box-sizing:border-box;margin:0 0 10px;padding:11px 14px;border:1.5px solid var(--bd,#d5ded5);border-radius:14px;font-size:16px;font-family:inherit;background:var(--inb,#fff);color:var(--txt,#1c2a21);outline:none}" +
+        ".hl-box .hl-in:focus{border-color:var(--accent,#4caf7a)}" +
+        ".hl-box .hl-err{font-size:13px;color:#d64533;min-height:16px;margin-bottom:8px}" +
+        ".hl-box .hl-row{display:flex;gap:10px}" +
+        ".hl-box .hl-btn{flex:1;padding:11px;border:0;border-radius:22px;font-size:14px;font-weight:600;font-family:inherit;cursor:pointer;background:rgba(128,128,128,.15);color:var(--txt,#1c2a21)}" +
+        ".hl-box .hl-ok{background:var(--accent,#4caf7a);color:#fff}" +
+        ".hl-box .hl-btn:disabled{opacity:.5}";
+      document.head.appendChild(css);
+    }
+    var ov = mk("div");
+    ov.className = "hl-ov";
+    var box = mk("div");
+    box.className = "hl-box";
+    box.innerHTML = '<div class="hl-ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>' +
+      '<div class="hl-t"></div><div class="hl-p"></div><div></div><div class="hl-row"></div>';
+    box.children[1].textContent = title;
+    box.children[2].textContent = text;
+    function btn(label, cls) {
+      var b = mk("button");
+      b.type = "button";
+      b.className = "hl-btn " + cls;
+      b.textContent = label;
+      box.children[4].appendChild(b);
+      return b;
+    }
+    var cancel = btn("Cancel", "");
+    var ok = btn(okLabel, "hl-ok");
     cancel.onclick = function () { ov.remove(); };
     ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
-    go.onclick = async function () {
+    ov.appendChild(box);
+    document.body.appendChild(ov);
+    return { ov: ov, body: box.children[3], ok: ok };
+  }
+
+  // Box to create the secret code (first time only)
+  function askNewCode(what, onDone) {
+    var p = lockBox("Create your secret code", "Type this code in the home search bar to open your hidden chats. 4 to 30 characters.", "Save");
+    function field(label) {
+      var i = mk("input");
+      i.className = "hl-in";
+      i.type = "password";
+      i.placeholder = label;
+      i.maxLength = 30;
+      i.autocomplete = "new-password";
+      p.body.appendChild(i);
+      return i;
+    }
+    var c1 = field("Secret code");
+    var c2 = field("Type it again");
+    var msg = mk("div");
+    msg.className = "hl-err";
+    p.body.appendChild(msg);
+    p.ok.onclick = async function () {
       msg.textContent = "";
       var a = c1.value.trim(), b = c2.value.trim();
       if (a.length < 4) { msg.textContent = "Use at least 4 characters"; return; }
       if (a !== b) { msg.textContent = "The two codes do not match"; return; }
-      go.disabled = true;
+      p.ok.disabled = true;
       try {
         await lockApi("POST", "/api/chats/lock/set", { code: a });
-        ov.remove();
+        p.ov.remove();
         onDone();
       } catch (e) {
         msg.textContent = e.message || "Failed";
-        go.disabled = false;
+        p.ok.disabled = false;
       }
     };
   }
@@ -908,9 +954,10 @@
     try {
       var st = await lockApi("GET", "/api/chats/lock/status");
       if (st.hasCode) {
-        if (confirm("Hide and lock this " + what + "? It will move to your locked page.")) doLock(kind, id, onDone);
+        var p = lockBox("Hide and lock this " + what + "?", "It will move to your locked page.", "Hide");
+        p.ok.onclick = function () { p.ov.remove(); doLock(kind, id, onDone); };
       } else {
-        askNewCode(function () { doLock(kind, id, onDone); });
+        askNewCode(what, function () { doLock(kind, id, onDone); });
       }
     } catch (e) { alert(e.message || "Something went wrong"); }
   }
