@@ -66,6 +66,22 @@ html, body { height: 100%; margin: 0; background: #f4f9f4; color: #111; }
 .two { display: flex; gap: 8px; }
 .two .btn { flex: 1; }
 .btn.gray { background: #eceff0; color: #111; }
+  .pm-clk-ov { --accent:#2e9e26; --bar:#e4f6e1; --inb:#fff; --bd:#d9dfd9; --txt:#111; position: fixed; inset: 0; z-index: 95; background: rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.pm-clk { background: var(--inb); color: var(--txt); border-radius: 20px; padding: 18px; width: 100%; max-width: 320px; box-sizing: border-box; }
+.pm-clk-top { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 14px; }
+.pm-clk-in { width: 74px; height: 64px; text-align: center; font-size: 34px; border: 2px solid var(--bd); border-radius: 12px; background: var(--inb); color: var(--txt); font-family: inherit; box-sizing: border-box; }
+.pm-clk-in.on { border-color: var(--accent); background: var(--bar); }
+.pm-ap { display: flex; flex-direction: column; gap: 6px; margin-left: 6px; }
+.pm-ap button { padding: 8px 10px; border: 1px solid var(--bd); border-radius: 8px; background: var(--inb); color: var(--txt); font-weight: 600; cursor: pointer; }
+.pm-ap button.on { border-color: var(--accent); background: var(--bar); }
+.pm-face { position: relative; width: 240px; height: 240px; border-radius: 50%; background: rgba(128,128,128,.14); margin: 0 auto; touch-action: none; }
+.pm-num { position: absolute; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 15px; pointer-events: none; }
+.pm-num.on { background: var(--accent); color: #fff; font-weight: 700; }
+.pm-hand { position: absolute; left: 119px; top: 30px; width: 2px; height: 90px; background: var(--accent); transform-origin: 50% 100%; pointer-events: none; }
+.pm-pivot { position: absolute; left: 115px; top: 115px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); pointer-events: none; }
+.pm-clk-btns { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
+.pm-clk-btns button { padding: 10px 18px; border-radius: 10px; border: 1px solid var(--bd); background: var(--inb); color: var(--txt); font-weight: 600; cursor: pointer; }
+.pm-clk-btns button.ok { background: var(--accent); color: #fff; border-color: var(--accent); }
 </style>
 </head>
 <body>
@@ -515,7 +531,81 @@ function localValue(ms) {
   d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
   return d.toISOString().slice(0, 16);
 }
+function pad(n) { return n < 10 ? "0" + n : "" + n; }
 
+function openClock(init, onOk) {
+  var st = { h: init.h, m: init.m, ap: init.ap, mode: "h" };
+  var ov = el("div", "pm-clk-ov"), bx = el("div", "pm-clk");
+  var top = el("div", "pm-clk-top"), apw = el("div", "pm-ap");
+  var hi = el("input", "pm-clk-in"), mi = el("input", "pm-clk-in");
+  var bAM = el("button", "", "AM"), bPM = el("button", "", "PM");
+  var face = el("div", "pm-face"), btns = el("div", "pm-clk-btns");
+  var bc = el("button", "", "Cancel"), bo = el("button", "ok", "OK");
+  [hi, mi].forEach(function (i) { i.type = "text"; i.inputMode = "numeric"; i.maxLength = 2; });
+  [bAM, bPM, bc, bo].forEach(function (b) { b.type = "button"; });
+  apw.append(bAM, bPM);
+  top.append(hi, el("span", "", ":"), mi, apw);
+  btns.append(bc, bo);
+  bx.append(top, face, btns);
+  ov.appendChild(bx);
+
+  function sync() { hi.value = pad(st.h); mi.value = pad(st.m); }
+  function marks() {
+    hi.className = "pm-clk-in" + (st.mode === "h" ? " on" : "");
+    mi.className = "pm-clk-in" + (st.mode === "m" ? " on" : "");
+    bAM.className = st.ap === "AM" ? "on" : "";
+    bPM.className = st.ap === "PM" ? "on" : "";
+  }
+  function draw() {
+    face.innerHTML = "";
+    var hand = el("div", "pm-hand");
+    hand.style.transform = "rotate(" + (st.mode === "h" ? (st.h % 12) * 30 : st.m * 6) + "deg)";
+    face.append(hand, el("div", "pm-pivot"));
+    for (var k = 0; k < 12; k++) {
+      var v = st.mode === "h" ? (k || 12) : k * 5;
+      var a = k * Math.PI / 6;
+      var on = v === (st.mode === "h" ? st.h : st.m);
+      var n = el("div", "pm-num" + (on ? " on" : ""), st.mode === "m" ? pad(v) : String(v));
+      n.style.left = (104 + 90 * Math.sin(a)) + "px";
+      n.style.top = (104 - 90 * Math.cos(a)) + "px";
+      face.appendChild(n);
+    }
+    marks();
+  }
+  function pick(ev) {
+    var r = face.getBoundingClientRect();
+    var ang = Math.atan2(ev.clientX - r.left - r.width / 2, -(ev.clientY - r.top - r.height / 2)) * 180 / Math.PI;
+    if (ang < 0) ang += 360;
+    if (st.mode === "h") st.h = (Math.round(ang / 30) % 12) || 12;
+    else st.m = Math.round(ang / 6) % 60;
+    sync(); draw();
+  }
+  var drag = false;
+  face.onpointerdown = function (ev) { drag = true; try { face.setPointerCapture(ev.pointerId); } catch (x) {} pick(ev); };
+  face.onpointermove = function (ev) { if (drag) pick(ev); };
+  face.onpointerup = function () { if (!drag) return; drag = false; if (st.mode === "h") { st.mode = "m"; draw(); } };
+  face.onpointercancel = function () { drag = false; };
+  hi.onfocus = function () { st.mode = "h"; draw(); hi.select(); };
+  mi.onfocus = function () { st.mode = "m"; draw(); mi.select(); };
+  hi.oninput = function () {
+    hi.value = hi.value.replace(/\D/g, "");
+    var v = Number(hi.value);
+    if (v >= 1 && v <= 12) { st.h = v; draw(); }
+  };
+  mi.oninput = function () {
+    mi.value = mi.value.replace(/\D/g, "");
+    var v = Number(mi.value);
+    if (mi.value !== "" && v <= 59) { st.m = v; draw(); }
+  };
+  hi.onblur = mi.onblur = sync;
+  bAM.onclick = function () { st.ap = "AM"; marks(); };
+  bPM.onclick = function () { st.ap = "PM"; marks(); };
+  bc.onclick = function () { ov.remove(); };
+  ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
+  bo.onclick = function () { ov.remove(); onOk({ h: st.h, m: st.m, ap: st.ap }); };
+  sync(); draw();
+  document.body.appendChild(ov);
+}
 // item = null for a new one, or the scheduled message being edited
 function scheduleSheet(item) {
   var id = cur.list.id;
@@ -530,11 +620,20 @@ function scheduleSheet(item) {
   }
 
   s.appendChild(el("div", "lbl", "Date and time"));
+   var start = localValue(item ? item.send_ms : Date.now() + 3600000);
   var dt = el("input", "in");
-  dt.type = "datetime-local";
-  dt.value = localValue(item ? item.send_ms : Date.now() + 3600000);
-  dt.min = localValue(Date.now());
+  dt.type = "date";
+  dt.value = start.slice(0, 10);
+  dt.min = localValue(Date.now()).slice(0, 10);
   s.appendChild(dt);
+  var h24 = Number(start.slice(11, 13));
+  var tm = { h: (h24 % 12) || 12, m: Number(start.slice(14, 16)), ap: h24 >= 12 ? "PM" : "AM" };
+  var tb = el("button", "in");
+  tb.type = "button";
+  function showTime() { tb.textContent = "⏰ " + pad(tm.h) + ":" + pad(tm.m) + " " + tm.ap; }
+  tb.onclick = function () { openClock(tm, function (v) { tm = v; showTime(); }); };
+  showTime();
+  s.appendChild(tb);
 
   s.appendChild(el("div", "lbl", "Repeat"));
   var rep = el("select", "in");
@@ -576,7 +675,7 @@ function scheduleSheet(item) {
 
   yes.onclick = async function () {
     if (busy) return;
-    var at = new Date(dt.value).getTime();
+    var at = new Date(dt.value + "T" + pad((tm.h % 12) + (tm.ap === "PM" ? 12 : 0)) + ":" + pad(tm.m)).getTime();
     if (!at) { msg.textContent = "Pick a date and time"; return; }
     var body = {
       sendAt: at,
