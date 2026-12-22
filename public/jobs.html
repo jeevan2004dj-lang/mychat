@@ -560,9 +560,10 @@ function openJob(j) {
 }
 function setMine(j, v) {
   j.mine = v;
-  if (j._el && j._el.parentNode) {
+   var old = j._el;
+  if (old && old.parentNode) {
     var n = jobCard(j);
-    j._el.replaceWith(n);
+    old.replaceWith(n);
   }
 }
 function markJob(id, action) {
