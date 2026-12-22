@@ -578,6 +578,13 @@ html:not([data-theme="light"]) #nm.disap::after { filter: none; }
   .sch .pm-clk-in { width: 56px; height: 46px; font-size: 24px; }
   .sch .pm-seg { justify-content: center; margin: 10px 0; }
   .sch .fld { width: 100%; margin: 0 0 8px; box-sizing: border-box; }
+  .sch .compose { border: 1px solid var(--bd); border-radius: 16px; padding: 10px 12px; }
+  .sch .compose textarea { width: 100%; box-sizing: border-box; border: 0; outline: 0; resize: none; background: none; color: var(--txt); font: inherit; font-size: 16px; }
+  .sch .clip { display: flex; align-items: center; gap: 8px; }
+  .sch .clip button { border: 0; background: none; color: var(--txt); font-size: 20px; padding: 4px; cursor: pointer; }
+  .sch .clip span { flex: 1; min-width: 0; font-size: 13px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sch input[type=date].fld { padding: 10px 12px; border: 1px solid var(--bd); border-radius: 12px; font: inherit; background: var(--inb); color: var(--txt); }
+  .sch .pm-lbl { text-align: center; }
 </style>
 </head>
 <body>
@@ -6579,15 +6586,18 @@ function scheduleSheet(item) {
   scroll.appendChild(box);
   pg.appendChild(scroll);
   pg.querySelector(".iback").onclick = function () { pg.remove(); };
-  function add(tag, cls, text) {
+  function add(tag, cls, text, parent) {
     var n = document.createElement(tag);
     if (cls) n.className = cls;
     if (text) n.textContent = text;
-    box.appendChild(n);
+    (parent || box).appendChild(n);
     return n;
   }
 
-  var txt = add("textarea", "fld");
+  // message box with attach button inside
+  var comp = add("div", "compose");
+  var txt = add("textarea", "", "", comp);
+  txt.rows = 4;
   txt.placeholder = "Message or caption";
   txt.maxLength = 2000;
   txt.value = item ? item.text : inp.value;
@@ -6596,15 +6606,29 @@ function scheduleSheet(item) {
     pick = document.createElement("input");
     pick.type = "file";
     pick.accept = "image/*,video/*,audio/*";
-    var att = add("button", "pm-chip", "\uD83D\uDCCE Add photo, video or audio");
+    var clip = add("div", "clip", "", comp);
+    var att = add("button", "", "\uD83D\uDCCE", clip);
     att.type = "button";
+    att.setAttribute("aria-label", "Add photo, video or audio");
+    var fname = add("span", "", "Photo, video or audio", clip);
+    var rm = add("button", "", "\u2715", clip);
+    rm.type = "button";
+    rm.style.display = "none";
+    var paintFile = function () {
+      var f = pick.files[0];
+      fname.textContent = f ? f.name : "Photo, video or audio";
+      rm.style.display = f ? "" : "none";
+    };
     att.onclick = function () { pick.click(); };
-    pick.onchange = function () { att.textContent = "\uD83D\uDCCE " + (pick.files[0] ? pick.files[0].name : "Add photo, video or audio"); };
+    rm.onclick = function () { pick.value = ""; paintFile(); };
+    pick.onchange = paintFile;
   }
 
+  // post on
   function ymd(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
   function plus(n) { var d = new Date(); d.setDate(d.getDate() + n); return ymd(d); }
   var start = new Date(item ? Number(item.send_ms) : Date.now() + 3600000);
+  add("div", "pm-lbl", "Post on");
   var chips = add("div", "pm-seg");
   var dt = add("input", "fld");
   dt.type = "date"; dt.min = plus(0); dt.max = plus(365); dt.value = ymd(start);
@@ -6623,56 +6647,56 @@ function scheduleSheet(item) {
     dt.style.display = picking ? "" : "none";
   }
 
+  // clock
   var h = start.getHours() % 12 || 12, m = start.getMinutes(), pm = start.getHours() >= 12, mode = "h";
   var top = add("div", "pm-clk-top");
-  var hi = document.createElement("input"), mi = document.createElement("input");
+  var hi = add("input", "", "", top);
+  add("span", "", ":", top).style.fontSize = "26px";
+  var mi = add("input", "", "", top);
   [hi, mi].forEach(function (x) { x.inputMode = "numeric"; x.maxLength = 2; });
-  var apB = mkBtn("", "pm-chip", function () { pm = !pm; draw(); });
-  top.append(hi, mi, apB);
-  var dial = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  dial.setAttribute("viewBox", "0 0 240 240");
-  dial.style.cssText = "display:block;width:230px;height:230px;margin:0 auto;touch-action:none;cursor:pointer";
-  box.appendChild(dial);
+  var apw = add("div", "pm-ap", "", top);
+  var bAM = mkBtn("AM", "", function () { pm = false; draw(); });
+  var bPM = mkBtn("PM", "", function () { pm = true; draw(); });
+  apw.append(bAM, bPM);
+  var face = add("div", "pm-face");
   function draw() {
-    if (document.activeElement !== hi) hi.value = String(h);
+    if (document.activeElement !== hi) hi.value = pad(h);
     if (document.activeElement !== mi) mi.value = pad(m);
     hi.className = "pm-clk-in" + (mode === "h" ? " on" : "");
     mi.className = "pm-clk-in" + (mode === "m" ? " on" : "");
-    apB.textContent = pm ? "PM" : "AM";
-    function xy(a, r) { return [120 + r * Math.sin(a), 120 - r * Math.cos(a)]; }
-    var deg = mode === "h" ? (h % 12) * 30 : m * 6;
-    var p = xy(deg * Math.PI / 180, 92);
-    var col = "hsl(" + deg + ",70%,45%)";
-    var s = '<circle cx="120" cy="120" r="118" fill="rgba(128,128,128,.1)"/>';
-    for (var i = 1; i <= 12; i++) {
-      var q = xy(i * Math.PI / 6, 92);
-      s += '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="16" fill="hsl(' + (i * 30) + ',70%,45%)"/>';
+    bAM.className = pm ? "" : "on";
+    bPM.className = pm ? "on" : "";
+    face.innerHTML = "";
+    add("div", "pm-hand", "", face).style.transform = "rotate(" + (mode === "h" ? (h % 12) * 30 : m * 6) + "deg)";
+    add("div", "pm-pivot", "", face);
+    for (var k = 0; k < 12; k++) {
+      var val = mode === "h" ? k || 12 : k * 5;
+      var a = k * Math.PI / 6;
+      var n = add("div", "pm-num" + (val === (mode === "h" ? h : m) ? " on" : ""), mode === "h" ? String(val) : pad(val), face);
+      n.style.left = (104 + 90 * Math.sin(a)) + "px";
+      n.style.top = (104 - 90 * Math.cos(a)) + "px";
     }
-    s += '<line x1="120" y1="120" x2="' + p[0] + '" y2="' + p[1] + '" stroke="' + col + '" stroke-width="4" stroke-linecap="round"/><circle cx="120" cy="120" r="7" fill="' + col + '"/><circle cx="' + p[0] + '" cy="' + p[1] + '" r="19" fill="' + col + '" stroke="#fff" stroke-width="3"/>';
-    for (var j = 1; j <= 12; j++) {
-      var t = xy(j * Math.PI / 6, 92);
-      s += '<text x="' + t[0] + '" y="' + t[1] + '" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="700" fill="#fff">' + (mode === "h" ? j : pad(j % 12 * 5)) + '</text>';
-    }
-    dial.innerHTML = s;
   }
   function setFrom(e) {
-    var r = dial.getBoundingClientRect();
+    var r = face.getBoundingClientRect();
     var a = Math.atan2(e.clientX - r.left - r.width / 2, r.top + r.height / 2 - e.clientY) * 180 / Math.PI;
     a = (a + 360) % 360;
     if (mode === "h") h = Math.round(a / 30) % 12 || 12;
     else m = Math.round(a / 6) % 60;
     draw();
   }
-  dial.onpointerdown = function (e) { dial.setPointerCapture(e.pointerId); setFrom(e); };
-  dial.onpointermove = function (e) { if (e.buttons) setFrom(e); };
-  dial.onpointerup = function () { mode = "m"; draw(); };
+  face.onpointerdown = function (e) { face.setPointerCapture(e.pointerId); setFrom(e); };
+  face.onpointermove = function (e) { if (e.buttons) setFrom(e); };
+  face.onpointerup = function () { mode = "m"; draw(); };
   hi.onfocus = function () { mode = "h"; draw(); hi.select(); };
   mi.onfocus = function () { mode = "m"; draw(); mi.select(); };
   hi.oninput = function () { var v = Number(hi.value); if (v >= 1 && v <= 12) { h = v; draw(); } };
   mi.oninput = function () { var v = Number(mi.value); if (mi.value && v >= 0 && v <= 59) { m = v; draw(); } };
 
+  // repeat (Once by default)
   var type = item ? item.repeat_type : "once";
   var days = String((item && item.repeat_days) || "").split(",").filter(Boolean).map(Number);
+  add("div", "pm-lbl", "Repeat");
   var reps = add("div", "pm-seg");
   var dbox = add("div", "pm-seg");
   function paintRep() {
@@ -6696,7 +6720,15 @@ function scheduleSheet(item) {
   var foot = document.createElement("div");
   foot.className = "foot";
   var ok = mkBtn("Schedule", "ok", async function () {
-    var at = new Date(dt.value + "T" + pad(h % 12 + (pm ? 12 : 0)) + ":" + pad(m)).getTime();
+    var when = new Date(dt.value + "T" + pad(h % 12 + (pm ? 12 : 0)) + ":" + pad(m));
+    if (type === "days") {
+      if (!days.length) { er.textContent = "Pick at least one day"; return; }
+      // start on the first ticked day that is still in the future
+      for (var i = 0; i < 8 && (days.indexOf(when.getDay()) < 0 || when.getTime() <= Date.now() + 60000); i++) {
+        when.setDate(when.getDate() + 1);
+      }
+    }
+    var at = when.getTime();
     if (!(at > Date.now() + 60000)) { er.textContent = "Pick a time in the future"; return; }
     var body = { sendAt: at, repeatType: type, repeatDays: days, text: txt.value.trim() };
     var f = pick && pick.files[0];
