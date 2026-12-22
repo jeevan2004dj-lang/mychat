@@ -160,6 +160,22 @@ WORKDAY.push(
   ["Ford","ford","wd5","FordCareers"],["Lenovo","lenovo","wd3","LenovoCareers"],
   ["Yahoo","yahoo","wd5","careers"],["Uber WD","uber","wd5","Uber"]
 );
+/* ---------- remove broken companies ---------- */
+const BROKEN = [
+  "HubSpot","Postman","BrowserStack","Sprinklr","PhonePe","Grammarly","Confluent","Unity",
+  "Amplitude","Cohesity","DocuSign","DoorDash","Vimeo","Medallia","Darwinbox","Capillary",
+  "Mindbody","Veeva","Coupa","Medidata","Opendoor","Zynga","Zendesk","Checkmarx",
+  "Cybereason","Illumio","Arista","Palo Alto","Nutanix GH","Moveworks","Postman GH","Rapido",
+  "Ather","Zepto","CRED","Whatfix","CleverTap","Gojek","upGrad","Kong",
+  "Plaid","ShareChat","Retool","Rippling","Cars24 LV","Genpact","Wells Fargo","VMware",
+  "NetApp","AMD"
+];
+[GREENHOUSE, LEVER, ASHBY, SMART, WORKDAY].forEach(function (list) {
+  for (let i = list.length - 1; i >= 0; i--) {
+    if (BROKEN.includes(list[i][0])) list.splice(i, 1);
+  }
+});
+
 /* ---------- helpers ---------- */
 function getJson(url, body) {
   const o = { signal: AbortSignal.timeout(20000), headers: { "User-Agent": UA, Accept: "application/json" } };
@@ -298,7 +314,7 @@ async function fAmazon() {
   }
   return { jobs: jobs, complete: jobs.length >= total };
 }
-const JIBE = [["Cognizant", "careers.cognizant.com"]];
+const JIBE = [];
 async function fJibe(host) {
   const jobs = [];
   let total = 0;
