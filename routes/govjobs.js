@@ -8,10 +8,32 @@ const UPSC_FEED = "https://www.upsc.gov.in/rss-feed/";
 
 // [name, state, page]
 const SITES = [
+  ["IBPS", "All India", "https://www.ibps.in/"],
+  ["ISRO", "All India", "https://www.isro.gov.in/Careers.html"],
+  ["India Post", "All India", "https://www.indiapost.gov.in/"],
+  ["NCS", "All India", "https://www.ncs.gov.in/"],
+  ["AIIMS", "All India", "https://www.aiimsexams.ac.in/"],
+  ["BARC", "All India", "https://www.barc.gov.in/"],
+  ["ONGC", "All India", "https://ongcindia.com/"],
   ["Coal India", "All India", "https://www.coalindia.in/"],
+  ["RBI", "All India", "https://opportunities.rbi.org.in/"],
+  ["AAI", "All India", "https://www.aai.aero/"],
+  ["KVS", "All India", "https://kvsangathan.nic.in/"],
   ["TGPSC", "Telangana", "https://websitenew.tgpsc.gov.in/directRecruitment"],
+  ["TG Health", "Telangana", "https://mhsrb.telangana.gov.in/MHSRB"],
+  ["Singareni", "Telangana", "https://scclmines.com/"],
+  ["AP High Court", "Andhra Pradesh", "https://aphc.gov.in/"],
+  ["BPSC", "Bihar", "https://bpsc.bihar.gov.in/"],
+  ["JPSC", "Jharkhand", "https://jpsc.gov.in/"],
+  ["Kerala PSC", "Kerala", "https://www.keralapsc.gov.in/"],
+  ["Maharashtra PSC", "Maharashtra", "https://mpsc.gov.in/adv_notification/8"],
+  ["Manipur PSC", "Manipur", "https://mpscmanipur.gov.in/"],
+  ["Meghalaya PSC", "Meghalaya", "https://mpsc.meghalaya.gov.in/advertisements.html"],
+  ["UPPSC", "Uttar Pradesh", "https://uppsc.up.nic.in/"],
   ["DSSSB", "Delhi", "https://dsssb.delhi.gov.in/"]
 ];
+// these may be shown even when the notice has no date
+const NO_DATE_OK = ["Coal India", "TGPSC", "DSSSB"];
 
 const GOOD = /recruit|advertis|advt|vacanc|notification/i;
 const BAD = /result|admit|hall.?ticket|answer key|response sheet|question paper|final key|tender|syllabus|selection (list|panel)|selected|list of|merit|interview|cut.?off|\bmarks\b|web ?note|medical board|verification|certificate|cancel|corrigendum|addendum|\bschedule\b|reschedul|postpone|extension of|extended|press (release|note)|important notice|notice regarding|consequent|shortlist/i;
@@ -71,7 +93,7 @@ async function readSite(site) {
   const re = /<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
   const out = [], seen = {}, noDate = [];
   let m;
-  while ((m = re.exec(d.text)) && out.length < 15) {
+  while ((m = re.exec(d.text)) && out.length < 50) {
     const title = clean(m[2]);
     let link = "";
     try { link = new URL(m[1].replace(/&amp;/g, "&"), d.url).href; } catch (e) { continue; }
@@ -80,7 +102,7 @@ async function readSite(site) {
     seen[link] = true;
     const posted = findDate(title) || findDate(around(d.text, m.index, re.lastIndex));
     // no date: keep only if this year's number is in the title or link
-    if (!posted && !new RegExp("\\b" + new Date().getFullYear() + "\\b").test(title + " " + link)) { noDate.push(title); continue; }
+    if (!posted && (NO_DATE_OK.indexOf(site[0]) < 0 || !new RegExp("\\b" + new Date().getFullYear() + "\\b").test(title + " " + link))) { noDate.push(title); continue; }
     if (posted && Date.now() - posted > MAX_AGE_DAYS * 86400000) continue;
     out.push({ name: title, url: link, posted: posted });
   }
@@ -117,7 +139,7 @@ async function save(db, cid, company, state, list) {
 
 async function run(db) {
   await db.query("CREATE TABLE IF NOT EXISTS job_meta (k VARCHAR(30) NOT NULL PRIMARY KEY, v BIGINT NOT NULL)");
-  const key = LIVE ? "last_gov_all" : "last_gov";
+  const key = LIVE ? "last_gov_v3" : "last_gov";
   const [m] = await db.query("SELECT v FROM job_meta WHERE k = ?", [key]);
   const now = Date.now();
   if (m.length && now - Number(m[0].v) < GAP_MS) return;
