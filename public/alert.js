@@ -277,7 +277,47 @@
     ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
     document.body.appendChild(ov);
   }
-
+  /* ---------- shared look: Reminders and Scheduled pages ---------- */
+  function pvHead(title, onBack) {
+    var h = mk("div", "display:flex;align-items:center;gap:8px;height:64px;box-sizing:border-box;padding:0 8px;background:#e3f7e0;flex:none");
+    var b = mk("button", "width:44px;height:44px;padding:0;border:none;background:none;color:#0a5d10;cursor:pointer;display:flex;align-items:center;justify-content:center", '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>');
+    b.type = "button";
+    b.setAttribute("aria-label", "Back");
+    b.onclick = onBack;
+    h.appendChild(b);
+    var t = mk("div", "font-size:18px;font-weight:600;color:#0a5d10;flex:1");
+    t.textContent = title;
+    h.appendChild(t);
+    return h;
+  }
+  function pvItem(title, sub) {
+    var row = mk("div", "display:flex;align-items:center;gap:8px;padding:14px 8px 14px 16px;border-bottom:1px solid #e8eee9;max-width:700px;margin:0 auto;box-sizing:border-box");
+    var main = mk("div", "flex:1;min-width:0");
+    var a = mk("div", "font-size:15px;font-weight:600;color:#1c2a21;white-space:nowrap;overflow:hidden;text-overflow:ellipsis");
+    a.textContent = title;
+    var b = mk("div", "font-size:13px;color:#5d6b62;margin-top:4px");
+    b.textContent = sub;
+    main.appendChild(a);
+    main.appendChild(b);
+    row.appendChild(main);
+    return row;
+  }
+  function pvBtn(text, color, fn) {
+    var b = mk("button", "flex:none;min-height:44px;padding:0 8px;border:none;background:none;font-size:13px;font-weight:600;cursor:pointer;color:" + color, text);
+    b.type = "button";
+    b.onclick = fn;
+    return b;
+  }
+  function pvClock(d) {
+    return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
+  }
+  function pvDay(d) {
+    var now = new Date();
+    var tom = new Date(); tom.setDate(tom.getDate() + 1);
+    if (d.toDateString() === now.toDateString()) return "Today";
+    if (d.toDateString() === tom.toDateString()) return "Tomorrow";
+    return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  }
   /* ---------- Scheduled messages (chat page): clock icon + side page ---------- */
   function initSchedule() {
     var cid = Number(new URLSearchParams(location.search).get("id"));
@@ -407,65 +447,50 @@
       box = null;
       load();
     }
-    function head(title, onBack, isClose) {
-      var h = mk("div", "display:flex;align-items:center;gap:6px;padding:12px;border-bottom:1px solid #edf1ed;flex:none");
-      var b = mk("button", "border:none;background:none;font-size:20px;color:#1f5a36;cursor:pointer;padding:4px 8px;line-height:1", isClose ? "&#10005;" : "&#8592;");
-      b.type = "button";
-      b.setAttribute("aria-label", isClose ? "Close" : "Back");
-      b.onclick = onBack;
-      h.appendChild(b);
-      h.appendChild(mk("div", "font-size:17px;font-weight:600;color:#1f5a36;flex:1", title));
-      return h;
+function head(title, onBack) {
+      box.style.maxWidth = "100%";
+      box.style.background = "#fff";
+      return pvHead(title, onBack);
     }
 
     /* ----- list view ----- */
+    function when(it) {
+      var d = new Date(it.send_at);
+      var tm = pvClock(d);
+      if (it.repeat_type === "daily") return "Daily, " + tm;
+      if (it.repeat_type === "days") {
+        var full = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"];
+        var ds = String(it.repeat_days || "").split(",").filter(Boolean).map(Number);
+        var names = ds.length === 1 ? full[ds[0]] : ds.map(function (i) { return full[i].slice(0, 3); }).join(", ");
+        return names + ", " + tm;
+      }
+      return pvDay(d) + ", " + tm + ", once";
+    }
     function card(it) {
-      var c = mk("div", "border:1px solid #e2e9e2;border-radius:12px;padding:10px 12px;margin-bottom:10px");
-            var rtxt = "";
-      if (it.repeat_type === "daily") rtxt = " \u00B7 Every day";
-      else if (it.repeat_type === "days") {
-        var DNAME = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-        rtxt = " \u00B7 " + String(it.repeat_days || "").split(",").filter(Boolean).map(function (d) { return DNAME[Number(d)]; }).join(", ");
-      }
-      c.appendChild(mk("div", "font-size:13px;font-weight:600;color:#1f8a4c;margin-bottom:4px", "Sends " + fmtWhen(it.send_at) + rtxt));
-      if (it.media_url) c.appendChild(mk("div", "font-size:13px;color:#4a5a50;margin-bottom:2px", mediaLabel(it)));
-      if (it.text) {
-        var t = mk("div", "font-size:14px;color:#1c2a21;white-space:pre-wrap;word-break:break-word;max-height:4.2em;overflow:hidden");
-        t.textContent = it.text;
-        c.appendChild(t);
-      }
-      var row = mk("div", "display:flex;gap:8px;margin-top:10px");
-      var ed = mk("button", "flex:1;padding:8px;border:none;border-radius:18px;background:#eaf7ee;color:#1f5a36;font-size:13px;font-weight:600;cursor:pointer", "Edit");
-      ed.type = "button";
-      ed.onclick = function () { drawForm(it); };
-      var cn = mk("button", "flex:1;padding:8px;border:none;border-radius:18px;background:#fdeaea;color:#b3402f;font-size:13px;font-weight:600;cursor:pointer", "Cancel message");
-      cn.type = "button";
-      cn.onclick = async function () {
-        if (!confirm("Cancel this scheduled message?")) return;
-        cn.disabled = true;
+      var row = pvItem(it.text || mediaLabel(it), when(it));
+      row.appendChild(pvBtn("Edit", "#0a5d10", function () { drawForm(it); }));
+      var del = pvBtn("Delete", "#b3261e", async function () {
+        if (!confirm("Delete this scheduled message?")) return;
+        del.disabled = true;
         try { await call("DELETE", CH + "/" + it.id); } catch (e) { alert(e.message); }
         load();
-      };
-      row.appendChild(ed);
-      row.appendChild(cn);
-      c.appendChild(row);
-      return c;
+      });
+      row.appendChild(del);
+      return row;
     }
 
     function drawList() {
       if (!box) return;
       view = "list";
       box.innerHTML = "";
-      var h = head("Scheduled messages", closePanel, true);
-      h.appendChild(mk("div", "font-size:13px;color:#6b7b71", items.length + " of " + max));
-      box.appendChild(h);
-      var body = mk("div", "flex:1;overflow-y:auto;padding:10px 12px");
+      box.appendChild(head("Scheduled messages", closePanel));
+      var body = mk("div", "flex:1;overflow-y:auto");
       if (!items.length) {
-        body.appendChild(mk("div", "text-align:center;color:#6b7b71;font-size:14px;padding:30px 10px", "No scheduled messages.<br>Tap the button below to schedule one."));
+        body.appendChild(mk("div", "text-align:center;color:#5d6b62;font-size:14px;padding:30px 10px", "No scheduled messages.<br>Tap the button below to schedule one."));
       }
       items.forEach(function (it) { body.appendChild(card(it)); });
       box.appendChild(body);
-      var foot = mk("div", "padding:10px 12px 14px;border-top:1px solid #edf1ed;flex:none");
+      var foot = mk("div", "padding:10px 12px 14px;flex:none;width:100%;max-width:700px;margin:0 auto;box-sizing:border-box");
       var add = mk("button", GREEN + ";width:100%", "Schedule a message");
       add.type = "button";
       if (items.length >= max) {
@@ -666,21 +691,13 @@
       }
     }
 
-    function fmtIst(ms) {
-      return new Date(Number(ms)).toLocaleString("en-GB", {
-        timeZone: "Asia/Kolkata", day: "numeric", month: "short",
-        hour: "numeric", minute: "2-digit", hour12: true
-      }) + " IST";
-    }
-
-    function onKey(e) { if (e.key === "Escape" && ov) closePanel(); }
+   function onKey(e) { if (e.key === "Escape" && ov) closePanel(); }
 
     function openPanel() {
       if (ov) return;
-      ov = mk("div", "position:fixed;left:0;right:0;top:0;height:100%;background:rgba(0,0,0,.4);z-index:260;display:flex;justify-content:flex-end");
-      box = mk("div", "background:var(--inb);color:var(--txt);width:100%;max-width:380px;height:100%;display:flex;flex-direction:column;box-shadow:-2px 0 12px rgba(0,0,0,.25);transform:translateX(100%);transition:transform .2s");
+      ov = mk("div", "position:fixed;left:0;right:0;top:0;height:100%;z-index:260;display:flex");
+      box = mk("div", "background:#fff;color:#1c2a21;width:100%;height:100%;display:flex;flex-direction:column;transform:translateX(100%);transition:transform .2s");
       ov.appendChild(box);
-      ov.onclick = function (e) { if (e.target === ov) closePanel(); };
       document.body.appendChild(ov);
       document.addEventListener("keydown", onKey);
       draw();
@@ -697,38 +714,26 @@
     }
 
     function card(it) {
-      var c = mk("div", "border:1px solid var(--bd);border-radius:12px;padding:10px 12px;margin-bottom:10px");
-      c.appendChild(mk("div", "font-size:13px;font-weight:600;color:var(--accent);margin-bottom:4px", "Remind me " + fmtIst(it.remind_ms)));
-      var t = mk("div", "font-size:14px;color:var(--txt);white-space:pre-wrap;word-break:break-word;max-height:4.2em;overflow:hidden");
-      t.textContent = String(it.preview || "");
-      c.appendChild(t);
-      var cn = mk("button", "width:100%;margin-top:10px;padding:8px;border:none;border-radius:18px;background:#fdeaea;color:#b3402f;font-size:13px;font-weight:600;cursor:pointer", "Cancel reminder");
-      cn.type = "button";
-      cn.onclick = async function () {
-        if (!confirm("Cancel this reminder?")) return;
-        cn.disabled = true;
+      var d = new Date(Number(it.remind_ms));
+      var sub = pvDay(d) + ", " + pvClock(d) + (it.from ? ", from " + it.from : "");
+      var row = pvItem(String(it.preview || ""), sub);
+      var del = pvBtn("Delete", "#b3261e", async function () {
+        if (!confirm("Delete this reminder?")) return;
+        del.disabled = true;
         try { await rcall("DELETE", "/api/reminders/" + it.id); } catch (e) { alert(e.message); }
         load();
-      };
-      c.appendChild(cn);
-      return c;
+      });
+      row.appendChild(del);
+      return row;
     }
 
     function draw() {
       if (!box) return;
       box.innerHTML = "";
-      var h = mk("div", "display:flex;align-items:center;gap:6px;padding:12px;border-bottom:1px solid var(--bd);flex:none");
-      var x = mk("button", "border:none;background:none;font-size:20px;color:var(--txt);cursor:pointer;padding:4px 8px;line-height:1", "&#10005;");
-      x.type = "button";
-      x.setAttribute("aria-label", "Close");
-      x.onclick = closePanel;
-      h.appendChild(x);
-      h.appendChild(mk("div", "font-size:17px;font-weight:600;color:var(--txt);flex:1", "Reminders"));
-      h.appendChild(mk("div", "font-size:13px;color:var(--sub)", items.length + " of " + max));
-      box.appendChild(h);
-      var body = mk("div", "flex:1;overflow-y:auto;padding:10px 12px");
+      box.appendChild(pvHead("Reminders", closePanel));
+      var body = mk("div", "flex:1;overflow-y:auto");
       if (!items.length) {
-        body.appendChild(mk("div", "text-align:center;color:var(--sub);font-size:14px;padding:30px 10px", "No reminders.<br>Select a message and tap the bell to add one."));
+        body.appendChild(mk("div", "text-align:center;color:#5d6b62;font-size:14px;padding:30px 10px", "No reminders.<br>Select a message and tap the bell to add one."));
       }
       items.forEach(function (it) { body.appendChild(card(it)); });
       box.appendChild(body);
