@@ -87,6 +87,14 @@ html, body { height: 100%; margin: 0; background: #f4f9f4; color: #111; }
 .ov.drop .sheet { position: absolute; top: 56px; right: 8px; width: auto; min-width: 200px; padding: 4px 0; border: 1px solid #e2e8e2; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,.25); }
 .ov.drop .mi { padding: 12px 20px; font-size: 15px; }
 .comp textarea { height: 44px; max-height: 120px; line-height: 1.35; overflow-y: auto; }
+.bub { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; }
+.srch, .srch:focus { border: 2px solid #555; }
+.tabs { display: flex; gap: 8px; margin-bottom: 10px; }
+.tabs button { flex: 1; border: 2px solid transparent; border-radius: 12px; padding: 8px 0; background: #eceff0; color: #111; font-family: inherit; font-size: 12px; cursor: pointer; }
+.tabs button b { display: block; font-size: 20px; }
+.tabs button.on { border-color: #555; background: #fff; }
+.tk { color: #777; font-weight: 700; }
+.tk.read { color: #34b7f1; }
 </style>
 </head>
 <body>
@@ -108,7 +116,7 @@ html, body { height: 100%; margin: 0; background: #f4f9f4; color: #111; }
         <button class="ib" id="clock" type="button" aria-label="Schedule" hidden></button>
         <button class="ib go" id="send" type="button" aria-label="Send"></button>
       </div>
-      <input type="file" id="file" hidden>
+      <input type="file" id="file" multiple hidden>
     </div>
   </footer>
 </div>
@@ -191,7 +199,7 @@ function frame(v, title, sub) {
   $("body").innerHTML = "";
   $("more").hidden = v !== "chat";
   $("compose").hidden = v !== "chat";
-  $("main").hidden = v === "chat" || v === "sched";
+  $("main").hidden = v === "chat" || v === "sched" || v === "info";
 }
 function makeRow(name, sub, avatar) {
   var r = el("div", "row");
@@ -413,7 +421,8 @@ function drawChat(keepNote) {
     var d = el("div", "bub");
     if (m.media_url) d.appendChild(mediaNode(m));
     if (m.text) d.appendChild(el("div", "", m.text));
-    d.appendChild(el("small", "", when(m.created_ms) + " · sent to " + m.sent));
+      d.appendChild(el("small", "", (m.starred ? "★ " : "") + (m.edited ? "Edited · " : "") + when(m.created_ms) + " · sent to " + m.sent));
+    d.oncontextmenu = function (e) { e.preventDefault(); msgMenu(m); };
     b.appendChild(d);
   });
   b.scrollTop = b.scrollHeight;
@@ -448,6 +457,12 @@ menuItem(s, "Schedule message", function () { closeSheet(); $("clock").onclick()
     try { await api("/api/broadcast/" + id, "POST", { showSent: !on }); openList(id); }
     catch (e) { note(e.message); }
   });
+    var shows = Number(cur.list.hide_chats) !== 1;
+  menuItem(s, "Show in chat list: " + (shows ? "ON" : "OFF"), async function () {
+    closeSheet();
+    try { await api("/api/broadcast/" + id + "/chatlist", "POST", { show: !shows }); openList(id); }
+    catch (e) { note(e.message); }
+  });
   menuItem(s, "Scheduled messages", function () { closeSheet(); showSched(); });
   menuItem(s, "Clear chat", async function () {
     closeSheet();
@@ -462,10 +477,93 @@ menuItem(s, "Schedule message", function () { closeSheet(); $("clock").onclick()
     catch (e) { note(e.message); }
   }, true);
 };
+function msgMenu(m) {
+  var id = cur.list.id, url = "/api/broadcast/" + id + "/message/" + m.id;
+  var age = Date.now() - Number(m.created_ms);
+  var s = openSheet("");
+  async function run(path, method, body) {
+    closeSheet();
+    try { await api(path, method, body); openList(id); }
+    catch (e) { note(e.message); }
+  }
+  menuItem(s, "Message info", function () { closeSheet(); showInfo(m); });
+  if (age < 15 * 60000) menuItem(s, "Edit", function () {
+    closeSheet();
+    var t = prompt("Edit message", m.text || "");
+    if (t !== null) run(url, "PUT", { text: t });
+  });
+  menuItem(s, m.starred ? "Unstar" : "Star", function () { run(url + "/star", "POST", { starred: !m.starred }); });
+  if (m.text) menuItem(s, "Copy", function () {
+    closeSheet();
+    navigator.clipboard.writeText(m.text).then(function () { note("Copied", true); });
+  });
+  menuItem(s, "Forward", function () { forwardSheet(url); });
+  menuItem(s, "Delete for me", function () { if (confirm("Delete from this list?")) run(url, "DELETE"); });
+  if (age < 2 * 86400000) menuItem(s, "Delete for everyone", function () {
+    if (confirm("Delete for everyone?")) run(url + "?all=1", "DELETE");
+  }, true);
+}
 
+async function forwardSheet(url) {
+  var s = openSheet("Forward to");
+  try {
+    var d = await api("/api/chats");
+    (d.chats || []).forEach(function (c) {
+      menuItem(s, c.other_name, async function () {
+        closeSheet();
+        try {
+          var r = await api(url + "/forward", "POST", { chatIds: [c.id] });
+          note(r.sent ? "Forwarded" : "Could not forward", !!r.sent);
+        } catch (e) { note(e.message); }
+      });
+    });
+  } catch (e) { closeSheet(); note(e.message); }
+}
+
+async function showInfo(m) {
+  var base = "/api/broadcast/" + cur.list.id + "/message/" + m.id + "/info";
+  frame("info", "Message info");
+  var q = el("input", "in srch"), tabs = el("div", "tabs"), box = el("div");
+  q.placeholder = "Search name or mobile number";
+  $("body").append(q, tabs, box);
+  var all = [], found = null, tab = "read", timer;
+  var names = { read: "Read", delivered: "Delivered", waiting: "Waiting" };
+  function draw() {
+    tabs.innerHTML = "";
+    Object.keys(names).forEach(function (k) {
+      var t = el("button", tab === k && !found ? "on" : "", names[k]);
+      t.type = "button";
+      t.prepend(el("b", "", all.filter(function (p) { return p.state === k; }).length));
+      t.onclick = function () { tab = k; found = null; q.value = ""; draw(); };
+      tabs.appendChild(t);
+    });
+    box.innerHTML = "";
+    var rows = found || all.filter(function (p) { return p.state === tab; });
+    rows.forEach(function (p) {
+      var r = makeRow(p.name, names[p.state], p.avatar);
+      r.appendChild(el("span", "tk" + (p.state === "read" ? " read" : ""), p.state === "waiting" ? "✓" : "✓✓"));
+      box.appendChild(r);
+    });
+    if (!rows.length) box.appendChild(el("div", "empty", "No names here"));
+  }
+  q.oninput = function () {
+    clearTimeout(timer);
+    var v = q.value.trim();
+    timer = setTimeout(async function () {
+      try {
+        var res = v ? (await api(base + "?q=" + encodeURIComponent(v))).people : null;
+        if (q.value.trim() === v) { found = res; draw(); }
+      } catch (e) { note(e.message); }
+    }, 300);
+  };
+  try { all = (await api(base)).people; draw(); }
+  catch (e) { note(e.message); }
+}
 /* ---------- attachment ---------- */
+var files = [];
 function clearFile() {
   file = null;
+  files = [];
   $("file").value = "";
   $("chip").hidden = true;
 }
@@ -477,12 +575,13 @@ function fileType(f) {
 }
 $("att").onclick = function () { if (!busy) $("file").click(); };
 $("file").onchange = function () {
-  var f = this.files[0];
-  if (!f) return;
-  var max = fileType(f) === "video" ? 100 : 10;
-  if (f.size > max * 1024 * 1024) { clearFile(); note("File is too big. Limit is " + max + " MB"); return; }
-  file = f;
-  $("chipName").textContent = f.name;
+  var picked = Array.from(this.files).slice(0, 10);
+  if (!picked.length) return;
+  var big = picked.some(function (f) { return f.size > (fileType(f) === "video" ? 100 : 10) * 1024 * 1024; });
+  if (big) { clearFile(); note("File is too big. Limit is 10 MB (video 100 MB)"); return; }
+  files = picked;
+  file = files[0];
+  $("chipName").textContent = files.length > 1 ? files.length + " files" : file.name;
   $("chip").hidden = false;
   note("");
 };
@@ -527,14 +626,19 @@ $("send").onclick = async function () {
   var id = cur.list.id;
   setBusy(true);
   try {
-    var media = null;
-    if (file) { note("Uploading...", true); media = await upload(file); }
-    note("Sending...", true);
-    var r = await api("/api/broadcast/" + id + "/send", "POST", {
-      text: text, media: media,
-      clientId: Date.now().toString(36) + Math.random().toString(36).slice(2, 10)
-    });
-    $("text").value = ""; autosize();
+       var r;
+    do {
+      var media = null;
+      if (files.length) { note("Uploading... " + files.length + " left", true); media = await upload(files[0]); }
+      note("Sending...", true);
+      r = await api("/api/broadcast/" + id + "/send", "POST", {
+        text: text, media: media,
+        clientId: Date.now().toString(36) + Math.random().toString(36).slice(2, 10)
+      });
+      files.shift();
+      text = "";
+      $("text").value = ""; autosize();
+    } while (files.length);
     clearFile();
     await openList(id);
     note("Sent to " + r.sent + " of " + r.total, true);
