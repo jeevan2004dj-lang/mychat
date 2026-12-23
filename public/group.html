@@ -3962,8 +3962,10 @@ async function loadOld() {
 // Group details. Members come 10 at a time (See more loads 10 more).
 async function loadInfo() {
   var keep = Math.max(10, members.length);
+  var ver = saveVer;
   var r = await MyChatOffline.getJSON("/api/groups/" + gid + "?limit=" + keep + "&offset=0", { key: "ginfo:" + gid });
-  if (!r.ok) return;
+  if (!r.ok || saving || ver !== saveVer) return;
+  if (r.cached && memberTotal) return;
   members = r.data.members || [];
   memberTotal = Number(r.data.member_total) || members.length;
   adminId = Number(r.data.admin_id);
@@ -4453,8 +4455,8 @@ function onMemberSearch(v) {
 
 // Admin: save the "older messages" switch and who may get them
 async function saveOlder(allowed, mode, ids) {
-  var r = await api("POST", "/" + gid + "/older-settings", { allowed: allowed, mode: mode, userIds: ids });
-  if (!r.ok) { toast(r.data.error || "Could not save"); return false; }
+   var r = await lineSave(function () { return api("POST", "/" + gid + "/older-settings", { allowed: allowed, mode: mode, userIds: ids }); });
+  if (!r || !r.ok) { toast((r && r.data.error) || "Could not save"); return false; }
   infoData.older_allowed = !!r.data.older_allowed;
   infoData.older_mode = r.data.older_mode === "some" ? "some" : "all";
   infoData.older_users = r.data.older_users || [];
@@ -4604,6 +4606,19 @@ function swRow(label, sub, on, fn) {
   row.appendChild(sw);
   return row;
 }
+var saving = 0, saveVer = 0, saveLine = Promise.resolve();
+// saves go one by one, and the page reloads only after the last one
+function lineSave(job) {
+  saving++;
+  saveVer++;
+  var p = saveLine.then(job).catch(function () { return null; });
+  saveLine = p.then(function () {
+    saving--;
+    saveVer++;
+    if (!saving) loadInfo();
+  });
+  return p;
+}
 async function savePerm(key, val) {
   var next = {
     only_admins_send: perms.send ? 1 : 0,
@@ -4616,9 +4631,8 @@ async function savePerm(key, val) {
   readPerms(next);
   applyPerms();
   drawInfo();
-  var r = await api("POST", "/" + gid + "/permissions", next);
-  if (!r.ok) toast(r.data.error || "Could not save");
-  loadInfo();
+  var r = await lineSave(function () { return api("POST", "/" + gid + "/permissions", next); });
+  if (!r || !r.ok) toast((r && r.data.error) || "Could not save");
 }
 
 /* ---------- Invite link and QR ---------- */
