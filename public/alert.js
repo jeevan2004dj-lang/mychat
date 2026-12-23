@@ -346,8 +346,10 @@
         ".rm-d{width:100%;padding:10px 12px}",
         ".rm-top{display:flex;justify-content:center;align-items:center;gap:8px;margin-bottom:12px}",
         ".rm-top input{width:56px;height:46px;font-size:24px;text-align:center}",
-        ".rm-top input.on,.rm-top button.on{background:#dff3e4;border-color:#4caf7a;color:#1c2a21}",
-        ".rm-top button{display:block;width:48px;padding:4px 0;border:1px solid #a9b3ac;background:none;font-size:13px;font-weight:600}",
+               ".rm-top input.on{background:#dff3e4;border-color:#4caf7a;color:#1c2a21}",
+        ".rm-ap{display:flex;flex-direction:column;margin-left:6px;border:1px solid #d5ded5;border-radius:10px;overflow:hidden}",
+        ".rm-ap button{border:0;padding:5px 14px;background:var(--inb,#fff);font-size:14px}",
+        ".rm-ap button.on{background:#dff3e4;color:#1c2a21;font-weight:700}",
         ".rm-face{position:relative;width:200px;height:200px;margin:0 auto;border-radius:50%;background:rgba(128,128,128,.15);touch-action:none}",
         ".rm-n{position:absolute;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;pointer-events:none}",
         ".rm-n.on{background:#4caf7a;color:#fff;font-weight:700}",
@@ -355,7 +357,7 @@
         ".rm-err{font-size:13px;color:#b3261e;min-height:18px;margin:8px 0}",
         ".rm-row{display:flex;gap:10px}",
         ".rm-row button{flex:1;padding:11px;border:0;border-radius:22px;background:rgba(128,128,128,.15);font-size:14px;font-weight:600}",
-        ".rm-row button.ok{background:#4caf7a;color:#fff}"
+        ".rm-row button.ok{background:#dff3e4;border:1px solid #4caf7a;color:#0a5d10;font-weight:700}"
       ].join("");
       document.head.appendChild(s);
     }
@@ -379,8 +381,6 @@
 
     var chips = add("div", "rm-chips");
     var opts = [["In 1 hour", now + 3600000], ["In 3 hours", now + 10800000]];
-    if (at(dd, 20, 0) > now + 600000) opts.push(["Tonight, 8 PM", at(dd, 20, 0)]);
-    opts.push(["Tomorrow, 9 AM", at(dd + 1, 9, 0)]);
     opts.forEach(function (o) { add("button", "", o[0], chips).onclick = function () { save(o[1]); }; });
 
     add("div", "rm-l", "Day");
@@ -397,7 +397,7 @@
     add("b", "", ":", top);
     var mi = add("input", "", "", top);
     [hi, mi].forEach(function (x) { x.inputMode = "numeric"; x.maxLength = 2; });
-    var apw = add("div", "", "", top);
+    var apw = add("div", "rm-ap", "", top);
     var bAM = add("button", "", "AM", apw), bPM = add("button", "", "PM", apw);
     var face = add("div", "rm-face");
     function num(v, label, on) {
