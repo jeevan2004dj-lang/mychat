@@ -3227,14 +3227,14 @@ app.get("/api/common-groups/:chatId", apiAuth, async function (req, res) {
       "ORDER BY g.name",
       [me, other, me]
     );
-    for (const g of groups) {
+       await Promise.all(groups.map(async function (g) {
       const [m] = await db.query(
         "SELECT u.username FROM group_members gm JOIN users u ON u.id = gm.user_id " +
         "WHERE gm.group_id = ? AND u.id <> ? ORDER BY u.username LIMIT 10",
         [g.id, me]
       );
       g.members = m.map(function (x) { return x.username; }).concat("You").join(", ");
-    }
+    }));
     res.json({ groups: groups });
   } catch (e) {
     console.error(e);
