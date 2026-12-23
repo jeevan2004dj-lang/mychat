@@ -779,6 +779,18 @@ html[data-theme="light"]:not(.live) #selbar .iconbtn, html[data-theme="light"]:n
 .msg.imgonly > .meta .tick.seen { color: #34b7f1; }
 @keyframes mcin { from { opacity: .4; } }
 html { animation: mcin .18s ease-out; }
+.box.ask { max-width: 300px; padding: 22px 20px 16px; border-radius: 22px; text-align: center; }
+.ask-ic { width: 52px; height: 52px; margin: 0 auto 12px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #fdeaea; color: #c0392b; }
+.ask h3 { padding: 0 0 6px; font-size: 17px; }
+.ask p { margin: 0 0 16px; font-size: 14px; color: var(--sub); }
+.ask-row { display: flex; gap: 10px; }
+.ask-row.col { flex-direction: column; }
+.ask-row button { flex: 1; padding: 11px; border: 0; border-radius: 22px; font-size: 14px; font-weight: 600; font-family: inherit; cursor: pointer; background: rgba(128,128,128,.15); color: var(--txt); }
+.ask-row button.red { background: #d64533; color: #fff; }
+.gi-sw { width: 44px; height: 26px; border-radius: 13px; position: relative; background: #b8c7bc; flex: none; }
+.gi-sw i { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: left .15s; }
+.gi-sw.on { background: var(--accent); }
+.gi-sw.on i { left: 21px; }
 </style>
 </head>
 <body>
@@ -3850,9 +3862,10 @@ $("selDel").onclick = function () {
     var m = byId[id];
     return m && m.sender_id === myId && !m.deleted;
   });
-  $("delEveryone").style.display = canAll ? "block" : "none";
-  $("delTitle").textContent = ids.length > 1 ? "Delete " + ids.length + " messages?" : "Delete message?";
-  $("delModal").style.display = "flex";
+   var buttons = [["Delete for me", function () { doDelete(false); }, "red"]];
+  if (canAll) buttons.push(["Delete for everyone", function () { doDelete(true); }, "red"]);
+  buttons.push(["Cancel"]);
+  askPop(ids.length > 1 ? "Delete " + ids.length + " messages?" : "Delete message?", "This cannot be undone.", buttons);
 };
 $("delCancel").onclick = function () { $("delModal").style.display = "none"; };
 
@@ -4632,12 +4645,26 @@ window.addEventListener("load", async function () {
   list.push(mkBtn("Cancel", "", bx.close));
   bx.box.appendChild(btnRow(list));
 }
-async function clearChat() {
-  if (!confirm("Clear this chat for you? " + otherName + " keeps the messages.")) return;
-  var r = await api("POST", "/" + chatId + "/clear");
-  if (!r.ok) { toast(r.data.error || "Could not clear"); return; }
-  toast("Chat cleared");
-  reloadMessages();
+function askPop(title, text, buttons) {
+  var bx = openBox("", 90);
+  bx.box.className = "box ask";
+  bx.box.innerHTML = '<div class="ask-ic">' + icon(P.del) + '</div><h3></h3><p></p>';
+  bx.box.querySelector("h3").textContent = title;
+  bx.box.querySelector("p").textContent = text;
+  var row = document.createElement("div");
+  row.className = "ask-row" + (buttons.length > 2 ? " col" : "");
+  buttons.forEach(function (x) {
+    row.appendChild(mkBtn(x[0], x[2] || "", function () { bx.close(); if (x[1]) x[1](); }));
+  });
+  bx.box.appendChild(row);
+}
+function clearChat() {
+  askPop("Clear chat?", "Only for you. " + otherName + " keeps the messages.", [["Cancel"], ["Clear", async function () {
+    var r = await api("POST", "/" + chatId + "/clear");
+    if (!r.ok) { toast(r.data.error || "Could not clear"); return; }
+    toast("Chat cleared");
+    reloadMessages();
+  }, "red"]]);
 }
 function openSafeTrip() {
   if (iBlocked) { toast("Unblock to use Safe Trip"); return; }
@@ -6734,11 +6761,15 @@ ttl.textContent = "Contact info";
 
   var s2 = sec();
   var muted = false;
-  var mr = row(s2, "\uD83D\uDD14 Mute notifications", "Off", false, async function () {
+  function paintMute() {
+    mr.className = "pr gi-sw" + (muted ? " on" : "");
+    mr.innerHTML = "<i></i>";
+  }
+  var mr = row(s2, "\uD83D\uDD14 Mute notifications", "", false, async function () {
     var r = await api("POST", "/" + chatId + "/prefs", { muted: !muted });
     if (!r.ok) { toast("Could not change"); return; }
       muted = !muted;
-    mr.textContent = muted ? "Muted" : "Off";
+    paintMute();
     try {
       if (window.parent !== window && window.parent.loadChats) window.parent.loadChats();
     } catch (e) {}
@@ -6751,7 +6782,7 @@ ttl.textContent = "Contact info";
     (r.data.chats || []).forEach(function (c) {
       if (Number(c.id) === chatId) muted = Number(c.muted) === 1;
     });
-    mr.textContent = muted ? "Muted" : "Off";
+    paintMute();
   });
 
    if (!window.__self) {
