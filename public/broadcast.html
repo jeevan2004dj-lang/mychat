@@ -229,6 +229,13 @@ html, body, .wrap, .wrap .body, .wrap .ft { background: #fff !important; }
 .ask-row { display: flex; gap: 10px; }
 .ask-row button { flex: 1; padding: 11px; border: 0; border-radius: 22px; font-size: 14px; font-weight: 600; cursor: pointer; background: rgba(128,128,128,.15); color: #1c2a21; }
 .ask-row button.red { background: #d64533; color: #fff; }
+#main { background: #eaf3de; color: #173404; border: 1.5px solid #3b6d11; font-size: 15px; font-weight: 600; }
+.ft:has(#main:not([hidden])) { border-top: 1px solid #d9dfd9; padding-top: 12px; }
+.av:not(:empty) { background-color: #e1fbe1; color: #111; font-weight: 500; }
+.row:nth-child(5n+2) .av:not(:empty) { background-color: #eee0fd; }
+.row:nth-child(5n+3) .av:not(:empty) { background-color: #fdf4d5; }
+.row:nth-child(5n+4) .av:not(:empty) { background-color: #ddf2fd; }
+.row:nth-child(5n) .av:not(:empty) { background-color: #fde2e8; }
 </style>
 </style>
 </head>
@@ -378,7 +385,7 @@ async function showLists() {
   clearFile();
   $("text").value = ""; autosize();
   frame("lists", "Broadcast lists");
-  $("main").textContent = "New list";
+  $("main").textContent = "+ New list";
   $("main").disabled = false;
   $("body").appendChild(el("div", "empty", "Loading..."));
   try {
