@@ -124,6 +124,12 @@ html, body { background: #f4f9f4; }
 .ck { width: 24px; height: 24px; }
 .btn { height: 48px; font-size: 16px; border-radius: 26px; }
 .btn::before { width: 22px; height: 22px; }
+/* selected person: only the circle changes, not the card */
+.row.on { background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+
+/* button like the New list button */
+.btn { height: 48px; background: #eaf3de; color: #173404; border: 1.5px solid #3b6d11; font-size: 15px; font-weight: 600; }
+.btn::before { display: none; }
 </style>
 </head>
 <body>
@@ -231,7 +237,7 @@ function shown() {
 }
 function updBtn() {
   var n = count();
-  $("go").textContent = n ? "Create group (" + n + ")" : "Create group";
+  $("go").textContent = n ? "Create group · " + n + (n === 1 ? " person" : " people") : "Create group";
   $("go").classList.toggle("off", !n || !$("gn").value.trim());
 }
 
