@@ -4480,7 +4480,7 @@ function paintMembers() {
     sec("Members (" + Math.max(total - adm.length, rest.length) + ")");
     rest.forEach(function (u) { box.appendChild(memberRow(u, iAmAdmin)); });
   }
-  if (total > members.length) {
+  if (total > 1) {
     var more = document.createElement("button");
     more.type = "button";
     more.className = "gi-more";
