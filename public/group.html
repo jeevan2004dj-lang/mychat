@@ -629,7 +629,7 @@ html:not([data-theme="light"]) #nm.disap::after { filter: none; }
   .lrow .gi-mk, .lrow .gi-rm { flex: none; }
   .lstar { margin-left: auto; padding: 8px; display: flex; }
     .ipage.pvw { background: #ffffff; color: #1c2a21; }
-  .pvw .ihead { height: 64px; border: 0; background: #e3f7e0; }
+  .pvw .ihead { height: 80px; padding: 0 8px 14px; border: 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 340 80' preserveAspectRatio='none'%3E%3Cpath d='M0 62C70 52 130 78 210 68S300 56 340 64V80H0Z' fill='%23c6efc2'/%3E%3Cpath d='M0 73C80 66 150 80 230 74S310 71 340 73V80H0Z' fill='%23fff'/%3E%3C/svg%3E") center / 100% 100% no-repeat, linear-gradient(180deg, #f3fcf1, #e3f7e0); }
   .pvw .iback { width: 44px; height: 44px; padding: 0; align-items: center; justify-content: center; color: #0a5d10; }
   .pvw .iback svg { width: 22px; height: 22px; }
   .pvw .ititle { font-size: 18px; color: #0a5d10; }
@@ -3947,6 +3947,7 @@ $("sInp").onkeydown = function (e) {
 
 /* ---------- Loading ---------- */
 async function loadOld() {
+    if (params.get("info") === "1") openInfo();
   try {
     var r = await MyChatOffline.getJSON("/api/groups/" + gid + "/messages", { key: MyChatOffline.msgKey("group", gid) });
     if (r.status === 401) { logout(); return; }
@@ -3987,7 +3988,6 @@ async function loadOld() {
       api("POST", "/" + gid + "/read");
        loadInfo();
     connectSocket();
-    if (params.get("info") === "1") openInfo();
     setTimeout(async function () {
       var oldest = messages.filter(function (x) { return x.id > 0; })[0];
       var cursor = oldest ? oldest.id : 0;
@@ -4511,6 +4511,7 @@ async function saveOlder(allowed, mode, ids) {
   return true;
 }
 function toggleOlder() {
+    if (saving) return;
   var on = !infoData.older_allowed;
   var mode = infoData.older_mode === "some" ? "some" : "all";
   var ids = infoData.older_users || [];
@@ -4568,6 +4569,7 @@ function toggleOlder() {
 var permPaint = null;
 function openPerms() {
   var pg = makePage("Group permissions");
+    pg.classList.add("pvw");
   var body = document.createElement("div");
   body.className = "ibody";
   pg.appendChild(body);
@@ -6649,6 +6651,7 @@ document.addEventListener("paste", function (e) {
 function sApi(method, path, body) { return apiAt("/api/group-schedule", method, "/" + gid + (path || ""), body); }
 
 var schedAllow = null, schedSaving = false;
+sApi("GET").then(function (r) { if (r.ok && !schedSaving) schedAllow = r.data.allow; });
 function schedSwitch(body) {
   var holder = document.createElement("div");
   body.appendChild(holder);
