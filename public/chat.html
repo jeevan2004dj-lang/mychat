@@ -404,7 +404,22 @@
   }
   .fwdrow.on .ck { background: var(--accent); border-color: var(--accent); }
   .fwdnote { padding: 16px; text-align: center; color: var(--sub); font-size: 14px; }
-
+  #fwdModal { padding: 0; --txt: #1c2a21; --sub: #5d6b62; --bd: #d9dfd9; --accent: #0a7d10; }
+  #fwdModal .box { max-width: none; width: 100%; height: 100%; max-height: none; border-radius: 0; background: #ffffff; position: relative; }
+  .fwdhead { flex: none; height: 64px; display: flex; align-items: center; gap: 8px; padding: 0 8px; background: #e3f7e0; }
+  .fwdhead button { width: 44px; height: 44px; padding: 0; border: 0; background: none; color: #0a5d10; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .fwdhead b { display: block; font-size: 18px; color: #0a5d10; }
+  .fwdhead span { font-size: 12px; color: var(--sub); }
+  #fwdSearch { flex: none; margin: 12px 16px 8px; height: 44px; box-sizing: border-box; border: 1px solid var(--bd); border-radius: 22px; padding: 0 18px; font-size: 16px; background: #ffffff; color: var(--txt); outline: none; }
+  #fwdChips { flex: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px; max-height: 80px; overflow-y: auto; }
+  #fwdChips button { border: 0; border-radius: 18px; padding: 7px 12px; margin-bottom: 4px; background: #dff3e4; color: #0a5d10; font-size: 14px; font-weight: 600; cursor: pointer; }
+  #fwdModal .fwdlist { padding: 0 8px 96px; }
+  #fwdModal .fwdsec { padding: 10px 10px 4px; font-size: 12px; color: var(--sub); }
+  #fwdModal .fwdrow { padding: 10px; border-radius: 14px; }
+  #fwdModal .fwdrow .avatar { width: 46px; height: 46px; }
+  #fwdModal .fwdrow.on { background: #e9f7e6; }
+  #fwdSend { position: absolute; right: 18px; bottom: 18px; width: 60px; height: 60px; border: 0; border-radius: 50%; background: #0a7d10; color: #ffffff; display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 10px rgba(0,0,0,0.25); cursor: pointer; }
+  #fwdSend:disabled { opacity: 0.4; cursor: default; }
   .toast {
     position: absolute; left: 50%; bottom: 80px; transform: translateX(-50%);
     background: rgba(30,40,35,0.92); color: #ffffff; font-size: 13px;
@@ -946,12 +961,14 @@ html { animation: mcin .18s ease-out; }
 
   <div class="overlay" id="fwdModal">
     <div class="box">
-      <h3>Forward to</h3>
-      <div class="fwdlist" id="fwdList"></div>
-      <div class="btns">
-        <button class="main" id="fwdSend" type="button" disabled>Send</button>
-        <button id="fwdCancel" type="button">Cancel</button>
+      <div class="fwdhead">
+        <button id="fwdCancel" type="button" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg></button>
+        <div><b>Forward to</b><span id="fwdCount">0 selected</span></div>
       </div>
+      <input id="fwdSearch" type="text" placeholder="Search name" autocomplete="off">
+      <div id="fwdChips"></div>
+      <div class="fwdlist" id="fwdList"></div>
+      <button id="fwdSend" type="button" aria-label="Send" disabled><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M3 20l18-8L3 4v6l12 2-12 2z"/></svg></button>
     </div>
   </div>
 
@@ -3844,10 +3861,26 @@ var fwdIds = [];
 var fwdSel = {};
 
 function updateFwdBtn() {
-  var n = Object.keys(fwdSel).filter(function (k) { return fwdSel[k]; }).length;
-  $("fwdSend").disabled = n === 0;
-  $("fwdSend").textContent = n > 0 ? "Send (" + n + ")" : "Send";
+  var box = $("fwdChips");
+  box.innerHTML = "";
+  var rows = $("fwdList").querySelectorAll(".fwdrow.on");
+  rows.forEach(function (r) {
+    var c = document.createElement("button");
+    c.type = "button";
+    c.textContent = r.querySelector(".fn").textContent + " \u2715";
+    c.onclick = function () { r.click(); };
+    box.appendChild(c);
+  });
+  $("fwdCount").textContent = rows.length + " selected";
+  $("fwdSend").disabled = rows.length === 0;
 }
+$("fwdSearch").oninput = function () {
+  var q = this.value.trim().toLowerCase();
+  $("fwdList").querySelectorAll(".fwdrow").forEach(function (r) {
+    r.style.display = r.querySelector(".fn").textContent.toLowerCase().indexOf(q) > -1 ? "" : "none";
+  });
+  $("fwdList").querySelectorAll(".fwdsec").forEach(function (s) { s.style.display = q ? "none" : ""; });
+};
 
 $("selFwd").onclick = async function () {
   // polls cannot be forwarded
