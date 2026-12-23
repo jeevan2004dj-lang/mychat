@@ -263,7 +263,15 @@ router.get("/", safe(async function (req, res, me) {
   rows.sort(function (a, b) { return Number(b.last_ms || b.created_ms) - Number(a.last_ms || a.created_ms); });
   res.json({ lists: rows, max: MAX_PEOPLE });
 }));
-
+router.post("/find", safe(async function (req, res, me) {
+  const p = await findPeople(me, [String((req.body && req.body.q) || "")]);
+  if (!p.ids.length) return res.status(404).json({ error: "No one found" });
+  const [r] = await db.query(
+    "SELECT id, username AS name, IF(priv_photo = 1, avatar_url, NULL) AS avatar FROM users WHERE id = ?",
+    [p.ids[0]]
+  );
+  res.json(r[0]);
+}));
 router.post("/", safe(async function (req, res, me) {
   const body = req.body || {};
   const name = String(body.name || "").trim().slice(0, 60);
