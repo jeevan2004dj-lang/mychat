@@ -3211,6 +3211,135 @@ app.post("/api/busy/stop", apiAuth, async function (req, res) {
     res.status(500).json({ error: "Server error" });
   }
 });
+/* ---------- Groups in common ---------- */
+app.get("/api/common-groups/:chatId", apiAuth, async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const chat = await getChat(Number(req.params.chatId) || 0);
+    if (!chat || !isMember(chat, me)) return res.status(403).json({ error: "Not allowed" });
+    const other = Number(otherOf(chat, me));
+    if (other === me) return res.json({ groups: [] });
+    const [groups] = await db.query(
+      "SELECT g.id, g.name, g.avatar_url FROM chat_groups g " +
+      "JOIN group_members a ON a.group_id = g.id AND a.user_id = ? " +
+      "JOIN group_members b ON b.group_id = g.id AND b.user_id = ? " +
+      "WHERE NOT EXISTS (SELECT 1 FROM group_prefs p WHERE p.group_id = g.id AND p.user_id = ? AND p.locked = 1) " +
+      "ORDER BY g.name",
+      [me, other, me]
+    );
+    for (const g of groups) {
+      const [m] = await db.query(
+        "SELECT u.username FROM group_members gm JOIN users u ON u.id = gm.user_id " +
+        "WHERE gm.group_id = ? AND u.id <> ? ORDER BY u.username LIMIT 10",
+        [g.id, me]
+      );
+      g.members = m.map(function (x) { return x.username; }).concat("You").join(", ");
+    }
+    res.json({ groups: groups });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+/* ---------- Reports ---------- */
+let reportReady = false;
+async function reportTable() {
+  if (reportReady) return;
+  await db.query(
+    "CREATE TABLE IF NOT EXISTS reports (id INT AUTO_INCREMENT PRIMARY KEY, reporter_id INT NOT NULL, " +
+    "user_id INT NULL, group_id INT NULL, reason VARCHAR(20) NOT NULL, body TEXT NULL, " +
+    "done TINYINT NOT NULL DEFAULT 0, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+  );
+  reportReady = true;
+}
+async function isOwner(uid) {
+  const [r] = await db.query("SELECT username FROM users WHERE id = ?", [uid]);
+  return !!process.env.ADMIN_USERNAME && r.length > 0 && r[0].username === process.env.ADMIN_USERNAME;
+}
+
+app.post("/api/report", apiAuth, async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const b = req.body || {};
+    const chatId = Number(b.chatId) || 0;
+    const groupId = Number(b.groupId) || 0;
+    const mid = Number(b.messageId) || 0;
+    if (["Spam", "Abuse", "Scam", "Other"].indexOf(b.reason) < 0) return res.status(400).json({ error: "Pick a reason" });
+    let uid = null, rows = null;
+
+    if (chatId) {
+      const chat = await getChat(chatId);
+      if (!chat || !isMember(chat, me)) return res.status(403).json({ error: "Not allowed" });
+      uid = Number(otherOf(chat, me));
+      if (uid === me) return res.status(400).json({ error: "You cannot report yourself" });
+      if (mid) {
+        [rows] = await db.query(
+          "SELECT text, IF(view_once = 1, NULL, COALESCE(image_url, media_url)) AS file FROM messages " +
+          "WHERE id = ? AND chat_id = ? AND sender_id = ? AND deleted = 0",
+          [mid, chatId, uid]
+        );
+      }
+    } else {
+      const [gm] = await db.query("SELECT visible_from FROM group_members WHERE group_id = ? AND user_id = ?", [groupId, me]);
+      if (!gm.length) return res.status(403).json({ error: "Not allowed" });
+      if (mid) {
+        [rows] = await db.query(
+          "SELECT sender_id, text, COALESCE(image_url, media_url) AS file FROM group_messages " +
+          "WHERE id = ? AND group_id = ? AND sender_id <> ? AND id >= ? AND deleted = 0 AND is_system = 0",
+          [mid, groupId, me, Number(gm[0].visible_from) || 0]
+        );
+        if (rows.length) uid = Number(rows[0].sender_id);
+      }
+    }
+    if (mid && !(rows && rows.length)) return res.status(404).json({ error: "Message not found" });
+
+    await reportTable();
+    const [n] = await db.query(
+      "SELECT COUNT(*) AS n FROM reports WHERE reporter_id = ? AND created_at > DATE_SUB(NOW(), INTERVAL 1 DAY)",
+      [me]
+    );
+    if (Number(n[0].n) >= 10) return res.status(429).json({ error: "Too many reports today" });
+
+    const body = mid ? [rows[0].text, rows[0].file].filter(Boolean).join("\n") : null;
+    await db.query(
+      "INSERT INTO reports (reporter_id, user_id, group_id, reason, body) VALUES (?, ?, ?, ?, ?)",
+      [me, uid, groupId || null, b.reason, body]
+    );
+    res.json({ ok: true, userId: uid });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+app.get("/api/reports", apiAuth, async function (req, res) {
+  try {
+    if (!(await isOwner(Number(req.user.id)))) return res.status(403).json({ error: "Not allowed" });
+    await reportTable();
+    const [rows] = await db.query(
+      "SELECT r.id, r.reason, r.body, r.created_at, a.username AS reporter, u.username AS reported, g.name AS group_name " +
+      "FROM reports r LEFT JOIN users a ON a.id = r.reporter_id LEFT JOIN users u ON u.id = r.user_id " +
+      "LEFT JOIN chat_groups g ON g.id = r.group_id WHERE r.done = 0 ORDER BY r.id DESC LIMIT 100"
+    );
+    res.json({ items: rows });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+app.post("/api/reports/:id/done", apiAuth, async function (req, res) {
+  try {
+    if (!(await isOwner(Number(req.user.id)))) return res.status(403).json({ error: "Not allowed" });
+    await db.query("UPDATE reports SET done = 1 WHERE id = ?", [Number(req.params.id) || 0]);
+    res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
 /* ---------- Live location: shares of one chat ---------- */
 app.get("/api/live/:chatId", apiAuth, async function (req, res) {
   try {
