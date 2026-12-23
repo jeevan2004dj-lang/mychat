@@ -1848,10 +1848,10 @@ function buildPoll(m) {
     cl.type = "button";
     cl.className = "pl-vv";
     cl.textContent = "Close poll";
-    cl.onclick = function (ev) {
+      cl.onclick = async function (ev) {
       if (selCount() > 0) return;
       ev.stopPropagation();
-      if (!confirm("Close this poll now? Nobody can vote after this.")) return;
+      if (!(await askConfirm("Close poll?", "Nobody can vote after this.", "Close poll", true))) return;
       socket.emit("group_poll_close", { groupId: gid, pollId: p.id }, function (r) {
         if (r && r.error) toast(r.error);
       });
@@ -4262,7 +4262,7 @@ function openAvViewer(url, name) {
   app.appendChild(v);
 }
 async function blockUser(u, on) {
-  if (on && !confirm("Block " + u.username + "? You will not get their one-to-one messages.")) return;
+  if (on && !(await askConfirm("Block " + u.username + "?", "You will not get their one-to-one messages.", "Block", true))) return;
   var r = await apiAt("/api/chats", "POST", "/block-user", { userId: Number(u.id), blocked: on });
   if (!r.ok) { toast(r.data.error || "Could not change"); return; }
   u.blocked = on;
