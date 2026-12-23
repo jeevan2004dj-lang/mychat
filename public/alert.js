@@ -280,6 +280,7 @@
   /* ---------- shared look: Reminders and Scheduled pages ---------- */
   function pvHead(title, onBack) {
     var h = mk("div", "display:flex;align-items:center;gap:8px;height:64px;box-sizing:border-box;padding:0 8px;background:#e3f7e0;flex:none");
+      h.className = "pvhead";
     var b = mk("button", "width:44px;height:44px;padding:0;border:none;background:none;color:#0a5d10;cursor:pointer;display:flex;align-items:center;justify-content:center", '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>');
     b.type = "button";
     b.setAttribute("aria-label", "Back");
@@ -307,6 +308,14 @@
     b.type = "button";
     b.onclick = fn;
     return b;
+  }
+    function pvAsk(title, text, fn) {
+    var p = lockBox(title, text, "Delete");
+    var ic = p.ov.querySelector(".hl-ic");
+    ic.style.cssText = "background:#fdeaea;color:#c0392b";
+    ic.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>';
+    p.ok.style.background = "#d64533";
+    p.ok.onclick = function () { p.ov.remove(); fn(); };
   }
   function pvClock(d) {
     return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
@@ -466,16 +475,15 @@ function head(title, onBack) {
       }
       return pvDay(d) + ", " + tm + ", once";
     }
-    function card(it) {
+      function card(it) {
       var row = pvItem(it.text || mediaLabel(it), when(it));
       row.appendChild(pvBtn("Edit", "#0a5d10", function () { drawForm(it); }));
-      var del = pvBtn("Delete", "#b3261e", async function () {
-        if (!confirm("Delete this scheduled message?")) return;
-        del.disabled = true;
-        try { await call("DELETE", CH + "/" + it.id); } catch (e) { alert(e.message); }
-        load();
-      });
-      row.appendChild(del);
+      row.appendChild(pvBtn("Delete", "#b3261e", function () {
+        pvAsk("Delete scheduled message?", "It will not be sent.", async function () {
+          try { await call("DELETE", CH + "/" + it.id); } catch (e) { alert(e.message); }
+          load();
+        });
+      }));
       return row;
     }
 
@@ -503,139 +511,220 @@ function head(title, onBack) {
       foot.appendChild(add);
       box.appendChild(foot);
     }
+    /* ----- add / edit view (same look as groups) ----- */
+    function schCss() {
+      if (document.getElementById("schCss")) return;
+      var s = mk("style");
+      s.id = "schCss";
+      s.textContent = [
+        ".schpg{flex:1;min-height:0;overflow-y:auto;color:#1c2a21}",
+        ".schpg .sch{max-width:800px;margin:0 auto;padding:8px 14px 20px}",
+        ".schpg .cols{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:0 40px}",
+        ".schpg .col{flex:1 1 300px;max-width:380px;min-width:0}",
+        ".schpg .pm-lbl{font-size:16px;font-weight:700;color:#1c2a21;margin:22px 0 10px}",
+        ".schpg .compose{border:1px solid #a9b3ac;border-radius:16px;padding:10px 12px}",
+        ".schpg textarea{width:100%;box-sizing:border-box;border:0;outline:0;resize:none;background:none;color:#1c2a21;font:inherit;font-size:16px}",
+        ".schpg .clip{display:flex;align-items:center;gap:8px}",
+        ".schpg .clip button{border:0;background:none;color:#1c2a21;font-size:20px;padding:4px}",
+        ".schpg .clip span{flex:1;min-width:0;font-size:13px;color:#5d6b62;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+        ".schpg .fld{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #d5ded5;border-radius:12px;font:inherit;background:#fff;color:#1c2a21}",
+        ".schpg .pm-seg{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}",
+        ".schpg .pm-chip{padding:7px 12px;border:1px solid #d5ded5;border-radius:16px;background:#fff;color:#1c2a21;font-size:13px;font-weight:600}",
+        ".schpg .pm-chip.on{border-color:#4caf7a;background:#dff3e4}",
+        ".schpg .pm-clk-top{display:flex;justify-content:center;align-items:center;gap:8px;margin-bottom:14px}",
+        ".schpg .pm-clk-in{width:56px;height:46px;font-size:24px;text-align:center;border:2px solid #d5ded5;border-radius:12px;background:#fff;color:#1c2a21;box-sizing:border-box}",
+        ".schpg .pm-clk-in.on{border-color:#4caf7a;background:#dff3e4}",
+        ".schpg .pm-ap{display:flex;flex-direction:column;gap:0;margin-left:6px;border:1px solid #d5ded5;border-radius:10px;overflow:hidden}",
+        ".schpg .pm-ap button{border:0;border-radius:0;padding:5px 14px;background:#fff;color:#1c2a21}",
+        ".schpg .pm-ap button.on{background:#dff3e4;font-weight:700}",
+        ".schpg .pm-face{position:relative;width:240px;height:240px;border-radius:50%;background:rgba(128,128,128,.14);margin:0 auto;touch-action:none}",
+        ".schpg .pm-num{position:absolute;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;pointer-events:none}",
+        ".schpg .pm-num.on{background:#4caf7a;color:#fff;font-weight:700}",
+        ".schpg .pm-hand{position:absolute;left:119px;top:30px;width:2px;height:90px;background:#4caf7a;transform-origin:50% 100%;pointer-events:none}",
+        ".schpg .pm-pivot{position:absolute;left:115px;top:115px;width:10px;height:10px;border-radius:50%;background:#4caf7a}",
+        ".schpg .err{color:#b3261e;font-size:13px;min-height:18px;margin-top:8px}",
+        ".schfoot{flex:none;display:flex;gap:10px;justify-content:center;padding:12px 16px;border-top:1px solid #e8eee9}",
+        ".schfoot button{flex:1;max-width:240px;padding:12px;border:0;border-radius:24px;font-size:15px;font-weight:600;background:#e9ecea;color:#1c2a21}",
+        ".schfoot button.ok{flex:2;background:#4caf7a;color:#fff}"
+      ].join("");
+      document.head.appendChild(s);
+    }
 
-    /* ----- add / edit view ----- */
     function drawForm(it) {
       if (!box) return;
       view = "form";
-      pickedFile = null;
+      schCss();
       box.innerHTML = "";
-      box.appendChild(head(it ? "Edit scheduled message" : "Schedule a message", drawList, false));
-      var body = mk("div", "flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px");
+      box.appendChild(head(it ? "Edit schedule" : "Schedule message", drawList));
+      function add(tag, cls, text, parent) {
+        var n = document.createElement(tag);
+        if (cls) n.className = cls;
+        if (text) n.textContent = text;
+        if (tag === "button") n.type = "button";
+        parent.appendChild(n);
+        return n;
+      }
+      var scroll = add("div", "schpg", "", box);
+      var sch = add("div", "sch", "", scroll);
+      var cols = add("div", "cols", "", sch);
+      var colA = add("div", "col", "", cols);
+      var colB = add("div", "col", "", cols);
 
-      var ta = mk("textarea", FIELD + ";min-height:110px;resize:vertical");
-      ta.maxLength = 2000;
-      ta.placeholder = "Type a message";
-      ta.value = it ? it.text : "";
-      body.appendChild(ta);
-
-      var msg = mk("div", "font-size:13px;min-height:16px;color:#b3402f");
-
-      var fileBox = mk("div", "display:flex;align-items:center;gap:8px;flex-wrap:wrap");
-      if (it) {
-        if (it.media_url) fileBox.appendChild(mk("div", "font-size:13px;color:#6b7b71", mediaLabel(it) + " attached. The file cannot be changed here."));
-      } else {
-        var fi = mk("input");
-        fi.type = "file";
-        fi.accept = "image/*,video/*,audio/*";
-        fi.style.display = "none";
-        var pick = mk("button", "padding:9px 14px;border:1px solid #4caf7a;border-radius:20px;background:#fff;color:#1f5a36;font-size:14px;font-weight:600;cursor:pointer", "Attach photo, video or voice");
-        pick.type = "button";
-        var fn = mk("span", "flex:1;min-width:0;font-size:13px;color:#4a5a50;overflow:hidden;text-overflow:ellipsis;white-space:nowrap");
-        var rm = mk("button", "border:none;background:none;color:#b3402f;font-size:16px;cursor:pointer;display:none", "&#10005;");
-        rm.type = "button";
-        pick.onclick = function () { fi.click(); };
-        fi.onchange = function () {
-          var f = fi.files[0];
-          fi.value = "";
-          if (!f) return;
-          if (!kindOf(f)) { msg.style.color = "#b3402f"; msg.textContent = "Only photo, video or voice files"; return; }
-          msg.textContent = "";
-          pickedFile = f;
-          fn.textContent = f.name;
-          rm.style.display = "inline";
+      add("div", "pm-lbl", "① Message", colA);
+      var comp = add("div", "compose", "", colA);
+      var txt = add("textarea", "", "", comp);
+      txt.rows = 4;
+      txt.maxLength = 2000;
+      txt.placeholder = "Message or caption";
+      txt.value = it ? it.text || "" : "";
+      var pick = null;
+      if (!it) {
+        pick = document.createElement("input");
+        pick.type = "file";
+        pick.accept = "image/*,video/*,audio/*";
+        var clip = add("div", "clip", "", comp);
+        var att = add("button", "", "📎", clip);
+        var fname = add("span", "", "Photo, video or audio", clip);
+        var rm = add("button", "", "✕", clip);
+        rm.style.display = "none";
+        var paintFile = function () {
+          var f = pick.files[0];
+          fname.textContent = f ? f.name : "Photo, video or audio";
+          rm.style.display = f ? "" : "none";
         };
-        rm.onclick = function () { pickedFile = null; fn.textContent = ""; rm.style.display = "none"; };
-        fileBox.appendChild(pick);
-        fileBox.appendChild(fn);
-        fileBox.appendChild(rm);
-        fileBox.appendChild(fi);
+        att.onclick = function () { pick.click(); };
+        rm.onclick = function () { pick.value = ""; paintFile(); };
+        pick.onchange = paintFile;
+      } else if (it.media_url) {
+        add("div", "", mediaLabel(it) + " attached", comp);
       }
-      body.appendChild(fileBox);
 
-      body.appendChild(mk("div", "font-size:13px;color:#6b7b71;margin-top:4px", "Send at"));
-      var when = mk("input", FIELD);
-      when.type = "datetime-local";
-      when.min = toLocalInput(new Date(Date.now() + 60000));
-      when.max = toLocalInput(new Date(Date.now() + 364 * 86400000));
-      when.value = it ? toLocalInput(new Date(it.send_at)) : "";
-           body.appendChild(when);
-
-      body.appendChild(mk("div", "font-size:13px;color:#6b7b71;margin-top:4px", "Repeat"));
-      var rType = it && it.repeat_type ? it.repeat_type : "once";
-      var rDays = it && it.repeat_days ? String(it.repeat_days).split(",").filter(Boolean).map(Number) : [];
-      var typeRow = mk("div", "display:flex;gap:6px;flex-wrap:wrap");
-      var dayRow = mk("div", "display:flex;gap:6px;flex-wrap:wrap");
-      var DN = [["Mon", 1], ["Tue", 2], ["Wed", 3], ["Thu", 4], ["Fri", 5], ["Sat", 6], ["Sun", 0]];
-      function chip(text, on, fn) {
-        var b = mk("button", "padding:8px 12px;border-radius:18px;font-size:13px;font-weight:600;cursor:pointer;border:1px solid #4caf7a;" + (on ? "background:#4caf7a;color:#fff" : "background:#fff;color:#1f5a36"), text);
-        b.type = "button";
-        b.onclick = fn;
+      function ymd(d) { return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()); }
+      function plus(n) { var d = new Date(); d.setDate(d.getDate() + n); return ymd(d); }
+      var start = it ? new Date(it.send_at) : new Date(Date.now() + 3600000);
+      add("div", "pm-lbl", "② Date", colA);
+      var chips = add("div", "pm-seg", "", colA);
+      var dt = add("input", "fld", "", colA);
+      dt.type = "date"; dt.min = plus(0); dt.max = plus(364); dt.value = ymd(start);
+      var picking = dt.value !== plus(0) && dt.value !== plus(1);
+      var dayB = ["Today", "Tomorrow", "Select date"].map(function (name, i) {
+        var b = add("button", "pm-chip", name, chips);
+        b.onclick = function () {
+          picking = i === 2;
+          if (!picking) dt.value = plus(i);
+          paintDays();
+        };
         return b;
+      });
+      function paintDays() {
+        dayB.forEach(function (b, i) { b.classList.toggle("on", picking ? i === 2 : dt.value === plus(i)); });
+        dt.style.display = picking ? "" : "none";
       }
-      function drawRepeat() {
-        typeRow.innerHTML = "";
-        [["Once", "once"], ["Daily", "daily"], ["Pick days", "days"]].forEach(function (o) {
-          typeRow.appendChild(chip(o[0], rType === o[1], function () { rType = o[1]; drawRepeat(); }));
-        });
-        dayRow.innerHTML = "";
-        dayRow.style.display = rType === "days" ? "flex" : "none";
-        DN.forEach(function (d) {
-          dayRow.appendChild(chip(d[0], rDays.indexOf(d[1]) >= 0, function () {
-            var i = rDays.indexOf(d[1]);
-            if (i >= 0) rDays.splice(i, 1); else rDays.push(d[1]);
-            drawRepeat();
-          }));
-        });
-      }
-      drawRepeat();
-      body.appendChild(typeRow);
-      body.appendChild(dayRow);
-      body.appendChild(msg);
 
-      var go = mk("button", GREEN, it ? "Save changes" : "Schedule");
-      go.type = "button";
-      go.onclick = async function () {
-        msg.style.color = "#b3402f";
-        msg.textContent = "";
-        var text = ta.value.trim();
-        if (!text && !pickedFile && !(it && it.media_url)) { msg.textContent = "Type a message or choose a file"; return; }
-        if (!when.value) { msg.textContent = "Pick a date and time"; return; }
-        var at = new Date(when.value);
-             if (isNaN(at.getTime()) || at.getTime() < Date.now() + 30000) { msg.textContent = "Pick a time in the future"; return; }
-        if (rType === "days" && rDays.length === 0) { msg.textContent = "Pick at least one day"; return; }
-        go.disabled = true;
-        try {
-          if (it) {
-            await call("PUT", CH + "/" + it.id, { text: text, sendAt: at.toISOString(), repeatType: rType, repeatDays: rDays });
-          } else {
-            var media = null;
-            if (pickedFile) {
-              msg.style.color = "#6b7b71";
-              msg.textContent = "Uploading file...";
-              media = await upload(pickedFile);
-            }
-            await call("POST", CH, { text: text, media: media, sendAt: at.toISOString(), repeatType: rType, repeatDays: rDays });
+      var type = it && it.repeat_type ? it.repeat_type : "once";
+      var days = String((it && it.repeat_days) || "").split(",").filter(Boolean).map(Number);
+      add("div", "pm-lbl", "③ Repeat", colA);
+      var reps = add("div", "pm-seg", "", colA);
+      var dbox = add("div", "pm-seg", "", colA);
+      function paintRep() {
+        reps.innerHTML = "";
+        [["once", "Once"], ["daily", "Daily"], ["days", "Selected days"]].forEach(function (o) {
+          add("button", "pm-chip" + (type === o[0] ? " on" : ""), o[1], reps).onclick = function () { type = o[0]; paintRep(); };
+        });
+        dbox.style.display = type === "days" ? "" : "none";
+      }
+      ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].forEach(function (name, i) {
+        var b = add("button", "pm-chip" + (days.indexOf(i) >= 0 ? " on" : ""), name, dbox);
+        b.onclick = function () {
+          var k = days.indexOf(i);
+          if (k >= 0) days.splice(k, 1); else days.push(i);
+          b.classList.toggle("on", k < 0);
+        };
+      });
+
+      var h = start.getHours() % 12 || 12, m = start.getMinutes(), pm = start.getHours() >= 12, mode = "h";
+      add("div", "pm-lbl", "④ Time", colB);
+      var top = add("div", "pm-clk-top", "", colB);
+      var hi = add("input", "", "", top);
+      add("span", "", ":", top);
+      var mi = add("input", "", "", top);
+      [hi, mi].forEach(function (x) { x.inputMode = "numeric"; x.maxLength = 2; });
+      var apw = add("div", "pm-ap", "", top);
+      var bAM = add("button", "", "AM", apw);
+      var bPM = add("button", "", "PM", apw);
+      bAM.onclick = function () { pm = false; draw(); };
+      bPM.onclick = function () { pm = true; draw(); };
+      var face = add("div", "pm-face", "", colB);
+      function num(val, label, on) {
+        var a = val * Math.PI / 30;
+        var n = add("div", "pm-num" + (on ? " on" : ""), label, face);
+        n.style.left = (104 + 90 * Math.sin(a)) + "px";
+        n.style.top = (104 - 90 * Math.cos(a)) + "px";
+      }
+      function draw() {
+        if (document.activeElement !== hi) hi.value = p2(h);
+        if (document.activeElement !== mi) mi.value = p2(m);
+        hi.className = "pm-clk-in" + (mode === "h" ? " on" : "");
+        mi.className = "pm-clk-in" + (mode === "m" ? " on" : "");
+        bAM.className = pm ? "" : "on";
+        bPM.className = pm ? "on" : "";
+        face.innerHTML = "";
+        add("div", "pm-hand", "", face).style.transform = "rotate(" + (mode === "h" ? (h % 12) * 30 : m * 6) + "deg)";
+        add("div", "pm-pivot", "", face);
+        for (var k = 0; k < 12; k++) {
+          if (mode === "h") { num(k * 5, String(k || 12), (k || 12) === h); continue; }
+          var gap = Math.abs(k * 5 - m);
+          if (m % 5 && Math.min(gap, 60 - gap) < 3) continue;
+          num(k * 5, p2(k * 5), k * 5 === m);
+        }
+        if (mode === "m" && m % 5) num(m, p2(m), true);
+      }
+      function setFrom(e) {
+        var r = face.getBoundingClientRect();
+        var a = Math.atan2(e.clientX - r.left - r.width / 2, r.top + r.height / 2 - e.clientY) * 180 / Math.PI;
+        a = (a + 360) % 360;
+        if (mode === "h") h = Math.round(a / 30) % 12 || 12;
+        else m = Math.round(a / 6) % 60;
+        draw();
+      }
+      face.onpointerdown = function (e) { face.setPointerCapture(e.pointerId); setFrom(e); };
+      face.onpointermove = function (e) { if (e.buttons) setFrom(e); };
+      face.onpointerup = function () { mode = "m"; draw(); };
+      hi.onfocus = function () { mode = "h"; draw(); hi.select(); };
+      mi.onfocus = function () { mode = "m"; draw(); mi.select(); };
+      hi.oninput = function () { var v = Number(hi.value); if (v >= 1 && v <= 12) { h = v; draw(); } };
+      mi.oninput = function () { var v = Number(mi.value); if (mi.value && v >= 0 && v <= 59) { m = v; draw(); } };
+
+      var er = add("div", "err", "", sch);
+      var foot = add("div", "schfoot", "", box);
+      add("button", "", "Cancel", foot).onclick = drawList;
+      var ok = add("button", "ok", it ? "Save" : "Schedule", foot);
+      ok.onclick = async function () {
+        var at = new Date(dt.value + "T" + p2(h % 12 + (pm ? 12 : 0)) + ":" + p2(m));
+        if (type === "days") {
+          if (!days.length) { er.textContent = "Pick at least one day"; return; }
+          for (var i = 0; i < 8 && (days.indexOf(at.getDay()) < 0 || at.getTime() <= Date.now() + 60000); i++) {
+            at.setDate(at.getDate() + 1);
           }
+        }
+        if (!(at.getTime() > Date.now() + 60000)) { er.textContent = "Pick a time in the future"; return; }
+        var text = txt.value.trim();
+        var f = pick && pick.files[0];
+        if (!text && !f && !(it && it.media_url)) { er.textContent = "Type a message or pick a file"; return; }
+        ok.disabled = true;
+        try {
+          var body = { text: text, sendAt: at.toISOString(), repeatType: type, repeatDays: days };
+          if (f) { er.textContent = "Uploading..."; body.media = await upload(f); }
+          await call(it ? "PUT" : "POST", it ? CH + "/" + it.id : CH, body);
           await load();
           drawList();
-          return;
         } catch (e) {
-          msg.style.color = "#b3402f";
-          msg.textContent = e.message || "Failed";
+          er.textContent = e.message || "Failed";
+          ok.disabled = false;
         }
-        go.disabled = false;
       };
-      body.appendChild(go);
-
-      var back = mk("button", SOFT, "Cancel");
-      back.type = "button";
-      back.onclick = drawList;
-      body.appendChild(back);
-
-      box.appendChild(body);
+      paintRep(); paintDays(); draw();
     }
-
     window.MyChatSched = { open: openPanel, count: function () { return items.length; } };
 
     /* count goes down when a scheduled message is sent; reminder list stays fresh */
@@ -713,17 +802,16 @@ function head(title, onBack) {
       box = null;
     }
 
-    function card(it) {
+       function card(it) {
       var d = new Date(Number(it.remind_ms));
       var sub = pvDay(d) + ", " + pvClock(d) + (it.from ? ", from " + it.from : "");
       var row = pvItem(String(it.preview || ""), sub);
-      var del = pvBtn("Delete", "#b3261e", async function () {
-        if (!confirm("Delete this reminder?")) return;
-        del.disabled = true;
-        try { await rcall("DELETE", "/api/reminders/" + it.id); } catch (e) { alert(e.message); }
-        load();
-      });
-      row.appendChild(del);
+      row.appendChild(pvBtn("Delete", "#b3261e", function () {
+        pvAsk("Delete reminder?", "You will not be reminded.", async function () {
+          try { await rcall("DELETE", "/api/reminders/" + it.id); } catch (e) { alert(e.message); }
+          load();
+        });
+      }));
       return row;
     }
 
