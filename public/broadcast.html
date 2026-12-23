@@ -131,6 +131,19 @@ html, body { height: 100%; margin: 0; background: #f4f9f4; color: #111; }
   .wrap.editing .ft { width: 50%; align-self: flex-end; box-sizing: border-box; }
 }
   .egrid .row.on { background: var(--inb); box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+.wrap.infopage, .wrap.infopage .body { background: #fff; }
+.itabs { display: flex; gap: 8px; margin-bottom: 8px; }
+.itabs button { flex: 1; min-width: 0; padding: 10px 0; border: 0; border-radius: 12px; background: #fff; color: #111; font-family: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; }
+.itabs button.on { background: #dff3e4; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+.itabs span { display: inline-block; }
+.itabs small { font-size: 11px; color: #666b75; margin-left: 4px; }
+.itabs.two small { display: block; margin: 2px 0 0; }
+.icols { display: grid; }
+.icols > div { min-width: 0; padding: 0 10px; }
+.icols > div + div { border-left: 1px solid #e8eee9; }
+.icols .row { margin: 0; padding: 8px 0; background: none; box-shadow: none; border-radius: 0; cursor: default; }
+.tick { flex: none; color: #777; vertical-align: -1px; }
+.tick.read { color: #34b7f1; }
 </style>
 </head>
 <body>
@@ -235,6 +248,7 @@ function frame(v, title, sub) {
   if (sub) $("title").appendChild(el("small", "", sub));
   $("body").innerHTML = "";
   $("more").hidden = v !== "chat";
+    document.querySelector(".wrap").classList.toggle("infopage", v === "info");
     document.querySelector(".wrap").classList.toggle("editing", v === "edit");
     document.querySelector(".hd").classList.toggle("pvhead", v === "star");
     if (v !== "chat") sel = {};
@@ -824,31 +838,64 @@ async function showStarred() {
   } catch (e) { note(e.message); }
 }
 
+function tick(state) {
+  var path = state === "waiting" ? "M4 6l3 3 7-8" : "M1 6l3 3 7-8M8 8.5l.8.8L16 1";
+  return '<svg class="tick' + (state === "read" ? " read" : "") + '" width="18" height="11" viewBox="0 0 18 11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="' + path + '"/></svg>';
+}
+
 async function showInfo(m) {
   var base = "/api/broadcast/" + cur.list.id + "/message/" + m.id + "/info";
   frame("info", "Message info");
-  var q = el("input", "in srch"), tabs = el("div", "tabs"), box = el("div");
+  var q = el("input", "in srch"), tabs = el("div", "itabs"), box = el("div", "icols");
   q.placeholder = "Search name or mobile number";
   $("body").append(q, tabs, box);
-  var all = [], found = null, tab = "read", timer;
-  var names = { read: "Read", delivered: "Delivered", waiting: "Waiting" };
+  var names = { read: "Read", delivered: "Delivered", waiting: "Waiting" }, keys = Object.keys(names);
+  var all = [], found = null, on = [], cols = 0, width = 0, ready = false, timer;
+
+  function person(p) {
+    var r = makeRow(p.name, "", p.avatar);
+    r.querySelector(".ps").remove();
+    r.insertAdjacentHTML("beforeend", tick(p.state));
+    return r;
+  }
   function draw() {
+    ready = true;
+    width = box.clientWidth;
+    var n = width >= 720 ? 3 : width >= 480 ? 2 : 1;
+    if (n !== cols) { cols = n; on = keys.slice(0, n); }
     tabs.innerHTML = "";
-    Object.keys(names).forEach(function (k) {
-      var t = el("button", tab === k && !found ? "on" : "", names[k]);
+    tabs.classList.remove("two");
+    keys.forEach(function (k) {
+      var t = el("button", !found && on.indexOf(k) >= 0 ? "on" : ""), s = el("span");
       t.type = "button";
-      t.prepend(el("b", "", all.filter(function (p) { return p.state === k; }).length));
-      t.onclick = function () { tab = k; found = null; q.value = ""; draw(); };
+      s.innerHTML = names[k] + " " + tick(k) + "<small>" + all.filter(function (p) { return p.state === k; }).length + "</small>";
+      t.appendChild(s);
+      t.onclick = function () {
+        if (cols === 1) on = [k];
+        else if (on.indexOf(k) < 0) {
+          on = k === "waiting" ? ["read", "waiting"] : k === "delivered" ? ["delivered", "waiting"] : ["read", "delivered"];
+        }
+        found = null;
+        q.value = "";
+        draw();
+      };
       tabs.appendChild(t);
     });
-    box.innerHTML = "";
-    var rows = found || all.filter(function (p) { return p.state === tab; });
-    rows.forEach(function (p) {
-      var r = makeRow(p.name, names[p.state], p.avatar);
-      r.appendChild(el("span", "tk" + (p.state === "read" ? " read" : ""), p.state === "waiting" ? "✓" : "✓✓"));
-      box.appendChild(r);
+    // if any one does not fit in one line, all three use two lines
+    var tight = Array.prototype.some.call(tabs.children, function (t) { return t.firstChild.offsetWidth > t.clientWidth - 8; });
+    tabs.classList.toggle("two", tight);
+
+    var lists = found ? [found] : on.map(function (k) {
+      return all.filter(function (p) { return p.state === k; });
     });
-    if (!rows.length) box.appendChild(el("div", "empty", all.length ? "No names here" : "No info for old messages"));
+    box.innerHTML = "";
+    box.style.gridTemplateColumns = "repeat(" + lists.length + ", minmax(0, 1fr))";
+    lists.forEach(function (rows) {
+      var c = el("div");
+      rows.forEach(function (p) { c.appendChild(person(p)); });
+      if (!rows.length) c.appendChild(el("div", "empty", all.length ? "No names here" : "No info for old messages"));
+      box.appendChild(c);
+    });
   }
   q.oninput = function () {
     clearTimeout(timer);
@@ -860,7 +907,12 @@ async function showInfo(m) {
       } catch (e) { note(e.message); }
     }, 300);
   };
-   try { all = (await api(base)).people; draw(); }
+  var watch = new ResizeObserver(function () {
+    if (!box.isConnected) { watch.disconnect(); return; }
+    if (ready && box.clientWidth !== width) draw();
+  });
+  watch.observe(box);
+  try { all = (await api(base)).people; draw(); }
   catch (e) { note(e.message); }
   var live = setInterval(async function () {
     if (!box.isConnected) { clearInterval(live); return; }
