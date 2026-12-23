@@ -3747,46 +3747,8 @@ function openRemind(m) {
   }
 
   function drawPick() {
-    box.innerHTML = "";
-    box.appendChild(title("Remind me"));
-    box.appendChild(line("remprev", snippet(m)));
-    var er = line("remerr", "");
-    var bt = document.createElement("div");
-    bt.className = "btns";
-    var now = Date.now();
-    var ist = new Date(now + IST_OFF);
-    var y = ist.getUTCFullYear(), mo = ist.getUTCMonth(), dd = ist.getUTCDate();
-    var opts = [["In 1 hour", now + 3600000], ["In 3 hours", now + 3 * 3600000]];
-    var tonight = istMs(y, mo, dd, 20, 0);
-    if (tonight > now + 600000) opts.push(["Tonight, 8:00 PM", tonight]);
-    opts.push(["Tomorrow, 9:00 AM", istMs(y, mo, dd + 1, 9, 0)]);
-    opts.forEach(function (o) { bt.appendChild(btn(o[0], "", function () { save(o[1]); })); });
-    box.appendChild(bt);
-    box.appendChild(line("remnote", "Or pick a day and time (India time)"));
-    box.appendChild(line("remnote", "Day"));
-    var dayInp = document.createElement("input");
-    dayInp.type = "date";
-    dayInp.className = "reminp";
-    dayInp.value = ist.toISOString().slice(0, 10);
-    box.appendChild(dayInp);
-    box.appendChild(line("remnote", "Time"));
-    var timeInp = document.createElement("input");
-    timeInp.type = "time";
-    timeInp.className = "reminp";
-    box.appendChild(timeInp);
-    box.appendChild(er);
-    var bt2 = document.createElement("div");
-    bt2.className = "btns";
-    bt2.appendChild(btn("Set reminder", "main", function () {
-      var dp = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dayInp.value);
-      var tp = /^(\d{2}):(\d{2})$/.exec(timeInp.value);
-      if (!dp) { er.textContent = "Pick a day"; return; }
-      if (!tp) { er.textContent = "Pick a time"; return; }
-      save(istMs(+dp[1], +dp[2] - 1, +dp[3], +tp[1], +tp[2]));
-    }));
-    bt2.appendChild(btn("Cancel", "", close));
-    box.appendChild(bt2);
-
+      box.innerHTML = "";
+    var er = window.MyChatRemindPick(box, snippet(m), save, close);
     async function save(ms) {
       er.textContent = "";
       if (ms < Date.now() + 60000) { er.textContent = "Pick a time in the future"; return; }
