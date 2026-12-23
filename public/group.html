@@ -4337,6 +4337,13 @@ function openMemberMenu(u, iAmAdmin) {
     if (!r.ok) toast(r.data.error || "Could not remove");
     else loadInfo();
   }
+    item("Message", '<path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.6A8.4 8.4 0 1 1 21 11.5z"/>', "", async function () {
+    try {
+      var r = await apiAt("/api/chats", "POST", "", { username: u.username });
+      if (!r.ok) { toast(r.data.error || "Could not open chat"); return; }
+      location.href = "chat.html?id=" + r.data.chatId + "&name=" + encodeURIComponent(r.data.name || u.username) + (EMBED ? "&embed=1" : "");
+    } catch (e) { toast("Cannot reach the server"); }
+  });
   if (iAmAdmin && !isOwner) {
     if (!isAdm) item("Make admin", P.star, "", function () { setAdm(true); });
     else if (iAmOwner) item("Remove as admin", P.star, "", function () { setAdm(false); });
