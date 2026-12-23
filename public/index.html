@@ -1301,6 +1301,11 @@ function chatBadge() {
         if (Number(g.muted) === 1 || Number(g.locked) === 1 || isArch(g)) return;
     total += Number(g.unread) || 0;
   });
+  // browser tab: number of unread chats
+  var unreadChats = chats.filter(function (c) { return Number(c.unread) > 0 && Number(c.muted) !== 1 && !isArch(c); }).length +
+    groups.filter(function (g) { return Number(g.unread) > 0 && Number(g.muted) !== 1 && Number(g.locked) !== 1 && !isArch(g); }).length;
+  document.title = unreadChats ? "(" + unreadChats + ") MyChat" : "MyChat";
+
   // app icon number: ask the server again only when the count changed
    if (total !== window.__iconMsgs) {
     window.__iconMsgs = total;
