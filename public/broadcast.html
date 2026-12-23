@@ -159,6 +159,16 @@ html, body, .wrap, .wrap .body, .wrap .ft { background: #fff !important; }
 .bub { padding: 10px 14px 8px; }
 .bub small { margin-top: 8px; }
 .del-card p { margin: -8px 0 16px; font-size: 14px; color: #5d6b62; }
+.pop-card { box-sizing: border-box; width: min(280px, calc(100% - 32px)); background: #fff; color: #222; border-radius: 20px; padding: 22px 18px 16px; text-align: center; }
+.pop-ic { width: 52px; height: 52px; margin: 0 auto 12px; border-radius: 50%; background: #EEEDFE; color: #534AB7; display: flex; align-items: center; justify-content: center; }
+.pop-card h3 { margin: 0; font-size: 18px; font-weight: 600; }
+.pop-card p { margin: 6px 0 0; font-size: 13px; color: #777; }
+.pop-card textarea { margin: 12px 0 0; min-height: 80px; resize: none; }
+.pop-btns { display: flex; gap: 10px; margin-top: 18px; }
+.pop-btns.col { flex-direction: column; }
+.pop-btns button { flex: 1; padding: 11px; border: 0; border-radius: 22px; background: #f2f2f6; color: #222; font-size: 14px; font-weight: 600; font-family: inherit; cursor: pointer; }
+.pop-btns button.red { background: #FCEBEB; color: #A32D2D; }
+.pop-btns button.ok { background: #EEEDFE; color: #534AB7; }
 </style>
 </head>
 <body>
@@ -529,7 +539,7 @@ async function saveList() {
   try {
     var d = await api(draft.id ? "/api/broadcast/" + draft.id : "/api/broadcast", "POST",
       { name: name, members: members, showSent: draft.showSent });
-    if (d.notFound && d.notFound.length) alert("Not found: " + d.notFound.join(", "));
+    if (d.notFound && d.notFound.length) popup(I_INFO, "Not found", d.notFound.join(", "), [["OK", null, "ok"]]);
     openList(draft.id || d.id);
   } catch (e) {
     note(e.message);
@@ -603,16 +613,31 @@ function mediaNode(m) {
   n.src = m.media_url;
   return n;
 }
-function confirmPopup(title, text, okText, fn) {
-  var ov = el("div", "ck-ov"), card = el("div", "del-card");
-  var ok = el("button", "", okText), no = el("button", "", "Cancel");
-  ok.type = no.type = "button";
-  ok.onclick = function () { ov.remove(); fn(); };
-  no.onclick = function () { ov.remove(); };
-  ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
-  card.append(el("h3", "", title), el("p", "", text), ok, no);
+var I_TRASH = '<path d="M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3"/>';
+var I_EDIT = '<path d="M17 3l4 4L8 20l-5 1 1-5z"/>';
+var I_INFO = '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>';
+
+function popup(icon, title, text, buttons, input) {
+  var ov = el("div", "ck-ov"), card = el("div", "pop-card"), ic = el("div", "pop-ic");
+  var row = el("div", "pop-btns" + (buttons.length > 2 ? " col" : ""));
+  ic.innerHTML = svg(icon, 24);
+  card.append(ic, el("h3", "", title));
+  if (text) card.appendChild(el("p", "", text));
+  if (input) card.appendChild(input);
+  buttons.forEach(function (x) {
+    var b = el("button", x[2] || "", x[0]);
+    b.type = "button";
+    b.onclick = function () { ov.remove(); if (x[1]) x[1](); };
+    row.appendChild(b);
+  });
+  card.appendChild(row);
   ov.appendChild(card);
+  ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
   document.body.appendChild(ov);
+}
+
+function confirmPopup(title, text, okText, fn) {
+  popup(I_TRASH, title, text, [["Cancel"], [okText, fn, "red"]]);
 }
 $("more").onclick = function () {
   if (!cur) return;
@@ -723,8 +748,13 @@ function paintBar() {
   if (one && Date.now() - Number(one.created_ms) < 15 * 60000) {
     icon("Edit", '<path d="M17 3l4 4L8 20l-5 1 1-5z"/>', function () {
       var url = msgUrl(one);
-      var t = prompt("Edit message", one.text || "");
-      if (t !== null) runAll([one], function () { return api(url, "PUT", { text: t }); });
+           var box = el("textarea", "in");
+      box.maxLength = 2000;
+      box.value = one.text || "";
+      popup(I_EDIT, "Edit message", "", [["Cancel"], ["Save", function () {
+        var t = box.value;
+        runAll([one], function () { return api(url, "PUT", { text: t }); });
+      }, "ok"]], box);
     });
   }
   icon("Copy", '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>', function () {
@@ -746,26 +776,16 @@ function paintBar() {
 }
 
 function deletePopup(list) {
-  var ov = el("div", "ck-ov"), card = el("div", "del-card");
-  ov.appendChild(card);
-  card.appendChild(el("h3", "", list.length > 1 ? "Delete " + list.length + " messages?" : "Delete message?"));
-  function btn(text, fn) {
-    var b = el("button", "", text);
-    b.type = "button";
-    b.onclick = function () { ov.remove(); if (fn) fn(); };
-    card.appendChild(b);
-  }
   function del(q) {
     var urls = list.map(function (m) { return msgUrl(m) + q; });
     runAll(urls, function (u) { return api(u, "DELETE"); });
   }
-  btn("Delete for me", function () { del(""); });
+  var buttons = [["Delete for me", function () { del(""); }, "red"]];
   if (list.every(function (m) { return Date.now() - Number(m.created_ms) < 2 * 86400000; })) {
-    btn("Delete for everyone", function () { del("?all=1"); });
+    buttons.push(["Delete for everyone", function () { del("?all=1"); }, "red"]);
   }
-  btn("Cancel");
-  ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
-  document.body.appendChild(ov);
+  buttons.push(["Cancel"]);
+  popup(I_TRASH, list.length > 1 ? "Delete " + list.length + " messages?" : "Delete message?", "", buttons);
 }
 function picker(title, items, max, done) {
   var on = {}, ov = el("div", "pick"), hd = el("header", "hd"), back = el("button", "ib");
