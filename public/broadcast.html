@@ -122,8 +122,12 @@ html, body { height: 100%; margin: 0; background: #f4f9f4; color: #111; }
 .stats div { background: #fff; border-radius: 14px; padding: 8px 12px; font-size: 12px; color: #666b75; }
 .stats div:last-child { background: #dff3e4; }
 .stats b { display: block; font-size: 22px; color: #111; }
-.tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-.tags button { border: 0; border-radius: 14px; padding: 6px 10px; background: #dff3e4; color: #0a5d10; }
+.tags { display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 8px; }
+.tags:empty { display: none; }
+.tile { position: relative; flex: none; width: 54px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; cursor: pointer; }
+.tile .tn { max-width: 54px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .xb { position: absolute; top: -3px; right: 0; width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 1px solid #e2e8e2; display: flex; align-items: center; justify-content: center; font-size: 10px; }
+.tags .lbl { flex: none; align-self: center; white-space: nowrap; }
 @media (min-width: 700px) {
   .egrid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
   .eside { order: 2; position: sticky; top: 0; }
@@ -442,14 +446,14 @@ async function showEdit(existing) {
   var stats = el("div", "stats"), tags = el("div", "tags");
   stats.id = "stats";
   tags.id = "tags";
-  side.append(nm, tg, stats, tags);
+  side.append(nm, tg, stats);
 
   var q = el("input", "in"), box = el("div");
   q.id = "find";
   q.placeholder = "Search name, username or number";
   q.oninput = function () { d0.q = this.value.trim(); drawPeople(); };
   box.id = "people";
-  left.append(q, box);
+  left.append(q, tags, box);
 
   grid.append(side, left);
   $("body").appendChild(grid);
@@ -512,13 +516,17 @@ function drawPeople() {
 
   var tags = $("tags");
   tags.innerHTML = "";
-  c.picked.slice(0, 3).forEach(function (k) {
-    var t = el("button", "", c.all[k].name + " ✕");
-    t.type = "button";
-    t.onclick = function () { pick(k, c.all[k]); };
+  var COL = ["#1f9d6b", "#2f7de1", "#1f9d6b", "#d9822b", "#e0457b", "#0e8f9c", "#8f5fe0", "#b3402f"];
+  c.picked.slice(0, 50).forEach(function (k) {
+    var p = c.all[k], h = 0;
+    String(p.name).split("").forEach(function (ch) { h = (h * 31 + ch.charCodeAt(0)) % 1000; });
+    var t = el("div", "tile"), a = makeRow(p.name, "", p.avatar).firstChild;
+    if (!p.avatar) { a.style.backgroundColor = COL[h % COL.length]; a.style.color = "#fff"; }
+    t.append(a, el("div", "xb", "✕"), el("span", "tn", p.name));
+    t.onclick = function () { pick(k, p); };
     tags.appendChild(t);
   });
-  if (n > 3) tags.appendChild(el("span", "lbl", "+" + (n - 3) + " more"));
+  if (n > 50) tags.appendChild(el("span", "lbl", "+" + (n - 50) + " more"));
 
   box.innerHTML = "";
   allGroups.filter(function (g) { return match(g.name); }).forEach(function (g) {
