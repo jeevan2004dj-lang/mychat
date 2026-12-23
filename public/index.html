@@ -899,6 +899,13 @@ function groupRow(g) {
   var av = document.createElement("div");
   av.className = "avatar";
   setAv(av, g.avatar_url, g.name);
+  av.style.cursor = "pointer";
+  av.onclick = function (ev) {
+    if (selectedIds().length > 0 || Date.now() < ignoreClickUntil) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    openGroupCard(g);
+  };
   if (isSel) {
     var ck = document.createElement("span");
     ck.className = "chk";
@@ -969,6 +976,54 @@ function groupRow(g) {
   a.appendChild(mid);
   a.appendChild(rt);
   return a;
+}
+
+function openGroupCard(g) {
+  var old = document.getElementById("avCard");
+  if (old) old.remove();
+  var ov = document.createElement("div");
+  ov.id = "avCard";
+  ov.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:250;display:flex;align-items:center;justify-content:center;padding:16px";
+  ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
+  var box = document.createElement("div");
+  box.style.cssText = "width:min(82vw,330px);background:var(--inb,#fff);color:var(--txt,#222);border-radius:14px;overflow:hidden;box-shadow:0 8px 30px rgba(0,0,0,.35)";
+  var pic = document.createElement("div");
+  pic.style.cssText = "position:relative;width:100%;aspect-ratio:1/1;background:#cfd8dc center/cover no-repeat;display:flex;align-items:center;justify-content:center;font-size:72px;font-weight:600;color:#fff;cursor:pointer";
+  if (g.avatar_url) pic.style.backgroundImage = 'url("' + g.avatar_url.replace("/upload/", "/upload/w_600,q_auto/") + '")';
+  else pic.textContent = String(g.name || "").slice(0, 2).toUpperCase();
+  var nm = document.createElement("div");
+  nm.textContent = g.name;
+  nm.style.cssText = "position:absolute;left:0;right:0;top:0;padding:12px 14px;background:rgba(0,0,0,.35);color:#fff;font-size:20px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
+  pic.appendChild(nm);
+  pic.onclick = function () { ov.remove(); openAv(g.avatar_url, g.name, false); };
+
+  var bar = document.createElement("div");
+  bar.style.cssText = "display:flex;border-top:1px solid var(--bd,#e3e8e5)";
+  function item(label, path, fn) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.style.cssText = "flex:1;padding:12px 0 10px;border:0;background:transparent;color:#0a9d12;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;font-family:inherit";
+    b.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + path + '</svg>' +
+      '<span style="font-size:11px;font-weight:600;color:var(--txt,#222)">' + label + '</span>';
+    b.onclick = function () { ov.remove(); fn(); };
+    bar.appendChild(b);
+  }
+  item("Message", '<path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.6A8.4 8.4 0 1 1 21 11.5z"/>', function () { openGroup(g.id, g.name); });
+  item("Info", '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>', function () {
+    var url = "group.html?id=" + encodeURIComponent(g.id) + "&name=" + encodeURIComponent(g.name) + "&info=1";
+    if (!isWide()) { window.location.href = url; return; }
+    openChatId = null;
+    openGroupId = Number(g.id);
+    frame.removeAttribute("data-id");
+    frame.src = url + "&embed=1";
+    frame.style.display = "block";
+    placeholder.style.display = "none";
+    render();
+  });
+  box.appendChild(pic);
+  box.appendChild(bar);
+  ov.appendChild(box);
+  document.body.appendChild(ov);
 }
 
 async function newGroup() {
