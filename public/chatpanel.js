@@ -98,7 +98,7 @@
     ".cp-pg .cp-send:not(.on){opacity:.55}" +
     "@media (min-width:701px){.cp-pg{left:auto;width:380px;border-left:1px solid var(--bd,#ccc)}}" +
     "@media (min-width:1500px){html.cp-share body{padding-right:380px!important;box-sizing:border-box}}" +
-         "@media (min-width:701px){.cp-pg{bottom:0!important;height:auto!important}}" +
+         "@media (min-width:701px),(hover:hover){.cp-pg{bottom:0!important;height:auto!important}}" +
      "@media (max-width:700px){" +
     ".cp-rz{display:none}" +
     ".cp-panel{left:0;right:0;width:100%;max-height:none;border:0;border-radius:0;box-shadow:none;background:transparent}" +
