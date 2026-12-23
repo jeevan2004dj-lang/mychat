@@ -144,6 +144,7 @@ html, body { height: 100%; margin: 0; background: #f4f9f4; color: #111; }
 .icols .row { margin: 0; padding: 8px 0; background: none; box-shadow: none; border-radius: 0; cursor: default; }
 .tick { flex: none; color: #777; vertical-align: -1px; }
 .tick.read { color: #34b7f1; }
+.day { width: fit-content; margin: 4px auto 10px; padding: 4px 12px; border-radius: 10px; background: #fff; color: #666b75; font-size: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
 </style>
 </head>
 <body>
@@ -553,11 +554,18 @@ function drawChat(keepNote) {
     b.appendChild(el("div", "empty", "Type a message. Each person gets it in their private chat."));
     return;
   }
+  var last = "";
   cur.messages.forEach(function (m) {
+    var dt = new Date(Number(m.created_ms)), now = new Date();
+    var yes = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+    var day = dt.toDateString() === now.toDateString() ? "Today"
+      : dt.toDateString() === yes.toDateString() ? "Yesterday"
+      : dt.toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" });
+    if (day !== last) { b.appendChild(el("div", "day", day)); last = day; }
     var d = el("div", "bub");
     if (m.media_url) d.appendChild(mediaNode(m));
     if (m.text) d.appendChild(el("div", "", m.text));
-         d.appendChild(el("small", "", (m.edited ? "Edited · " : "") + when(m.created_ms) + " · sent to " + m.sent));
+         d.appendChild(el("small", "", (m.edited ? "Edited · " : "") + new Date(Number(m.created_ms)).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + " · sent to " + m.sent));
     d.dataset.id = m.id;
     if (m.starred) d.lastChild.insertAdjacentHTML("afterbegin", goldStar(10) + " ");
     bindSel(d, m);
