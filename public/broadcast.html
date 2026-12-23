@@ -551,7 +551,7 @@ async function forwardSheet(url) {
   var s = openSheet("Forward to");
   try {
     var d = await api("/api/chats");
-    (d.chats || []).forEach(function (c) {
+       (d.chats || []).filter(function (c) { return c.other_name !== "You (Message yourself)"; }).forEach(function (c) {
       menuItem(s, c.other_name, async function () {
         closeSheet();
         try {
@@ -846,8 +846,12 @@ function scheduleSheet(item) {
         ov.remove();
         showSched();
       } else {
-        if (file) { er.textContent = "Uploading..."; body.media = await upload(file); }
-        await api("/api/broadcast/" + id + "/scheduled", "POST", body);
+             do {
+          if (files.length) { er.textContent = "Uploading... " + files.length + " left"; body.media = await upload(files[0]); }
+          await api("/api/broadcast/" + id + "/scheduled", "POST", body);
+          files.shift();
+          body.text = ""; $("text").value = "";
+        } while (files.length);
         ov.remove();
         $("text").value = ""; autosize();
         clearFile();
@@ -865,7 +869,7 @@ function scheduleSheet(item) {
 
 $("clock").onclick = function () {
   if (busy || !cur) return;
-  if (file && fileType(file) === "file") { note("PDF and other files can only be sent now"); return; }
+  if (files.length > 5) { note("You can schedule only 5 files"); return; }
   if (!file && !$("text").value.trim()) { note("Type a message or choose a file first"); return; }
   note("");
   scheduleSheet(null);
