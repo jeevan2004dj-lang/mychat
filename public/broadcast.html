@@ -1107,8 +1107,10 @@ function scheduleSheet(item) {
   txt.placeholder = "Message or caption";
   txt.value = item ? item.text || "" : $("text").value;
   a.appendChild(txt);
-  var pick = el("input");
+   var pick = el("input"), chosen = [];
   pick.type = "file";
+  pick.multiple = true;
+  pick.onchange = function () { chosen = Array.from(pick.files); };
   if (!item) a.appendChild(pick);
 
   var start = new Date(item ? Number(item.send_ms) : Date.now() + 3600000);
@@ -1215,22 +1217,34 @@ function scheduleSheet(item) {
   foot.append(er, two);
   back.onclick = cn.onclick = function () { if (!busy) ov.remove(); };
 
-  ok.onclick = async function () {
+   ok.onclick = async function () {
     if (busy) return;
     var at = new Date(dt.value + "T" + pad((h % 12) + (pm ? 12 : 0)) + ":" + pad(m)).getTime();
     if (!at) { er.textContent = "Pick a date"; return; }
     if (at < Date.now() + 60000) { er.textContent = "Pick a time in the future"; return; }
-    var f = pick.files && pick.files[0];
     var body = { sendAt: at, repeatType: type, repeatDays: Object.keys(days).map(Number), text: txt.value.trim() };
-    if (!f && !body.text && !(item && item.media_url)) { er.textContent = "Type a message or choose a file"; return; }
-    if (f && f.size > (fileType(f) === "video" ? 100 : 10) * 1024 * 1024) { er.textContent = "File is too big"; return; }
+    if (!chosen.length && !body.text && !(item && item.media_url)) { er.textContent = "Type a message or choose a file"; return; }
+    if (chosen.length > 5) { er.textContent = "You can schedule only 5 files"; return; }
+    if (chosen.some(function (f) { return f.size > (fileType(f) === "video" ? 100 : 10) * 1024 * 1024; })) { er.textContent = "File is too big"; return; }
     setBusy(true);
     ok.disabled = true;
     try {
-      if (f) { er.textContent = "Uploading..."; body.media = await upload(f); }
       var url = "/api/broadcast/" + id + "/scheduled";
-      await api(item ? url + "/" + item.id : url, item ? "PUT" : "POST", body);
-      if (!item) { $("text").value = ""; autosize(); }
+      if (item) {
+        await api(url + "/" + item.id, "PUT", body);
+      } else {
+        do {
+          if (chosen.length) {
+            er.textContent = "Uploading... " + chosen.length + " left";
+            body.media = await upload(chosen[0]);
+          }
+          await api(url, "POST", body);
+          chosen.shift();
+          body.text = "";
+          txt.value = "";
+        } while (chosen.length);
+        $("text").value = ""; autosize();
+      }
       ov.remove();
       showSched();
     } catch (e) {
@@ -1239,7 +1253,6 @@ function scheduleSheet(item) {
     }
     setBusy(false);
   };
-
   ov.append(hd, body, foot);
   document.body.appendChild(ov);
   paintDays(); paintRep(); draw();
