@@ -466,7 +466,7 @@
     var pickedFile = null;
 
     var FIELD = "padding:10px;border:1px solid #d5ded5;border-radius:10px;font-size:16px;width:100%;box-sizing:border-box;font-family:inherit";
-    var GREEN = "padding:12px;border:none;border-radius:22px;background:#4caf7a;color:#fff;font-size:15px;font-weight:600;cursor:pointer";
+     var GREEN = "padding:12px;border:1.5px solid #3b6d11;border-radius:22px;background:#eaf3de;color:#173404;font-size:15px;font-weight:600;cursor:pointer";
     var SOFT = "padding:12px;border:none;border-radius:22px;background:#eaf7ee;color:#1f5a36;font-size:15px;font-weight:600;cursor:pointer";
 
     /* clock button with a count badge, placed after the calendar button */
@@ -669,7 +669,12 @@ function head(title, onBack) {
         ".schpg .err{color:#b3261e;font-size:13px;min-height:18px;margin-top:8px}",
         ".schfoot{flex:none;display:flex;gap:10px;justify-content:center;padding:12px 16px;border-top:1px solid #e8eee9}",
         ".schfoot button{flex:1;max-width:240px;padding:12px;border:0;border-radius:24px;font-size:15px;font-weight:600;background:#e9ecea;color:#1c2a21}",
-        ".schfoot button.ok{flex:2;background:#4caf7a;color:#fff}"
+               ".schfoot button.ok{flex:2;background:#eaf3de;color:#173404;border:1.5px solid #3b6d11}",
+        ".schpg .col{padding-left:42px;box-sizing:border-box}",
+        ".schpg .pm-lbl{position:relative;line-height:28px}",
+        ".schpg .pm-lbl::before{content:attr(data-n);position:absolute;left:-42px;top:0;width:28px;height:28px;border-radius:50%;background:#0a7d1c;color:#fff;font-size:14px;display:flex;align-items:center;justify-content:center}",
+        ".schpg .pm-chip.on,.schpg .pm-clk-in.on,.schpg .pm-ap button.on,.schpg .pm-num.on{background:#eaf3de;color:#173404;border:1.5px solid #3b6d11}",
+        ".schpg .pm-hand,.schpg .pm-pivot{background:#3b6d11}"
       ].join("");
       document.head.appendChild(s);
     }
@@ -694,7 +699,7 @@ function head(title, onBack) {
       var colA = add("div", "col", "", cols);
       var colB = add("div", "col", "", cols);
 
-      add("div", "pm-lbl", "① Message", colA);
+      add("div", "pm-lbl", "Message", colA).dataset.n = 1;
       var comp = add("div", "compose", "", colA);
       var txt = add("textarea", "", "", comp);
       txt.rows = 4;
@@ -726,7 +731,7 @@ function head(title, onBack) {
       function ymd(d) { return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()); }
       function plus(n) { var d = new Date(); d.setDate(d.getDate() + n); return ymd(d); }
       var start = it ? new Date(it.send_at) : new Date(Date.now() + 3600000);
-      add("div", "pm-lbl", "② Date", colA);
+            add("div", "pm-lbl", "Date", colA).dataset.n = 2;
       var chips = add("div", "pm-seg", "", colA);
       var dt = add("input", "fld", "", colA);
       dt.type = "date"; dt.min = plus(0); dt.max = plus(364); dt.value = ymd(start);
@@ -747,7 +752,7 @@ function head(title, onBack) {
 
       var type = it && it.repeat_type ? it.repeat_type : "once";
       var days = String((it && it.repeat_days) || "").split(",").filter(Boolean).map(Number);
-      add("div", "pm-lbl", "③ Repeat", colA);
+           add("div", "pm-lbl", "Repeat", colA).dataset.n = 3;
       var reps = add("div", "pm-seg", "", colA);
       var dbox = add("div", "pm-seg", "", colA);
       function paintRep() {
@@ -767,7 +772,7 @@ function head(title, onBack) {
       });
 
       var h = start.getHours() % 12 || 12, m = start.getMinutes(), pm = start.getHours() >= 12, mode = "h";
-      add("div", "pm-lbl", "④ Time", colB);
+           add("div", "pm-lbl", "Time", colB).dataset.n = 4;
       var top = add("div", "pm-clk-top", "", colB);
       var hi = add("input", "", "", top);
       add("span", "", ":", top);
