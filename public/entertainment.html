@@ -217,6 +217,17 @@ html.cp-open .en-shs, html.cp-kbv .en-shs { display: none; }
 .en-app .en-gbar button.on b{background:none;border-color:transparent}
 .en-tdot{border-color:#fff}
   .en-app .en-gbar button{font-size:11px;letter-spacing:-.2px}
+/* half window: while Share is open, fit the video beside the share page */
+@media (min-width: 701px) and (max-width: 899px) {
+  html.cp-share .en-player { right: 360px !important; }
+  html.cp-share .en-player .box,
+  html.cp-share .en-player.nolist .box { height: min(calc((100vw - 360px) * 9 / 16), 68vh) !important; }
+  html.cp-share .en-player .en-next { display: none !important; }
+  html.cp-share .cp-pg .cp-sbox,
+  html.cp-share .cp-pg .cp-pl { width: calc(100% - 40px) !important; }
+  html.cp-share .cp-pg .cp-chips,
+  html.cp-share .cp-pg .cp-foot { padding-left: 20px !important; padding-right: 20px !important; }
+}
 </style>
 </head>
 <body>
