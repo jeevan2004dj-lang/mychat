@@ -376,7 +376,7 @@
   .pv-av { width: 40px; height: 40px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 600; }
   .pv-main { flex: 1; min-width: 0; }
   .pv-top { display: flex; justify-content: space-between; gap: 8px; font-size: 15px; font-weight: 600; }
-  .pv-time { flex: none; font-size: 12px; font-weight: 400; color: #5d6b62; }
+  .pv-time { align-self: flex-start; flex: none; font-size: 12px; font-weight: 400; color: #5d6b62; }
   .pv-text { font-size: 14px; color: #3f4d44; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pv-thumb { width: 48px; height: 48px; border-radius: 10px; flex: none; background: center/cover no-repeat; }
   .starrow .sh { display: flex; justify-content: space-between; font-size: 12px; color: var(--sub); }
@@ -4393,6 +4393,7 @@ function pvRow(m, name) {
     th.style.backgroundImage = 'url("' + m.image_url.replace("/upload/", "/upload/w_100,h_100,c_fill/") + '")';
     row.appendChild(th);
   }
+   row.appendChild(b);
   return row;
 }
 async function openStarred() {
