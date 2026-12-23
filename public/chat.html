@@ -3219,10 +3219,12 @@ async function setBlock(on) {
   applyBlock();
   toast(on ? "Blocked " + otherName : "Unblocked " + otherName);
 }
-function toggleBlock() {
+function toggleBlock(done) {
   if (!otherId) return;
-  if (!iBlocked && !confirm("Block " + otherName + "? You will not get messages from this contact.")) return;
-  setBlock(!iBlocked);
+  if (iBlocked) { setBlock(false).then(done); return; }
+  askPop("Block " + otherName + "?", "You will not get messages from this contact.",
+    [["Cancel"], ["Block", function () { setBlock(true).then(done); }, "red"]],
+    '<circle cx="12" cy="12" r="10"/><line x1="5" y1="5" x2="19" y2="19"/>');
 }
 $("unblockBtn").onclick = function () { setBlock(false); };
 
@@ -4645,10 +4647,10 @@ window.addEventListener("load", async function () {
   list.push(mkBtn("Cancel", "", bx.close));
   bx.box.appendChild(btnRow(list));
 }
-function askPop(title, text, buttons) {
+function askPop(title, text, buttons, ico) {
   var bx = openBox("", 90);
   bx.box.className = "box ask";
-  bx.box.innerHTML = '<div class="ask-ic">' + icon(P.del) + '</div><h3></h3><p></p>';
+  bx.box.innerHTML = '<div class="ask-ic">' + icon(ico || P.del) + '</div><h3></h3><p></p>';
   bx.box.querySelector("h3").textContent = title;
   bx.box.querySelector("p").textContent = text;
   var row = document.createElement("div");
@@ -6588,6 +6590,25 @@ function loadLook() {
 if (lookSaved) warmPics(lookSaved.profile);
 loadLook();
 
+var muteNow = false, muteSaved = false, mutePending = 0, muteVer = 0, muteLine = Promise.resolve();
+var commonNow = [];
+function loadMute() {
+  var ver = muteVer;
+  return api("GET", "").then(function (r) {
+    if (!r.ok || mutePending || ver !== muteVer) return;
+    (r.data.chats || []).forEach(function (c) {
+      if (Number(c.id) === chatId) muteNow = muteSaved = Number(c.muted) === 1;
+    });
+  }).catch(function () {});
+}
+function loadCommon() {
+  return apiAt("/api", "GET", "/common-groups/" + chatId).then(function (r) {
+    if (r.ok) commonNow = r.data.groups || [];
+  }).catch(function () {});
+}
+loadMute();
+loadCommon();
+
 function openProfile() {
   var scr = document.createElement("div");
   scr.className = "pm-screen";
@@ -6760,42 +6781,47 @@ ttl.textContent = "Contact info";
  row(s1, "\u2B50 Starred messages", "", false, function () { openStarred(); });
 
   var s2 = sec();
-  var muted = false;
+  var mr = row(s2, "\uD83D\uDD14 Mute notifications", "", false, function () {
+    var want = !muteNow;
+    muteNow = want;
+    muteVer++;
+    mutePending++;
+    paintMute();
+    muteLine = muteLine.then(function () {
+      return api("POST", "/" + chatId + "/prefs", { muted: want });
+    }).then(function (r) {
+      if (!r.ok) throw new Error();
+      muteSaved = want;
+      try { if (window.parent !== window && window.parent.loadChats) window.parent.loadChats(); } catch (e) {}
+      api("GET", "").then(function (r) {
+        if (r.ok && window.MyChatOffline) MyChatOffline.cacheSet("chats", r.data);
+      });
+    }).catch(function () {
+      toast("Could not change");
+      muteNow = muteSaved;
+    }).then(function () {
+      mutePending--;
+      paintMute();
+    });
+  });
   function paintMute() {
-    mr.className = "pr gi-sw" + (muted ? " on" : "");
+    mr.className = "pr gi-sw" + (muteNow ? " on" : "");
     mr.innerHTML = "<i></i>";
   }
-  var mr = row(s2, "\uD83D\uDD14 Mute notifications", "", false, async function () {
-    var r = await api("POST", "/" + chatId + "/prefs", { muted: !muted });
-    if (!r.ok) { toast("Could not change"); return; }
-      muted = !muted;
-    paintMute();
-    try {
-      if (window.parent !== window && window.parent.loadChats) window.parent.loadChats();
-    } catch (e) {}
-     api("GET", "").then(function (r) {
-      if (r.ok && window.MyChatOffline) MyChatOffline.cacheSet("chats", r.data);
-    });
-  });
   paintMute();
-  api("GET", "").then(function (r) {
-    if (!r.ok) return;
-    (r.data.chats || []).forEach(function (c) {
-      if (Number(c.id) === chatId) muted = Number(c.muted) === 1;
-    });
-    paintMute();
-  });
+  loadMute().then(paintMute);
 
-   if (!window.__self) {
+  if (!window.__self) {
     var cg = sec();
-    apiAt("/api", "GET", "/common-groups/" + chatId).then(function (r) {
-      var list = r.ok ? r.data.groups || [] : [];
-      if (!list.length) { cg.remove(); return; }
+    var drawCommon = function () {
+      cg.innerHTML = "";
+      cg.style.display = commonNow.length ? "" : "none";
+      if (!commonNow.length) return;
       var h = document.createElement("div");
       h.style.cssText = "padding:12px 8px 4px;font-size:13px;color:var(--sub)";
-      h.textContent = list.length + (list.length === 1 ? " group in common" : " groups in common");
+      h.textContent = commonNow.length + (commonNow.length === 1 ? " group in common" : " groups in common");
       cg.appendChild(h);
-      list.forEach(function (g) {
+      commonNow.forEach(function (g) {
         var b = document.createElement("button"), av = document.createElement("div"), tx = document.createElement("div");
         var nm = document.createElement("div"), mem = document.createElement("div");
         b.type = "button";
@@ -6814,16 +6840,21 @@ ttl.textContent = "Contact info";
         };
         cg.appendChild(b);
       });
-    }).catch(function () { cg.remove(); });
+    };
+    drawCommon();
+    loadCommon().then(drawCommon);
   }
 
   var s3 = sec();
   if (!window.__self) row(s3, "\u26A0\uFE0F Report " + otherName, "", true, function () {
-    close();
-    MyChatReport("Report " + otherName, { chatId: chatId }, toast, function () { iBlocked = true; applyBlock(); });
+    MyChatReport("Report " + otherName, { chatId: chatId }, toast, function () { iBlocked = true; applyBlock(); paintBlock(); });
   });
-  row(s3, "\uD83D\uDEAB " + (iBlocked ? "Unblock " : "Block ") + otherName, "", true, function () { close(); toggleBlock(); });
-  row(s3, "\uD83D\uDDD1\uFE0F Clear chat", "", true, function () { close(); clearChat(); });
+  var br = row(s3, "", "", true, function () { toggleBlock(paintBlock); });
+  function paintBlock() {
+    br.previousSibling.textContent = "\uD83D\uDEAB " + (iBlocked ? "Unblock " : "Block ") + otherName;
+  }
+  paintBlock();
+  row(s3, "\uD83D\uDDD1\uFE0F Clear chat", "", true, clearChat);
 
   app.appendChild(scr);
 }
