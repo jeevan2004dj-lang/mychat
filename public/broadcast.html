@@ -156,6 +156,9 @@ html, body { height: 100%; margin: 0; background: #f4f9f4; color: #111; }
 .ov.drop .sheet { top: 66px; }
 .itabs button.on { background: #e4fbe4; color: #0a8a10; }
 html, body, .wrap, .wrap .body, .wrap .ft { background: #fff !important; }
+.bub { padding: 10px 14px 8px; }
+.bub small { margin-top: 8px; }
+.del-card p { margin: -8px 0 16px; font-size: 14px; color: #5d6b62; }
 </style>
 </head>
 <body>
@@ -600,7 +603,17 @@ function mediaNode(m) {
   n.src = m.media_url;
   return n;
 }
-
+function confirmPopup(title, text, okText, fn) {
+  var ov = el("div", "ck-ov"), card = el("div", "del-card");
+  var ok = el("button", "", okText), no = el("button", "", "Cancel");
+  ok.type = no.type = "button";
+  ok.onclick = function () { ov.remove(); fn(); };
+  no.onclick = function () { ov.remove(); };
+  ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
+  card.append(el("h3", "", title), el("p", "", text), ok, no);
+  ov.appendChild(card);
+  document.body.appendChild(ov);
+}
 $("more").onclick = function () {
   if (!cur) return;
   var id = cur.list.id;
@@ -622,17 +635,19 @@ $("more").onclick = function () {
   });
     menuItem(s, "Starred messages", function () { closeSheet(); showStarred(); });
   menuItem(s, "Scheduled messages", function () { closeSheet(); showSched(); });
-  menuItem(s, "Clear chat", async function () {
+   menuItem(s, "Clear chat", function () {
     closeSheet();
-    if (!confirm("Clear sent messages from this list? People still keep them.")) return;
-    try { await api("/api/broadcast/" + id + "/clear", "POST"); openList(id); }
-    catch (e) { note(e.message); }
+    confirmPopup("Clear chat?", "Sent messages are removed from this list. People still keep them.", "Clear chat", async function () {
+      try { await api("/api/broadcast/" + id + "/clear", "POST"); openList(id); }
+      catch (e) { note(e.message); }
+    });
   });
-  menuItem(s, "Delete list", async function () {
+  menuItem(s, "Delete list", function () {
     closeSheet();
-    if (!confirm("Delete this list? Sent messages stay in the private chats.")) return;
-    try { await api("/api/broadcast/" + id, "DELETE"); showLists(); }
-    catch (e) { note(e.message); }
+    confirmPopup("Delete list?", "Sent messages stay in the private chats.", "Delete list", async function () {
+      try { await api("/api/broadcast/" + id, "DELETE"); showLists(); }
+      catch (e) { note(e.message); }
+    });
   }, true);
 };
     var sel = {};
