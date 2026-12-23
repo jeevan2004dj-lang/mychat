@@ -98,6 +98,7 @@
     ".cp-pg .cp-send:not(.on){opacity:.55}" +
     "@media (min-width:701px){.cp-pg{left:auto;width:380px;border-left:1px solid var(--bd,#ccc)}}" +
     "@media (min-width:1500px){html.cp-share body{padding-right:380px!important;box-sizing:border-box}}" +
+         "@media (min-width:701px){.cp-pg{bottom:0!important;height:auto!important}}" +
      "@media (max-width:700px){" +
     ".cp-rz{display:none}" +
     ".cp-panel{left:0;right:0;width:100%;max-height:none;border:0;border-radius:0;box-shadow:none;background:transparent}" +
@@ -593,6 +594,11 @@
     var top = vv ? vv.offsetTop : 0, h = vv ? vv.height : window.innerHeight;
     [pg, warn].forEach(function (n) { n.style.top = top + "px"; n.style.height = h + "px"; });
     pop.style.top = (top + h / 2) + "px";
+       var pb = document.getElementById("playerBox"), W = window.innerWidth;
+    var rt = pb ? pb.getBoundingClientRect().right : 0;
+    var beside = W > 700 && W < 1500 && rt > 0 && W - rt >= 320;
+    pg.style.left = beside ? rt + "px" : "";
+    pg.style.width = beside ? "auto" : "";
   }
 
   function chatInput() {
