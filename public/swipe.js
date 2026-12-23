@@ -177,7 +177,8 @@ sx = t.screenX; x = 0; // page starts exactly under the finger, no jump
     d.head.appendChild(s);
 
     // the page's own back arrow goes to Chats
-    d.addEventListener("click", function (e) {
+       d.addEventListener("click", function (e) {
+      if (!e.target.closest(".back, #back, #backBtn, [aria-label='Back']")) return;
          var jsw = i === 4 && d.getElementById("jsw");
       if (jsw && jsw.style.display === "none") return;
       e.preventDefault();
