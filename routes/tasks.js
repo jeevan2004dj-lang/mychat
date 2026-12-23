@@ -82,6 +82,7 @@ router.post("/notif-action", wrap(async function (req, res) {
 
   await db.query("UPDATE task_reminders SET answered = 1 WHERE task_id = ? AND fired = 1", [id]);
   await logAct(t.list_id, id, me, me, text);
+  if (action === "snooze") await alertAdmin(t, me, "\u23F0", text);
   emitList(t.list_id, { by: me, text: toast });
   res.json({ ok: true });
 }));
@@ -349,6 +350,12 @@ async function alertAdmin(t, actorId, icon, text) {
   const adminId = Number(t.admin_id);
   if (!adminId || adminId === Number(actorId)) return;
   await addAlert(adminId, t.list_id, t.id, icon, text);
+}
+
+// Alert the task's person and the admin (not the one who did it)
+async function alertChange(t, actorId, assignee, icon, text) {
+  if (Number(assignee) !== Number(actorId)) await addAlert(assignee, t.list_id, t.id, icon, text);
+  if (Number(t.admin_id) !== Number(assignee)) await alertAdmin(t, actorId, icon, text);
 }
 
 // Tell phones that something changed (they refresh the Tasks page)
@@ -1028,6 +1035,10 @@ router.post("/lists/:id/reopen", wrap(async function (req, res) {
   );
   const actor = await nameOf(me);
   await logAct(lid, null, me, null, actor + " reopened the group");
+  const [mem] = await db.query("SELECT user_id FROM task_list_members WHERE list_id = ? AND user_id <> ?", [lid, me]);
+  for (let i = 0; i < mem.length; i++) {
+    await addAlert(mem[i].user_id, lid, null, "\uD83D\uDD01", actor + " reopened \"" + m.name + "\"");
+  }
   emitList(lid, { by: me, text: actor + " reopened \"" + m.name + "\"" });
   res.json({ ok: true });
 }));
@@ -1396,8 +1407,9 @@ router.put("/tasks/:id", wrap(async function (req, res) {
   }
 
   for (let i = 0; i < acts.length; i++) {
-    await logAct(t.list_id, id, me, newAssignee, acts[i]);
+     await logAct(t.list_id, id, me, newAssignee, acts[i]);
   }
+  if (acts.length && !reassigned) await alertChange(t, me, newAssignee, "\u270F\uFE0F", acts[0]);
   emitList(t.list_id, {
     by: me,
     text: reassigned && newAssignee !== me ? actor + " gave you a task: " + q(t.title) : ""
@@ -1418,6 +1430,7 @@ router.post("/tasks/:id/step", wrap(async function (req, res) {
   if (!Number.isInteger(i) || i < 0 || i >= steps.length) return bad(res, "Step not found", 404);
   steps[i].d = b.done ? 1 : 0;
   await db.query("UPDATE tasks SET steps = ? WHERE id = ?", [stepsJson(steps), id]);
+  if (b.done) await alertAdmin(t, me, "\u2611", (await nameOf(me)) + " ticked a step in " + q(t.title));
   emitList(t.list_id, { by: me, text: "" });
   res.json({ ok: true });
 }));
@@ -1454,6 +1467,7 @@ router.post("/tasks/:id/steps", wrap(async function (req, res) {
   const actor = await nameOf(me);
   const forWho = mine ? "" : " (for " + (await nameOf(Number(t.assigned_to))) + ")";
   await logAct(t.list_id, id, me, Number(t.assigned_to), actor + " changed the steps of " + q(t.title) + forWho);
+  await alertChange(t, me, t.assigned_to, "\u2611", actor + " changed the steps of " + q(t.title));
   emitList(t.list_id, { by: me, text: "" });
   res.json({ ok: true });
 }));
@@ -1469,6 +1483,8 @@ router.delete("/tasks/:id", wrap(async function (req, res) {
   await db.query("DELETE FROM tasks WHERE id = ?", [id]);
   const actor = await nameOf(me);
   await logAct(t.list_id, null, me, Number(t.assigned_to), actor + " deleted " + q(t.title));
+  await alertChange({ id: null, list_id: t.list_id, is_default: t.is_default, admin_id: t.admin_id },
+    me, t.assigned_to, "\uD83D\uDDD1", actor + " deleted " + q(t.title));
   emitList(t.list_id, { by: me, text: "" });
   res.json({ ok: true });
 }));
@@ -1541,7 +1557,9 @@ router.post("/tasks/:id/status", wrap(async function (req, res) {
   }
 
   await db.query("UPDATE task_reminders SET answered = 1 WHERE task_id = ? AND fired = 1", [id]);
-  await logAct(t.list_id, id, me, Number(t.assigned_to), text);
+   await logAct(t.list_id, id, me, Number(t.assigned_to), text);
+  if (action === "snooze" || action === "undo") await alertChange(t, me, t.assigned_to, "\u23F0", text);
+  else if (!mine) await addAlert(t.assigned_to, t.list_id, null, "\u2705", text);
   emitList(t.list_id, { by: me, text: toast });
   res.json({ ok: true });
 }));
