@@ -6773,10 +6773,11 @@ ttl.textContent = "Contact info";
     try {
       if (window.parent !== window && window.parent.loadChats) window.parent.loadChats();
     } catch (e) {}
-    api("GET", "").then(function (r) {
+     api("GET", "").then(function (r) {
       if (r.ok && window.MyChatOffline) MyChatOffline.cacheSet("chats", r.data);
     });
   });
+  paintMute();
   api("GET", "").then(function (r) {
     if (!r.ok) return;
     (r.data.chats || []).forEach(function (c) {
