@@ -3,7 +3,7 @@
 (function () {
   if (window.self !== window.top) return;
 
-  var PAGES = ["index.html", "status.html", "entertainment.html", "tasks.html"];
+  var PAGES = ["index.html", "status.html", "entertainment.html", "tasks.html", "jobs.html"];
   var name = location.pathname.split("/").pop() || "index.html";
   var here = PAGES.indexOf(name);
   if (here < 0) here = PAGES.indexOf(name + ".html");
@@ -12,7 +12,7 @@
 
   var SKIP = "input, textarea, select, iframe, video, .fab, .searchfab, #ov, .ckw, " +
     "#shorts, #player, .cp-panel, .avview, #impPop, .st-comp, .sv, .st-sheet-ov, " +
-    "#avCard, #mclock, #mcpin";
+        "#avCard, #mclock, #mcpin, .jov";
   // when one of these is open, the bottom bar hides
   var FULL = ".sv, .st-comp, .au-page, .st-sheet-ov, .ck-ov, #player, #shorts, " +
     ".cp-panel, .cp-sheet, .cp-pg, .cp-warn, #ov, .ckw";
@@ -173,12 +173,13 @@ sx = t.screenX; x = 0; // page starts exactly under the finger, no jump
     if (file !== PAGES[i] && file + ".html" !== PAGES[i]) { location.href = w.location.href; return; }
 
     var s = d.createElement("style");
-    s.textContent = BARS + "{display:none!important}";
+      s.textContent = BARS + "{display:none!important}.jpick{bottom:16px!important}";
     d.head.appendChild(s);
 
     // the page's own back arrow goes to Chats
     d.addEventListener("click", function (e) {
-      if (!e.target.closest || !e.target.closest("#back, .tkback")) return;
+         var jsw = i === 4 && d.getElementById("jsw");
+      if (jsw && jsw.style.display === "none") return;
       e.preventDefault();
       e.stopPropagation();
       goTab(0);
@@ -317,7 +318,7 @@ sx = t.screenX; x = 0; // page starts exactly under the finger, no jump
   window.__mcBack = function () {
     if (!cur) return homeBack ? homeBack() : "exit";
     var w = frames[cur] && frames[cur].contentWindow;
-    if (w && w.__mcBack && (cur === 3 || isFull(cur))) return w.__mcBack();
+    if (w && w.__mcBack && (cur === 3 || cur === 4 || isFull(cur))) return w.__mcBack();
     if (w && isFull(cur)) { w.history.back(); return "handled"; }
     goTab(0);
     return "handled";
@@ -343,7 +344,7 @@ sx = t.screenX; x = 0; // page starts exactly under the finger, no jump
   layout();
 
   // open a tab asked for by the address, or the one open before a reload
-  var asked = /[?&]tab=(status|entertainment|tasks)\b/.exec(location.search);
+  var asked = /[?&]tab=(status|entertainment|tasks|jobs)\b/.exec(location.search);
   if (asked) {
     try { history.replaceState(null, "", location.pathname); } catch (e) {}
     goTab(PAGES.indexOf(asked[1] + ".html"));
