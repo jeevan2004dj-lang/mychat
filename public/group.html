@@ -3244,7 +3244,9 @@ $("selFwd").onclick = async function () {
   // polls cannot be forwarded
   fwdIds = selectedIds().filter(function (id) { return byId[id] && !byId[id].deleted && !byId[id].poll && !byId[id].file_removed; });
   if (fwdIds.length === 0) { toast("Polls cannot be forwarded"); return; }
-  fwdSel = {};
+   fwdSel = {};
+  $("fwdList").innerHTML = "";
+  $("fwdSearch").value = "";
   updateFwdBtn();
   var listEl = $("fwdList");
   listEl.innerHTML = '<p class="fwdnote">Loading...</p>';
