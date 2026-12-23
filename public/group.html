@@ -824,6 +824,7 @@ if (window.twemoji) {
 <script src="filestore.js"></script>
 <script src="offline.js"></script>
 <script src="media.js"></script>
+<script src="report.js"></script>
 <script>
 (function () {
 /* ======================================================================
@@ -1085,6 +1086,15 @@ $("selMore").onclick = function (ev) {
     b.onclick = function () { gm.style.display = "none"; src.onclick(); };
     gm.appendChild(b);
   });
+  if (sm.length === 1 && !sm[0].deleted && !sm[0].is_system && sm[0].sender_id !== myId) {
+    var rp = mkBtn("Report", "", function () {
+      gm.style.display = "none";
+      clearSelection();
+      MyChatReport("Report message", { groupId: gid, messageId: sm[0].id }, toast);
+    });
+    rp.style.color = "#d93025";
+    gm.appendChild(rp);
+  }
   gm.style.display = "flex";
 };
 $("sClose").innerHTML = icon(P.back);
@@ -5074,6 +5084,7 @@ function drawInfo() {
   if (iAmAdmin) bt.appendChild(giBtn("Invite link and QR", P_LINK, "", openInvite));
   if (canAddPeople()) bt.appendChild(giBtn("Add person", P_ADD, "", openAddPeople));
   bt.appendChild(giBtn("Clear chat", P_TRASH, "", clearChat));
+  bt.appendChild(giBtn("Report group", P.info, "danger", function () { MyChatReport("Report group", { groupId: gid }, toast); }));
   bt.appendChild(giBtn("Leave group", P_OUT, "danger", async function () {
     if (!(await askConfirm("Leave group?", "You will stop getting messages from this group.", "Leave", true))) return;
     var r = await api("POST", "/" + gid + "/leave");
