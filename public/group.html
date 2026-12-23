@@ -5268,7 +5268,6 @@ function openMenu(ev) {
     ["Starred messages", openStarred],
     ["Appearance", openLook],
        ["Reminders", openReminders],
-    ["Schedule message", openSchedule],
     ["Scheduled messages", showSched],
     [gmuted ? "Unmute notifications" : "Mute notifications", toggleMute],
        ["Hide and lock", hideLock],
@@ -6660,6 +6659,16 @@ async function showSched() {
   var list = document.createElement("div");
   list.className = "ibody";
   pg.appendChild(list);
+  var foot = document.createElement("div");
+  foot.className = "foot";
+  foot.appendChild(mkBtn("Schedule a message", "ok", async function () {
+    var r = await sApi("GET");
+    if (!r.ok) { toast(r.data.error || "Could not load"); return; }
+    if (!r.data.canSchedule) { toast("Scheduling is turned off by admins"); return; }
+    pg.remove();
+    scheduleSheet(null);
+  }));
+  pg.appendChild(foot);
   pg.querySelector(".iback").onclick = function () { pg.remove(); };
   async function load() {
     list.innerHTML = "";
@@ -6696,6 +6705,9 @@ async function showSched() {
 
 function scheduleSheet(item) {
   var pg = makePage(item ? "Edit schedule" : "Schedule message");
+    pg.classList.add("pvw");
+  var closePg = pg.remove.bind(pg);
+  pg.remove = function () { closePg(); showSched(); };
   var scroll = document.createElement("div");
   scroll.className = "ibody";
   pg.classList.add("schpg");
@@ -6718,6 +6730,7 @@ function scheduleSheet(item) {
   var colB = add("div", "col", "", cols);
 
   // message box with attach button inside
+    add("div", "pm-lbl", "① Message", colA);
   var comp = add("div", "compose", "", colA);
   var txt = add("textarea", "", "", comp);
   txt.rows = 4;
@@ -6751,7 +6764,7 @@ function scheduleSheet(item) {
   function ymd(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
   function plus(n) { var d = new Date(); d.setDate(d.getDate() + n); return ymd(d); }
   var start = new Date(item ? Number(item.send_ms) : Date.now() + 3600000);
-  add("div", "pm-lbl", "Post on", colA);
+  add("div", "pm-lbl", "② Date", colA);
   var chips = add("div", "pm-seg", "", colA);
   var dt = add("input", "fld", "", colA);
   dt.type = "date"; dt.min = plus(0); dt.max = plus(365); dt.value = ymd(start);
@@ -6772,7 +6785,7 @@ function scheduleSheet(item) {
 
   // clock
   var h = start.getHours() % 12 || 12, m = start.getMinutes(), pm = start.getHours() >= 12, mode = "h";
-  add("div", "pm-lbl", "Time", colB);
+  add("div", "pm-lbl", "④ Time", colB);
   var top = add("div", "pm-clk-top", "", colB);
   var hi = add("input", "", "", top);
   add("span", "", ":", top).style.fontSize = "26px";
@@ -6828,7 +6841,7 @@ function scheduleSheet(item) {
   // repeat (Once by default)
   var type = item ? item.repeat_type : "once";
   var days = String((item && item.repeat_days) || "").split(",").filter(Boolean).map(Number);
-  add("div", "pm-lbl", "Repeat", colA);
+  add("div", "pm-lbl", "③ Repeat", colA);
   var reps = add("div", "pm-seg", "", colA);
   var dbox = add("div", "pm-seg", "", colA);
   function paintRep() {
