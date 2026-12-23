@@ -97,7 +97,6 @@
     ".cp-pg .cp-send,.cp-pg .cp-send.on{height:48px;border-radius:26px;background:#eaf3de;color:#173404;border:1.5px solid #3b6d11;font-size:15px;font-weight:600}" +
     ".cp-pg .cp-send:not(.on){opacity:.55}" +
     "@media (min-width:701px){.cp-pg{left:auto;width:380px;border-left:1px solid var(--bd,#ccc)}}" +
-    "@media (min-width:1500px){html.cp-share body{padding-right:380px!important;box-sizing:border-box}}" +
          "@media (min-width:701px),(hover:hover){.cp-pg{bottom:0!important;height:auto!important}}" +
      "@media (max-width:700px){" +
     ".cp-rz{display:none}" +
@@ -596,7 +595,7 @@
     pop.style.top = (top + h / 2) + "px";
        var pb = document.getElementById("playerBox"), W = window.innerWidth;
     var rt = pb ? pb.getBoundingClientRect().right : 0;
-    var beside = W > 700 && W < 1500 && rt > 0 && W - rt >= 320;
+    var beside = W > 700 && rt > 0 && W - rt >= 320;
     pg.style.left = beside ? rt + "px" : "";
     pg.style.width = beside ? "auto" : "";
   }
