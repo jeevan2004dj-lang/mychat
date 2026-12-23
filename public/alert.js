@@ -328,6 +328,130 @@
     return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
   }
   /* ---------- Scheduled messages (chat page): clock icon + side page ---------- */
+   window.MyChatRemindPick = function (box, preview, save, close) {
+    if (!document.getElementById("rmCss")) {
+      var s = mk("style");
+      s.id = "rmCss";
+      s.textContent = [
+        ".box.rm{max-width:320px;max-height:92%;border-radius:22px;padding:20px 18px 16px;overflow-y:auto;text-align:center}",
+        ".rm>*{flex-shrink:0}",
+        ".rm-ic{width:52px;height:52px;margin:0 auto 10px;border-radius:50%;background:#e6f6ec;color:#1f6b40;display:flex;align-items:center;justify-content:center}",
+        ".rm-t{font-size:18px;font-weight:700}",
+        ".rm-p{font-size:14px;margin:4px 0 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+        ".rm-l{font-size:15px;font-weight:700;color:var(--txt,#111);text-align:left;margin:12px 0 8px}",
+        ".rm-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}",
+        ".rm button{font-family:inherit;cursor:pointer;color:var(--txt,#1c2a21)}",
+        ".rm-chips button{padding:8px 12px;border:1px solid #a9d9bd;border-radius:18px;background:none;font-size:13px;font-weight:600}",
+        ".rm input{border:1px solid #a9b3ac;border-radius:12px;background:var(--inb,#fff);color:var(--txt,#1c2a21);font:inherit;font-size:16px;box-sizing:border-box}",
+        ".rm-d{width:100%;padding:10px 12px}",
+        ".rm-top{display:flex;justify-content:center;align-items:center;gap:8px;margin-bottom:12px}",
+        ".rm-top input{width:56px;height:46px;font-size:24px;text-align:center}",
+        ".rm-top input.on,.rm-top button.on{background:#dff3e4;border-color:#4caf7a;color:#1c2a21}",
+        ".rm-top button{display:block;width:48px;padding:4px 0;border:1px solid #a9b3ac;background:none;font-size:13px;font-weight:600}",
+        ".rm-face{position:relative;width:200px;height:200px;margin:0 auto;border-radius:50%;background:rgba(128,128,128,.15);touch-action:none}",
+        ".rm-n{position:absolute;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;pointer-events:none}",
+        ".rm-n.on{background:#4caf7a;color:#fff;font-weight:700}",
+        ".rm-h{position:absolute;left:99px;top:24px;width:2px;height:76px;background:#4caf7a;transform-origin:50% 100%;pointer-events:none}",
+        ".rm-err{font-size:13px;color:#b3261e;min-height:18px;margin:8px 0}",
+        ".rm-row{display:flex;gap:10px}",
+        ".rm-row button{flex:1;padding:11px;border:0;border-radius:22px;background:rgba(128,128,128,.15);font-size:14px;font-weight:600}",
+        ".rm-row button.ok{background:#4caf7a;color:#fff}"
+      ].join("");
+      document.head.appendChild(s);
+    }
+    box.classList.add("rm");
+    function add(tag, cls, text, parent) {
+      var n = mk(tag);
+      if (cls) n.className = cls;
+      if (text) n.textContent = text;
+      if (tag === "button") n.type = "button";
+      (parent || box).appendChild(n);
+      return n;
+    }
+    function p2(n) { return n < 10 ? "0" + n : "" + n; }
+    var OFF = 330 * 60000, now = Date.now(), ist = new Date(now + OFF);
+    var y = ist.getUTCFullYear(), mo = ist.getUTCMonth(), dd = ist.getUTCDate();
+    function at(day, hh, mm) { return Date.UTC(y, mo, day, hh, mm) - OFF; }
+
+    add("div", "rm-ic").innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>';
+    add("div", "rm-t", "Remind me");
+    add("div", "rm-p", preview);
+
+    var chips = add("div", "rm-chips");
+    var opts = [["In 1 hour", now + 3600000], ["In 3 hours", now + 10800000]];
+    if (at(dd, 20, 0) > now + 600000) opts.push(["Tonight, 8 PM", at(dd, 20, 0)]);
+    opts.push(["Tomorrow, 9 AM", at(dd + 1, 9, 0)]);
+    opts.forEach(function (o) { add("button", "", o[0], chips).onclick = function () { save(o[1]); }; });
+
+    add("div", "rm-l", "Day");
+    var start = new Date(now + OFF + 3600000);
+    var day = add("input", "rm-d");
+    day.type = "date";
+    day.min = ist.toISOString().slice(0, 10);
+    day.value = start.toISOString().slice(0, 10);
+
+    add("div", "rm-l", "Time");
+    var h = start.getUTCHours() % 12 || 12, m = start.getUTCMinutes(), pm = start.getUTCHours() >= 12, mode = "h";
+    var top = add("div", "rm-top");
+    var hi = add("input", "", "", top);
+    add("b", "", ":", top);
+    var mi = add("input", "", "", top);
+    [hi, mi].forEach(function (x) { x.inputMode = "numeric"; x.maxLength = 2; });
+    var apw = add("div", "", "", top);
+    var bAM = add("button", "", "AM", apw), bPM = add("button", "", "PM", apw);
+    var face = add("div", "rm-face");
+    function num(v, label, on) {
+      var a = v * Math.PI / 30;
+      var n = add("div", "rm-n" + (on ? " on" : ""), label, face);
+      n.style.left = (84 + 76 * Math.sin(a)) + "px";
+      n.style.top = (84 - 76 * Math.cos(a)) + "px";
+    }
+    function draw() {
+      if (document.activeElement !== hi) hi.value = p2(h);
+      if (document.activeElement !== mi) mi.value = p2(m);
+      hi.className = mode === "h" ? "on" : "";
+      mi.className = mode === "m" ? "on" : "";
+      bAM.className = pm ? "" : "on";
+      bPM.className = pm ? "on" : "";
+      face.innerHTML = "";
+      add("div", "rm-h", "", face).style.transform = "rotate(" + (mode === "h" ? (h % 12) * 30 : m * 6) + "deg)";
+      for (var k = 0; k < 12; k++) {
+        if (mode === "h") { num(k * 5, String(k || 12), (k || 12) === h); continue; }
+        var gap = Math.abs(k * 5 - m);
+        if (m % 5 && Math.min(gap, 60 - gap) < 3) continue;
+        num(k * 5, p2(k * 5), k * 5 === m);
+      }
+      if (mode === "m" && m % 5) num(m, p2(m), true);
+    }
+    function setFrom(e) {
+      var r = face.getBoundingClientRect();
+      var a = Math.atan2(e.clientX - r.left - r.width / 2, r.top + r.height / 2 - e.clientY) * 180 / Math.PI;
+      a = (a + 360) % 360;
+      if (mode === "h") h = Math.round(a / 30) % 12 || 12;
+      else m = Math.round(a / 6) % 60;
+      draw();
+    }
+    face.onpointerdown = function (e) { face.setPointerCapture(e.pointerId); setFrom(e); };
+    face.onpointermove = function (e) { if (e.buttons) setFrom(e); };
+    face.onpointerup = function () { mode = "m"; draw(); };
+    hi.onfocus = function () { mode = "h"; draw(); hi.select(); };
+    mi.onfocus = function () { mode = "m"; draw(); mi.select(); };
+    hi.oninput = function () { var v = Number(hi.value); if (v >= 1 && v <= 12) { h = v; draw(); } };
+    mi.oninput = function () { var v = Number(mi.value); if (mi.value && v >= 0 && v <= 59) { m = v; draw(); } };
+    bAM.onclick = function () { pm = false; draw(); };
+    bPM.onclick = function () { pm = true; draw(); };
+
+    var er = add("div", "rm-err");
+    var row = add("div", "rm-row");
+    add("button", "", "Cancel", row).onclick = close;
+    add("button", "ok", "Set reminder", row).onclick = function () {
+      var p = day.value.split("-");
+      if (p.length !== 3) { er.textContent = "Pick a day"; return; }
+      save(Date.UTC(+p[0], p[1] - 1, +p[2], h % 12 + (pm ? 12 : 0), m) - OFF);
+    };
+    draw();
+    return er;
+  };
   function initSchedule() {
     var cid = Number(new URLSearchParams(location.search).get("id"));
     if (!cid) return;
