@@ -8,7 +8,7 @@ const MAX_PEOPLE = 256;
 const SCHED_MAX = 5;
 const CLOUD = "https://res.cloudinary.com/t2npjdqf/";
 const SEND_TYPES = ["image", "video", "audio", "file"];
-const SCHED_TYPES = ["image", "video", "audio"];
+const SCHED_TYPES = ["image", "video", "audio", "file"];
 const IST_MS = 330 * 60000;
 
 let io = null;
@@ -196,12 +196,12 @@ async function sendToOne(me, other, c, bcId, hidden) {
     [chatId, me, c.text, image, mediaUrl, mediaType, mediaName, bcId, hidden]
   );
   if (hooks.registerFileNeeds) await hooks.registerFileNeeds(ins.insertId, me, other, !!c.url);
-
+  if (c.forwarded) await db.query("UPDATE messages SET forwarded = 1 WHERE id = ?", [ins.insertId]);
   const msg = {
     id: ins.insertId, chat_id: chatId, sender_id: me, text: c.text,
     image_url: image, media_url: mediaUrl, media_type: mediaType, media_name: mediaName,
     lat: null, lng: null, loc_label: "", poll: null, client_id: null,
-    seen: 0, delivered: false, edited: 0, deleted: 0, forwarded: 0,
+    seen: 0, delivered: false, edited: 0, deleted: 0, forwarded: c.forwarded ? 1 : 0,
     reply_to: null, reply_text: null, reply_sender: null, reply_deleted: 0,
     reactions: [], created_at: new Date().toISOString()
   };
@@ -477,18 +477,21 @@ router.delete("/:id/message/:bid", safe(async function (req, res, me) {
   res.json({ ok: true });
 }));
 
-// forward to chosen chats (text, photo, video)
+// forward to chosen chats (all types)
 router.post("/:id/message/:bid/forward", safe(async function (req, res, me) {
   const b = await myMsg(me, req);
   if (!b) return res.status(404).json({ error: "Message not found" });
-  if (b.media_type === "audio" || b.media_type === "file") return res.status(400).json({ error: "Audio and files cannot be forwarded yet" });
   const ids = (Array.isArray(req.body.chatIds) ? req.body.chatIds : []).slice(0, 5);
   let sent = 0;
   for (const cid of ids) {
-    const r = await theApp.get("sendForward")(me, cid, b.text,
-      b.media_type === "image" ? b.media_url : "",
-      b.media_type === "video" ? { url: b.media_url, type: "video", name: b.media_name } : null);
-    if (r.ok) sent++;
+    const [c] = await db.query("SELECT user1_id, user2_id FROM chats WHERE id = ? AND (user1_id = ? OR user2_id = ?)",
+      [Number(cid) || 0, me, me]);
+    if (!c.length) continue;
+    const other = Number(c[0].user1_id) === me ? Number(c[0].user2_id) : Number(c[0].user1_id);
+    if (other === me) continue;
+    const ok = await sendToOne(me, other,
+      { text: b.text, url: b.media_url, type: b.media_type, name: b.media_name, forwarded: true }, null, 0);
+    if (ok) sent++;
   }
   res.json({ ok: true, sent: sent });
 }));
