@@ -4504,6 +4504,7 @@ function onMemberSearch(v) {
 async function saveOlder(allowed, mode, ids) {
    var r = await lineSave(function () { return api("POST", "/" + gid + "/older-settings", { allowed: allowed, mode: mode, userIds: ids }); });
   if (!r || !r.ok) { toast((r && r.data.error) || "Could not save"); return false; }
+    if (saving) return true;
   infoData.older_allowed = !!r.data.older_allowed;
   infoData.older_mode = r.data.older_mode === "some" ? "some" : "all";
   infoData.older_users = r.data.older_users || [];
@@ -4511,7 +4512,6 @@ async function saveOlder(allowed, mode, ids) {
   return true;
 }
 function toggleOlder() {
-    if (saving) return;
   var on = !infoData.older_allowed;
   var mode = infoData.older_mode === "some" ? "some" : "all";
   var ids = infoData.older_users || [];
