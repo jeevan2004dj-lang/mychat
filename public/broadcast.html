@@ -328,7 +328,10 @@ async function showEdit(existing) {
   cb.type = "checkbox";
   cb.checked = d0.showSent;
   cb.onchange = function () { d0.showSent = this.checked; };
-  tg.append(el("span", "", "Show sent messages"), cb);
+  var lb = el("span", "", "Show sent messages"), hint = el("small", "", "See the messages you sent, inside this list");
+  hint.style.cssText = "display:block;font-size:12px;font-weight:400;color:#666b75";
+  lb.appendChild(hint);
+  tg.append(lb, cb);
 
   var stats = el("div", "stats"), tags = el("div", "tags");
   stats.id = "stats";
