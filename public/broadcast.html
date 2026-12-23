@@ -117,6 +117,19 @@ html, body { height: 100%; margin: 0; background: #f4f9f4; color: #111; }
 @keyframes starfly { to { transform: translateY(-38px); opacity: 0; } }
 .bub small svg { vertical-align: -1px; }
 .pv { display: flex; align-items: center; gap: 12px; padding: 14px 4px; border-bottom: 1px solid #e8eee9; cursor: pointer; }
+.egrid { display: flex; flex-direction: column; }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.stats div { background: #fff; border-radius: 14px; padding: 8px 12px; font-size: 12px; color: #666b75; }
+.stats div:last-child { background: #dff3e4; }
+.stats b { display: block; font-size: 22px; color: #111; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.tags button { border: 0; border-radius: 14px; padding: 6px 10px; background: #dff3e4; color: #0a5d10; }
+@media (min-width: 700px) {
+  .egrid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+  .eside { order: 2; position: sticky; top: 0; }
+  .elist { order: 1; }
+  .wrap.editing .ft { width: 50%; align-self: flex-end; box-sizing: border-box; }
+}
 </style>
 </head>
 <body>
@@ -221,6 +234,7 @@ function frame(v, title, sub) {
   if (sub) $("title").appendChild(el("small", "", sub));
   $("body").innerHTML = "";
   $("more").hidden = v !== "chat";
+    document.querySelector(".wrap").classList.toggle("editing", v === "edit");
     document.querySelector(".hd").classList.toggle("pvhead", v === "star");
     if (v !== "chat") sel = {};
   paintBar();
@@ -284,127 +298,200 @@ async function showLists() {
 }
 
 /* ---------- 2. create / edit ---------- */
+var allGroups = [];
+function myId() {
+  return Number(JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).id);
+}
+
 async function showEdit(existing) {
-  draft = { id: null, name: "", showSent: true, sel: {}, q: "" };
+  var d0 = draft = { id: null, name: "", showSent: true, sel: {}, groups: {}, off: {}, q: "" };
   if (existing) {
-    draft.id = existing.list.id;
-    draft.name = existing.list.name;
-    draft.showSent = Number(existing.list.show_sent) === 1;
+    d0.id = existing.list.id;
+    d0.name = existing.list.name;
+    d0.showSent = Number(existing.list.show_sent) === 1;
     existing.members.forEach(function (m) {
-      draft.sel["c" + m.id] = { id: Number(m.id), name: m.name, avatar: m.avatar || "" };
+      d0.sel["c" + m.id] = { id: Number(m.id), name: m.name, avatar: m.avatar || "" };
     });
   }
   frame("edit", existing ? "Edit list" : "New list");
-  $("main").textContent = existing ? "Save" : "Create list";
   $("main").disabled = false;
-  var b = $("body");
 
+  var grid = el("div", "egrid"), side = el("div", "eside"), left = el("div", "elist");
   var nm = el("input", "in");
   nm.placeholder = "List name";
   nm.maxLength = 60;
-  nm.value = draft.name;
-  nm.oninput = function () { draft.name = this.value; note(""); };
-  b.appendChild(nm);
+  nm.value = d0.name;
+  nm.oninput = function () { d0.name = this.value; note(""); };
 
-  var tg = el("label", "tog");
-  tg.appendChild(el("span", "", "Show sent messages"));
-  var cb = el("input");
+  var tg = el("label", "tog"), cb = el("input");
   cb.type = "checkbox";
-  cb.checked = draft.showSent;
-  cb.onchange = function () { draft.showSent = this.checked; };
-  tg.appendChild(cb);
-  b.appendChild(tg);
+  cb.checked = d0.showSent;
+  cb.onchange = function () { d0.showSent = this.checked; };
+  tg.append(el("span", "", "Show sent messages"), cb);
 
-  var q = el("input", "in");
+  var stats = el("div", "stats"), tags = el("div", "tags");
+  stats.id = "stats";
+  tags.id = "tags";
+  side.append(nm, tg, stats, tags);
+
+  var q = el("input", "in"), box = el("div");
+  q.id = "find";
   q.placeholder = "Search name, username or number";
-  q.oninput = function () { draft.q = this.value.trim(); drawPeople(); };
-   b.appendChild(q);
-
-  var gb = el("button", "btn gray", "Add from groups");
-  gb.type = "button";
-  gb.onclick = pickGroups;
-  b.appendChild(gb);
-
-  var count = el("div", "lbl");
-  count.id = "count";
-  b.appendChild(count);
-  var box = el("div");
+  q.oninput = function () { d0.q = this.value.trim(); drawPeople(); };
   box.id = "people";
-  b.appendChild(box);
+  left.append(q, box);
+
+  grid.append(side, left);
+  $("body").appendChild(grid);
   drawPeople();
 
   try {
-    var d = await api("/api/chats");
-    var seen = {};
+    var res = await Promise.all([api("/api/chats"), api("/api/groups")]);
+    var seen = {}, me = myId();
     chats = [];
-    (d.chats || []).forEach(function (c) {
+    (res[0].chats || []).forEach(function (c) {
       var id = Number(c.other_id);
-      if (!id || seen[id]) return;
+      if (!id || id === me || seen[id]) return;
       seen[id] = true;
       chats.push({ id: id, name: String(c.other_name || ""), avatar: c.other_avatar || "" });
     });
+    allGroups = res[1].groups || [];
   } catch (e) {
     note(e.message);
   }
   if (view === "edit") drawPeople();
 }
 
+// counts each person only once, by user id
+function calc() {
+  var all = {}, loaded = 0;
+  function take(k, p) { loaded++; if (!all[k]) all[k] = p; }
+  Object.keys(draft.sel).forEach(function (k) { take(k, draft.sel[k]); });
+  Object.keys(draft.groups).forEach(function (g) {
+    draft.groups[g].forEach(function (p) { take("c" + p.id, p); });
+  });
+  var keys = Object.keys(all);
+  var picked = keys.filter(function (k) { return !draft.off[k]; });
+  return { all: all, picked: picked, loaded: loaded, repeated: loaded - keys.length, removed: keys.length - picked.length };
+}
+
+function groupNames(k) {
+  return allGroups.filter(function (g) {
+    return (draft.groups[g.id] || []).some(function (p) { return "c" + p.id === k; });
+  }).map(function (g) { return g.name; });
+}
+
+function checkRow(name, sub, avatar, on, fn) {
+  var r = makeRow(name, sub, avatar), ck = el("div", "ck");
+  if (on) r.className = "row on";
+  ck.innerHTML = on ? I_CHECK : "";
+  r.appendChild(ck);
+  r.onclick = fn;
+  return r;
+}
+
 function drawPeople() {
   var box = $("people");
   if (!box) return;
+  var c = calc(), q = draft.q.toLowerCase(), n = c.picked.length;
+  function match(name) { return !q || String(name).toLowerCase().indexOf(q) >= 0; }
+
+  $("stats").innerHTML = [["Loaded", c.loaded], ["Repeated", c.repeated], ["Removed", c.removed], ["Unique", n]]
+    .map(function (s) { return "<div>" + s[0] + "<b>" + s[1] + "</b></div>"; }).join("");
+  $("main").textContent = (draft.id ? "Save" : "Create list") + " · " + n + (n === 1 ? " person" : " people");
+
+  var tags = $("tags");
+  tags.innerHTML = "";
+  c.picked.slice(0, 3).forEach(function (k) {
+    var t = el("button", "", c.all[k].name + " ✕");
+    t.type = "button";
+    t.onclick = function () { pick(k, c.all[k]); };
+    tags.appendChild(t);
+  });
+  if (n > 3) tags.appendChild(el("span", "lbl", "+" + (n - 3) + " more"));
+
   box.innerHTML = "";
-  var n = Object.keys(draft.sel).length;
-  $("count").textContent = n + " of " + MAX + " selected";
-
-  // chats first, then people already picked who are not in my chats
-  var all = chats.map(function (c) { return { key: "c" + c.id, item: c }; });
-  Object.keys(draft.sel).forEach(function (k) {
-    if (!all.some(function (a) { return a.key === k; })) all.push({ key: k, item: draft.sel[k] });
-  });
-  var q = draft.q.toLowerCase();
-  var shown = all.filter(function (a) { return !q || a.item.name.toLowerCase().indexOf(q) >= 0; });
-
-  shown.forEach(function (a) {
-    var on = !!draft.sel[a.key];
-    var r = makeRow(a.item.name, a.item.extra ? "Added by username or number" : "", a.item.avatar);
-    if (on) r.className = "row on";
-    var ck = el("div", "ck");
-    ck.innerHTML = on ? I_CHECK : "";
-    r.appendChild(ck);
-    r.onclick = function () { pick(a.key, a.item); };
-    box.appendChild(r);
+  allGroups.filter(function (g) { return match(g.name); }).forEach(function (g) {
+    box.appendChild(checkRow(g.name, "Group · " + g.member_count + " members", g.avatar_url,
+      !!draft.groups[g.id], function () { toggleGroup(g); }));
   });
 
-  var exact = all.some(function (a) { return a.item.name.toLowerCase() === q; });
-  if (q && /^[A-Za-z0-9_ ]+$/.test(draft.q) && !exact) {
+  var people = {}, inChat = {};
+  chats.forEach(function (p) { people["c" + p.id] = p; inChat["c" + p.id] = true; });
+  Object.keys(c.all).forEach(function (k) { if (!people[k]) people[k] = c.all[k]; });
+  Object.keys(people).forEach(function (k) {
+    var p = people[k];
+    if (!match(p.name) && String(p.typed || "").toLowerCase() !== q) return;
+    var g = groupNames(k).join(", ");
+    var sub = draft.off[k] ? "Removed by you"
+      : g ? (inChat[k] ? "Chat · also in " : "In ") + g
+      : inChat[k] ? "Chat" : "";
+    box.appendChild(checkRow(p.name, sub, p.avatar, !!c.all[k] && !draft.off[k], function () { pick(k, p); }));
+  });
+
+  var exact = Object.keys(people).some(function (k) { return String(people[k].name).toLowerCase() === q; });
+  if (q && /^[A-Za-z0-9_+\- ]+$/.test(draft.q) && !exact) {
     var add = makeRow('Add "' + draft.q + '"', "Find by username or mobile number", "");
-    add.onclick = function () { pick("x" + q, { name: draft.q, extra: true }); };
+    add.onclick = function () { addTyped(draft.q); };
     box.appendChild(add);
-  } else if (!shown.length) {
-    box.appendChild(el("div", "empty", "No chat found"));
   }
+  if (!box.children.length) box.appendChild(el("div", "empty", "No chat found"));
 }
 
-function pick(key, item) {
+async function toggleGroup(g) {
+  var d = draft;
   note("");
-  if (draft.sel[key]) {
-    delete draft.sel[key];
+  if (d.groups[g.id]) { delete d.groups[g.id]; drawPeople(); return; }
+  try {
+    var r = await api("/api/groups/" + g.id);
+    if (d !== draft || view !== "edit") return;
+    var me = myId();
+    d.groups[g.id] = (r.members || []).filter(function (m) { return Number(m.id) !== me; })
+      .map(function (m) { return { id: Number(m.id), name: m.username, avatar: m.avatar_url || "" }; });
+    d.groups[g.id].forEach(function (p) { delete d.off["c" + p.id]; });
+    if (calc().picked.length > MAX) { delete d.groups[g.id]; note("A list can have only " + MAX + " people"); }
+    drawPeople();
+  } catch (e) { note(e.message); }
+}
+
+function pick(k, item) {
+  note("");
+  var c = calc();
+  if (c.all[k] && !draft.off[k]) {
+    if (groupNames(k).length) draft.off[k] = true;
+    else delete draft.sel[k];
   } else {
-    if (Object.keys(draft.sel).length >= MAX) { note("A list can have only " + MAX + " people"); return; }
-    draft.sel[key] = item;
+    if (c.picked.length >= MAX) { note("A list can have only " + MAX + " people"); return; }
+    delete draft.off[k];
+    if (!c.all[k]) draft.sel[k] = item;
   }
   drawPeople();
 }
 
+async function addTyped(text) {
+  var d = draft;
+  note("");
+  try {
+    var p = await api("/api/broadcast/find", "POST", { q: text });
+    if (d !== draft || view !== "edit") return;
+    var k = "c" + p.id, c = calc();
+    var had = !!c.all[k] && !d.off[k];
+    if (!had && c.picked.length >= MAX) { note("A list can have only " + MAX + " people"); return; }
+    d.sel[k] = { id: Number(p.id), name: p.name, avatar: p.avatar || "", typed: text };
+    delete d.off[k];
+    d.q = "";
+    $("find").value = "";
+    drawPeople();
+    if (had) note(p.name + " is already selected. Counted once", true);
+  } catch (e) { note(e.message); }
+}
+
 async function saveList() {
-  var name = draft.name.trim();
-  var keys = Object.keys(draft.sel);
+  var name = draft.name.trim(), c = calc();
   if (!name) { note("Type a list name"); return; }
-  if (!keys.length) { note("Pick at least one person"); return; }
-  var members = keys.map(function (k) {
-    var it = draft.sel[k];
-    return it.extra ? it.name : { id: it.id };
-  });
+  if (!c.picked.length) { note("Pick at least one person"); return; }
+  if (c.picked.length > MAX) { note("A list can have only " + MAX + " people"); return; }
+  var members = c.picked.map(function (k) { return c.all[k].typed || { id: c.all[k].id }; });
   $("main").disabled = true;
   try {
     var d = await api(draft.id ? "/api/broadcast/" + draft.id : "/api/broadcast", "POST",
@@ -690,33 +777,6 @@ async function forwardSheet(url) {
     });
   } catch (e) { note(e.message); }
 }
-
-async function pickGroups() {
-  try {
-    var d = await api("/api/groups");
-    var items = (d.groups || []).map(function (g) {
-      return { key: g.id, id: g.id, name: g.name, sub: g.member_count + " members", avatar: g.avatar_url };
-    });
-    picker("Add from groups", items, items.length, async function (chosen) {
-      var me = Number(JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).id);
-      var full = false;
-      try {
-        for (var i = 0; i < chosen.length; i++) {
-          var g = await api("/api/groups/" + chosen[i].id);
-          (g.members || []).forEach(function (m) {
-            var k = "c" + m.id;
-            if (Number(m.id) === me || draft.sel[k]) return;
-            if (Object.keys(draft.sel).length >= MAX) { full = true; return; }
-            draft.sel[k] = { id: Number(m.id), name: m.username, avatar: m.avatar_url || "" };
-          });
-        }
-      } catch (e) { note(e.message); }
-      drawPeople();
-      if (full) note("A list can have only " + MAX + " people");
-    });
-  } catch (e) { note(e.message); }
-}
-
 function goldStar(n) {
   return svg('<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>', n)
     .replace('fill="none"', 'fill="#e0a800"').replace('stroke="currentColor"', 'stroke="#e0a800"');
