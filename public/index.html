@@ -509,7 +509,29 @@ function logout() {
   localStorage.removeItem("mychat_user");
   window.location.href = "login.html";
 }
-document.getElementById("logout").onclick = logout;
+function askLogout() {
+  var ov = document.createElement("div");
+  ov.id = "loPop";
+  ov.style.cssText = "position:fixed;inset:0;background:rgba(40,40,60,.35);z-index:300;display:flex;align-items:center;justify-content:center;padding:16px";
+  var btn = "flex:1;padding:11px;border:0;border-radius:22px;font-size:14px;font-weight:600;font-family:inherit;cursor:pointer;";
+  ov.innerHTML =
+    '<div style="width:100%;max-width:280px;background:#fff;color:#222;border-radius:20px;padding:22px 18px 16px;text-align:center">' +
+      '<div style="width:52px;height:52px;margin:0 auto 12px;border-radius:50%;background:#EEEDFE;color:#534AB7;display:flex;align-items:center;justify-content:center">' +
+        '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>' +
+      '</div>' +
+      '<div style="font-size:18px;font-weight:600">Log out?</div>' +
+      '<div style="font-size:13px;color:#777;margin:6px 0 18px">You will need to log in again.</div>' +
+      '<div style="display:flex;gap:10px">' +
+        '<button type="button" id="loNo" style="' + btn + 'background:#f2f2f6;color:#222">Cancel</button>' +
+        '<button type="button" id="loYes" style="' + btn + 'background:#FCEBEB;color:#A32D2D">Log out</button>' +
+      '</div>' +
+    '</div>';
+  document.body.appendChild(ov);
+  ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
+  document.getElementById("loNo").onclick = function () { ov.remove(); };
+  document.getElementById("loYes").onclick = function () { ov.remove(); logout(); };
+}
+document.getElementById("logout").onclick = askLogout;
 document.getElementById("broadcastItem").onclick = function () {
   if (!isWide()) { window.location.href = "broadcast.html"; return; }
   openChatId = null;
@@ -2701,6 +2723,8 @@ window.__mcBack = function () {
   var av = document.getElementById("avView");
   var cd = document.getElementById("avCard");
   if (cd) { cd.remove(); return "handled"; }
+  var lp = document.getElementById("loPop");
+  if (lp) { lp.remove(); return "handled"; }
   if (av && av.style.display === "flex") { closeAv(); return "handled"; }
   if (selectedIds().length > 0) { clearSelection(); return "handled"; }
   if (searchInp.value) { searchInp.value = ""; searchQuery = ""; render(); return "handled"; }
