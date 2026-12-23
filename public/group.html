@@ -3985,8 +3985,9 @@ async function loadOld() {
     applyPerms();
     updateSelUI();
       api("POST", "/" + gid + "/read");
-    loadInfo();
+       loadInfo();
     connectSocket();
+    if (params.get("info") === "1") openInfo();
     setTimeout(async function () {
       var oldest = messages.filter(function (x) { return x.id > 0; })[0];
       var cursor = oldest ? oldest.id : 0;
