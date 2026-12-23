@@ -92,6 +92,12 @@
     ".cp-pg .cp-row{height:58px}" +
     ".cp-pg .cp-pl .cp-av{width:40px;height:40px;font-size:14px}" +
     ".cp-pg .cp-foot{margin-top:auto;border-bottom:0;border-top:1px solid var(--bd,#ccc);padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px))}" +
+         ".cp-pg,.cp-pg .cp-sh::after{background:var(--bg,#fff)}" +
+    ".cp-pg .cp-row.sel{background:none}" +
+    ".cp-pg .cp-send,.cp-pg .cp-send.on{height:48px;border-radius:26px;background:#eaf3de;color:#173404;border:1.5px solid #3b6d11;font-size:15px;font-weight:600}" +
+    ".cp-pg .cp-send:not(.on){opacity:.55}" +
+    "@media (min-width:701px){.cp-pg{left:auto;width:380px;border-left:1px solid var(--bd,#ccc)}}" +
+    "@media (min-width:1500px){html.cp-share body{padding-right:380px!important;box-sizing:border-box}}" +
      "@media (max-width:700px){" +
     ".cp-rz{display:none}" +
     ".cp-panel{left:0;right:0;width:100%;max-height:none;border:0;border-radius:0;box-shadow:none;background:transparent}" +
@@ -609,6 +615,8 @@
     pgQ.value = "";
     drawPgHead(); drawChips(); drawPgList();
     pg.style.display = "flex";
+         document.documentElement.classList.add("cp-share");
+    window.dispatchEvent(new Event("resize"));
     fitPage();
     loadChats();
     try { history.pushState({ cpShare: 1 }, ""); } catch (e) {}
@@ -621,6 +629,8 @@
     sh_ = null;
     try { pgQ.blur(); } catch (e) {}
     pg.style.display = "none";
+         document.documentElement.classList.remove("cp-share");
+    window.dispatchEvent(new Event("resize"));
     warn.style.display = "none";
     pop.style.display = "none";
     if (s.kb) {
