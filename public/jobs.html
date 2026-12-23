@@ -783,6 +783,62 @@ loadCounts();
 setTimeout(checkPending, 800);
 })();
 </script>
+<style>
+.gbar button{position:relative}
+.gdot,.gnum{display:none;position:absolute;left:55%;background:#d23b3b}
+.gdot{top:6px;width:10px;height:10px;border-radius:50%;border:2px solid #fff}
+.gnum{top:3px;color:#fff;font-size:10px;line-height:16px;min-width:6px;padding:0 5px;border-radius:9px}
+</style>
+<script>
+(function () {
+  var token = localStorage.getItem("mychat_token");
+  var me = localStorage.getItem("mychat_user") || "";
+  var btns = document.querySelectorAll(".gbar button");
+  function add(i, cls) {
+    var s = document.createElement("span");
+    s.className = cls;
+    btns[i].appendChild(s);
+    return s;
+  }
+  var chat = add(0, "gnum"), st = add(1, "gdot"), task = add(3, "gdot"), job = add(4, "gdot");
+  function get(u) {
+    return fetch(u, { headers: { Authorization: "Bearer " + token } })
+      .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+  }
+  function show(el, on) { el.style.display = on ? "block" : "none"; }
+  function load() {
+    if (document.hidden) return;
+    Promise.all([get("/api/chats"), get("/api/groups")]).then(function (a) {
+      if (!a[0] || !a[1]) return;
+      var total = 0;
+      function count(k, x) {
+        if (Number(x.muted) === 1 || Number(x.archived) === 1 || Number(x.locked) === 1) return;
+        if (localStorage.getItem("mychat_read_" + me + "_" + k + x.id) === String(x.last_time)) return;
+        total += Number(x.unread) || 0;
+      }
+      (a[0].chats || []).forEach(function (x) { count("c", x); });
+      (a[1].groups || []).forEach(function (x) { count("g", x); });
+      chat.textContent = total > 99 ? "99+" : String(total);
+      show(chat, total > 0);
+    });
+    get("/api/status/feed").then(function (d) {
+      if (d) show(st, (d.contacts || []).some(function (u) {
+        return !u.muted && (u.items || []).some(function (i) { return !i.viewed; });
+      }));
+    });
+    get("/api/tasks/alerts/count").then(function (d) { if (d) show(task, Number(d.unread) > 0); });
+    get("/api/jobs/channels").then(function (d) {
+      if (d) show(job, (d.channels || []).some(function (c) { return c.followed && c.new_count > 0; }));
+    });
+  }
+  load();
+  setInterval(load, 30000);
+  document.addEventListener("visibilitychange", load);
+  window.addEventListener("pageshow", function (e) { if (e.persisted) load(); });
+  document.getElementById("main").addEventListener("click", function () { setTimeout(load, 1500); });
+  document.getElementById("rmain").addEventListener("click", function () { setTimeout(load, 1500); });
+})();
+</script>
 <script src="alert.js"></script>
 <script src="swipe.js"></script>
 </body>
