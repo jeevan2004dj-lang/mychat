@@ -39,8 +39,22 @@ async function ensureTables() {
     "id INT AUTO_INCREMENT PRIMARY KEY, list_id INT NOT NULL, user_id INT NOT NULL, text TEXT NOT NULL, " +
     "media_url VARCHAR(500) NULL, media_type VARCHAR(10) NULL, media_name VARCHAR(200) NULL, " +
     "send_ms BIGINT NOT NULL, repeat_type VARCHAR(10) NOT NULL DEFAULT 'once', repeat_days VARCHAR(20) NULL, " +
-    "INDEX (send_ms), INDEX (list_id))"
+     "INDEX (send_ms), INDEX (list_id))"
   );
+  await addCol("broadcast_lists", "hide_chats", "TINYINT NOT NULL DEFAULT 0");
+  await addCol("broadcast_messages", "edited", "TINYINT NOT NULL DEFAULT 0");
+  await addCol("broadcast_messages", "starred", "TINYINT NOT NULL DEFAULT 0");
+  await addCol("messages", "bc_id", "INT NULL");
+  await addCol("messages", "bc_hidden", "TINYINT NOT NULL DEFAULT 0");
+  try { await db.query("ALTER TABLE messages ADD INDEX idx_bc (bc_id)"); } catch (e) {}
+}
+
+async function addCol(table, col, def) {
+  const [r] = await db.query(
+    "SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?",
+    [table, col]
+  );
+  if (!r.length) await db.query("ALTER TABLE " + table + " ADD COLUMN " + col + " " + def);
 }
 
 /* ---------- Helpers ---------- */
@@ -154,7 +168,7 @@ function nextAt(prev, type, daysStr) {
 }
 
 /* ---------- Sending ---------- */
-async function sendToOne(me, other, c) {
+async function sendToOne(me, other, c, bcId, hidden) {
   const [bl] = await db.query(
     "SELECT 1 FROM user_blocks WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?) LIMIT 1",
     [me, other, other, me]
@@ -178,8 +192,8 @@ async function sendToOne(me, other, c) {
   const mediaName = mediaUrl ? c.name : null;
 
   const [ins] = await db.query(
-    "INSERT INTO messages (chat_id, sender_id, text, image_url, media_url, media_type, media_name) VALUES (?, ?, ?, ?, ?, ?, ?)",
-    [chatId, me, c.text, image, mediaUrl, mediaType, mediaName]
+    "INSERT INTO messages (chat_id, sender_id, text, image_url, media_url, media_type, media_name, bc_id, bc_hidden) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    [chatId, me, c.text, image, mediaUrl, mediaType, mediaName, bcId, hidden]
   );
   if (hooks.registerFileNeeds) await hooks.registerFileNeeds(ins.insertId, me, other, !!c.url);
 
@@ -191,7 +205,7 @@ async function sendToOne(me, other, c) {
     reply_to: null, reply_text: null, reply_sender: null, reply_deleted: 0,
     reactions: [], created_at: new Date().toISOString()
   };
-  io.to("user:" + me).emit("new_message", msg);
+  io.to("user:" + me).emit("new_message", Object.assign({ bc_hidden: hidden }, msg));
   io.to("user:" + other).emit("new_message", msg);
   if (hooks.afterNew) hooks.afterNew(msg, { id: chatId, user1_id: u1, user2_id: u2 });
   return true;
@@ -211,10 +225,12 @@ async function broadcast(me, listId, c, clientId) {
     throw e;
   }
   const [mem] = await db.query("SELECT user_id FROM broadcast_members WHERE list_id = ?", [listId]);
+  const [ls] = await db.query("SELECT hide_chats FROM broadcast_lists WHERE id = ?", [listId]);
+  const hidden = ls.length && Number(ls[0].hide_chats) === 1 ? 1 : 0;
   let sent = 0;
   for (const m of mem) {
     try {
-      if (await sendToOne(me, Number(m.user_id), c)) sent++;
+      if (await sendToOne(me, Number(m.user_id), c, histId, hidden)) sent++;
     } catch (e) {
       console.error("Broadcast to one person failed", e);
     }
@@ -268,7 +284,7 @@ router.get("/:id", safe(async function (req, res, me) {
   let messages = [];
   if (Number(list.show_sent) === 1) {
     const [rows] = await db.query(
-      "SELECT id, text, media_url, media_type, media_name, sent, created_ms FROM broadcast_messages " +
+      "SELECT id, text, media_url, media_type, media_name, sent, created_ms, edited, starred FROM broadcast_messages " +
       "WHERE list_id = ? ORDER BY id DESC LIMIT 200",
       [list.id]
     );
@@ -358,7 +374,124 @@ router.post("/:id/send", safe(async function (req, res, me) {
     delete sending[me];
   }
 }));
+/* ---------- Message options ---------- */
+let theApp = null;
 
+async function myMsg(me, req) {
+  const list = await myList(me, req.params.id);
+  if (!list) return null;
+  const [r] = await db.query("SELECT * FROM broadcast_messages WHERE id = ? AND list_id = ?",
+    [Number(req.params.bid) || 0, list.id]);
+  return r[0] || null;
+}
+
+// the copies of this message in the private chats
+async function copies(me, bid) {
+  const [r] = await db.query(
+    "SELECT m.id, m.chat_id, m.image_url, m.media_url, c.user1_id, c.user2_id FROM messages m " +
+    "JOIN chats c ON c.id = m.chat_id WHERE m.bc_id = ? AND m.sender_id = ? AND m.deleted = 0",
+    [bid, me]
+  );
+  return r;
+}
+
+router.post("/:id/chatlist", safe(async function (req, res, me) {
+  const list = await myList(me, req.params.id);
+  if (!list) return res.status(404).json({ error: "List not found" });
+  await db.query("UPDATE broadcast_lists SET hide_chats = ? WHERE id = ?", [req.body.show ? 0 : 1, list.id]);
+  res.json({ ok: true });
+}));
+
+router.get("/:id/message/:bid/info", safe(async function (req, res, me) {
+  const b = await myMsg(me, req);
+  if (!b) return res.status(404).json({ error: "Message not found" });
+  const [rows] = await db.query(
+    "SELECT u.username AS name, u.mobile, IF(u.priv_photo = 1, u.avatar_url, NULL) AS avatar, " +
+    "u.priv_receipts AS r, mu.priv_receipts AS mr, m.seen, m.delivered FROM messages m " +
+    "JOIN chats c ON c.id = m.chat_id " +
+    "JOIN users u ON u.id = IF(c.user1_id = ?, c.user2_id, c.user1_id) " +
+    "JOIN users mu ON mu.id = ? WHERE m.bc_id = ? AND m.sender_id = ? ORDER BY u.username",
+    [me, me, b.id, me]
+  );
+  const q = String(req.query.q || "").trim().toLowerCase();
+  const num = q.replace(/\D/g, "").slice(-10);
+  const people = rows.filter(function (p) {
+    return !q || String(p.name).toLowerCase().indexOf(q) >= 0 || (num.length === 10 && p.mobile === num);
+  }).map(function (p) {
+    const read = Number(p.seen) === 1 && Number(p.r) === 1 && Number(p.mr) === 1;
+    return { name: p.name, avatar: p.avatar, state: read ? "read" : Number(p.delivered) === 1 || Number(p.seen) === 1 ? "delivered" : "waiting" };
+  });
+  res.json({ people: people });
+}));
+
+router.post("/:id/message/:bid/star", safe(async function (req, res, me) {
+  const b = await myMsg(me, req);
+  if (!b) return res.status(404).json({ error: "Message not found" });
+  await db.query("UPDATE broadcast_messages SET starred = ? WHERE id = ?", [req.body.starred ? 1 : 0, b.id]);
+  res.json({ ok: true });
+}));
+
+router.put("/:id/message/:bid", safe(async function (req, res, me) {
+  const b = await myMsg(me, req);
+  if (!b) return res.status(404).json({ error: "Message not found" });
+  if (Date.now() - Number(b.created_ms) > 15 * 60000) return res.status(400).json({ error: "You can edit only for 15 minutes" });
+  const text = String(req.body.text || "").trim();
+  if (text.length > 2000 || (!text && !b.media_url)) return res.status(400).json({ error: "Type a message" });
+  for (const m of await copies(me, b.id)) {
+    await db.query("UPDATE messages SET text = ?, edited = 1 WHERE id = ?", [text, m.id]);
+    const p = { chat_id: m.chat_id, id: m.id, text: text, edited: 1 };
+    io.to("user:" + m.user1_id).emit("message_edited", p);
+    io.to("user:" + m.user2_id).emit("message_edited", p);
+  }
+  await db.query("UPDATE broadcast_messages SET text = ?, edited = 1 WHERE id = ?", [text, b.id]);
+  res.json({ ok: true });
+}));
+
+// ?all=1 means delete for everyone
+router.delete("/:id/message/:bid", safe(async function (req, res, me) {
+  const b = await myMsg(me, req);
+  if (!b) return res.status(404).json({ error: "Message not found" });
+  const all = req.query.all === "1";
+  if (all && Date.now() - Number(b.created_ms) > 2 * 86400000) {
+    return res.status(400).json({ error: "Delete for everyone works only for 2 days" });
+  }
+  if (all) {
+    const urls = [];
+    for (const m of await copies(me, b.id)) {
+      await db.query(
+        "UPDATE messages SET deleted = 1, text = '', image_url = NULL, media_url = NULL, media_type = NULL, media_name = NULL WHERE id = ?",
+        [m.id]
+      );
+      for (const t of ["message_reactions", "chat_stars", "file_saves", "chat_pins"]) {
+        await db.query("DELETE FROM " + t + " WHERE message_id = ?", [m.id]);
+      }
+      const p = { chat_id: m.chat_id, ids: [m.id], for_all: true };
+      io.to("user:" + m.user1_id).emit("messages_deleted", p);
+      io.to("user:" + m.user2_id).emit("messages_deleted", p);
+      const u = m.image_url || m.media_url;
+      if (u && urls.indexOf(u) < 0) urls.push(u);
+    }
+    if (dropFiles) dropFiles(urls).catch(function (e) { console.error(e); });
+  }
+  await db.query("DELETE FROM broadcast_messages WHERE id = ?", [b.id]);
+  res.json({ ok: true });
+}));
+
+// forward to chosen chats (text, photo, video)
+router.post("/:id/message/:bid/forward", safe(async function (req, res, me) {
+  const b = await myMsg(me, req);
+  if (!b) return res.status(404).json({ error: "Message not found" });
+  if (b.media_type === "audio" || b.media_type === "file") return res.status(400).json({ error: "Audio and files cannot be forwarded yet" });
+  const ids = (Array.isArray(req.body.chatIds) ? req.body.chatIds : []).slice(0, 5);
+  let sent = 0;
+  for (const cid of ids) {
+    const r = await theApp.get("sendForward")(me, cid, b.text,
+      b.media_type === "image" ? b.media_url : "",
+      b.media_type === "video" ? { url: b.media_url, type: "video", name: b.media_name } : null);
+    if (r.ok) sent++;
+  }
+  res.json({ ok: true, sent: sent });
+}));
 /* ---------- Schedule ---------- */
 router.get("/:id/scheduled", safe(async function (req, res, me) {
   const list = await myList(me, req.params.id);
@@ -465,7 +598,8 @@ async function runScheduled() {
 router.init = function (app, socketServer, helpers) {
   io = socketServer;
   hooks = helpers || {};
-  dropFiles = app.get("dropFiles");
+   dropFiles = app.get("dropFiles");
+  theApp = app;
   ensureTables().then(function () {
     setInterval(runScheduled, 15 * 1000);
   }).catch(function (e) {
