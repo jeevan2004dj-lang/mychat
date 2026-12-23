@@ -569,6 +569,33 @@
 .detail.lt.pvg.exg .av { width: 40px !important; height: 40px !important; font-size: 14px !important; }
 .detail.lt.pvg.exg .exd { width: 36px; height: 36px; }
 .detail.lt.pvg.exg .exd svg { width: 18px; height: 18px; }
+/* ===== invite popup: same look as the log out popup ===== */
+.miv { background: rgba(40,40,60,.35) !important; align-items: center !important; justify-content: center !important; padding: 16px !important; }
+.miv:not([style*="display: none"]) { display: flex !important; }
+
+.miv .miv-box {
+  position: static !important; transform: none !important;
+  width: 100% !important; max-width: 280px !important; height: auto !important; max-height: 90vh !important; overflow-y: auto !important;
+  margin: 0 !important; padding: 22px 18px 16px !important;
+  background: #fff !important; color: #222 !important; border-radius: 20px !important; text-align: center !important;
+}
+.miv-box::before {
+  content: ""; display: block; width: 52px; height: 52px; margin: 0 auto 2px; border-radius: 50%; grid-column: 1 / -1; justify-self: center;
+  background: #EEEDFE url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23534AB7' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='4'/%3E%3Cpath d='M2 21a7 7 0 0 1 14 0M19 8v6M16 11h6'/%3E%3C/svg%3E") center / 24px no-repeat;
+}
+.miv .miv-title { font-size: 18px !important; font-weight: 600 !important; color: #222 !important; margin: 8px 0 12px !important; padding: 0 !important; text-align: center !important; }
+.miv-title::after { content: "Choose how to invite"; display: block; margin-top: 6px; font-size: 13px; font-weight: 400; color: #777; }
+
+.miv-grid:not([style*="display: none"]) { display: grid !important; grid-template-columns: 1fr 1fr; gap: 10px; align-content: start; }
+.miv-grid > * { grid-column: 1 / -1; }
+.miv-grid > .miv-opt { grid-column: auto; }
+
+.miv .miv-opt, .miv .miv-close {
+  width: 100% !important; margin: 0 !important; padding: 12px 6px !important; border: 0 !important; border-radius: 22px !important;
+  font-size: 14px !important; font-weight: 600 !important; text-align: center !important; cursor: pointer;
+}
+.miv .miv-opt { background: #EEEDFE !important; color: #534AB7 !important; }
+.miv .miv-close { background: #f2f2f6 !important; color: #222 !important; margin-top: 4px !important; }
 </style>
 </head>
 <body>
@@ -4831,7 +4858,37 @@ function disguiseCard() {
   });
   return card(rows);
 }
+/* ---------- Invite popup: give it the new look ---------- */
+function styleInvite() {
+  function find(root, text) {
+    var all = root.querySelectorAll("*");
+    for (var i = 0; i < all.length; i++) {
+      if (all[i].textContent.trim() === text) return all[i];
+    }
+    return null;
+  }
+  var copy = find(document.body, "Copy link");
+  if (!copy) return;
+  var box = copy.parentElement;
+  while (box && box !== document.body && !find(box, "Invite friends")) box = box.parentElement;
+  if (!box || box === document.body) return;
 
+  box.classList.add("miv-box");
+  if (box.parentElement !== document.body) box.parentElement.classList.add("miv");
+  copy.parentElement.classList.add("miv-grid");
+  find(box, "Invite friends").classList.add("miv-title");
+  ["SMS", "WhatsApp", "Copy link", "QR code"].forEach(function (t) {
+    var e = find(box, t);
+    if (e) e.classList.add("miv-opt");
+  });
+  var close = find(box, "Close");
+  if (close) close.classList.add("miv-close");
+}
+function openInvite() {
+  MCInvite.open();
+  styleInvite();
+  setTimeout(styleInvite, 100);
+}
 function renderMenu() {
   var m = $("menu");
   m.innerHTML = "";
@@ -4898,7 +4955,7 @@ function renderMenu() {
   m.appendChild(mk("div", "sec", "Make New Friends"));
   m.appendChild(card([
     row({ icon: "phone", title: "Contacts", sub: "Find friends and invite", chev: true, onclick: function () { window.location.href = "contacts.html"; } }),
-    row({ icon: "user", title: "Invite friends", chev: true, onclick: function () { MCInvite.open(); } })
+    row({ icon: "user", title: "Invite friends", chev: true, onclick: openInvite })
   ]));
 
   if (UPD.show) {
