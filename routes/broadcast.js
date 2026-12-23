@@ -102,7 +102,7 @@ async function findPeople(me, input) {
       [rows] = await db.query(
         "SELECT u.id FROM users u WHERE u.id = ? AND (" +
         "EXISTS (SELECT 1 FROM chats c WHERE (c.user1_id = ? AND c.user2_id = u.id) OR (c.user2_id = ? AND c.user1_id = u.id)) OR " +
-        "EXISTS (SELECT 1 FROM broadcast_members m JOIN broadcast_lists l ON l.id = m.list_idWHERE l.user_id = ? AND m.user_id = u.id) OR " +
+        "EXISTS (SELECT 1 FROM broadcast_members m JOIN broadcast_lists l ON l.id = m.list_id WHERE l.user_id = ? AND m.user_id = u.id) OR " +
         "EXISTS (SELECT 1 FROM group_members a JOIN group_members b ON a.group_id = b.group_id WHERE a.user_id = ? AND b.user_id = u.id))",
         [id, me, me, me, me]
       );
