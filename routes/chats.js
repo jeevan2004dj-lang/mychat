@@ -162,12 +162,13 @@ async function sendChatList(req, res, locked) {
                 CAST(SUBSTRING(MAX(CONCAT(DATE_FORMAT(m2.created_at, '%Y%m%d%H%i%s'), LPAD(m2.id, 12, '0'))), 15) AS UNSIGNED) AS mid
          FROM messages m2
          LEFT JOIN message_hidden h ON h.message_id = m2.id AND h.user_id = ?
-         WHERE h.message_id IS NULL
+                 WHERE h.message_id IS NULL AND NOT (m2.bc_hidden = 1 AND m2.sender_id = ${Number(me)})
          GROUP BY m2.chat_id
        ) lmx ON lmx.chat_id = c.id
        LEFT JOIN messages lm ON lm.id = lmx.mid
        WHERE (c.user1_id = ? OR c.user2_id = ?)
                  AND (COALESCE(p.cleared_upto, 0) = 0 OR (lm.id IS NOT NULL AND lm.id > p.cleared_upto))
+               AND (lm.id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM messages x WHERE x.chat_id = c.id AND x.bc_hidden = 1 AND x.sender_id = ${Number(me)}))
          AND COALESCE(p.locked, 0) = ?`,
       [me, me, me, me, me, me, locked]
     );
