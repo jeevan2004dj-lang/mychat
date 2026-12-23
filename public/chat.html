@@ -411,9 +411,9 @@
   .fwdhead b { display: block; font-size: 18px; color: #0a5d10; }
   .fwdhead span { font-size: 12px; color: var(--sub); }
   #fwdSearch { flex: none; margin: 12px 16px 8px; height: 44px; box-sizing: border-box; border: 1px solid var(--bd); border-radius: 22px; padding: 0 18px; font-size: 16px; background: #ffffff; color: var(--txt); outline: none; }
-  #fwdChips { flex: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px; max-height: 80px; overflow-y: auto; }
-  #fwdChips button { border: 0; border-radius: 18px; padding: 7px 12px; margin-bottom: 4px; background: #dff3e4; color: #0a5d10; font-size: 14px; font-weight: 600; cursor: pointer; }
-  #fwdModal .fwdlist { padding: 0 8px 96px; }
+   #fwdChips { flex: none; display: flex; flex-wrap: nowrap; gap: 8px; padding: 0 16px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  #fwdChips::-webkit-scrollbar { display: none; }
+  #fwdChips button { flex: none; white-space: nowrap; border: 0; border-radius: 18px; padding: 7px 12px; margin-bottom: 4px; background: #dff3e4; color: #0a5d10; font-size: 14px; font-weight: 600; cursor: pointer; }  #fwdModal .fwdlist { padding: 0 8px 96px; }
   #fwdModal .fwdsec { padding: 10px 10px 4px; font-size: 12px; color: var(--sub); }
   #fwdModal .fwdrow { padding: 10px; border-radius: 14px; }
   #fwdModal .fwdrow .avatar { width: 46px; height: 46px; }
