@@ -82,6 +82,10 @@ html, body { height: 100%; margin: 0; background: #f4f9f4; color: #111; }
 .ck-er { min-height: 16px; margin-top: 8px; text-align: center; font-size: 12px; color: #d93025; }
 .ck-acts { display: flex; justify-content: flex-end; gap: 18px; }
 .ck-a { border: 0; background: none; color: #0f6e56; font-size: 15px; font-weight: 600; font-family: inherit; padding: 8px 6px; cursor: pointer; }
+.hd .ib { background: none; box-shadow: none; color: #111; }
+.ov.drop { background: transparent; display: block; }
+.ov.drop .sheet { position: absolute; top: 56px; right: 8px; width: auto; min-width: 200px; padding: 4px 0; border: 1px solid #e2e8e2; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,.25); }
+.ov.drop .mi { padding: 12px 20px; font-size: 15px; }
 </style>
 </head>
 <body>
@@ -100,7 +104,7 @@ html, body { height: 100%; margin: 0; background: #f4f9f4; color: #111; }
       <div class="comp">
         <button class="ib" id="att" type="button" aria-label="Attach"></button>
         <textarea class="in" id="text" maxlength="2000" placeholder="Message"></textarea>
-        <button class="ib" id="clock" type="button" aria-label="Schedule"></button>
+        <button class="ib" id="clock" type="button" aria-label="Schedule" hidden></button>
         <button class="ib go" id="send" type="button" aria-label="Send"></button>
       </div>
       <input type="file" id="file" hidden>
@@ -140,7 +144,7 @@ function svg(p, n) {
   return '<svg width="' + n + '" height="' + n + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>';
 }
 $("back").innerHTML = svg('<line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>', 18);
-$("more").innerHTML = svg('<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>', 20);
+$("more").innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="4.5" r="2.4"/><circle cx="12" cy="12" r="2.4"/><circle cx="12" cy="19.5" r="2.4"/></svg>';
 $("att").innerHTML = svg('<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>', 20);
 $("clock").innerHTML = svg('<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>', 20);
 $("send").innerHTML = svg('<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>', 18);
@@ -202,6 +206,7 @@ function makeRow(name, sub, avatar) {
 
 /* ---------- bottom sheet ---------- */
 function openSheet(title) {
+  $("ov").className = "ov";
   var s = $("sheet");
   s.innerHTML = "";
   if (title) s.appendChild(el("h3", "", title));
@@ -433,7 +438,9 @@ $("more").onclick = function () {
   if (!cur) return;
   var id = cur.list.id;
   var on = Number(cur.list.show_sent) === 1;
-  var s = openSheet(cur.list.name);
+var s = openSheet("");
+$("ov").className = "ov drop";
+menuItem(s, "Schedule message", function () { closeSheet(); $("clock").onclick(); });
   menuItem(s, "Edit list", function () { closeSheet(); showEdit(cur); });
   menuItem(s, "Show sent messages: " + (on ? "ON" : "OFF"), async function () {
     closeSheet();
