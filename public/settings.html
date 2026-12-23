@@ -4958,6 +4958,8 @@ function renderMenu() {
     row({ icon: "user", title: "Invite friends", chev: true, onclick: openInvite })
   ]));
 
+  m.appendChild(mk("div", "sec", "Help"));
+  m.appendChild(card([row({ icon: "info", title: "Help Center", sub: "Learn every feature", chev: true, onclick: function () { window.location.href = "help.html"; } })]));
   if (UPD.show) {
     m.appendChild(mk("div", "sec", "Update"));
     m.appendChild(updateCard());
@@ -5080,6 +5082,8 @@ loadLook();
 loadPrivacy();
 loadPanic();
 loadPin();
+var HQ = new URLSearchParams(location.search).get("open");
+if (TITLES[HQ]) openPage(HQ, true);
 })();
 </script>
 </body>
