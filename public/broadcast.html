@@ -432,7 +432,62 @@ function drawChat(keepNote) {
     if (m.media_url) d.appendChild(mediaNode(m));
     if (m.text) d.appendChild(el("div", "", m.text));
       d.appendChild(el("small", "", (m.starred ? "★ " : "") + (m.edited ? "Edited · " : "") + when(m.created_ms) + " · sent to " + m.sent));
-var sel = {};
+    bindSel(d, m);
+    b.appendChild(d);
+  });
+  b.scrollTop = b.scrollHeight;
+}
+
+function mediaNode(m) {
+  if (m.file_removed) return el("div", "", "File no longer available");
+  var n;
+  if (m.media_type === "image") { n = el("img"); n.alt = "Photo"; }
+  else if (m.media_type === "video" || m.media_type === "audio") { n = el(m.media_type); n.controls = true; n.preload = "metadata"; }
+  else {
+    n = el("a", "", m.media_name || "Open file");
+    n.href = m.media_url;
+    n.target = "_blank";
+    n.rel = "noopener";
+    return n;
+  }
+  n.src = m.media_url;
+  return n;
+}
+
+$("more").onclick = function () {
+  if (!cur) return;
+  var id = cur.list.id;
+  var on = Number(cur.list.show_sent) === 1;
+  var shows = Number(cur.list.hide_chats) !== 1;
+  var s = openSheet("");
+  $("ov").className = "ov drop";
+  menuItem(s, "Schedule message", function () { closeSheet(); $("clock").onclick(); });
+  menuItem(s, "Edit list", function () { closeSheet(); showEdit(cur); });
+  menuItem(s, "Show sent messages: " + (on ? "ON" : "OFF"), async function () {
+    closeSheet();
+    try { await api("/api/broadcast/" + id, "POST", { showSent: !on }); openList(id); }
+    catch (e) { note(e.message); }
+  });
+  menuItem(s, "Show in chat list: " + (shows ? "ON" : "OFF"), async function () {
+    closeSheet();
+    try { await api("/api/broadcast/" + id + "/chatlist", "POST", { show: !shows }); openList(id); }
+    catch (e) { note(e.message); }
+  });
+  menuItem(s, "Scheduled messages", function () { closeSheet(); showSched(); });
+  menuItem(s, "Clear chat", async function () {
+    closeSheet();
+    if (!confirm("Clear sent messages from this list? People still keep them.")) return;
+    try { await api("/api/broadcast/" + id + "/clear", "POST"); openList(id); }
+    catch (e) { note(e.message); }
+  });
+  menuItem(s, "Delete list", async function () {
+    closeSheet();
+    if (!confirm("Delete this list? Sent messages stay in the private chats.")) return;
+    try { await api("/api/broadcast/" + id, "DELETE"); showLists(); }
+    catch (e) { note(e.message); }
+  }, true);
+};
+    var sel = {};
 function picked() {
   return cur ? cur.messages.filter(function (m) { return sel[m.id]; }) : [];
 }
