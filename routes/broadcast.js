@@ -4,7 +4,9 @@ const jwt = require("jsonwebtoken");
 const db = require("../db");
 const router = express.Router();
 
-const MAX_PEOPLE = 256;
+const MAX_PEOPLE = 1000;
+const live = {};  // messages being sent now
+const queue = {}; // one send line for each user
 const SCHED_MAX = 5;
 const CLOUD = "https://res.cloudinary.com/t2npjdqf/";
 const SEND_TYPES = ["image", "video", "audio", "file"];
@@ -100,8 +102,9 @@ async function findPeople(me, input) {
       [rows] = await db.query(
         "SELECT u.id FROM users u WHERE u.id = ? AND (" +
         "EXISTS (SELECT 1 FROM chats c WHERE (c.user1_id = ? AND c.user2_id = u.id) OR (c.user2_id = ? AND c.user1_id = u.id)) OR " +
-        "EXISTS (SELECT 1 FROM broadcast_members m JOIN broadcast_lists l ON l.id = m.list_id WHERE l.user_id = ? AND m.user_id = u.id))",
-        [id, me, me, me]
+        "EXISTS (SELECT 1 FROM broadcast_members m JOIN broadcast_lists l ON l.id = m.list_idWHERE l.user_id = ? AND m.user_id = u.id) OR " +
+        "EXISTS (SELECT 1 FROM group_members a JOIN group_members b ON a.group_id = b.group_id WHERE a.user_id = ? AND b.user_id = u.id))",
+        [id, me, me, me, me]
       );
     } else {
       const name = String(item || "").trim();
@@ -211,7 +214,7 @@ async function sendToOne(me, other, c, bcId, hidden) {
   return true;
 }
 
-// Saves the message in the list, then sends it to every person
+// Saves the message, then sends to every person in the background
 async function broadcast(me, listId, c, clientId) {
   let histId;
   try {
@@ -227,16 +230,25 @@ async function broadcast(me, listId, c, clientId) {
   const [mem] = await db.query("SELECT user_id FROM broadcast_members WHERE list_id = ?", [listId]);
   const [ls] = await db.query("SELECT hide_chats FROM broadcast_lists WHERE id = ?", [listId]);
   const hidden = ls.length && Number(ls[0].hide_chats) === 1 ? 1 : 0;
-  let sent = 0;
-  for (const m of mem) {
-    try {
-      if (await sendToOne(me, Number(m.user_id), c, histId, hidden)) sent++;
-    } catch (e) {
-      console.error("Broadcast to one person failed", e);
+  const job = live[histId] = Object.assign({}, c);
+  queue[me] = (queue[me] || Promise.resolve()).then(async function () {
+    let sent = 0;
+    const save = function () { return db.query("UPDATE broadcast_messages SET sent = ? WHERE id = ?", [sent, histId]); };
+    for (const m of mem) {
+      if (job.stop) break;
+      try {
+        if (await sendToOne(me, Number(m.user_id), job, histId, hidden)) {
+          sent++;
+          if (sent % 25 === 0) await save();
+        }
+      } catch (e) {
+        console.error("Broadcast to one person failed", e);
+      }
     }
-  }
-  await db.query("UPDATE broadcast_messages SET sent = ? WHERE id = ?", [sent, histId]);
-  return { id: histId, sent: sent, total: mem.length };
+    await save();
+    delete live[histId];
+  }).catch(function (e) { console.error(e); });
+  return { id: histId, sent: 0, total: mem.length };
 }
 
 /* ---------- Lists ---------- */
@@ -423,7 +435,15 @@ router.get("/:id/message/:bid/info", safe(async function (req, res, me) {
   });
   res.json({ people: people });
 }));
-
+router.get("/:id/starred", safe(async function (req, res, me) {
+  const list = await myList(me, req.params.id);
+  if (!list) return res.status(404).json({ error: "List not found" });
+  const [rows] = await db.query(
+    "SELECT id, text, media_url, media_type, media_name, created_ms FROM broadcast_messages WHERE list_id = ? AND starred = 1 ORDER BY id DESC LIMIT 200",
+    [list.id]
+  );
+  res.json({ messages: rows });
+}));
 router.post("/:id/message/:bid/star", safe(async function (req, res, me) {
   const b = await myMsg(me, req);
   if (!b) return res.status(404).json({ error: "Message not found" });
@@ -436,6 +456,7 @@ router.put("/:id/message/:bid", safe(async function (req, res, me) {
   if (!b) return res.status(404).json({ error: "Message not found" });
   if (Date.now() - Number(b.created_ms) > 15 * 60000) return res.status(400).json({ error: "You can edit only for 15 minutes" });
   const text = String(req.body.text || "").trim();
+    if (text && text.length <= 2000 && live[b.id]) live[b.id].text = text;
   if (text.length > 2000 || (!text && !b.media_url)) return res.status(400).json({ error: "Type a message" });
   for (const m of await copies(me, b.id)) {
     await db.query("UPDATE messages SET text = ?, edited = 1 WHERE id = ?", [text, m.id]);
@@ -456,6 +477,7 @@ router.delete("/:id/message/:bid", safe(async function (req, res, me) {
     return res.status(400).json({ error: "Delete for everyone works only for 2 days" });
   }
   if (all) {
+    if (live[b.id]) live[b.id].stop = true;
     const urls = [];
     for (const m of await copies(me, b.id)) {
       await db.query(
