@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reports - MyChat</title>
+<style>
+  body { font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 16px; background: #fff; color: #222; }
+  .r { border-bottom: 1px solid #ddd; padding: 12px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  button { margin-top: 8px; border: 0; border-radius: 18px; padding: 8px 14px; background: #e3f7e0; color: #0a5d10; }
+</style>
+</head>
+<body>
+<h2>Reports</h2>
+<div id="list">Loading...</div>
+<script>
+var h = { Authorization: "Bearer " + localStorage.getItem("mychat_token") };
+var list = document.getElementById("list");
+fetch("/api/reports", { headers: h }).then(function (r) { return r.json(); }).then(function (d) {
+  if (d.error) { list.textContent = d.error; return; }
+  list.textContent = d.items.length ? "" : "No reports";
+  d.items.forEach(function (x) {
+    var row = document.createElement("div"), b = document.createElement("button");
+    row.className = "r";
+    row.textContent = x.reason + ": " + (x.reported || "Whole group") + (x.group_name ? " (" + x.group_name + ")" : "") +
+      "\nBy " + x.reporter + ", " + new Date(x.created_at).toLocaleString() + (x.body ? "\n\n" + x.body : "") + "\n";
+    b.textContent = "Mark done";
+    b.onclick = function () {
+      fetch("/api/reports/" + x.id + "/done", { method: "POST", headers: h }).then(function (r) { if (r.ok) row.remove(); });
+    };
+    row.appendChild(b);
+    list.appendChild(row);
+  });
+}).catch(function () { list.textContent = "Cannot load"; });
+</script>
+</body>
+</html>
