@@ -3882,73 +3882,97 @@ $("fwdSearch").oninput = function () {
   $("fwdList").querySelectorAll(".fwdsec").forEach(function (s) { s.style.display = q ? "none" : ""; });
 };
 
+function fwdAddRow(listEl, key, name, avatar) {
+  var r = document.createElement("div");
+  r.className = "fwdrow";
+  var av = document.createElement("div");
+  av.className = "avatar";
+  setAv(av, avatar, name);
+  var fn = document.createElement("div");
+  fn.className = "fn";
+  fn.textContent = name;
+  var ck = document.createElement("div");
+  ck.className = "ck";
+  ck.textContent = "\u2713";
+  r.appendChild(av);
+  r.appendChild(fn);
+  r.appendChild(ck);
+  r.onclick = function () {
+    if (fwdSel[key]) delete fwdSel[key];
+    else fwdSel[key] = true;
+    r.classList.toggle("on", !!fwdSel[key]);
+    updateFwdBtn();
+  };
+  listEl.appendChild(r);
+}
+function fwdSection(listEl, t) {
+  var s = document.createElement("div");
+  s.className = "fwdsec";
+  s.textContent = t;
+  listEl.appendChild(s);
+}
 $("selFwd").onclick = async function () {
   // polls cannot be forwarded
-   fwdIds = selectedIds().filter(function (id) { return byId[id] && !byId[id].deleted && !byId[id].poll && !byId[id].file_removed; });
+  fwdIds = selectedIds().filter(function (id) { return byId[id] && !byId[id].deleted && !byId[id].poll && !byId[id].file_removed; });
   if (fwdIds.length === 0) { toast("Polls cannot be forwarded"); return; }
   fwdSel = {};
-  updateFwdBtn();
   var listEl = $("fwdList");
+  listEl.innerHTML = "";
+  $("fwdSearch").value = "";
+  updateFwdBtn();
   listEl.innerHTML = '<p class="fwdnote">Loading...</p>';
   $("fwdModal").style.display = "flex";
   try {
-    var res = await fetch("/api/chats", { headers: { Authorization: "Bearer " + token } });
-    if (res.status === 401) { logout(); return; }
-    var data = await res.json();
-    var all = data.chats || [];
+    var h = { Authorization: "Bearer " + token };
+    var rc = await fetch("/api/chats", { headers: h });
+    if (rc.status === 401) { logout(); return; }
+    var dc = await rc.json().catch(function () { return {}; });
+    var rg = await fetch("/api/groups", { headers: h });
+    var dg = await rg.json().catch(function () { return {}; });
+    var chats = dc.chats || [];
+    var groups = dg.groups || [];
     listEl.innerHTML = "";
-    if (all.length === 0) {
+    if (!chats.length && !groups.length) {
       listEl.innerHTML = '<p class="fwdnote">No chats found</p>';
       return;
     }
-    all.forEach(function (c) {
-      var r = document.createElement("div");
-      r.className = "fwdrow";
-      var av = document.createElement("div");
-      av.className = "avatar";
-      setAv(av, c.other_avatar, c.other_name);
-      var fn = document.createElement("div");
-      fn.className = "fn";
-      fn.textContent = c.other_name;
-      var ck = document.createElement("div");
-      ck.className = "ck";
-      ck.textContent = "\u2713";
-      r.appendChild(av);
-      r.appendChild(fn);
-      r.appendChild(ck);
-      r.onclick = function () {
-        if (fwdSel[c.id]) delete fwdSel[c.id];
-        else fwdSel[c.id] = true;
-        r.classList.toggle("on", !!fwdSel[c.id]);
-        updateFwdBtn();
-      };
-      listEl.appendChild(r);
-    });
+    if (chats.length) {
+      fwdSection(listEl, "Chats");
+      chats.forEach(function (c) { fwdAddRow(listEl, "c" + c.id, c.other_name, c.other_avatar); });
+    }
+    if (groups.length) {
+      fwdSection(listEl, "Groups");
+      groups.forEach(function (g) { fwdAddRow(listEl, "g" + g.id, "\uD83D\uDC65 " + g.name, g.avatar_url); });
+    }
   } catch (e) {
     listEl.innerHTML = '<p class="fwdnote">Cannot load chats</p>';
   }
 };
 $("fwdCancel").onclick = function () { $("fwdModal").style.display = "none"; };
-
-function emitSend(cid, text, image, media, loc) {
-  var payload = { chatId: cid, text: text, image: image || "", forwarded: true };
-  if (media) payload.media = media;
-  if (loc) payload.location = loc;
-  return MyChatOffline.enqueue({ kind: "chat", targetId: cid, event: "send_message", payload: payload })
-    .then(function () { return true; }, function () { return false; });
-}
 $("fwdSend").onclick = async function () {
-  var targets = Object.keys(fwdSel).filter(function (k) { return fwdSel[k]; }).map(Number);
-  if (targets.length === 0) return;
+  var keys = Object.keys(fwdSel).filter(function (k) { return fwdSel[k]; });
+  if (keys.length === 0) return;
   $("fwdSend").disabled = true;
   var okAll = true;
-  for (var i = 0; i < targets.length; i++) {
+  for (var i = 0; i < keys.length; i++) {
+    var kind = keys[i].charAt(0);
+    var tid = Number(keys[i].slice(1));
     for (var j = 0; j < fwdIds.length; j++) {
       var m = byId[fwdIds[j]];
       if (!m) continue;
-      var med = m.media_url ? { url: m.media_url, type: m.media_type, name: m.media_name } : null;
-      var loc = hasLoc(m) ? { lat: m.lat, lng: m.lng, label: m.loc_label } : null;
-      var ok = await emitSend(targets[i], m.text, m.image_url, med, loc);
+      var ok;
+      if (kind === "g") {
+        var gp = { groupId: tid, text: m.text, forwarded: true };
+        if (m.image_url) gp.image = m.image_url;
+        if (m.media_url) gp.media = { url: m.media_url, type: m.media_type, name: m.media_name };
+        if (hasLoc(m)) gp.location = { lat: m.lat, lng: m.lng, label: m.loc_label };
+        ok = await MyChatOffline.enqueue({ kind: "group", targetId: tid, event: "group_send", payload: gp }).then(function () { return true; }, function () { return false; });
+      } else {
+        var cp = { chatId: tid, text: m.text, image: m.image_url || "", forwarded: true };
+        if (m.media_url) cp.media = { url: m.media_url, type: m.media_type, name: m.media_name };
+        if (hasLoc(m)) cp.location = { lat: m.lat, lng: m.lng, label: m.loc_label };
+        ok = await MyChatOffline.enqueue({ kind: "chat", targetId: tid, event: "send_message", payload: cp }).then(function () { return true; }, function () { return false; });
+      }
       if (!ok) okAll = false;
     }
   }
