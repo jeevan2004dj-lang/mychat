@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Help - MyChat</title>
+<script src="lock.js"></script>
+<script src="panic.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,Roboto,sans-serif;background:#fff;color:#1c2a21;font-size:15px}
+.hd{position:sticky;top:0;background:#dff3e4;padding:14px;display:flex;gap:12px;align-items:center;font-size:18px;font-weight:600}
+.hd button{border:0;background:none;font-size:22px;color:#1c2a21}
+#q{display:block;width:calc(100% - 24px);margin:10px 12px;padding:11px 16px;border:0;border-radius:22px;background:#f1f5f1;font-size:15px}
+.r{display:flex;gap:12px;align-items:center;width:100%;border:0;background:#fff;text-align:left;padding-left:14px;font:inherit;color:inherit}
+.a{width:44px;height:44px;border-radius:50%;background:#eaf6ec;display:flex;align-items:center;justify-content:center;font-size:21px;flex:none}
+.t{flex:1;padding:11px 0;border-bottom:1px solid #f4f6f4}
+.s{display:block;font-size:13px;color:#6b7b71}
+.p{padding:16px;line-height:1.6}
+h3{font-size:15px;margin:16px 0 4px}
+ol{padding-left:20px}
+.b{display:block;width:100%;margin-top:14px;padding:12px;border:0;border-radius:24px;background:#eaf6ec;color:#146317;font-size:15px;font-weight:600}
+.go{background:#4caf7a;color:#fff}
+img{max-width:100%;border-radius:12px;margin-top:12px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+// icon | name | what it does | steps (;) | note | opens | extra search words
+var H="index.html",S="settings.html?open=",M="Press and hold a message.",D="Open a chat and tap ⋮.",G="Open a group and tap ⋮.";
+var F=`🔍|Search chats|Find a chat quickly|Open Chats;Tap search;Type a name||H|find
+📞|New chat by number|Start a chat with a mobile number|Open Chats;Search the mobile number;Tap the person||H|add friend
+📌|Pin chat|Keeps a chat on top|Press and hold a chat;Tap the pin icon;Do the same to unpin|You can pin only 3|H|top
+🔕|Mute chat|Stops alerts from a chat|Press and hold a chat;Tap Mute||H|silent
+🗄️|Archive chat|Moves a chat out of the main list|Press and hold a chat;Tap Archive|Open Archived to see it|H|unarchive
+🗑️|Delete chat|Removes a chat from your list|Press and hold a chat;Tap Delete||H|remove
+↩️|Reply|Answer one message|M;Tap Reply;Type and send||H|answer
+✏️|Edit message|Fix a message you sent|M;Tap Edit;Change it and send||H|change
+📋|Copy message|Copy the text|M;Tap Copy||H|
+➡️|Forward|Send a message to someone else|M;Tap Forward;Pick the person||H|share
+⭐|Star message|Save important messages|M;Tap Star|See them in Starred messages|H|saved
+📍|Pin message|Keep a message at the top of a chat|M;Tap Pin||H|top
+❌|Delete message|Remove a message|M;Tap Delete;Choose for me or for everyone|Everyone works on your own messages|H|unsend remove
+☑️|Select messages|Act on many messages|M;Select the others;Choose an action||H|many
+🔎|Search in chat|Find words inside a chat|D;Tap Search;Type the word||H|find
+🧹|Clear chat|Removes all messages in a chat|D;Tap Clear chat|This cannot be undone|H|delete all
+🖼️|Photos, videos and files|Send media and documents|Open a chat;Tap the attach button;Pick and send||H|camera document image
+🎤|Voice message|Send your voice|Open a chat;Use the mic button;Record and send||H|audio record
+😀|Emojis|Send emojis, also moving ones|Open a chat;Tap the emoji button;Pick one||H|sticker smiley
+🗺️|Location|Share where you are, once or live|Open a chat;Tap attach;Choose Location||H|live map
+📊|Poll|Ask a question with choices|Open a chat or group;Tap attach;Choose Poll||H|vote
+👁️|View once|Media that opens only one time|Pick a photo or video;Turn on View once;Send||H|one time
+⏰|Remind me|Reminds you about a message|M;Tap Remind me;Pick the time|See all in Reminders|H|reminders alarm
+🕒|Schedule message|Sends a message later|D;Choose schedule;Set the time|See Scheduled messages|H|later
+⏳|Disappearing messages|Messages vanish after some time|D;Tap Disappearing messages;Choose the time||H|auto delete
+🔒|Hide and lock|Hides a private chat|D;Tap Hide and lock;Create a secret code first time|Type the code in home search to open|H|private secret
+🔑|Secret code|Change or reset your hidden chat code|Open Settings;Tap Secret code;Change or reset|4 to 30 characters|S:secret|forgot
+📈|Chat analytics|See numbers about your chat|D;Tap Chat analytics||H|report count
+▶️|Watch video|Floating video player inside a chat|D;Tap Watch video;Drag or resize the player||H|youtube mini
+💬|Chat panel|Chat while a video plays|Open Entertainment;Play a video;Tap the chat button||entertainment.html|float
+🚨|Secret alert|Send a private alert|D;Choose the alert option||H|push
+🚫|Block|Stops a person from messaging you|D;Tap Block||H|unblock
+⚠️|Report|Tell us about a problem|M;Tap Report message||reports.html|abuse complaint
+📤|Export chat|Save a chat as a text file|Open Settings;Tap Import and export;Tap Export chat||S:export|download backup
+📥|Import chat|Bring chats from another app|Open Settings;Tap Import and export;Tap Import chat|Only chats between 2 people|S:import|whatsapp zip
+👥|New group|Chat with many people|Open Chats;Choose New group;Add people and create||newgroup.html|create
+➕|Group members and admins|Add, remove, or make admin|G;Tap Group info;Choose a member|Admins only|H|remove search
+🔗|Invite link and QR|Let people join a group|G;Tap Group info;Share the link or QR|Admin can reset the link|H|join reset
+🛡️|Group permissions|Admins control what members can do|G;Tap Group info;Turn permissions on or off|Send, edit info, add people, pin, approve new members, old messages|H|only admins requests
+ℹ️|Message info|See who got and read a message|Press and hold your group message;Tap Message info||H|seen delivered
+👍|Reactions|React to a group message|Press and hold a message;Pick an emoji||H|like
+🚪|Leave or delete group|Exit a group|G;Choose Leave or Delete group|Only allowed people can delete|H|exit
+📢|Broadcast lists|One message to many, sent separately|Open Broadcast lists;Make a list;Send or schedule||broadcast.html|bulk
+⭕|Status|Share text, photo, video, voice or poll|Open Status;Tap add;Create and post|You can also schedule it|status.html|story
+👀|Status privacy and views|Choose who sees it and check viewers|Open Status;Open privacy, or your own status||status-privacy.html|mute who viewed
+📱|Voice and video calls|Call your contacts|Open a chat;Tap the call icon|In call: mute, speaker, flip, screen share, effects|H|phone meet
+🧾|Call history|See your past calls|Open Calls||calls.html|missed
+🧭|Safe Trip|Safety help while travelling|Open Safe Trip;Follow the steps on the screen||safetrip.html|travel
+🆘|Panic button|Leave MyChat quickly|Open Settings, then Panic button;Turn it on and pick actions;Drag the send or round search button up or left|A normal tap works as usual|S:panic|exit fast
+🔐|PIN or password lock|Asks a code to open the app|Open Settings, then App lock;Tap PIN or password;Save your code||S:lockpin|app lock
+🎭|App icon|Change the icon and name|Open Settings, then App lock;Tap App icon||S:lockicon|calculator weather
+🕵️|Dummy pages|A hidden page with secret spots|Open Settings, then App lock;Tap Dummy pages;Set up the spots||S:lockdummy|fake
+🔔|Alerts|Notifications for new messages|Open Settings, then Alerts;Turn on Allow alerts|You can reply or mark read from a notification|S:alerts|notification
+👓|Privacy|Read receipts, last seen, typing, photo|Open Settings, then Privacy;Change what you want||S:privacy|blue ticks online
+🎨|Customize look|Theme, colour, text and wallpaper|Open Settings, then Customize look;Follow the steps||S:look|appearance font
+🌙|Busy mode|Auto reply when you are busy|Open Settings, then Busy mode;Add gender, message and time;Save|Each person gets it once|S:busy|auto reply
+🙂|My profile|Name, about, song, cover and frame|Open Settings;Tap View my profile||myprofile.html|photo dp
+✅|Tasks|Personal and group tasks|Open Tasks;Add a task;Set reminder or progress||tasks.html|todo snooze
+💼|Jobs|Private and government jobs|Open Jobs;Follow, like or save;Mark applied||jobs.html|career
+🎬|Entertainment|Movies, songs, comedy and shorts|Open Entertainment;Search or pick a video||entertainment.html|youtube
+📇|Contacts|Find friends who use MyChat|Open Settings;Tap Contacts||contacts.html|sync
+💌|Invite friends|Invite by SMS, WhatsApp, link or QR|Open Settings;Tap Invite friends||settings.html|share app
+📲|Share into MyChat|Send things from other apps|In another app tap Share;Choose MyChat;Pick a chat||H|gallery
+⬆️|App update|Get the latest version|Open Settings;Tap Update if shown|Android app only|settings.html|new version`
+.split("\n").map(function(l,i){var p=l.split("|");return{id:i,i:p[0],n:p[1],w:p[2],s:p[3].split(";").map(function(x){return x==="M"?M:x==="D"?D:x==="G"?G:x}),t:p[4],l:p[5]==="H"?H:p[5].replace("S:",S),k:p[6]||""}});
+var a=document.getElementById("app"),last="",y=0;
+function pic(n){return n.toLowerCase().replace(/[^a-z]+/g,"-")}
+function home(){
+  a.innerHTML='<div class="hd"><button id="bk" aria-label="Back">←</button>How can we help you?</div><input id="q" placeholder="Search a feature"><div id="l"></div>';
+  document.getElementById("bk").onclick=function(){location.href="settings.html"};
+  var q=document.getElementById("q"),l=document.getElementById("l");
+  function list(){
+    last=q.value;var v=q.value.toLowerCase().trim();l.innerHTML="";
+    F.filter(function(f){return(f.n+" "+f.w+" "+f.k).toLowerCase().indexOf(v)>=0})
+     .sort(function(x,z){return(z.n.toLowerCase().indexOf(v)>=0)-(x.n.toLowerCase().indexOf(v)>=0)})
+     .forEach(function(f){var b=document.createElement("button");b.className="r";b.innerHTML='<span class="a">'+f.i+'</span><span class="t">'+f.n+'<span class="s">'+f.w+'</span></span>';b.onclick=function(){y=scrollY;location.hash="f"+f.id};l.appendChild(b)});
+    if(!l.children.length)l.innerHTML='<div class="p">No feature found</div>';
+  }
+  q.value=last;q.oninput=list;list();scrollTo(0,y);
+}
+function page(f){
+  a.innerHTML='<div class="hd"><button id="bk" aria-label="Back">←</button>'+f.i+' '+f.n+'</div><div class="p">'+f.w+'.<h3>How to use</h3><ol>'+f.s.map(function(x){return"<li>"+x+"</li>"}).join("")+'</ol>'+(f.t?"<h3>Note</h3>"+f.t+".":"")+'<button class="b" id="pc">Show picture</button><div id="pb"></div><button class="b go" id="go">Try this feature</button></div>';
+  scrollTo(0,0);
+  document.getElementById("bk").onclick=function(){history.back()};
+  document.getElementById("go").onclick=function(){location.href=f.l};
+  var p=document.getElementById("pc"),b=document.getElementById("pb");
+  p.onclick=function(){
+    if(b.innerHTML){b.innerHTML="";p.textContent="Show picture";return}
+    var m=new Image();m.alt=f.n;m.onerror=function(){b.textContent="Picture not added yet"};m.src="help/"+pic(f.n)+".jpg";b.appendChild(m);p.textContent="Hide picture";
+  };
+}
+function route(){var f=F[location.hash.slice(2)];if(location.hash&&f)page(f);else home()}
+addEventListener("hashchange",route);route();
+</script>
+</body>
+</html>
