@@ -634,6 +634,14 @@ html:not([data-theme="light"]) #nm.disap::after { filter: none; }
   .pvw .iback svg { width: 22px; height: 22px; }
   .pvw .ititle { font-size: 18px; color: #0a5d10; }
   .pvw .lstar { padding: 0; margin-right: 12px; }
+    .ginfo { --inb:#fff; --txt:#1c2a21; --sub:#5d6b62; --bd:#e3ebe4; --bar:#e3f7e0; }
+  .ginfo .ibody { background: #f1f6f1; padding-bottom: 16px; }
+  .gcard { width: calc(100% - 20px); max-width: 700px; margin: 10px auto 0; background: #fff; border: 1px solid #e3ebe4; border-radius: 18px; overflow: hidden; box-sizing: border-box; }
+  .gcard .gi-top, .gcard .gi-desc { border-bottom: 0; }
+  .gcard .gi-btns { border-top: 0; margin-top: 0; padding: 4px 0; }
+  .gcard .gi-row { padding: 12px 16px; }
+  .gcard .gi-sec { color: #0a5d10; font-size: 13px; font-weight: 700; padding-top: 14px; }
+  .gcard .gi-more { color: #0a5d10; border-top: 1px solid #e3ebe4; }
     .pv-row { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid #e8eee9; box-sizing: border-box; cursor: pointer; }
   .pv-row.pv-sc { max-width: 700px; margin: 0 auto; }
   .pv-av { width: 40px; height: 40px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 600; }
@@ -4044,6 +4052,7 @@ async function loadInfo() {
   }
   paintReqBar();
   if (infoOv) drawInfo();
+    if (allReload) allReload();
 }
 /* ---------- Pending requests bar (admins) ---------- */
 var reqDismissed = 0;
@@ -4471,13 +4480,12 @@ function paintMembers() {
     sec("Members (" + Math.max(total - adm.length, rest.length) + ")");
     rest.forEach(function (u) { box.appendChild(memberRow(u, iAmAdmin)); });
   }
-  var remaining = total - members.length;
-  if (remaining > 0) {
+  if (total > members.length) {
     var more = document.createElement("button");
     more.type = "button";
     more.className = "gi-more";
-    more.textContent = "See more (" + remaining + ")";
-    more.onclick = loadMoreMembers;
+    more.textContent = "View all (" + (total - members.length) + " more)";
+    more.onclick = openAllMembers;
     box.appendChild(more);
   }
 }
@@ -4931,7 +4939,63 @@ function drawRequests(body) {
     body.appendChild(row);
   });
 }
-
+function makeCards(body) {
+  var card = null;
+  Array.from(body.children).forEach(function (el) {
+    var c = el.classList;
+    var start = !card || c.contains("gi-desc") || c.contains("gi-sec") || c.contains("gi-btns") ||
+      (c.contains("gi-row") && el.style.cursor === "pointer") || card.firstChild.classList.contains("gi-top");
+    if (start) {
+      card = document.createElement("div");
+      card.className = "gcard";
+      body.insertBefore(card, el);
+    }
+    card.appendChild(el);
+  });
+}
+var allReload = null;
+function openAllMembers() {
+  var pg = makePage("Members");
+  pg.classList.add("pvw", "ginfo");
+  var search = document.createElement("input");
+  search.className = "gi-search";
+  search.placeholder = "Search members";
+  var body = document.createElement("div");
+  body.className = "ibody";
+  var card = document.createElement("div");
+  card.className = "gcard";
+  body.appendChild(card);
+  pg.append(search, body);
+  pg.querySelector(".iback").onclick = function () { allReload = null; pg.remove(); };
+  var all = [], run = 0;
+  function paint() {
+    var q = search.value.trim().toLowerCase();
+    card.innerHTML = "";
+    all.forEach(function (u) {
+      if (String(u.username || "").toLowerCase().indexOf(q) >= 0) card.appendChild(memberRow(u, amAdmin));
+    });
+    if (!card.children.length) card.appendChild(noteLine("No member found"));
+  }
+  async function load() {
+    var mine = ++run, list = [], total = 1;
+    while (list.length < total) {
+      var r = await api("GET", "/" + gid + "?limit=100&offset=" + list.length);
+      if (mine !== run) return;
+      if (!r.ok) { toast(r.data.error || "Could not load"); return; }
+      var got = r.data.members || [];
+      if (!got.length) break;
+      list = list.concat(got);
+      total = Number(r.data.member_total) || list.length;
+    }
+    all = list;
+    pg.querySelector(".ititle").textContent = "Members (" + all.length + ")";
+    paint();
+  }
+  search.oninput = paint;
+  allReload = load;
+  card.appendChild(noteLine("Loading..."));
+  load();
+}
 function drawInfo() {
   if (!infoOv) return;
   var oldBody = infoOv.querySelector(".ibody");
@@ -5103,6 +5167,7 @@ function drawInfo() {
     }));
   }
   body.appendChild(bt);
+    makeCards(body);
   infoOv.appendChild(body);
 
   // round go-to-top arrow (shows after scrolling down)
@@ -5122,7 +5187,7 @@ function drawInfo() {
 function openInfo() {
   if (infoOv) return;
   infoOv = document.createElement("div");
-  infoOv.className = "ipage";
+    infoOv.className = "ipage pvw ginfo";
   app.appendChild(infoOv);
   memberQ = "";
   memberRes = null;
