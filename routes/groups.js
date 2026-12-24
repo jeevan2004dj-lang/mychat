@@ -934,6 +934,7 @@ router.get("/:id", async function (req, res) {
       member_total: total,
       has_more: limit ? offset + members.length < filteredTotal : false,
       members: members,
+      me: me,
       perms: await getPerms(gid),
       request_count: requestCount,
       pinned: Number(mine.pinned) === 1,
