@@ -116,7 +116,7 @@
     "Invite link and QR": ["group", info().concat([["t", "Invite link and QR", "Tap Invite link and QR"]], card("Invite", "Share this link or QR. Admin can reset it."))],
     "Group permissions": ["group", info().concat([["t", "Group permissions", "Tap Group permissions"]], card("Permissions", "Turn each permission on or off."))],
     "Message info": ["group", [["h", "Meeting at 5 pm", "Press and hold your message"], ["t", "#selMore", "Tap ⋮ on top"], ["t", "Message info", "Tap Message info"]].concat(card("Message info", "See who got and who read it."))],
-    "Reactions": ["group", [["h", "Hi all", "Press and hold a message"]].concat(card("Reactions", "Tap an emoji to react. Tap it again to remove."))],
+    "Reactions": ["group", [["h", "Hi all", "Press and hold a message"], ["t", "#reactbar button:nth-child(1)", "Tap 👍 to react"], ["p", ".reacts", "Your 👍 is on the message"], ["c", "Remove it", "Now see how to remove your reaction."], ["h", "Hi all", "Press and hold the same message"], ["t", "#reactbar button.mine", "Tap the same 👍 again"], ["p", "Hi all", "The reaction is removed"]].concat(card("Reactions", "Tap an emoji to react. Tap the same one again to remove it."))],
     "Leave or delete group": ["group", info().concat([["t", "Leave group", "Tap Leave group"], ["p", "Leave", "Tap Leave to confirm"]], card("Leave or delete", "You stop getting messages. Only the owner can delete the group."))],
     "Broadcast lists": ["home", [["t", "#moreBtn", "Tap ⋮ on top"], ["p", "#broadcastItem", "Tap Broadcast lists"], ["o", "broadcast.html"], ["t", "#main", "Tap New list"]].concat(card("Broadcast", "Pick people and create. Each gets your message privately."))],
     "Status": ["home", [["p", "#gbStatus", "Tap Status at the bottom"], ["o", "status.html"]].concat(card("Status", "Add your status here. Tap another person to view theirs."))],
@@ -204,7 +204,7 @@
     function shown(e) { var r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && fr.contentWindow.getComputedStyle(e).visibility !== "hidden"; }
     /* a button by id, or the smallest visible element showing this text */
     function seek(t) {
-      if (t.charAt(0) === "#") { var x = D.querySelector(t); return x && shown(x) ? x : null; }
+      if (/^[#.]/.test(t)) { var x = D.querySelector(t); return x && shown(x) ? x : null; }
       var all = [].filter.call(D.querySelectorAll("body *"), shown);
       var a = all.filter(function (e) { return norm(e) === t; });
       if (!a.length) a = all.filter(function (e) { var n = norm(e); return n.indexOf(t) >= 0 && n.length <= t.length + 4; });
