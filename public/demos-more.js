@@ -110,7 +110,7 @@
 
   function load(file) {
     var get = function (f) { return fetch(f).then(function (r) { return r.ok ? r.text() : ""; }); };
-    var skip = /^\/?(socket\.io|hint|panic|invite|backup|offline|swipe|ripple|badge)|^https?:/;
+    var skip = /^\/?(socket\.io|hint|panic|backup|offline|swipe|ripple|badge)|^https?:/;
     return get(file).then(function (t) {
       var d = new DOMParser().parseFromString(t, "text/html");
       var list = [].slice.call(d.querySelectorAll("script[src]")).filter(function (s) {
@@ -145,7 +145,7 @@
     "Jobs": ["home", [["o", "jobs.html"], ["t", "Sample IT Jobs", "Open a channel"], ["p", "Software Trainee (sample)", "A job"], ["t", "Apply", "Tap Apply"], ["c", "Jobs", "Apply opens the company page. You can also like or save jobs. This job is a sample."]]],
     "Entertainment": ["home", [["o", "entertainment.html"], ["p", "#qBtn", "Search for a video"], ["t", "Songs", "Or pick a topic"], ["t", "Sample song video", "Tap a video"], ["c", "Entertainment", "The video plays here. This one is a sample."]]],
     "Contacts": ["home", [["o", "settings.html"], ["p", "Contacts", "Tap Contacts"], ["o", "contacts.html"], ["c", "Contacts", "Find friends who already use MyChat."]]],
-    "Invite friends": ["home", [["o", "settings.html"], ["t", "Invite friends", "Tap Invite friends"], ["c", "Invite", "Invite by SMS, WhatsApp, link or QR."]]],
+    "Invite friends": ["home", [["t", "#moreBtn", "Tap ⋮ on top"], ["p", "#settingsItem", "Tap Settings"], ["o", "settings.html"], ["t", "Invite friends", "Tap Invite friends"], ["p", "SMS", "Send by SMS"], ["p", "WhatsApp", "Or WhatsApp"], ["p", "Copy link", "Or copy the link"], ["p", "QR code", "Or show a QR code"], ["c", "Invite", "Invite by SMS, WhatsApp, link or QR."]]],
     "Share into MyChat": ["home", [["c", "Share", "In your gallery, tap Share and choose MyChat. That phone screen is not shown here."], ["o", "share.html"], ["c", "Pick a chat", "Choose who gets it, then send."]]],
     "App update": ["home", [["o", "settings.html"], ["c", "App update", "In the Android app, tap <b>Update</b> in Settings when it appears."]]]
   };
