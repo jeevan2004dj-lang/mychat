@@ -41,7 +41,8 @@
     window.XMLHttpRequest = function () { return { open: function () {}, send: function () {}, setRequestHeader: function () {}, upload: {} }; };
     set(navigator, "sendBeacon", function () { return true; });
     var sw = { register: function () { return Promise.resolve({}); }, addEventListener: function () {}, ready: new Promise(function () {}), getRegistration: function () { return Promise.resolve(); } };
-    set(navigator, "serviceWorker", sw);
+       set(navigator, "serviceWorker", sw);
+    set(navigator, "clipboard", { writeText: function () { return Promise.resolve(); }, write: function () { return Promise.resolve(); } });
     set(window, "indexedDB", undefined);
     set(window, "caches", undefined);
     var off = {
