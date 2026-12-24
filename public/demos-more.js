@@ -55,9 +55,37 @@
     var shared = { "/share-meta": { text: "Photo from my trip (sample)", files: [] } };
     var URLP = window.URLSearchParams;
     window.URLSearchParams = function (x) { return new URLP(x || seed); };
+    var tripNow = null, people = [{ other_id: 8, other_name: "Ravi" }, { other_id: 9, other_name: "Priya" }];
+    function newTrip(x) {
+      var t = Date.now();
+      return Object.assign({ id: 1, chat_id: 5, role: "sender", state: "active", note: "Going home", due_ms: t + 1800000, grace_sec: 60, alert_ms: t, share_ms: t, last_ms: t,
+        sender_name: "Jeevan", receiver_name: "Dj", backups: [], watching_ms: 0, extend_count: 0, lat: 17.385, lng: 78.4867, stale: false }, x);
+    }
+    var view = /view=(\w+)/.exec(seed);
+    if (view) tripNow = newTrip({ role: "receiver", state: view[1], backups: ["Ravi"] });
+    window.__trip = function (patch) {
+      Object.assign(tripNow, patch);
+      (handlers.safetrip_update || []).forEach(function (f) { f({ trip_id: 1 }); });
+    };
+    function tripApi(p, body) {
+      var t = Date.now();
+      if (/contacts$/.test(p)) return { contacts: people };
+      if (/current$/.test(p)) return { other_name: "Dj", grace_sec: 60, mine: tripNow };
+      if (/create$/.test(p)) tripNow = newTrip({ note: body.note || "Going home", due_ms: body.dueMs, grace_sec: body.graceSec,
+        backups: people.filter(function (c) { return body.backups.indexOf(c.other_id) >= 0; }).map(function (c) { return c.other_name; }) });
+      if (/respond$/.test(p)) Object.assign(tripNow, body.action === "reached" ? { state: "done" } : { state: "active", due_ms: t + body.minutes * 60000, extend_count: tripNow.extend_count + 1, watching_ms: 0 });
+      if (/watching$/.test(p)) tripNow.watching_ms = t;
+      if (!tripNow) return { ok: true };
+      tripNow.now_ms = t; tripNow.last_ms = t;
+      return { trip: Object.assign({}, tripNow) };
+    }
+    var here = { coords: { latitude: 17.385, longitude: 78.4867, accuracy: 10 } };
+    set(navigator, "geolocation", { getCurrentPosition: function (ok) { setTimeout(function () { ok(here); }, 100); }, watchPosition: function (ok) { setTimeout(function () { ok(here); }, 100); return 1; }, clearWatch: function () {} });
+    set(navigator, "vibrate", function () { return true; });
     var handlers = {}, nid = 50;
     window.fetch = function (u, o) {
       var p = String(u).split("?")[0].replace(/^https?:\/\/[^/]+/, "");
+      if (/\/api\/safetrip\//.test(p)) return Promise.resolve(new Response(JSON.stringify(tripApi(p, o && o.body ? JSON.parse(o.body) : {})), { headers: { "Content-Type": "application/json" } }));
       if (o && o.method === "POST" && db[p] && typeof o.body === "string") { try { Object.assign(db[p], JSON.parse(o.body)); } catch (e) {} }
       return Promise.resolve(new Response(JSON.stringify(db[p] || { ok: true }), { headers: { "Content-Type": "application/json" } }));
     };
@@ -87,6 +115,10 @@
     } };
     var src = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "src");
     Object.defineProperty(HTMLIFrameElement.prototype, "src", { configurable: true, get: src.get, set: function (v) {
+      if (/maps\.google/.test(v)) {
+        this.srcdoc = '<body style="margin:0"><svg viewBox="0 0 320 300" width="100%" height="300" preserveAspectRatio="xMidYMid slice"><rect width="320" height="300" fill="#e8efe6"/><path d="M-10 210L330 120M90 -10L140 310M-10 60L330 80M240 -10L220 310" stroke="#fff" stroke-width="14" fill="none"/><circle cx="125" cy="174" r="10" fill="#1a73e8" opacity=".3"><animate attributeName="r" values="10;28;10" dur="1.6s" repeatCount="indefinite"/></circle><circle cx="125" cy="174" r="9" fill="#1a73e8" stroke="#fff" stroke-width="3"/><text x="125" y="146" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="bold">Jeevan (sample map)</text></svg>';
+        return;
+      }
       if (!/(chat|group)\.html/.test(v)) return src.set.call(this, v);
       this.srcdoc = '<meta charset="utf-8"><body style="font-family:sans-serif;margin:0;padding:10px;background:#f7faf7;font-size:14px"><p style="background:#fff;padding:8px 12px;border-radius:12px;width:max-content">Meeting at 5 pm</p><p style="background:#dcfbcb;padding:8px 12px;border-radius:12px;width:max-content;margin-left:auto">Okay, I will come</p>';
     } });
@@ -108,7 +140,7 @@
     };
   }
 
-  function load(file) {
+  function load(file, seed) {
     var get = function (f) { return fetch(f).then(function (r) { return r.ok ? r.text() : ""; }); };
     var skip = /^\/?(socket\.io|hint|panic|backup|offline|swipe|ripple|badge)|^https?:/;
     return get(file).then(function (t) {
@@ -119,7 +151,7 @@
       });
       return Promise.all(list.map(function (s) { return get(s.getAttribute("src")); })).then(function (code) {
         list.forEach(function (s, i) { var src = s.getAttribute("src"); if (/miniplayer/.test(src)) code[i] = code[i].replace("window.self !== window.top", "false"); s.removeAttribute("src"); s.textContent = code[i].replace(/<\/script/gi, "<\\/script"); });
-        var b = d.createElement("script"); b.textContent = "(" + sandbox + ")(" + JSON.stringify(file.indexOf("group") === 0 ? "id=7&name=Friends" : file === "safetrip.html" ? "chat=5" : "id=5&name=Dj") + ")";
+        var b = d.createElement("script"); b.textContent = "(" + sandbox + ")(" + JSON.stringify(seed ? seed : file.indexOf("group") === 0 ? "id=7&name=Friends" : file === "safetrip.html" ? "chat=5" : "id=5&name=Dj") + ")";
         d.head.insertBefore(b, d.head.firstChild);
         d.documentElement.setAttribute("data-theme", "light");
         return "<!DOCTYPE html>" + d.documentElement.outerHTML.replace(/(window\.)?location\.origin/g, "'https://mychat.example'");
@@ -139,7 +171,7 @@
   /* name: [first page, steps] */
   var PAGES = {
     "Chat panel": ["home", [["o", "entertainment.html"], ["t", "Sample nature video", "Play a video"], ["f", ".cp-fab", "Tap the chat button"], ["t", "Dj", "Pick a chat"], ["c", "Chat panel", "The chat stays open while the video plays. Video and chat here are samples."]]],
-    "Safe Trip": ["home", [["o", "safetrip.html"], ["c", "Safe Trip", "Follow the steps on this screen. Allow location when asked."]]],
+    "Safe Trip": ["home", [["trip"]]],
     "My profile": ["home", [["o", "settings.html"], ["p", "View my profile", "Tap View my profile"], ["o", "myprofile.html"], ["c", "My profile", "Change your name, about, photo and more."]]],
     "Tasks": ["home", [["o", "tasks.html"], ["c", "Tasks", "Add a task, then set a reminder or progress. These tasks are samples."]]],
     "Jobs": ["home", [["o", "jobs.html"], ["t", "Sample IT Jobs", "Open a channel"], ["p", "Software Trainee (sample)", "A job"], ["t", "Apply", "Tap Apply"], ["c", "Jobs", "Apply opens the company page. You can also like or save jobs. This job is a sample."]]],
@@ -181,8 +213,8 @@
         })();
       });
     }
-    async function open(file, id) {
-      var html = await load(file);
+    async function open(file, id, seed) {
+      var html = await load(file, seed);
       if (id !== run) throw 0;
       await new Promise(function (ok) { var n = fr.cloneNode(false); n.removeAttribute("srcdoc"); n.onload = ok; n.srcdoc = html; fr.parentNode.replaceChild(n, fr); fr = n; });
       D = fr.contentDocument;
@@ -246,6 +278,104 @@
       return e;
     }
 
+    /* Safe Trip: one full trip, from start to "reached safely", on both phones */
+    async function trip(id) {
+      var W;
+      function say(n, text) { cap.textContent = "Step " + n + " of 10: " + text; }
+      async function see(t) { await point(await need(t, "", id), id); }
+      async function press(t) { await tap(await need(t, "", id), id); }
+      async function type(t, text) {
+        var e = await need(t, "", id);
+        await point(e, id);
+        for (var c = 1; c <= text.length; c++) { e.value = text.slice(0, c); e.dispatchEvent(new W.Event("input", { bubbles: true })); await wait(110, id); }
+        await wait(700, id);
+      }
+      async function phone(title, text) {
+        var n = D.createElement("div");
+        n.style.cssText = "position:fixed;inset:0;z-index:99999;background:#17231c;color:#fff;font-family:sans-serif;padding:70px 14px;text-align:center";
+        n.innerHTML = '<div style="font-size:52px">9:41</div><div style="font-size:13px">Dj\'s phone</div><div class="nt" style="background:#fff;color:#111;border-radius:18px;padding:14px 16px;margin-top:40px;text-align:left"><div style="font-size:12px;color:#666">MyChat • now</div><b></b><div class="tx"></div></div>';
+        n.querySelector("b").textContent = title; n.querySelector(".tx").textContent = text;
+        D.body.appendChild(n);
+        await point(n.querySelector(".nt"), id);
+        await wait(2200, id);
+        n.remove();
+      }
+      async function load2(file, seed) { await open(file, id, seed); W = fr.contentWindow; }
+
+      cap.textContent = "Safe Trip";
+      await card("What is Safe Trip?", "You tell Dj when you will arrive. If you do not answer at that time, Dj gets an alert and can see your live location.", id);
+      await load2("chat.html");
+      say(1, "Open Dj's chat, tap ⋮ on top"); await press("#infoBtn");
+      say(1, "Tap Safe Trip"); await see("Safe Trip");
+
+      await load2("safetrip.html");
+      say(2, "Type where you are going"); await type("[placeholder=\"Going to college\"]", "Going home");
+      say(3, "Choose your arrival time"); await press("In 30 min");
+      await see("#main > .st-chips + .st-note");
+      say(4, "Time you get to answer the alert"); await press("1 min");
+      say(5, "Extra people (optional)"); await press("+ Add people");
+      await press("Ravi");
+      await press("Done");
+      say(6, "Tap Start Safe Trip"); await see("Start Safe Trip");
+      await ask("Allow MyChat to use your location?", "Step 6 of 10: Allow location", id);
+      await press("Start Safe Trip");
+
+      say(7, "Dj is told that your trip started");
+      await phone("Safe Trip started: Jeevan", "Going home. Arrives in 30 minutes.");
+      say(7, "Your trip is running"); await see("#cd");
+      await card("While you travel", "Keep the Safe Trip page open and the screen on. Dj <b>cannot</b> see your location now.", id);
+      say(7, "You can edit or cancel the trip"); await see("Edit trip"); await see("Cancel trip");
+
+      say(8, "Time is up. MyChat asks if you are safe");
+      W.__trip({ state: "alerting", alert_ms: Date.now() });
+      await wait(1500, id); await see("#cd");
+      await card("Are you safe?", "• Arrived: tap <b>Reached safely</b><br>• Late: tap <b>Need more time</b><br>• No answer: your location is shared", id);
+      say(8, "Running late? Tap Need more time"); await press("Need more time");
+      say(8, "Choose the extra time"); await press("15 min");
+      await see("#cd");
+
+      say(9, "Next time is up, and you do not answer");
+      await wait(1500, id);
+      W.__trip({ state: "alerting", alert_ms: Date.now() });
+      await wait(2500, id);
+      say(9, "First, Dj is told your time is up");
+      await phone("Safe Trip: Jeevan", "Jeevan's time is up. Waiting for a reply.");
+      W.__trip({ state: "sharing", share_ms: Date.now() });
+      await wait(1200, id); await see("Your live location is being shared");
+      say(9, "No answer. Dj gets this alert");
+      await phone("⚠️ Jeevan did not respond", "Live location is being shared. Tap to open the map.");
+      await load2("safetrip.html", "trip=1&view=sharing");
+      say(9, "Dj sees why you were alerted"); await see("Jeevan did not respond");
+      say(9, "Dj sees your live location"); await see("#map");
+      await wait(1800, id);
+      say(9, "Dj taps I'm watching"); await press("I’m watching");
+      say(9, "Dj can open the map or get directions"); await see("#gm"); await see("#dr");
+
+      await load2("safetrip.html", "trip=1&view=sharing");
+      W.__trip({ role: "sender", watching_ms: Date.now() });
+      await wait(1500, id);
+      say(10, "On your phone: Dj is watching"); await see("✓ Someone is watching");
+      say(10, "You are safe. Tap Reached safely"); await press("Reached safely");
+      await see("You reached safely");
+      say(10, "Dj is told you are safe");
+      await phone("✅ Jeevan is safe", "Reached safely. Live location sharing stopped.");
+      await load2("safetrip.html", "trip=1&view=done");
+      say(10, "Location sharing has stopped"); await see("Jeevan reached safely");
+      await card("Trip finished", "1. Start with note and time<br>2. Answer when asked<br>3. No answer: Dj sees your location<br>4. Tap <b>Reached safely</b> to stop", id);
+    }
+
+    async function ask(title, text, id) {
+      var p = D.createElement("div");
+      p.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;font-family:sans-serif";
+      p.innerHTML = '<div style="background:#fff;color:#111;border-radius:16px;padding:20px;width:78%;text-align:center"><b></b><p style="font-size:13px;color:#666">Example popup. Yours may look different.</p><button type="button" style="border:0;border-radius:20px;padding:11px 32px;background:#1a73e8;color:#fff;font-size:15px">Allow</button></div>';
+      p.querySelector("b").textContent = title;
+      D.body.appendChild(p);
+      cap.textContent = text;
+      await wait(1200, id);
+      await tap(p.querySelector("button"), id);
+      p.remove();
+    }
+
     async function play() {
       var id = ++run, p = PAGES[name];
       paused = false; q(".b1").textContent = "⏸ Pause";
@@ -262,6 +392,7 @@
         }
         for (var i = 0; i < p[1].length; i++) {
           var s = p[1][i], e;
+          if (s[0] === "trip") { await trip(id); continue; }
           if (s[0] === "o") { await open(s[1], id); continue; }
           if (s[0] === "f") { cap.textContent = s[2]; e = await need(s[1], "", id); await point(e, id); ["pointerdown", "pointerup"].forEach(function (n) { e.dispatchEvent(new fr.contentWindow.PointerEvent(n, { bubbles: true, pointerId: 1 })); }); await wait(1200, id); continue; }
           if (s[0] === "c") { await card(s[1], s[2], id); continue; }
