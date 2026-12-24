@@ -258,7 +258,7 @@ function route(){
   if(f){page(fresh,f)}
     else fresh.innerHTML='<div class="empty"><b>MyChat</b>Select a feature to learn</div>';
   }else{
-    if(f){a.innerHTML='<div></div>';page(a.firstChild,f);scrollTo(0,0);fly(a.firstChild,origin)}
+    if(f){a.innerHTML='<div></div>';page(a.firstChild,f);scrollTo(0,0);if(origin)fly(a.firstChild,origin)}
     else{a.innerHTML='<div></div>';home(a.firstChild);scrollTo(0,y)}
   }
   origin=null;
