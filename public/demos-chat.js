@@ -354,10 +354,9 @@
       await tap(await need("Unlock", "", id), id);
       cap.textContent = "Sample numbers. Scrolling to the end";
       await wait(1500, id);
-      var el = [D.scrollingElement].concat([].slice.call(D.querySelectorAll("body *"))).filter(function (e) {
-        return e === D.scrollingElement || /auto|scroll/.test(fr.contentWindow.getComputedStyle(e).overflowY); })
-        .sort(function (x, z) { return (z.scrollHeight - z.clientHeight) - (x.scrollHeight - x.clientHeight); })[0];
-      for (var y = 0; y < el.scrollHeight - el.clientHeight + 6; y += 6) { el.scrollTop = y; await wait(60, id); }
+       var el = D.querySelector(".wrap"), W = fr.contentWindow;
+      for (var n = 0; n < 30 && el.scrollHeight - el.clientHeight < 50; n++) await wait(300, id);
+      await wait(14000, id, function (v) { el.scrollTop = v * (el.scrollHeight - el.clientHeight); });
       await wait(1500, id);
     }
 
