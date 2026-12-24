@@ -256,7 +256,18 @@ function chatBadge(){var h={headers:{Authorization:"Bearer "+token}};Promise.all
   function setAv(el,url,name){if(url){el.classList.add("img");el.style.backgroundImage='url("'+url.replace("/upload/","/upload/w_150,h_150,c_fill,g_face/")+'")';el.textContent=""}else{el.classList.remove("img");el.style.backgroundImage="";el.textContent=String(name||"").slice(0,2).toUpperCase()}}
 setAv($("myAv"),null,localStorage.getItem("mychat_user")||"");
 fetch("/api/chats/me",{headers:{Authorization:"Bearer "+token}}).then(function(r){return r.json()}).then(function(d){if(d&&d.avatar_url)setAv($("myAv"),d.avatar_url,localStorage.getItem("mychat_user")||"")}).catch(function(){});
-$("logout").onclick=function(){ask("Log out of MyChat?","Logout",logout)};function refresh(){var my=++seq;nav();chatBadge();api("/alerts/count").then(function(d){if(un!=d.unread){un=d.unread;nav()}}).catch(function(){});
+$("logout").onclick=function(){
+var ov=document.createElement("div");
+ov.style.cssText="position:fixed;inset:0;background:rgba(40,40,60,.35);z-index:300;display:flex;align-items:center;justify-content:center;padding:16px";
+var st="flex:1;padding:11px;border:0;border-radius:22px;font-size:14px;font-weight:600;font-family:inherit;cursor:pointer;";
+ov.innerHTML='<div style="width:100%;max-width:280px;background:#fff;color:#222;border-radius:20px;padding:22px 18px 16px;text-align:center"><div style="width:52px;height:52px;margin:0 auto 12px;border-radius:50%;background:#EEEDFE;color:#534AB7;display:flex;align-items:center;justify-content:center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></div><div style="font-size:18px;font-weight:600">Log out?</div><div style="font-size:13px;color:#777;margin:6px 0 18px">You will need to log in again.</div><div style="display:flex;gap:10px"><button type="button" style="'+st+'background:#f2f2f6;color:#222">Cancel</button><button type="button" style="'+st+'background:#FCEBEB;color:#A32D2D">Log out</button></div></div>';
+var b=ov.querySelectorAll("button");
+b[0].onclick=function(){ov.remove()};
+b[1].onclick=function(){ov.remove();logout()};
+ov.onclick=function(e){if(e.target===ov)ov.remove()};
+document.body.appendChild(ov);
+};
+function refresh(){var my=++seq;nav();chatBadge();api("/alerts/count").then(function(d){if(un!=d.unread){un=d.unread;nav()}}).catch(function(){});
 var p=S.tab=="my"?pMy():S.tab=="groups"?(S.g?pGroup():pGroups()):S.tab=="al"?pAl():pProg();
 p.then(function(r){if(my!=seq)return;var o=typeof r=="string"?{h:r}:r;LT=o.lt||null;var m=$("main"),s=m.scrollTop;m.innerHTML=o.h;if($("tl"))drawList();m.classList.toggle("gdp",S.tab=="groups"&&!!S.g&&!!cur&&cur.total>0&&cur.done==cur.total);m.scrollTop=s}).catch(function(e){if(my!=seq)return;fail(e);if(S.g&&/not found/i.test(e.message))go("groups")})}
 /* automatic refresh waits while the person is typing in the search box */
