@@ -1,11 +1,32 @@
-/* Help Center: glow or tip after "Try this feature", and Help in the right pane */
+/* Help Center: opens Help over the app (no reload), and glow or tip after "Try this feature" */
+var MCH = null;
 function MChelp() {
-  var w = window.matchMedia("(min-width: 900px)").matches;
-  if (!w || !window.openSettingsRight) { location.href = "help.html"; return; }
-  window.openSettingsRight();
-  var f = document.querySelector("#rightpane iframe");
-  if (f) f.src = "help.html?embed=1"; else location.href = "help.html";
+  if (MCH) return;
+  var dots = document.getElementById("moreBtn");
+  var r = dots ? dots.getBoundingClientRect() : { left: innerWidth - 30, top: 30, width: 0, height: 0 };
+  var f = document.createElement("iframe");
+  f.name = "mchelp";
+  f.title = "Help";
+  f.src = "help.html";
+  f.style.cssText = "position:fixed;left:0;top:0;width:100%;height:100%;border:0;background:#fff;z-index:2147483000";
+  f.style.transformOrigin = (r.left + r.width / 2) + "px " + (r.top + r.height / 2) + "px";
+  var menu = document.getElementById("menu");
+  if (menu) menu.classList.remove("open");
+  document.body.appendChild(f);
+  MCH = f;
+  history.pushState({ mchelp: 1 }, "");
+  if (f.animate) f.animate([{ transform: "scale(.05)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }], { duration: 320, easing: "cubic-bezier(.2,.8,.2,1)" });
 }
+function MChelpClose() { history.back(); }
+window.addEventListener("popstate", function (e) {
+  if (!MCH || (e.state && e.state.mchelp)) return;
+  e.stopImmediatePropagation();
+  var f = MCH;
+  MCH = null;
+  if (!f.animate) { f.remove(); return; }
+  var an = f.animate([{ transform: "scale(1)", opacity: 1 }, { transform: "scale(.05)", opacity: 0 }], { duration: 280, easing: "ease-in", fill: "forwards" });
+  an.onfinish = function () { f.remove(); };
+}, true);
 window.addEventListener("load", function () {
   var p = new URLSearchParams(location.search), hl = p.get("hl"), tip = p.get("tip");
   if (p.get("help")) setTimeout(MChelp, 300);
