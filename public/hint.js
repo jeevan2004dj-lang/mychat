@@ -11,6 +11,8 @@ function MChelp() {
   try { at = sessionStorage.getItem("mychat_help_at") || ""; } catch (e) {}
   f.src = "help.html" + (keep ? at : "");
   f.onload = function () {
+    var hold = document.getElementById("mchold");
+    if (hold) hold.remove();
     var w = f.contentWindow;
     function save() { try { sessionStorage.setItem("mychat_help_at", w.location.hash); } catch (e) {} }
     save();
@@ -35,6 +37,7 @@ window.addEventListener("popstate", function (e) {
   var an = f.animate([{ transform: "scale(1)", opacity: 1 }, { transform: "scale(.05)", opacity: 0 }], { duration: 280, easing: "ease-in", fill: "forwards" });
   an.onfinish = function () { f.remove(); };
 }, true);
+if (history.state && history.state.mchelp) MChelp();
 window.addEventListener("load", function () {
   var p = new URLSearchParams(location.search), hl = p.get("hl"), tip = p.get("tip");
   if (history.state && history.state.mchelp) MChelp();
