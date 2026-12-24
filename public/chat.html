@@ -2965,7 +2965,9 @@ function updateDown() {
 var lastTop = 0;
 setInterval(function () {
   if (stick && !hasNewer && !userMoving && selCount() === 0) msgs.scrollTop = msgs.scrollHeight;
-}, 200);
+}, 16);
+msgs.style.opacity = "0";
+setTimeout(function () { msgs.style.opacity = ""; }, 600);
 msgs.addEventListener("scroll", function () {
   if (userMoving && msgs.scrollTop < lastTop - 0.5) stick = false;
   else if (userMoving) stick = (msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 5) && !hasNewer;
