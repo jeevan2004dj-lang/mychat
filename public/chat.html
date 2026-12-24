@@ -2752,7 +2752,7 @@ if (window.twemoji) twemoji.parse(qt);
     var im = document.createElement("img");
       im.className = "mimg";
     var dm = imgDim(m.image_url);
-    if (dm) { im.style.aspectRatio = dm; im.style.minHeight = "0"; }
+    im.style.aspectRatio = dm || "4 / 3"; im.style.minHeight = "0";
        loadLocal(m, im);
        im.onload = function () {
               if (!dm && im.naturalWidth) saveDim(m.image_url, im.naturalWidth + " / " + im.naturalHeight);
