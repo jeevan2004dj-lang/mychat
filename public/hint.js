@@ -23,7 +23,7 @@ function MChelp() {
   document.body.appendChild(f);
   MCH = f;
   if (!keep) history.pushState({ mchelp: 1 }, "");
-  if (f.animate) f.animate([{ transform: "scale(.05)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }], { duration: 320, easing: "cubic-bezier(.2,.8,.2,1)" });
+  if (!keep && f.animate) f.animate([{ transform: "scale(.05)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }], { duration: 320, easing: "cubic-bezier(.2,.8,.2,1)" });
 }
 function MChelpClose() { history.back(); }
 window.addEventListener("popstate", function (e) {
