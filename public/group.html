@@ -3792,20 +3792,24 @@ function openRemind(m) {
   function line(cls, t) { var x = document.createElement("div"); x.className = cls; x.textContent = t; return x; }
 
   function drawOff() {
-    box.innerHTML = "";
-    box.appendChild(title("Turn on alerts first"));
-    box.appendChild(line("remnote", "A reminder comes as a notification, so alerts must be on."));
-    var er = line("remerr", "");
-    box.appendChild(er);
-    var bt = document.createElement("div");
-    bt.className = "btns";
-    bt.appendChild(btn("Turn on alerts", "main", async function () {
+    box.style.cssText = "max-width:320px;border-radius:22px;padding:20px 18px 16px;overflow-y:auto;text-align:center";
+    box.innerHTML = '<div style="width:52px;height:52px;margin:0 auto 10px;border-radius:50%;background:#e6f6ec;color:#1f6b40;display:flex;align-items:center;justify-content:center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></div>' +
+      '<div style="font-size:18px;font-weight:700">Turn on alerts first</div><div style="font-size:14px;margin:6px 0">A reminder comes as a notification, so alerts must be on.</div><div style="font-size:13px;color:#b3261e;min-height:18px;margin:6px 0"></div><div style="display:flex;gap:10px"></div>';
+    var er = box.children[3], row = box.children[4];
+    function add(text, css, fn) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.textContent = text;
+      b.style.cssText = "flex:1;padding:11px;border-radius:22px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;" + css;
+      b.onclick = fn;
+      row.appendChild(b);
+    }
+    add("Cancel", "border:0;background:rgba(128,128,128,.15);color:var(--txt,#111)", close);
+    add("Turn on alerts", "border:1px solid #4caf7a;background:#dff3e4;color:#0a5d10", async function () {
       try { if (window.MyChatAlerts && window.MyChatAlerts.start) await window.MyChatAlerts.start(); } catch (e) {}
       if (alertsOn()) drawPick();
       else er.textContent = "Alerts are blocked. Allow them in your browser settings.";
-    }));
-    bt.appendChild(btn("Cancel", "", close));
-    box.appendChild(bt);
+    });
   }
 
   function drawPick() {
