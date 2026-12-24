@@ -250,13 +250,20 @@
         })();
       });
     }
-    async function open(file, id, seed) {
+      async function open(file, id, seed) {
       var html = await load(file, seed);
       if (id !== run) throw 0;
-      await new Promise(function (ok) { var n = fr.cloneNode(false); n.removeAttribute("srcdoc"); n.onload = ok; n.srcdoc = html; fr.parentNode.replaceChild(n, fr); fr = n; });
-      D = fr.contentDocument;
-      D.head.insertAdjacentHTML("beforeend", "<style>#busyBanner{display:none!important}</style>");
-      await wait(900, id);
+      [].slice.call(root.querySelectorAll("iframe")).forEach(function (f) { if (f !== fr) f.remove(); });
+      var n = fr.cloneNode(false); n.removeAttribute("srcdoc");
+      n.style.cssText += ";position:absolute;left:0;top:0;opacity:0;transition:opacity .5s";
+      await new Promise(function (ok) { n.onload = ok; n.srcdoc = html; fr.parentNode.insertBefore(n, hand); });
+      if (id !== run) { n.remove(); throw 0; }
+      D = n.contentDocument;
+      D.head.insertAdjacentHTML("beforeend", "<style>#busyBanner{display:none!important}*{scroll-behavior:auto!important}</style>");
+      await wait(500, id);
+      n.style.opacity = "1";
+      await wait(600, id);
+      fr.remove(); fr = n; n.style.position = ""; n.style.transition = "";
     }
     /* the smallest visible element with this exact text */
     function find(text) {
@@ -430,7 +437,7 @@
         for (var i = 0; i < p[1].length; i++) {
           var s = p[1][i], e;
           if (s[0] === "trip") { await trip(id); continue; }
-          if (s[0] === "x") { await mock(s[2], s[1], D, cap, wait, id); continue; }
+          if (s[0] === "x") { hand.style.display = "none"; await mock(s[2], s[1], D, cap, wait, id); continue; }
           if (s[0] === "o") { await open(s[1], id); continue; }
           if (s[0] === "f") { cap.textContent = s[2]; e = await need(s[1], "", id); await point(e, id); ["pointerdown", "pointerup"].forEach(function (n) { e.dispatchEvent(new fr.contentWindow.PointerEvent(n, { bubbles: true, pointerId: 1 })); }); await wait(1200, id); continue; }
           if (s[0] === "c") { await card(s[1], s[2], id); continue; }
@@ -500,10 +507,10 @@
       var id = ++run; paused = false; q(".b1").textContent = "⏸ Pause";
       try {
         for (var i = 0; i < STEPS.length; i++) {
-          pic.src = IMG[i]; cap.textContent = STEPS[i][0]; hand.style.display = "none";
+          pic.src = IMG[i]; cap.textContent = STEPS[i][0];
           if (pic.animate) pic.animate([{ transform: "translateX(100%)" }, { transform: "none" }], { duration: 350 });
           await wait(1200, id);
-          if (STEPS[i][1]) { hand.style.display = "block"; place(0.5, 0.6); await wait(100, id); place(STEPS[i][1][0], STEPS[i][1][1]); await wait(1800, id); }
+          if (STEPS[i][1]) { if (hand.style.display === "none") place(0.5, 0.6); hand.style.display = "block"; await wait(100, id); place(STEPS[i][1][0], STEPS[i][1][1]); await wait(1800, id); }
           else await wait(2000, id);
         }
       } catch (e) {}
