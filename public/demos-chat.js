@@ -200,13 +200,20 @@
         })();
       });
     }
-    async function open(file, id) {
+       async function open(file, id) {
       var html = await load(file);
       if (id !== run) throw 0;
-      await new Promise(function (ok) { var n = fr.cloneNode(false); n.removeAttribute("srcdoc"); n.onload = ok; n.srcdoc = html; fr.parentNode.replaceChild(n, fr); fr = n; });
-      D = fr.contentDocument;
-      D.head.insertAdjacentHTML("beforeend", "<style>#busyBanner{display:none!important}</style>");
-      await wait(900, id);
+      [].slice.call(root.querySelectorAll("iframe")).forEach(function (f) { if (f !== fr) f.remove(); });
+      var n = fr.cloneNode(false); n.removeAttribute("srcdoc");
+      n.style.cssText += ";position:absolute;left:0;top:0;opacity:0;transition:opacity .5s";
+      await new Promise(function (ok) { n.onload = ok; n.srcdoc = html; fr.parentNode.insertBefore(n, hand); });
+      if (id !== run) { n.remove(); throw 0; }
+      D = n.contentDocument;
+      D.head.insertAdjacentHTML("beforeend", "<style>#busyBanner{display:none!important}*{scroll-behavior:auto!important}</style>");
+      await wait(500, id);
+      n.style.opacity = "1";
+      await wait(600, id);
+      fr.remove(); fr = n; n.style.position = ""; n.style.transition = "";
     }
     /* the smallest visible element with this exact text */
     function find(text) {
@@ -215,10 +222,16 @@
       if (!a.length) throw new Error("Not found: " + text);
       return a[a.length - 1];
     }
-    async function point(el, id) {
-      el.scrollIntoView({ block: "center" });
-      await wait(200, id);
+      async function point(el, id) {
       var r = el.getBoundingClientRect();
+      if (r.top < 90 || r.bottom > 540) {
+        var sc = D.scrollingElement;
+        for (var p = el.parentElement; p && p !== D.body; p = p.parentElement)
+          if (/auto|scroll/.test(fr.contentWindow.getComputedStyle(p).overflowY) && p.scrollHeight > p.clientHeight + 5) { sc = p; break; }
+        var from = sc.scrollTop, to = Math.max(0, Math.min(sc.scrollHeight - sc.clientHeight, from + r.top + r.height / 2 - 320));
+        await wait(1400, id, function (v) { sc.scrollTop = from + (to - from) * v * v * (3 - 2 * v); });
+        r = el.getBoundingClientRect();
+      }
       hand.style.display = "block";
       hand.style.left = (r.left + Math.min(r.width / 2, 110)) * k + "px";
       hand.style.top = (r.top + r.height / 2) * k + "px";
@@ -227,7 +240,6 @@
       el.style.outline = "3px solid #ff9f43";
       await wait(600, id);
       el.style.outline = old;
-      hand.style.display = "none";
     }
     async function tap(el, id) { await point(el, id); el.click(); await wait(900, id); }
     function switchOf(text) {
