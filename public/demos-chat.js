@@ -80,6 +80,7 @@
             if (r) { m.reply_text = r.text; m.reply_sender = r.sender_id; }
             setTimeout(function () { send("new_message", m); }, 100);
           }
+          if (n === "once_open") { setTimeout(function () { ack({ url: window.__oncePhoto, kind: "image" }); }, 50); return so; }
           if (typeof ack === "function") setTimeout(function () { ack({ ok: true }); }, 50);
           return so;
         } };
@@ -137,7 +138,7 @@
     "Emojis": ["chat", [["t", "#emojiBtn", "Tap the emoji button"]].concat(card("Emojis", "Tap any emoji, then send."))],
     "Location": ["chat", plus("pmLoc", "Location").concat([["t", "#ll-o1", "Choose Current location"], ["p", "#ll-go", "Tap to send"], ["a", "Allow MyChat to use your location?", "Tap Allow (first time only)"], ["t", "#ll-go", "Tap send"], ["m", { lat: 17.385, lng: 78.4867, loc_label: "Sample place" }]], card("Location", "Your location is sent. Live location keeps updating."))],
     "Poll": ["chat", plus("pmPoll", "Poll").concat([["w", ".pm-in", "Where to meet?", "Type the question"], ["w", ".pm-orow:nth-child(1) .pm-in", "Park", "Type option 1"], ["w", ".pm-orow:nth-child(2) .pm-in", "Home", "Type option 2"], ["t", ".pm-send", "Tap Send poll"], ["m", { poll: { id: 1, question: "Where to meet?", multi: 0, options: [{ id: 1, text: "Park", voters: [] }, { id: 2, text: "Home", voters: [] }] } }]], card("Poll", "People can vote now."))],
-    "View once": ["chat", [["t", "#plusBtn", "Tap + at the bottom"], ["p", "#pmPhoto", "Choose a photo"]].concat(card("View once", "Pick a photo, turn on <b>①</b>, then send. It opens only once."))],
+    "View once": ["chat", [["t", "#plusBtn", "Tap + at the bottom"], ["p", "#pmPhoto", "Tap Photo"], ["v"]].concat(card("View once", "The photo was opened one time. It cannot be opened again."))],
     "Remind me": ["chat", sel("#selRemind", "Remind me").concat([["p", "Turn on alerts", "Tap Turn on alerts"], ["a", "Allow MyChat to send notifications?", "Tap Allow (first time only)"], ["t", "Turn on alerts", "Alerts are now on"], ["p", ".rm-d", "Choose the day"], ["w", ".rm-top input:nth-of-type(2)", "59", "Set the minutes"], ["p", ".rm-ap", "Choose AM or PM"], ["t", "Set reminder", "Tap Set reminder"]], card("Reminder set", "You get an alert at that time. See it in ⋮ → Reminders."))],
     "Schedule message": ["chat", menu("Scheduled messages").concat(card("Schedule", "Write the message and set date and time."))],
     "Disappearing messages": ["chat", menu("Disappearing messages", 1).concat(card("Disappearing", "Choose the time. Choose Never to turn it off."))],
@@ -258,6 +259,48 @@
       return e;
     }
 
+    /* View once: choose the bike photo, send it, then open it on the other phone */
+    async function viewOnce(id) {
+      var photo = new URL("share1.jpg", location.href).href;
+      var blob = await (await fetch(photo)).blob();
+      if (id !== run) throw 0;
+      var W = fr.contentWindow;
+      cap.textContent = "Choose a photo";
+      W.document.getElementById("plusMenu").style.display = "none";
+      W.MyChatMedia.preview([new W.File([blob], "bike.jpg", { type: "image/jpeg" })]);
+      await wait(1800, id);
+      cap.textContent = "Turn on ① (view once)";
+      await tap(await need(".mm-once", "", id), id);
+      await wait(900, id);
+      cap.textContent = "Tap send";
+      await point(await need(".mm-go", "", id), id);
+      D.querySelector(".mm-pv").remove();
+      var once = { view_once: 1, once_kind: "image" };
+      W.__demoMsg(once);
+      await wait(900, id);
+      cap.textContent = "Sent to Dj as a view once photo";
+      await point(await need(".mm-oc", "", id), id);
+      await card("Now on Dj's phone", "Dj opens your chat to see the photo.", id);
+      await open("index.html", id);
+      cap.textContent = "Dj opens the chat";
+      await point(await need("Jeevan", "", id), id);
+      await open("chat.html", id);
+      W = fr.contentWindow;
+      D.getElementById("nm").textContent = "Jeevan";
+      D.getElementById("av").textContent = "JE";
+      W.__oncePhoto = photo;
+      W.__demoMsg({ sender_id: 2, view_once: 1, once_kind: "image" });
+      await wait(900, id);
+      cap.textContent = "Tap to view once";
+      await tap(await need(".mm-oc", "", id), id);
+      cap.textContent = "The photo opens only now";
+      await wait(3000, id);
+      cap.textContent = "Close the photo";
+      await tap(find("View once").previousElementSibling, id);
+      cap.textContent = "Now it shows Opened";
+      await point(await need(".mm-oc", "", id), id);
+    }
+
     async function play() {
       var id = ++run, p = PAGES[name];
       paused = false; q(".b1").textContent = "⏸ Pause";
@@ -272,6 +315,7 @@
         }
         for (var i = 0; i < p[1].length; i++) {
           var s = p[1][i], e;
+          if (s[0] === "v") { await viewOnce(id); continue; }
           if (s[0] === "c") { await card(s[1], s[2], id); continue; }
           if (s[0] === "m") { fr.contentWindow.__demoMsg(s[1]); await wait(1500, id); continue; }
           if (s[0] === "a") { await ask(s[1], s[2], id); continue; }
