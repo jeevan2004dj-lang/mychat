@@ -1544,6 +1544,15 @@ function render() {
   updateDown();
 }
 
+(async function () {
+  try {
+    var a = await MyChatOffline.cacheGet("chats"), b = await MyChatOffline.cacheGet("groups");
+    if (window.__drawn || !a) return;
+    chats = a.chats || [];
+    groups = ((b && b.groups) || []).filter(function (g) { return Number(g.locked) !== 1; });
+    sortChats(); applyRead(); render();
+  } catch (e) {}
+})();
 async function loadChats() {
   try {
     var r = await MyChatOffline.getJSON("/api/chats", { key: "chats" });
