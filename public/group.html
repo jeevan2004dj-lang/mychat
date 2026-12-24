@@ -6427,6 +6427,7 @@ async function refreshNewest() {
     if (changed) render(near ? "bottom" : "keep");
   } catch (e) {}
 }
+  window.mcSend = function (t) { if (sendRestricted()) { showErr("Only admins can send messages"); return; } queueText(t, null); };
 function sendMsg() {
   var v = inp.value.trim();
 
@@ -7055,6 +7056,7 @@ MyChatOffline.onChange(function () { loadQueue(); });
 loadOld();
 })();
 </script>
+<script src="extras.js"></script>
 <script src="alert.js"></script>
 </body>
 </html>
