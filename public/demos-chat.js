@@ -30,12 +30,18 @@
       "/api/chats/me": { username: "Jeevan", id: 1 },
       "/api/groups": { groups: [] }
     };
+    if (window.parent.__mcHidden) {
+      db["/api/chats/lock/open"] = { ok: true, chats: chats.slice(0, 1), groups: [] };
+      db["/api/chats"] = { ok: true, chats: chats.slice(1) };
+      window.sessionStorage.setItem("mychat_lockcode", "1234");
+    }
     var URLP = window.URLSearchParams;
     window.URLSearchParams = function (x) { return new URLP(x || "id=5&name=Dj"); };
     var handlers = {}, nid = 50;
     window.fetch = function (u, o) {
         var p = String(u).split("?")[0].replace(/^https?:\/\/[^/]+/, "");
-            if (/\/scheduled$/.test(p)) {
+            if (/\/chats\/5\/lock$/.test(p)) return new Promise(function () {});
+      if (/\/scheduled$/.test(p)) {
         db[p] = db[p] || { items: [], max: 5 };
         if (o && o.method === "POST") { var sc = JSON.parse(o.body); db[p].items.push({ id: 1, text: sc.text, send_at: sc.sendAt, repeat_type: sc.repeatType }); }
         return Promise.resolve(new Response(JSON.stringify(db[p]), { headers: { "Content-Type": "application/json" } }));
@@ -147,7 +153,7 @@
     "Remind me": ["chat", sel("#selRemind", "Remind me").concat([["p", "Turn on alerts", "Tap Turn on alerts"], ["a", "Allow MyChat to send notifications?", "Tap Allow (first time only)"], ["t", "Turn on alerts", "Alerts are now on"], ["p", ".rm-d", "Choose the day"], ["w", ".rm-top input:nth-of-type(2)", "59", "Set the minutes"], ["p", ".rm-ap", "Choose AM or PM"], ["t", "Set reminder", "Tap Set reminder"]], card("Reminder set", "You get an alert at that time. See it in ⋮ → Reminders."))],
       "Schedule message": ["chat", menu("Scheduled messages").concat([["t", "Schedule a message", "Tap Schedule a message"], ["w", ".schpg textarea", "Happy birthday!", "Write the message"], ["t", "Tomorrow", "Choose the date"], ["t", "Once", "Choose how often"], ["w", ".pm-clk-top input:nth-of-type(1)", "6", "Set the hour"], ["w", ".pm-clk-top input:nth-of-type(2)", "30", "Set the minutes"], ["t", "PM", "Choose AM or PM"], ["t", ".schfoot .ok", "Tap Schedule"], ["p", "Happy birthday!", "Your message is waiting to be sent"]], card("Scheduled", "It is sent by itself at that time. You can edit or delete it before then."))],
     "Disappearing messages": ["chat", menu("Disappearing messages", 1).concat(card("Disappearing", "Choose the time. Choose Never to turn it off."))],
-    "Hide and lock": ["chat", menu("Hide and lock", 1).concat(card("Hide and lock", "Create a secret code. Type it in home search to open hidden chats."))],
+    "Hide and lock": ["chat", menu("Hide and lock", 1).concat([["w", ".hl-in:nth-of-type(1)", "1234", "Create your secret code"], ["w", ".hl-in:nth-of-type(2)", "1234", "Type it again"], ["t", ".hl-ok", "Tap Save"], ["l"]], card("Hide and lock", "Type your secret code in home search any time to see hidden chats."))],
     "Chat analytics": ["chat", menu("Chat analytics", 1).concat(card("Analytics", "Shows numbers about this chat."))],
     "Watch video": ["chat", menu("Watch video", 1).concat(card("Watch video", "A small player lets you watch while chatting."))],
     "Secret alert": ["chat", menu("Special alert", 1).concat(card("Special alert", "Send a private alert to this person."))],
@@ -306,8 +312,32 @@
       await point(await need(".mm-oc", "", id), id);
     }
 
+    /* Hide and lock: the chat leaves home, then the secret code brings up the hidden page */
+    async function hidden(id) {
+      window.__mcHidden = true;
+      await card("Chat hidden", "Dj is now removed from your home list.", id);
+      await open("index.html", id);
+      cap.textContent = "Dj is not in the list";
+      await wait(1800, id);
+      var inp = await need("#searchInp", "", id);
+      cap.textContent = "Type your secret code in search";
+      await point(inp, id);
+      for (var c = 1; c <= 4; c++) {
+        inp.value = "1234".slice(0, c);
+        inp.dispatchEvent(new fr.contentWindow.Event("input", { bubbles: true }));
+        await wait(250, id);
+      }
+      cap.textContent = "Press Enter on the keyboard";
+      await wait(1800, id);
+      await open("locked.html", id);
+      cap.textContent = "Your hidden chats open";
+      await point(await need("Dj", "", id), id);
+      await wait(900, id);
+    }
+
     async function play() {
       var id = ++run, p = PAGES[name];
+      window.__mcHidden = false;
       paused = false; q(".b1").textContent = "⏸ Pause";
       ov.style.display = "none"; hand.style.display = "none"; cap.textContent = "Loading...";
       try {
@@ -321,6 +351,7 @@
         for (var i = 0; i < p[1].length; i++) {
           var s = p[1][i], e;
           if (s[0] === "v") { await viewOnce(id); continue; }
+          if (s[0] === "l") { await hidden(id); continue; }
           if (s[0] === "c") { await card(s[1], s[2], id); continue; }
           if (s[0] === "m") { fr.contentWindow.__demoMsg(s[1]); await wait(1500, id); continue; }
           if (s[0] === "a") { await ask(s[1], s[2], id); continue; }
@@ -347,7 +378,7 @@
         if (e && id === run) { cap.textContent = "Could not show this preview. Tap Replay."; console.log("preview:", e.message); }
       }
     }
-    q(".b0").onclick = function () { run++; back(); };
+    q(".b0").onclick = function () { run++; window.__mcHidden = false; back(); };
     q(".b1").onclick = function () { paused = !paused; this.textContent = paused ? "▶ Play" : "⏸ Pause"; };
     q(".b2").onclick = play;
     q("input").oninput = function () { speed = +this.value; };
