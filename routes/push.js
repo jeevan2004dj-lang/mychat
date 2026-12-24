@@ -564,7 +564,9 @@ async function notifyGroupMessage(toId, msg) {
     } catch (e0) {
       pr = {};
     }
-    if (Number(pr.muted) === 1 && (!pr.muted_until || new Date(pr.muted_until).getTime() > Date.now())) return;
+   const [mu] = await db.query("SELECT username FROM users WHERE id = ?", [toId]);
+const tagged = mu.length > 0 && new RegExp("@" + mu[0].username.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![A-Za-z0-9_])", "i").test(String(msg.text || ""));
+if (!tagged && Number(pr.muted) === 1 && (!pr.muted_until || new Date(pr.muted_until).getTime() > Date.now())) return;
     const locked = Number(pr.locked) === 1;
 
     // His notification choice
@@ -580,6 +582,7 @@ async function notifyGroupMessage(toId, msg) {
       const who = String(msg.sender_name || "").trim() || "Someone";
       title = gname;
       body = mode === 1 ? previewOf(msg) : "sent a message";
+      if (tagged) body = who + " mentioned you" + (mode === 1 ? ": " + previewOf(msg) : "");
     }
 
         const count = await unreadTotal(toId);
