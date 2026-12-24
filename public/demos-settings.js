@@ -47,8 +47,12 @@
     n.innerHTML = html; D.body.appendChild(n); cap.textContent = caption;
     await wait(3600, id); n.remove();
   }
-  function calc(v) { return scr("Calculator", '<div style="font-size:40px;text-align:right;padding:30px 20px">' + v + '</div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:12px">' + "789÷456×123−0.=+".split("").map(function (c) { return '<b style="background:#fff;color:#111;border-radius:50%;padding:18px 0;text-align:center">' + c + '</b>'; }).join("") + '</div>', 1); }
-  function home(top) { return scr("MyChat", (top || "") + li("Dj", "Hi, how are you?") + li("Jeevan D", "Okay, I will come") + li("Derangula Jeevan", "See you")); }
+  function fill(D) {
+    var list = D.getElementById("list"); if (!list) return;
+    list.innerHTML = [["Dj", "Hi, how are you?", "4:10 PM", 2], ["Jeevan D", "Okay, I will come", "2:35 PM"], ["Derangula Jeevan", "See you", "Yesterday"]].map(function (c) {
+      return '<a class="row"><div class="avatar">' + c[0].charAt(0) + '</div><div class="mid"><p class="name">' + c[0] + '</p><p class="last' + (c[3] ? " bold" : "") + '">' + c[1] + '</p></div><div class="right"><span class="time' + (c[3] ? " unread" : "") + '">' + c[2] + '</span>' + (c[3] ? '<div class="icons"><span class="badge">' + c[3] + '</span></div>' : "") + '</div></a>';
+    }).join("");
+  }
   function weather(note) { return scr("Weather", '<div style="text-align:center;padding:20px"><div style="font-size:22px">Chennai</div><div style="font-size:64px">30°</div><div>Partly cloudy</div><p style="color:#ffeb3b">' + note + '</p></div>', 1); }
 
   function load(file) {
@@ -94,11 +98,11 @@
       ["c", "App icon", "Tap App icon"], ["c", "Calculator", "1. Choose Calculator"],
       ["c", "Add a secret", "2. Tap Add a secret"], ["w", "[placeholder^=\"Secret number\"]", "1234", "3. Type your secret number"],
       ["c", "Save changes", "4. Tap Save changes"], ["c", "Save", "5. Tap Save. The app closes to change the icon"],
-      ["x", "Open MyChat: a calculator shows first", calc("0")], ["x", "Type your secret number", calc("1234")], ["x", "Press =", calc("1234 =")], ["x", "MyChat opens", home()],
+           ["calc", "Open MyChat: a calculator shows first"], ["home", "MyChat opens"],
       ["card", "Weather secret", "Now see the Weather icon."],
       ["reload"], ["c", "App icon", "Tap App icon"], ["c", "Weather", "1. Choose Weather"], ["c", "Add a secret", "2. Tap Add a secret"],
       ["q", "#detail select", "3. Choose Tap or Hold, the spot and the number"], ["c", "Save changes", "4. Tap Save changes"], ["c", "Save", "5. Tap Save"],
-      ["x", "Open MyChat: a weather page shows first", weather("")], ["x", "Do your secret (example)", weather("👆 Tap the city name the chosen number of times")], ["x", "MyChat opens", home()],
+      ["x", "Open MyChat: a weather page shows first", weather("")], ["x", "Do your secret (example)", weather("👆 Tap the city name the chosen number of times")], ["home", "MyChat opens"],
       ["card", "Forgot the secret?", "Open the MyChat website, log in, go to Settings and remove it."]]],
     "Dummy pages": ["App lock", [
       ["tap", "Dummy pages", "Tap Dummy pages"],
@@ -125,10 +129,10 @@
       ["switch", "Busy mode", "1. Turn on Busy mode"], ["c", "Boy", "2. Choose Gender"],
       ["w", "#detail textarea", "I am in a meeting. I will reply soon.", "3. Type your auto-reply message"],
       ["q", ".bzr", "4. Tap a time to set start and end"], ["c", "Only once", "5. Choose Only once, Every day or Pick days"], ["c", "Save", "6. Tap Save"],
-      ["x", "Your home page shows Busy mode is on", home('<div style="margin:0 12px;padding:10px;border-radius:12px;background:#fff3cd;color:#7a5b00">🌙 Busy mode is on</div>')],
+          ["home", "Your home page shows Busy mode is on", true],
       ["x", "Dj sends you a message", scr("Jeevan (Dj's phone)", '<p style="background:#dcfbcb;margin:12px 12px 8px 90px;padding:10px;border-radius:12px">Are you free?</p>')],
       ["x", "Dj gets your reply automatically", scr("Jeevan (Dj's phone)", '<p style="background:#dcfbcb;margin:12px 12px 8px 90px;padding:10px;border-radius:12px">Are you free?</p><p style="background:#fff;margin:8px 90px 8px 12px;padding:10px;border-radius:12px">I am in a meeting. I will reply soon.</p>')],
-      ["x", "End time comes: Busy mode turns off by itself", home()],
+     ["home", "End time comes: Busy mode turns off by itself"],
       ["card", "Remember", "• Each person gets the reply once<br>• It stops when the time ends"]]]
   };
 
@@ -137,7 +141,7 @@
     var w = Math.min(320, (box.clientWidth || 360) - 40), k = w / 360;
     box.innerHTML = '<style>.st{background:#fff;text-align:center;padding-bottom:28px}.st-top{display:flex;gap:12px;align-items:center;padding:14px 16px;border-bottom:1px solid #e6e9e6;font-weight:600;font-size:17px;text-align:left}' +
       '.st button{border:0;border-radius:20px;padding:9px 18px;background:#eaf6ec;color:#146317;font-weight:600}.st-cap{min-height:42px;margin:12px 16px;font-weight:600;font-size:14px;line-height:1.5}' +
-      '.st-ph{position:relative;margin:0 auto;overflow:hidden;border:1px solid #d5dbd5;border-radius:22px}.st-ph iframe{border:0;width:360px;height:640px;transform-origin:0 0;pointer-events:none;display:block}' +
+      '.st-ph{position:relative;margin:0 auto;overflow:hidden;overflow:clip;border:1px solid #d5dbd5;border-radius:22px}.st-ph iframe{border:0;width:360px;height:640px;transform-origin:0 0;pointer-events:none;display:block}' +
       '.st-hand{position:absolute;display:none;font-size:30px;line-height:1;transition:left .5s,top .5s;left:60%;top:80%}' +
       '.st-ov{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(20,30,22,.6)}' +
       '.st-card{width:76%;background:#fff;border-radius:16px;padding:18px 18px 16px;text-align:left;font-size:14px;line-height:1.6;color:#1c2a21;box-sizing:border-box}.st-card h4{margin:0 0 6px;font-size:15px}.st-card p{margin:0}' +
@@ -169,6 +173,7 @@
       await new Promise(function (ok) { var n = fr.cloneNode(false); n.removeAttribute("srcdoc"); n.onload = ok; n.srcdoc = html; fr.parentNode.replaceChild(n, fr); fr = n; });
       D = fr.contentDocument;
       D.head.insertAdjacentHTML("beforeend", "<style>#busyBanner{display:none!important}</style>");
+            if (file === "index.html") fill(D);
       await wait(900, id);
     }
     /* the smallest visible element with this exact text */
@@ -240,6 +245,28 @@
             continue;
           }
           if (s[0] === "card") { await card(s[1], s[2], id); continue; }
+                   if (s[0] === "home") {
+            await open("index.html", id); cap.textContent = s[1];
+            var bb = s[2] && D.getElementById("busyBanner");
+            if (bb) { bb.style.setProperty("display", "flex", "important"); D.getElementById("bbUntil").textContent = "Auto-replying until 6:00 PM"; D.getElementById("bbMsg").textContent = "I am in a meeting. I will reply soon."; }
+            await wait(3600, id); continue;
+          }
+          if (s[0] === "calc") {
+            await open("calc.html", id); cap.textContent = s[1];
+            var typed = "", keys = ["1", "2", "3", "4", "="];
+            for (var j = 0; j < keys.length; j++) {
+              var key = D.querySelector('[data-k="' + keys[j] + '"]'), r = key.getBoundingClientRect();
+              cap.textContent = keys[j] === "=" ? "Now press =" : "Type your secret number: " + keys[j];
+              hand.style.display = "block";
+              hand.style.left = (r.left + r.width / 2) * k + "px"; hand.style.top = (r.top + r.height / 2) * k + "px";
+              await wait(800, id);
+              key.style.outline = "3px solid #ff9f43";
+              if (keys[j] !== "=") D.getElementById("disp").textContent = typed += keys[j];
+              await wait(500, id);
+              key.style.outline = "";
+            }
+            hand.style.display = "none"; continue;
+          }
           if (s[0] === "x") { await mock(s[2], s[1], D, cap, wait, id); continue; }
           if (s[0] === "reload") { await open("settings.html", id); await tap(find(p[0]), id); continue; }
           if (s[0] === "c" || s[0] === "q" || s[0] === "w") {
