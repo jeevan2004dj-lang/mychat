@@ -498,6 +498,7 @@ window.__mcBack=function(){
 var w=document.querySelector(".ckw");if(w){w.remove();return"handled"}
 if($("ov").style.display==="flex"){cm();return"handled"}
 if(S.tab=="groups"&&S.g){go("groups");return"handled"}
+if(window.self!==window.top)return"root";
 location.href="index.html";return"handled"};
 setInterval(function(){if(document.visibilityState==="visible"&&$("ov").style.display!=="flex")autoRef()},60000);
 function fit(){var h=(window.visualViewport?window.visualViewport.height:window.innerHeight);document.documentElement.style.setProperty("--ah",h+"px")}
