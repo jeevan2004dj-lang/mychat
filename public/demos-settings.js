@@ -62,7 +62,8 @@
       var d = new DOMParser().parseFromString(t[0], "text/html");
       [].slice.call(d.querySelectorAll("script")).forEach(function (s) {
         if (file !== "settings.html") return s.remove();
-        var src = s.getAttribute("src"); if (!src) return;
+   var src = s.getAttribute("src");
+        if (!src) { s.textContent = s.textContent.split("var dft = busyDefaults();").join("var dft = window.demoTime || busyDefaults();"); return; }
         var i = names.indexOf(src.replace(/^\//, ""));
         if (i < 0) return s.remove();
         s.removeAttribute("src"); s.textContent = t[i + 1].replace(/<\/script/gi, "<\\/script");
@@ -240,7 +241,9 @@
       return a[a.length - 1] || null;
     }
     async function play() {
-      var id = ++run, p = PAGES[name];
+          var T = Date.now();
+      function clock(ms) { return new Date(ms).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true }); }
+      function hm(ms) { var d = new Date(ms); return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2); }
       paused = false; q(".b1").textContent = "⏸ Pause";
       ov.style.display = "none"; hand.style.display = "none"; cap.textContent = "Loading...";
       try {
@@ -249,6 +252,7 @@
         D.getElementById("menu").classList.add("open");
         cap.textContent = "Tap Settings"; await point(D.getElementById("settingsItem"), id);
         await open("settings.html", id);
+       fr.contentWindow.demoTime = { start: hm(T), end: hm(T + 3600000) };
         cap.textContent = "Tap " + p[0]; await tap(find(p[0]), id);
         for (var i = 0; i < p[1].length; i++) {
           var s = p[1][i];
@@ -267,7 +271,7 @@
                    if (s[0] === "home") {
             await open("index.html", id); cap.textContent = s[1]; hand.style.display = "none";
             var bb = s[2] && D.getElementById("busyBanner");
-            if (bb) { bb.style.setProperty("display", "flex", "important"); D.getElementById("bbUntil").textContent = "Auto-replying until 6:00 PM"; D.getElementById("bbMsg").textContent = "I am in a meeting. I will reply soon."; }
+            if (bb) { bb.style.setProperty("display", "flex", "important"); D.getElementById("bbUntil").textContent = "Auto-replying until " + clock(T + 3600000); D.getElementById("bbMsg").textContent = "I am in a meeting. I will reply soon."; }
             await wait(3600, id); continue;
           }
           if (s[0] === "calc") {
@@ -296,11 +300,11 @@
             await typeIn(inp, "Are you free?", id);
             await point(D.getElementById("send"), id);
             inp.value = "";
-            msgs.innerHTML = '<div class="mrow out"><div class="mcol"><div class="msg out"><span class="mtext">Are you free?</span> <span class="meta">4:10 PM</span></div></div></div>';
+            msgs.innerHTML = '<div class="mrow out"><div class="mcol"><div class="msg out"><span class="mtext">Are you free?</span> <span class="meta">' + clock(T) + '</span></div></div></div>';
             hand.style.display = "none";
             await wait(1500, id);
             cap.textContent = "Dj gets your busy reply automatically";
-            msgs.insertAdjacentHTML("beforeend", '<div class="mrow in anim-pop"><div class="mcol"><div class="msg in autoreply haspic" style="background-image:url(\'busy7.png\')"><div class="arlabel">🌙 <span>Currently Busy</span></div><div class="mtext">I am in a meeting. I will reply soon.</div><div class="meta">4:10 PM</div></div></div></div>');
+            msgs.insertAdjacentHTML("beforeend", '<div class="mrow in anim-pop"><div class="mcol"><div class="msg in autoreply haspic" style="background-image:url(\'busy7.png\')"><div class="arlabel">🌙 <span>Currently Busy</span></div><div class="mtext">I am in a meeting. I will reply soon.</div><div class="meta">' + clock(T) + '</div></div></div></div>');
             await wait(4500, id); continue;
           }
           if (s[0] === "x") { hand.style.display = "none"; await mock(s[2], s[1], D, cap, wait, id); continue; }
