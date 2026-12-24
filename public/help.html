@@ -49,10 +49,6 @@ img{max-width:100%;border-radius:12px;margin-top:12px}
 .st-top button,button.b0{width:24px;height:24px;flex:none;padding:0!important;border-radius:0!important;font-size:0!important;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231f9d55' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 12H5M12 19l-7-7 7-7'/%3E%3C/svg%3E") center/24px no-repeat!important}
 .end{position:absolute;inset:0;z-index:20;background:#fff;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:20px;text-align:center;font-size:44px}
 .end div{font-size:15px;font-weight:600;line-height:1.5}
-.side{position:absolute;width:150px;transform:translateY(-50%);text-align:center}
-.side div{justify-content:center;flex-wrap:wrap;margin:8px 0!important;padding:0!important}
-.side button{margin:4px}
-.side input{width:70px}
 </style>
 </head>
 <body>
@@ -168,15 +164,13 @@ function page(box,f){
   box.querySelector("#pc").onclick=function(){
     var back=function(){page(box,f);box.scrollTop=0};
         box.scrollTop=0;
-    Object.defineProperty(box,"clientWidth",{configurable:true,get:function(){
-      var r=f.n==="Share into MyChat"?2.22:1.78;
-      return Math.min(box.offsetWidth,Math.max(180,(innerHeight-(box.offsetWidth>=600?160:250))/r)+40);
-    }});
+    Object.defineProperty(box,"clientWidth",{configurable:true,get:function(){return 360}});
     if(f.n==="Panic button")MCpanicDemo(box,back);
     else MCdemo(box,f.n,e[0],e[1],back);
     if(!wide())fly(box,null);
     endScreen(box,f.n);
-    sideControls(box);
+    delete box.clientWidth;
+    fitPreview(box);
   };
 }
 /* the new page flies out from the tapped row */
@@ -192,14 +186,35 @@ function drag(s){
     s.onpointerup=s.onpointercancel=function(){s.classList.remove("drag");s.onpointermove=null};
   };
 }
-function sideControls(box){
+function fitPreview(box){
   var h=box.querySelector(".hand"),ph=box.querySelector(".st-ph,.dm-ph,.pd-ph")||(h&&h.parentNode);
-  if(!ph||box.offsetWidth<600)return;
-  var side=document.createElement("div");side.className="side";
-  while(ph.nextSibling)side.appendChild(ph.nextSibling);
-  ph.parentNode.style.position="relative";ph.parentNode.appendChild(side);
-  side.style.right="calc(50% + "+(ph.offsetWidth/2+16)+"px)";
-  side.style.top=ph.offsetTop+ph.offsetHeight/2+"px";
+  if(!ph)return;
+  var wrap=ph.parentNode,kids=[].filter.call(wrap.children,function(c){return c.tagName!=="STYLE"}),last="";
+  function fit(){
+    if(!ph.isConnected){removeEventListener("resize",fit);if(box.ro)box.ro.disconnect();return}
+    var W=box.clientWidth,H=innerHeight,now=W+"x"+H;
+    if(now===last)return;last=now;
+    wrap.style.display="";ph.style.zoom=1;
+    kids.forEach(function(c){c.style.gridColumn=c.style.gridRow=""});
+    var pw=ph.offsetWidth,hh=ph.offsetHeight,head=kids[0].offsetHeight;
+    var under=Math.min((H-(wrap.offsetHeight-hh)-8)/hh,(W-32)/pw);
+    var side=Math.min((H-head-48)/hh,(W-230)/pw);
+    var wide=side>under&&side>.6;
+    ph.style.zoom=Math.max(.4,Math.min(1.5,wide?side:under));
+    if(!wide)return;
+    wrap.style.display="grid";
+    wrap.style.gridTemplateColumns="minmax(0,1fr) auto 16px";
+    var rest=kids.filter(function(c,i){return i&&c!==ph});
+    wrap.style.gridTemplateRows="auto 1fr repeat("+rest.length+",auto) 1fr";
+    wrap.style.alignContent="start";
+    kids[0].style.gridColumn="1 / -1";kids[0].style.gridRow="1";
+    ph.style.gridColumn="2";ph.style.gridRow="2 / span "+(rest.length+2);
+    rest.forEach(function(c,i){c.style.gridColumn="1";c.style.gridRow=i+3});
+  }
+  if(box.ro)box.ro.disconnect();
+  if(window.ResizeObserver){box.ro=new ResizeObserver(fit);box.ro.observe(box)}
+  addEventListener("resize",fit);
+  fit();
 }
 function endScreen(box,name){
   if(box.eo)box.eo.disconnect();
