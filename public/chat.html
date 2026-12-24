@@ -789,6 +789,13 @@ html { animation: mcin .18s ease-out; }
 .ask-row.col { flex-direction: column; }
 .ask-row button { flex: 1; padding: 11px; border: 0; border-radius: 22px; font-size: 14px; font-weight: 600; font-family: inherit; cursor: pointer; background: rgba(128,128,128,.15); color: var(--txt); }
 .ask-row button.red { background: #d64533; color: #fff; }
+.ask-ic.green { background: #e6f6ec; color: #1f6b40; }
+.ask-row button.ok { background: var(--accent); color: #fff; }
+.box.ask { overflow-y: auto; }
+.box.ask > * { flex-shrink: 0; }
+.ask-opts { display: flex; flex-direction: column; gap: 8px; margin: 0 0 14px; }
+.ask-opts button { padding: 11px; border: 1.5px solid var(--bd); border-radius: 14px; background: var(--inb); color: var(--txt); font-size: 14px; font-weight: 600; font-family: inherit; cursor: pointer; }
+.ask-opts button.on { border-color: var(--accent); background: var(--bar); }
 .gi-sw { width: 44px; height: 26px; border-radius: 13px; position: relative; background: #b8c7bc; flex: none; }
 .gi-sw i { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: left .15s; }
 .gi-sw.on { background: var(--accent); }
@@ -4639,23 +4646,29 @@ window.addEventListener("load", async function () {
     if (r.ok) paintDisap(r.data.secs);
   } catch (e) {}
 });
- async function openDisappear() {
+async function openDisappear() {
   var r = await api("GET", "/" + chatId + "/disappear");
-  var cur = r.ok ? Number(r.data.secs) || 0 : 0;
-  var bx = openBox("Disappearing messages");
-  bx.box.appendChild(noteLine("Only for you. New messages vanish from your phone after this time. " + otherName + " keeps their messages."));
-  var list = [];
+  var cur = r.ok ? Number(r.data.secs) || 0 : 0, pick = cur;
+  var bx = openBox("", 90);
+  bx.box.className = "box ask";
+  bx.box.innerHTML = '<div class="ask-ic green">' + icon('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M9 2h6"/>') + '</div><h3>Disappearing messages</h3><p></p><div class="ask-opts"></div><div class="ask-row"></div>';
+  bx.box.querySelector("p").textContent = "Only for you. New messages vanish from your phone after this time. " + otherName + " keeps their messages.";
   [["Never", 0], ["24 hours", 86400], ["7 days", 604800], ["90 days", 7776000]].forEach(function (o) {
-    list.push(mkBtn((o[1] === cur ? "\u2713 " : "") + o[0], o[1] === cur ? "main" : "", async function () {
-      bx.close();
-      if (o[1] === cur) return;
-      var s = await api("POST", "/" + chatId + "/disappear", { secs: o[1] });
-      toast(s.ok ? (o[1] ? "Disappearing messages on" : "Disappearing messages off") : (s.data.error || "Could not change"));
-          if (s.ok) { paintDisap(o[1]); try { if (window.parent !== window && window.parent.loadChats) window.parent.loadChats(); } catch (e) {} }
-    }));
+    var b = mkBtn(o[0], o[1] === cur ? "on" : "", function () {
+      pick = o[1];
+      Array.prototype.forEach.call(b.parentNode.children, function (x) { x.className = x === b ? "on" : ""; });
+    });
+    bx.box.querySelector(".ask-opts").appendChild(b);
   });
-  list.push(mkBtn("Cancel", "", bx.close));
-  bx.box.appendChild(btnRow(list));
+  var row = bx.box.querySelector(".ask-row");
+  row.appendChild(mkBtn("Cancel", "", bx.close));
+  row.appendChild(mkBtn("Save", "ok", async function () {
+    bx.close();
+    if (pick === cur) return;
+    var s = await api("POST", "/" + chatId + "/disappear", { secs: pick });
+    toast(s.ok ? (pick ? "Disappearing messages on" : "Disappearing messages off") : (s.data.error || "Could not change"));
+    if (s.ok) { paintDisap(pick); try { if (window.parent !== window && window.parent.loadChats) window.parent.loadChats(); } catch (e) {} }
+  }));
 }
 function askPop(title, text, buttons, ico) {
   var bx = openBox("", 90);
