@@ -138,7 +138,7 @@ async function sendChatList(req, res, locked) {
     const myReceipts = mp.length ? Number(mp[0].priv_receipts) === 1 : true;
 
     const [rows] = await db.query(
-      `SELECT c.id, c.created_at, u.id AS other_id, COALESCE(NULLIF(p.nickname, ''), u.username) AS other_name, u.avatar_url AS other_avatar,
+      `SELECT c.id, c.created_at, u.id AS other_id, u.username AS other_username, COALESCE(NULLIF(p.nickname, ''), u.username) AS other_name, u.avatar_url AS other_avatar,
         u.priv_photo AS other_photo_on,
         u.priv_receipts AS other_receipts_on,
         COALESCE(p.pinned, 0) AS pinned,
