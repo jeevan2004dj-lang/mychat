@@ -319,7 +319,12 @@ sx = t.screenX; x = 0; // page starts exactly under the finger, no jump
   window.__mcBack = function () {
     if (!cur) return homeBack ? homeBack() : "exit";
     var w = frames[cur] && frames[cur].contentWindow;
-    if (w && w.__mcBack && (cur === 3 || cur === 4 || isFull(cur))) return w.__mcBack();
+   if (w && w.__mcBack && (cur === 3 || cur === 4 || isFull(cur))) {
+  var r = w.__mcBack();
+  if (r !== "root") return r;
+  goTab(0);
+  return "handled";
+}
     if (w && isFull(cur)) { w.history.back(); return "handled"; }
     goTab(0);
     return "handled";
