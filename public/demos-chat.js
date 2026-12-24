@@ -41,6 +41,14 @@
     window.fetch = function (u, o) {
         var p = String(u).split("?")[0].replace(/^https?:\/\/[^/]+/, "");
             if (/\/chats\/5\/lock$/.test(p)) return new Promise(function () {});
+             if (/\/an\/open$/.test(p)) return Promise.resolve(new Response('{"pass":"x"}'));
+      if (/\/analytics$/.test(p)) {
+        var days = [12, 30, 18, 42, 25, 51, 36].map(function (n, i) { return { d: new Date(Date.now() - (6 - i) * 86400000).toISOString().slice(0, 10), n: n }; });
+        return Promise.resolve(new Response(JSON.stringify({ sent: 120, received: 94, media: { img: { me: 14, them: 9 }, vid: { me: 3, them: 2 } }, reactions: { given: 22, received: 17 },
+          voice: { me: 8, them: 5 }, calls: { video: { me: 4, them: 3, missed: 1 }, audio: { me: 6, them: 5, missed: 2 } },
+          hours: [1, 0, 0, 0, 0, 0, 2, 5, 9, 12, 8, 7, 10, 9, 6, 8, 11, 15, 22, 28, 25, 19, 11, 6], daily: days, reply: { me: 4, them: 9 },
+          who: { start: { me: 13, them: 8 }, end: { me: 9, them: 12 } }, busiest: { date: days[5].d, count: 51 }, night: 3, avglen: { me: 28, them: 34 } })));
+      }
       if (/\/scheduled$/.test(p)) {
         db[p] = db[p] || { items: [], max: 5 };
         if (o && o.method === "POST") { var sc = JSON.parse(o.body); db[p].items.push({ id: 1, text: sc.text, send_at: sc.sendAt, repeat_type: sc.repeatType }); }
@@ -154,9 +162,9 @@
       "Schedule message": ["chat", menu("Scheduled messages").concat([["t", "Schedule a message", "Tap Schedule a message"], ["w", ".schpg textarea", "Happy birthday!", "Write the message"], ["t", "Tomorrow", "Choose the date"], ["t", "Once", "Choose how often"], ["w", ".pm-clk-top input:nth-of-type(1)", "6", "Set the hour"], ["w", ".pm-clk-top input:nth-of-type(2)", "30", "Set the minutes"], ["t", "PM", "Choose AM or PM"], ["t", ".schfoot .ok", "Tap Schedule"], ["p", "Happy birthday!", "Your message is waiting to be sent"]], card("Scheduled", "It is sent by itself at that time. You can edit or delete it before then."))],
     "Disappearing messages": ["chat", menu("Disappearing messages", 1).concat(card("Disappearing", "Choose the time. Choose Never to turn it off."))],
     "Hide and lock": ["chat", menu("Hide and lock", 1).concat([["w", ".hl-in:nth-of-type(1)", "1234", "Create your secret code"], ["w", ".hl-in:nth-of-type(2)", "1234", "Type it again"], ["t", ".hl-ok", "Tap Save"], ["l"]], card("Hide and lock", "Type your secret code in home search any time to see hidden chats."))],
-    "Chat analytics": ["chat", menu("Chat analytics", 1).concat(card("Analytics", "Shows numbers about this chat."))],
+        "Chat analytics": ["chat", menu("Chat analytics", 1).slice(0, -1).concat([["p", "Chat analytics", "Tap Chat analytics"], ["an"]], card("Chat analytics", "Shows numbers about this chat."))],
     "Watch video": ["chat", menu("Watch video", 1).concat(card("Watch video", "A small player lets you watch while chatting."))],
-    "Secret alert": ["chat", menu("Special alert", 1).concat(card("Special alert", "Send a private alert to this person."))],
+        "Secret alert": ["chat", menu("Special alert", 1).concat([["al"]], card("Special alert", "Only you two know what the code number means."))],
     "Block": ["chat", menu("Block contact", 1).concat(card("Block", "Confirm to stop their messages. Unblock any time."))],
     "Report": ["chat", sel("#selReport", "Report").concat(card("Report", "Pick a reason and send the report."))]
   };
@@ -334,7 +342,45 @@
       await point(await need("Dj", "", id), id);
       await wait(900, id);
     }
+    /* Chat analytics: enter the password, then scroll slowly to the end */
+    async function analytics(id) {
+      await open("chat-analytics.html", id);
+      await card("Which password?", "• App lock <b>on</b>: enter your app lock PIN or password<br>• App lock <b>off</b>: enter your login password", id);
+      var inp = await need("[placeholder=\"Login password\"]", "", id);
+      cap.textContent = "Here app lock is off, so type the login password";
+      await point(inp, id);
+      for (var c = 1; c <= 6; c++) { inp.value = "123456".slice(0, c); await wait(150, id); }
+      cap.textContent = "Tap Unlock";
+      await tap(await need("Unlock", "", id), id);
+      cap.textContent = "Sample numbers. Scrolling to the end";
+      await wait(1500, id);
+      var el = [D.scrollingElement].concat([].slice.call(D.querySelectorAll("body *"))).filter(function (e) {
+        return e === D.scrollingElement || /auto|scroll/.test(fr.contentWindow.getComputedStyle(e).overflowY); })
+        .sort(function (x, z) { return (z.scrollHeight - z.clientHeight) - (x.scrollHeight - x.clientHeight); })[0];
+      for (var y = 0; y < el.scrollHeight - el.clientHeight + 6; y += 6) { el.scrollTop = y; await wait(60, id); }
+      await wait(1500, id);
+    }
 
+    /* Special alert: send it, then show what the other person sees */
+    async function alertDemo(id) {
+      var inp = await need("[placeholder^=\"Code\"]", "", id);
+      cap.textContent = "Alert type: Weather update";
+      await point(D.querySelector("select"), id);
+      cap.textContent = "Type a code number";
+      await point(inp, id);
+      inp.value = "27";
+      await wait(900, id);
+      cap.textContent = "Tap Send";
+      await tap(await need("Send", "", id), id);
+      await card("On Dj's phone", "Now see how the alert appears to Dj.", id);
+      var n = D.createElement("div");
+      n.style.cssText = "position:fixed;inset:0;z-index:99999;background:#17231c;color:#fff;font-family:sans-serif;padding:70px 14px;text-align:center";
+      n.innerHTML = '<div style="font-size:52px">9:41</div><div id="nt" style="background:#fff;color:#111;border-radius:18px;padding:14px 16px;margin-top:40px;text-align:left"><div style="font-size:12px;color:#666">MyChat • now</div><b>Weather update</b><div>Temperature today is 27°C in your area.</div></div>';
+      D.body.appendChild(n);
+      cap.textContent = "It looks like a normal weather alert";
+      await point(D.getElementById("nt"), id);
+      await wait(2500, id);
+    }
     async function play() {
       var id = ++run, p = PAGES[name];
       window.__mcHidden = false;
@@ -352,6 +398,8 @@
           var s = p[1][i], e;
           if (s[0] === "v") { await viewOnce(id); continue; }
           if (s[0] === "l") { await hidden(id); continue; }
+                   if (s[0] === "an") { await analytics(id); continue; }
+          if (s[0] === "al") { await alertDemo(id); continue; }
           if (s[0] === "c") { await card(s[1], s[2], id); continue; }
           if (s[0] === "m") { fr.contentWindow.__demoMsg(s[1]); await wait(1500, id); continue; }
           if (s[0] === "a") { await ask(s[1], s[2], id); continue; }
