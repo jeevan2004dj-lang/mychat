@@ -35,10 +35,14 @@ img{max-width:100%;border-radius:12px;margin-top:12px}
 .cols>div:first-child{width:380px;flex:none;border-right:1px solid #e2e9e2}
 .cols>div:last-child{flex:1}
 .r.sel{background:#f0fcf0}
-.cols>div:last-child{display:flex;padding:0;background:#fff;overflow:hidden}
-#pane{flex:1;min-width:0;overflow-y:auto;background:#fff}
+.cols>div:last-child{display:flex;justify-content:center;padding:0;background:#f3f7f3;overflow:hidden}
+#pane{flex:1;min-width:0;max-width:720px;overflow-y:auto;background:#fff;box-shadow:0 0 14px rgba(0,0,0,.12)}
 .empty{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#6b7b71;text-align:center}
 .empty b{font-size:28px;color:#1c2a21}
+.st-hand{margin:-2px 0 0 -12px}
+.st-top button,button.b0{width:24px;height:24px;flex:none;padding:0!important;border-radius:0!important;font-size:0!important;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231f9d55' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 12H5M12 19l-7-7 7-7'/%3E%3C/svg%3E") center/24px no-repeat!important}
+.end{position:absolute;inset:0;z-index:20;background:#fff;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:20px;text-align:center;font-size:44px}
+.end div{font-size:15px;font-weight:600;line-height:1.5}
 </style>
 </head>
 <body>
@@ -155,10 +159,26 @@ function page(box,f){
     var back=function(){page(box,f);box.scrollTop=0};
     if(f.n==="Panic button")MCpanicDemo(box,back);
     else MCdemo(box,f.n,e[0],e[1],back);
-    fly(box,null);
+    if(!wide())fly(box,null);
+    endScreen(box,f.n);
   };
 }
 /* the new page flies out from the tapped row */
+function endScreen(box,name){
+  if(box.eo)box.eo.disconnect();
+  box.eo=new MutationObserver(function(){
+    var c=box.querySelector(".st-cap,.cap"),h=box.querySelector(".st-ph,.hand");
+    if(!c||!h)return;
+    var ph=h.className==="hand"?h.parentNode:h,old=ph.querySelector(".end");
+    if(c.textContent.indexOf("Done")!==0){if(old)old.remove();return}
+    if(old)return;
+    var d=document.createElement("div");d.className="end";
+    d.innerHTML="👍<div></div>";
+    d.lastChild.textContent="Hope you understand how to use "+name+". Tap Replay to watch again.";
+    ph.appendChild(d);
+  });
+  box.eo.observe(box,{childList:true,subtree:true,characterData:true});
+}
 function fly(el,from){
   if(!el.animate||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
   var r=el.getBoundingClientRect();
@@ -179,7 +199,7 @@ function route(){
     var left=a.firstChild.children[0],pane=document.getElementById("pane");
     [].forEach.call(left.querySelectorAll(".r"),function(b){b.classList.toggle("sel",!!f&&b.querySelector(".t").firstChild.textContent===f.n)});
     var fresh=pane.cloneNode(false);pane.parentNode.replaceChild(fresh,pane);
-    if(f){page(fresh,f);fly(fresh,origin)}
+  if(f){page(fresh,f)}
     else fresh.innerHTML='<div class="empty"><b>MyChat</b>Select a feature to learn</div>';
   }else{
     if(f){a.innerHTML='<div></div>';page(a.firstChild,f);scrollTo(0,0);fly(a.firstChild,origin)}
