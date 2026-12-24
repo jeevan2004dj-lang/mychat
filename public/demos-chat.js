@@ -50,13 +50,26 @@
     window.MyChatOffline = new Proxy(off, { get: function (o, k) { return o[k] || function () { return Promise.resolve(/list|Page/.test(k) ? [] : null); }; } });
     var perm = { permission: "default", requestPermission: function () { perm.permission = "granted"; return Promise.resolve("granted"); } };
     set(window, "Notification", perm);
+    var MR = function () { this.mimeType = "audio/webm"; };
+    MR.isTypeSupported = function () { return true; };
+    MR.prototype.start = function () {};
+    MR.prototype.stop = function () { this.ondataavailable({ data: new Blob(["sample"]) }); this.onstop(); };
+    set(window, "MediaRecorder", MR);
+    set(navigator, "mediaDevices", { getUserMedia: function () { return Promise.resolve({ getTracks: function () { return []; } }); } });
+    var pos = { coords: { latitude: 17.385, longitude: 78.4867, accuracy: 10 } };
+    set(navigator, "geolocation", { getCurrentPosition: function (ok) { setTimeout(function () { ok(pos); }, 100); }, watchPosition: function () { return 1; }, clearWatch: function () {} });
     set(history, "pushState", function () {});
+    window.__demoMsg = function (extra) {
+      var m = Object.assign({ id: ++nid, chat_id: 5, sender_id: 1, text: "", created_at: new Date().toISOString(), delivered: 1, reactions: [] }, extra);
+      (handlers.new_message || []).forEach(function (f) { f(m); });
+    };
     window.io = function () {
       var so = { connected: true, on: function (n, f) { (handlers[n] = handlers[n] || []).push(f); return so; }, off: function () {},
         emit: function (n, d, ack) {
           var send = function (ev, v) { (handlers[ev] || []).forEach(function (f) { f(v); }); };
           if (n === "send_message") {
             var m = { id: ++nid, chat_id: 5, sender_id: 1, text: d.text || "", reply_to: d.replyTo || d.reply_to || null, created_at: new Date().toISOString(), delivered: 1, reactions: [] };
+            if (d.location) { m.lat = d.location.lat; m.lng = d.location.lng; m.loc_label = d.location.label || ""; }
             var r = msgs.filter(function (x) { return x.id === m.reply_to; })[0];
             if (r) { m.reply_text = r.text; m.reply_sender = r.sender_id; }
             setTimeout(function () { send("new_message", m); }, 100);
@@ -106,7 +119,7 @@
     "Reply": ["chat", sel("#selReply", "Reply").concat([["w", "#inp", "Sure", "Type your reply"], ["t", "#send", "Tap send"]], card("Reply", "Your answer is sent with that message on it."))],
     "Edit message": ["chat", sel("#selEdit", "Edit", "Okay, I will come").concat([["w", "#inp", "Okay, I will come at 6", "Change the text"], ["t", "#send", "Tap send"]], card("Edit", "The message changes and shows <b>edited</b>."))],
     "Copy message": ["chat", sel("#selCopy", "Copy").concat(card("Copied", "Now paste it anywhere."))],
-    "Forward": ["chat", sel("#selFwd", "Forward").concat(card("Forward", "Pick the person, then tap send."))],
+    "Forward": ["chat", sel("#selFwd", "Forward").concat([["t", "Jeevan D", "Pick a person"], ["t", "#fwdSend", "Tap send"]], card("Forwarded", "The message is sent to Jeevan D."))],
     "Star message": ["chat", sel("#selStar", "Star").concat(card("Starred", "See all of them in ⋮ → Starred messages."))],
     "Pin message": ["chat", sel("#selPin", "Pin").concat(card("Pin", "The pinned message stays at the top of the chat."))],
     "Delete message": ["chat", sel("#selDel", "Delete", "Okay, I will come").concat(card("Delete", "<b>For me</b> hides it for you.<br><b>For everyone</b> removes it for both."))],
@@ -114,10 +127,10 @@
     "Search in chat": ["chat", [["t", "#srchBtn", "Tap the search icon"]].concat([["w", "#sInp", "meet", "Type the word"]], card("Search", "Use the arrows to move between matches."))],
     "Clear chat": ["chat", menu("Clear chat", 1).concat(card("Clear chat", "Removes the messages only for you. This cannot be undone."))],
     "Photos, videos and files": ["chat", [["t", "#plusBtn", "Tap + at the bottom"]].concat(card("Send files", "Choose Photo, Camera, Audio or File, then send."))],
-    "Voice message": ["chat", [["p", "#micBtn", "The mic button"]].concat(card("Voice", "Tap the mic, speak, then tap send. The bin deletes it."))],
+    "Voice message": ["chat", [["t", "#micBtn", "Tap the mic"], ["a", "Allow MyChat to use your microphone?", "Tap Allow (first time only)"], ["t", "#micBtn", "Tap the mic and speak"], ["p", "#recBar", "Recording..."], ["t", "#recSend", "Tap ✓ to finish"], ["t", "[aria-label=\"Send voice\"]", "Listen, then tap this to send"]].concat([["m", { media_url: "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=", media_type: "audio", media_name: "voice-sample.wav" }]], card("Voice", "Your voice message is sent."))],
     "Emojis": ["chat", [["t", "#emojiBtn", "Tap the emoji button"]].concat(card("Emojis", "Tap any emoji, then send."))],
-    "Location": ["chat", plus("pmLoc", "Location").concat(card("Location", "Allow location. Send once, or share live."))],
-    "Poll": ["chat", plus("pmPoll", "Poll").concat(card("Poll", "Type the question and choices, then send."))],
+    "Location": ["chat", plus("pmLoc", "Location").concat([["t", "#ll-o1", "Choose Current location"], ["p", "#ll-go", "Tap to send"], ["a", "Allow MyChat to use your location?", "Tap Allow (first time only)"], ["t", "#ll-go", "Tap send"], ["m", { lat: 17.385, lng: 78.4867, loc_label: "Sample place" }]], card("Location", "Your location is sent. Live location keeps updating."))],
+    "Poll": ["chat", plus("pmPoll", "Poll").concat([["w", ".pm-in", "Where to meet?", "Type the question"], ["w", ".pm-orow:nth-child(1) .pm-in", "Park", "Type option 1"], ["w", ".pm-orow:nth-child(2) .pm-in", "Home", "Type option 2"], ["t", ".pm-send", "Tap Send poll"], ["m", { poll: { id: 1, question: "Where to meet?", multi: 0, options: [{ id: 1, text: "Park", voters: [] }, { id: 2, text: "Home", voters: [] }] } }]], card("Poll", "People can vote now."))],
     "View once": ["chat", [["t", "#plusBtn", "Tap + at the bottom"], ["p", "#pmPhoto", "Choose a photo"]].concat(card("View once", "Pick a photo, turn on <b>①</b>, then send. It opens only once."))],
     "Remind me": ["chat", sel("#selRemind", "Remind me").concat(card("Remind me", "Choose a time. You get an alert then."))],
     "Schedule message": ["chat", menu("Scheduled messages").concat(card("Schedule", "Write the message and set date and time."))],
@@ -205,11 +218,25 @@
       ov.style.display = "none";
     }
 
+    /* look-alike permission popup */
+    async function ask(title, text, id) {
+      var p = D.createElement("div");
+      p.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;font-family:sans-serif";
+      p.innerHTML = '<div style="background:#fff;color:#111;border-radius:16px;padding:20px;width:78%;text-align:center"><b></b><p style="font-size:13px;color:#666">Example popup. Yours may look different.</p><button type="button" style="border:0;border-radius:20px;padding:11px 32px;background:#1a73e8;color:#fff;font-size:15px">Allow</button></div>';
+      p.querySelector("b").textContent = title;
+      D.body.appendChild(p);
+      cap.textContent = text;
+      await wait(1200, id);
+      await tap(p.querySelector("button"), id);
+      p.remove();
+      await wait(700, id);
+    }
+
     function norm(e) { return e.textContent.replace(/\s+/g, " ").trim(); }
     function shown(e) { var r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && fr.contentWindow.getComputedStyle(e).visibility !== "hidden"; }
     /* a button by id, or the smallest visible element showing this text */
     function seek(t) {
-      if (t.charAt(0) === "#") { var x = D.querySelector(t); return x && shown(x) ? x : null; }
+      if (/^[#.\[]/.test(t)) { var x = D.querySelector(t); return x && shown(x) ? x : null; }
       var all = [].filter.call(D.querySelectorAll("body *"), shown);
       var a = all.filter(function (e) { return norm(e) === t; });
       if (!a.length) a = all.filter(function (e) { var n = norm(e); return n.indexOf(t) >= 0 && n.length <= t.length + 4; });
@@ -238,6 +265,8 @@
         for (var i = 0; i < p[1].length; i++) {
           var s = p[1][i], e;
           if (s[0] === "c") { await card(s[1], s[2], id); continue; }
+          if (s[0] === "m") { fr.contentWindow.__demoMsg(s[1]); await wait(1500, id); continue; }
+          if (s[0] === "a") { await ask(s[1], s[2], id); continue; }
           cap.textContent = s[0] === "w" ? s[3] : s[2];
           e = await need(s[1], s[3], id);
           if (s[0] === "t") await tap(e, id);

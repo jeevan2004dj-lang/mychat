@@ -45,9 +45,13 @@
     db["/api/broadcast"] = { lists: [] };
     var day = new Date().toISOString().slice(0, 10);
     db["/api/tasks/mine"] = { ok: true, done: 0, total: 2, tasks: [{ id: 1, title: "Buy groceries", due_date: day, priority: "m", status: "pending", assigned_to: 1, list_id: 1, list_name: "Personal", is_default: true, repeat_type: "once", reminders: [], steps: [] }, { id: 2, title: "Submit report", due_date: day, priority: "h", status: "pending", assigned_to: 1, list_id: 1, list_name: "Personal", is_default: true, repeat_type: "once", reminders: [], steps: [] }] };
-    db["/api/jobs"] = { ok: true, jobs: [{ id: 1, title: "Software Trainee (sample)", company: "Sample Company", location: "Hyderabad", kind: "private", apply_url: "https://mychat.example", created_at: at(60) }] };
+    db["/api/jobs"] = { ok: true, jobs: [{ id: 1, title: "Software Trainee (sample)", company: "Sample Company", location: "Hyderabad", kind: "private", apply_url: "https://mychat.example", posted_ms: now - 3600000 }] };
+    db["/api/jobs/list"] = db["/api/jobs"];
     db["/api/jobs/channels"] = { ok: true, channels: [{ id: 1, name: "Sample IT Jobs", slug: "sample", followed: true, new_count: 1 }, { id: 2, name: "Sample Govt Jobs", slug: "govt", followed: false, new_count: 0 }] };
-    db["/api/youtube/feed"] = { ok: true, items: [] };
+    var thumb = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='180'><rect width='320' height='180' fill='%232e9e26'/><polygon points='135,60 135,120 190,90' fill='white'/></svg>";
+    var vid = function (i, t) { return { id: i, title: t, channel: "Sample channel", views: 1000, duration: 120, thumb: thumb }; };
+    db["/api/youtube/feed"] = { ok: true, items: [vid("s1", "Sample nature video")] };
+    db["/api/youtube/topic"] = { ok: true, items: [vid("s2", "Sample song video")] };
     var shared = { "/share-meta": { text: "Photo from my trip (sample)", files: [] } };
     var URLP = window.URLSearchParams;
     window.URLSearchParams = function (x) { return new URLP(x || seed); };
@@ -69,6 +73,23 @@
     window.MyChatOffline = new Proxy(off, { get: function (o, k) { return o[k] || function () { return Promise.resolve(/list|Page/.test(k) ? [] : null); }; } });
     var perm = { permission: "default", requestPermission: function () { perm.permission = "granted"; return Promise.resolve("granted"); } };
     set(window, "Notification", perm);
+    /* sample video player and sample chat, so nothing real is loaded */
+    window.open = function () { return null; };
+    Object.defineProperty(window, "onYouTubeIframeAPIReady", { configurable: true, set: function (f) { setTimeout(f, 50); }, get: function () {} });
+    window.YT = { Player: function (el, o) {
+      el.style.cssText = "width:100%;height:100%;min-height:180px;background:#1f6f43;color:#fff;display:flex;align-items:center;justify-content:center;font:600 18px sans-serif";
+      el.textContent = "▶ Sample video";
+      var p = this;
+      ["destroy", "loadPlaylist", "playVideo", "pauseVideo", "seekTo", "loadVideoById", "mute", "unMute", "setVolume"].forEach(function (n) { p[n] = function () {}; });
+      p.getPlaylistIndex = p.getCurrentTime = p.getDuration = function () { return 0; };
+      p.getPlayerState = function () { return 1; };
+      setTimeout(function () { if (o && o.events && o.events.onReady) o.events.onReady({ target: p }); }, 50);
+    } };
+    var src = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "src");
+    Object.defineProperty(HTMLIFrameElement.prototype, "src", { configurable: true, get: src.get, set: function (v) {
+      if (!/(chat|group)\.html/.test(v)) return src.set.call(this, v);
+      this.srcdoc = '<meta charset="utf-8"><body style="font-family:sans-serif;margin:0;padding:10px;background:#f7faf7;font-size:14px"><p style="background:#fff;padding:8px 12px;border-radius:12px;width:max-content">Meeting at 5 pm</p><p style="background:#dcfbcb;padding:8px 12px;border-radius:12px;width:max-content;margin-left:auto">Okay, I will come</p>';
+    } });
     set(history, "pushState", function () {});
     window.io = function () {
       var so = { connected: true, on: function (n, f) { (handlers[n] = handlers[n] || []).push(f); return so; }, off: function () {},
@@ -117,12 +138,12 @@
   function info() { return [["t", "#infoBtn", "Tap ⋮ on top"], ["t", "Group info", "Tap Group info"]]; }
   /* name: [first page, steps] */
   var PAGES = {
-    "Chat panel": ["home", [["o", "entertainment.html"], ["c", "Chat panel", "Play a video, then tap the chat button to chat while it plays."]]],
+    "Chat panel": ["home", [["o", "entertainment.html"], ["t", "Sample nature video", "Play a video"], ["f", ".cp-fab", "Tap the chat button"], ["t", "Dj", "Pick a chat"], ["c", "Chat panel", "The chat stays open while the video plays. Video and chat here are samples."]]],
     "Safe Trip": ["home", [["o", "safetrip.html"], ["c", "Safe Trip", "Follow the steps on this screen. Allow location when asked."]]],
     "My profile": ["home", [["o", "settings.html"], ["p", "View my profile", "Tap View my profile"], ["o", "myprofile.html"], ["c", "My profile", "Change your name, about, photo and more."]]],
     "Tasks": ["home", [["o", "tasks.html"], ["c", "Tasks", "Add a task, then set a reminder or progress. These tasks are samples."]]],
-    "Jobs": ["home", [["o", "jobs.html"], ["c", "Jobs", "Follow, like or save jobs, and mark applied. This job is a sample."]]],
-    "Entertainment": ["home", [["o", "entertainment.html"], ["p", "#qBtn", "Search for a video"], ["p", "Songs", "Or pick a topic"], ["c", "Entertainment", "Videos need internet, so they are not loaded in this preview."]]],
+    "Jobs": ["home", [["o", "jobs.html"], ["t", "Sample IT Jobs", "Open a channel"], ["p", "Software Trainee (sample)", "A job"], ["t", "Apply", "Tap Apply"], ["c", "Jobs", "Apply opens the company page. You can also like or save jobs. This job is a sample."]]],
+    "Entertainment": ["home", [["o", "entertainment.html"], ["p", "#qBtn", "Search for a video"], ["t", "Songs", "Or pick a topic"], ["t", "Sample song video", "Tap a video"], ["c", "Entertainment", "The video plays here. This one is a sample."]]],
     "Contacts": ["home", [["o", "settings.html"], ["p", "Contacts", "Tap Contacts"], ["o", "contacts.html"], ["c", "Contacts", "Find friends who already use MyChat."]]],
     "Invite friends": ["home", [["o", "settings.html"], ["t", "Invite friends", "Tap Invite friends"], ["c", "Invite", "Invite by SMS, WhatsApp, link or QR."]]],
     "Share into MyChat": ["home", [["c", "Share", "In your gallery, tap Share and choose MyChat. That phone screen is not shown here."], ["o", "share.html"], ["c", "Pick a chat", "Choose who gets it, then send."]]],
@@ -208,7 +229,7 @@
     function shown(e) { var r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && fr.contentWindow.getComputedStyle(e).visibility !== "hidden"; }
     /* a button by id, or the smallest visible element showing this text */
     function seek(t) {
-      if (t.charAt(0) === "#") { var x = D.querySelector(t); return x && shown(x) ? x : null; }
+      if (/^[#.\[]/.test(t)) { var x = D.querySelector(t); return x && shown(x) ? x : null; }
       var all = [].filter.call(D.querySelectorAll("body *"), shown);
       var a = all.filter(function (e) { return norm(e) === t; });
       if (!a.length) a = all.filter(function (e) { var n = norm(e); return n.indexOf(t) >= 0 && n.length <= t.length + 4; });
@@ -242,6 +263,7 @@
         for (var i = 0; i < p[1].length; i++) {
           var s = p[1][i], e;
           if (s[0] === "o") { await open(s[1], id); continue; }
+          if (s[0] === "f") { cap.textContent = s[2]; e = await need(s[1], "", id); await point(e, id); ["pointerdown", "pointerup"].forEach(function (n) { e.dispatchEvent(new fr.contentWindow.PointerEvent(n, { bubbles: true, pointerId: 1 })); }); await wait(1200, id); continue; }
           if (s[0] === "c") { await card(s[1], s[2], id); continue; }
           cap.textContent = s[0] === "w" ? s[3] : s[2];
           e = await need(s[1], s[3], id);

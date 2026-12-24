@@ -66,7 +66,8 @@
       ["card", "Last seen", "<b>Hide mine only</b>: others cannot see yours. You still see theirs."]]],
     "Alerts": ["Alerts", [
       ["switch", "Allow alerts", "Turn on Allow alerts"],
-      ["card", "Allow alerts", "If your phone asks, tap <b>Allow</b>. New messages will notify you."]]],
+      ["allow", "Allow MyChat to send notifications?", "Tap Allow"],
+      ["card", "Allow alerts", "New messages will now notify you."]]],
     "PIN or password lock": ["App lock", [
       ["tap", "PIN or password", "Tap PIN or password"],
       ["type", "0", "1234", "Type a PIN"], ["type", "1", "1234", "Type it again"],
@@ -183,6 +184,17 @@
         cap.textContent = "Tap " + p[0]; await tap(find(p[0]), id);
         for (var i = 0; i < p[1].length; i++) {
           var s = p[1][i];
+          if (s[0] === "allow") {
+            var pop = D.createElement("div");
+            pop.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;font-family:sans-serif";
+            pop.innerHTML = '<div style="background:#fff;color:#111;border-radius:16px;padding:20px;width:78%;text-align:center"><b>' + s[1] + '</b><p style="font-size:13px;color:#666">Example popup. Yours may look different.</p><button type="button" style="border:0;border-radius:20px;padding:11px 32px;background:#1a73e8;color:#fff;font-size:15px">Allow</button></div>';
+            D.body.appendChild(pop);
+            cap.textContent = s[2];
+            await wait(1200, id);
+            await tap(pop.querySelector("button"), id);
+            pop.remove();
+            continue;
+          }
           if (s[0] === "card") { await card(s[1], s[2], id); continue; }
           cap.textContent = s[s.length - 1];
           if (s[0] === "tap") await tap(find(s[1]), id);
