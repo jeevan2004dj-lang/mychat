@@ -7,6 +7,7 @@
 <script src="lock.js"></script>
 <script src="panic.js"></script>
 <script src="panicdemo.js"></script>
+<script src="demos.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:system-ui,Roboto,sans-serif;background:#fff;color:#1c2a21;font-size:15px}
@@ -30,16 +31,11 @@ img{max-width:100%;border-radius:12px;margin-top:12px}
 .cols>div:first-child{width:380px;flex:none;border-right:1px solid #e2e9e2}
 .cols>div:last-child{flex:1}
 .r.sel{background:#f0fcf0}
-.ph{position:relative;max-width:260px;margin:12px auto 0;border:2px solid #dcebe0;border-radius:18px;overflow:hidden;padding-bottom:12px}
-.pt{background:#dff3e4;padding:8px 12px;font-weight:600;font-size:13px}
-.ln{height:14px;margin:12px;border-radius:7px;background:#f1f5f1}
-.tg{margin:12px;padding:10px;border-radius:10px;background:#eaf6ec;font-size:13px;min-height:40px}
-.tg.on{animation:gl 1.6s ease}
-.fg{position:absolute;right:24px;top:108px;font-size:28px}
-.fg.on{animation:tap 1.2s ease}
-.cap{text-align:center;font-size:13px;color:#6b7b71;margin-top:8px}
-@keyframes gl{40%,70%{background:#ffe6cc}}
-@keyframes tap{0%{transform:translate(20px,40px);opacity:0}45%{transform:none;opacity:1}60%{transform:scale(.8)}}
+.cols>div:last-child{display:flex;padding:16px 32px;background:#f3f7f3;overflow:hidden}
+#pane{flex:1;min-width:0;overflow-y:auto;background:#fff;border-radius:16px;box-shadow:0 2px 14px rgba(20,60,30,.10)}
+#pane .hd{border-radius:16px 16px 0 0}
+.empty{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#6b7b71;text-align:center}
+.empty b{font-size:28px;color:#1c2a21}
 </style>
 </head>
 <body>
@@ -62,7 +58,7 @@ var F=`🔍|Search chats|Find a chat quickly|Open Chats;Tap search;Type a name||
 ❌|Delete message|Remove a message|M;Tap Delete;Choose for me or for everyone|Everyone works on your own messages|H|unsend remove
 ☑️|Select messages|Act on many messages|M;Select the others;Choose an action||H|many
 🔎|Search in chat|Find words inside a chat|D;Tap Search;Type the word||H|find
-🧹|Clear chat|Removes all messages in a chat|D;Tap Clear chat|This cannot be undone|H|delete all
+🧹|Clear chat|Removes all messages in a chat|D;Tap More;Tap Clear chat|This cannot be undone|H|delete all
 🖼️|Photos, videos and files|Send media and documents|Open a chat;Tap the attach button;Pick and send||H|camera document image
 🎤|Voice message|Send your voice|Open a chat;Use the mic button;Record and send||H|audio record
 😀|Emojis|Send emojis, also moving ones|Open a chat;Tap the emoji button;Pick one||H|sticker smiley
@@ -70,16 +66,16 @@ var F=`🔍|Search chats|Find a chat quickly|Open Chats;Tap search;Type a name||
 📊|Poll|Ask a question with choices|Open a chat or group;Tap attach;Choose Poll||H|vote
 👁️|View once|Media that opens only one time|Pick a photo or video;Turn on View once;Send||H|one time
 ⏰|Remind me|Reminds you about a message|M;Tap Remind me;Pick the time|See all in Reminders|H|reminders alarm
-🕒|Schedule message|Sends a message later|D;Choose schedule;Set the time|See Scheduled messages|H|later
-⏳|Disappearing messages|Messages vanish after some time|D;Tap Disappearing messages;Choose the time||H|auto delete
-🔒|Hide and lock|Hides a private chat|D;Tap Hide and lock;Create a secret code first time|Type the code in home search to open|H|private secret
+🕒|Schedule message|Sends a message later|D;Tap Scheduled messages;Set the time|See Scheduled messages|H|later
+⏳|Disappearing messages|Messages vanish after some time|D;Tap More;Tap Disappearing messages;Choose the time||H|auto delete
+🔒|Hide and lock|Hides a private chat|D;Tap More;Tap Hide and lock;Create a secret code first time|Type the code in home search to open|H|private secret
 🔑|Secret code|Change or reset your hidden chat code|Open Settings;Tap Secret code;Change or reset|4 to 30 characters|S:secret|forgot
-📈|Chat analytics|See numbers about your chat|D;Tap Chat analytics||H|report count
-▶️|Watch video|Floating video player inside a chat|D;Tap Watch video;Drag or resize the player||H|youtube mini
+📈|Chat analytics|See numbers about your chat|D;Tap More;Tap Chat analytics||H|report count
+▶️|Watch video|Floating video player inside a chat|D;Tap More;Tap Watch video;Drag or resize the player||H|youtube mini
 💬|Chat panel|Chat while a video plays|Open Entertainment;Play a video;Tap the chat button||entertainment.html|float
-🚨|Secret alert|Send a private alert|D;Choose the alert option||H|push
-🚫|Block|Stops a person from messaging you|D;Tap Block||H|unblock
-⚠️|Report|Tell us about a problem|M;Tap Report message||reports.html|abuse complaint
+🚨|Secret alert|Send a private alert|D;Tap More;Tap Special alert||H|push
+🚫|Block|Stops a person from messaging you|D;Tap More;Tap Block contact||H|unblock
+⚠️|Report|Tell us about a problem|M;Tap Report||reports.html|abuse complaint
 📤|Export chat|Save a chat as a text file|Open Settings;Tap Import and export;Tap Export chat||S:export|download backup
 📥|Import chat|Bring chats from another app|Open Settings;Tap Import and export;Tap Import chat|Only chats between 2 people|S:import|whatsapp zip
 👥|New group|Chat with many people|Open Chats;Choose New group;Add people and create||newgroup.html|create
@@ -113,8 +109,10 @@ var F=`🔍|Search chats|Find a chat quickly|Open Chats;Tap search;Type a name||
 ⬆️|App update|Get the latest version|Open Settings;Tap Update if shown|Android app only|settings.html|new version`
 .split("\n").map(function(l,i){var p=l.split("|");return{id:i,i:p[0],n:p[1],w:p[2],s:p[3].split(";").map(function(x){return x==="M"?M:x==="D"?D:x==="G"?G:x}),t:p[4],l:p[5]==="H"?H:p[5].replace("S:",S),k:p[6]||""}});
 var E={"Search chats": ["Saves scrolling through a long list.", "Nothing showing? Check the spelling."], "New chat by number": ["Start talking to someone new.", "Not found? They may not be on MyChat; invite them."], "Pin chat": ["Important people stay easy to reach.", "To remove, press and hold, then tap pin again."], "Mute chat": ["Stops noisy chats disturbing you.", "Unmute the same way."], "Archive chat": ["Tidies your list without deleting.", "Lost a chat? Look in Archived."], "Delete chat": ["Removes chats you no longer need.", "Not sure? Use Archive instead."], "Reply": ["Shows which message you are answering.", "Cancel before sending if you picked the wrong one."], "Edit message": ["Fix typing mistakes after sending.", "Edit option missing? You can only edit your own message."], "Copy message": ["Reuse text without typing again.", "Paste it by pressing and holding the typing box."], "Forward": ["Share without typing again.", "Check the person before sending."], "Star message": ["Find addresses or notes again later.", "Open Starred messages to find them."], "Pin message": ["Everyone in the chat sees key info first.", "Unpin it the same way."], "Delete message": ["Take back a wrong message.", "Delete for me only hides it on your side."], "Select messages": ["Do one action on many messages.", "Tap close to cancel selection."], "Search in chat": ["Find an old message quickly.", "Try a shorter word."], "Clear chat": ["Start fresh and tidy the chat.", "Want a copy? Export chat first."], "Photos, videos and files": ["Share moments and documents.", "Failed? Check your internet and try again."], "Voice message": ["Faster than typing.", "No sound? Allow the microphone for MyChat."], "Emojis": ["Show your feelings.", "Long messages can mix text and emojis."], "Location": ["Helps others find you.", "Allow location permission if it fails."], "Poll": ["Decide things together.", "Ask one clear question."], "View once": ["For private photos you do not want kept.", "It cannot be opened again."], "Remind me": ["So you do not forget to act.", "Check all of them in Reminders."], "Schedule message": ["Send wishes on time.", "Change your mind? Open Scheduled messages."], "Disappearing messages": ["Keeps chats private and clean.", "Turn it off the same way."], "Hide and lock": ["Keeps private chats out of your chat list.", "Forgot the code? Settings, Secret code, Forgot secret code. Verify with mobile and email."], "Secret code": ["It opens your hidden chats.", "Forgot it? Tap Forgot secret code and enter the emailed code."], "Chat analytics": ["See how you use a chat.", "It is only for viewing."], "Watch video": ["Watch while you chat.", "Close the player when done."], "Chat panel": ["Chat without stopping the video.", "Tap the chat button again if it hides."], "Secret alert": ["Quietly alert a person.", "The other phone must allow alerts."], "Block": ["Stops unwanted people.", "You can unblock later."], "Report": ["Tells us about abuse or problems.", "Also block the person if needed."], "Export chat": ["Keep your own copy of a chat.", "The file is saved as text."], "Import chat": ["Bring old memories into MyChat.", "Group chats cannot be imported."], "New group": ["Talk with family or friends together.", "You become the admin."], "Group members and admins": ["Admins help manage the group.", "No option? Only admins can do this."], "Invite link and QR": ["Add people without their number.", "Shared to the wrong person? Reset the link."], "Group permissions": ["Controls spam and changes.", "Members cannot change these."], "Message info": ["Know who has seen your message.", "Works for your own messages."], "Reactions": ["Answer without typing.", "Tap again to change it."], "Leave or delete group": ["Exit groups you do not need.", "You need a new invite to return."], "Broadcast lists": ["Send wishes to many without a group.", "Replies come to you separately."], "Status": ["Share your day with contacts.", "Delete your status if posted by mistake."], "Status privacy and views": ["Control who sees your posts.", "Muted statuses are not deleted."], "Voice and video calls": ["Talk face to face for free on internet.", "Allow microphone and camera if it fails."], "Call history": ["Check missed calls.", "Tap a call to call back."], "Safe Trip": ["Keeps your trip safer.", "Allow location permission."], "Panic button": ["Quickly hides what you were doing.", "Nothing happens? Turn it on and drag, do not tap."], "PIN or password lock": ["Stops others opening MyChat.", "Forgot it? Tap Forgot PIN or password on the lock screen."], "App icon": ["Disguises MyChat on your phone.", "Remember the secret you set. In a browser, Settings may show Remove."], "Dummy pages": ["Strangers see a fake page.", "Remember your secret spots."], "Alerts": ["So you do not miss messages.", "No alerts? Allow notifications in phone settings."], "Privacy": ["You decide what others see.", "Change it any time."], "Customize look": ["Makes the app easy on your eyes.", "Use Reset to go back to default."], "Busy mode": ["People know you cannot reply now.", "To stop early, tap Turn off on the home page."], "My profile": ["Helps friends recognise you.", "You control who can see it."], "Tasks": ["Track work so nothing is missed.", "Use snooze if you need more time."], "Jobs": ["Find job updates in one place.", "Saved jobs are easy to find later."], "Entertainment": ["Relax with videos.", "Needs a good internet connection."], "Contacts": ["See which friends are here.", "Not there? Invite them."], "Invite friends": ["Bring friends to MyChat.", "Copy link works anywhere."], "Share into MyChat": ["Send gallery items quickly.", "Works with the installed app."], "App update": ["Gets fixes and new features.", "Allow install permission if asked."]},HL={"Panic button": ".sw", "Busy mode": ".sw", "Alerts": ".sw", "Privacy": ".sw", "Dummy pages": ".sw", "Secret code": ".card", "PIN or password lock": ".card,.btn", "App icon": ".card,button", "Customize look": ".lkbar", "Export chat": ".card,.exs", "Import chat": ".imbtn", "Contacts": "t:Contacts", "Invite friends": "t:Invite friends", "My profile": ".card.profile", "App update": "t:App update", "New group": "#newGroupBtn", "Search chats": "#searchInp", "New chat by number": "#searchInp", "Call history": "", "Broadcast lists": ""};
-var a=document.getElementById("app"),last="",y=0,timer=0;
-var embed=window.self!==window.top;
+var a=document.getElementById("app"),last="",y=0,origin=null;
+var overlay=window.name==="mchelp",embed=window.self!==window.top&&!overlay;
+/* opened inside the right side of the app: show Help over the whole screen instead */
+if(embed){try{if(window.parent.MChelpClose&&window.parent.innerWidth>=900){window.parent.MChelp();history.back()}}catch(e){}}
 function wide(){return !embed&&innerWidth>=900}
 function target(f){
   var u=f.l,q=[];
@@ -122,24 +120,12 @@ function target(f){
   if(u===H&&!HL[f.n])q.push("tip="+encodeURIComponent(f.s[0].replace(/\.$/,"")+", then: "+(f.s[1]||f.n)));
   return u+(q.length?(u.indexOf("?")<0?"?":"&")+q.join("&"):"");
 }
-function demo(f,box){
-  clearInterval(timer);var i=0;
-  box.innerHTML='<div class="ph"><div class="pt"></div><div class="ln"></div><div class="ln"></div><div class="tg"></div><div class="fg">👆</div><div class="ln"></div></div><div class="cap"></div>';
-  function show(){
-    var s=f.s[i],t=box.querySelector(".tg"),g=box.querySelector(".fg");
-    box.querySelector(".pt").textContent=f.n;
-    t.textContent=f.i+" "+s.replace(/^(Tap|Open|Choose) /,"").replace(/\.$/,"");
-    box.querySelector(".cap").textContent="Step "+(i+1)+": "+s;
-    t.classList.remove("on");g.classList.remove("on");void g.offsetWidth;t.classList.add("on");g.classList.add("on");
-    i=(i+1)%f.s.length;
-  }
-  show();timer=setInterval(show,2200);
-}
 function pic(n){return n.toLowerCase().replace(/[^a-z]+/g,"-")}
 var BK='<button id="bk" aria-label="Back"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button>';
 function home(box,sel){
   box.innerHTML='<div class="hd">'+BK+'How can we help you?</div><input id="q" placeholder="Search a feature"><div id="l"></div>';
   box.querySelector("#bk").onclick=function(){
+    if(overlay){window.parent.MChelpClose();return}
     if(embed&&document.referrer.indexOf("settings.html")>=0)location.href="settings.html?embed=1";
     else window.top.location.href=document.referrer.indexOf("settings.html")>=0?"settings.html":"index.html";
   };
@@ -149,9 +135,8 @@ function home(box,sel){
     F.filter(function(f){return(f.n+" "+f.w+" "+f.k).toLowerCase().indexOf(v)>=0})
      .sort(function(x,z){return(z.n.toLowerCase().indexOf(v)>=0)-(x.n.toLowerCase().indexOf(v)>=0)})
      .forEach(function(f){var b=document.createElement("button");b.className="r"+(f===sel?" sel":"");b.innerHTML='<span class="a">'+f.i+'</span><span class="t">'+f.n+'<span class="s">'+f.w+'</span></span>';
-       b.onclick=function(){y=box.scrollTop||scrollY;
-         if(embed&&window.top.innerWidth>=900)window.top.location.href="help.html#f"+f.id;
-         else if(wide())location.replace("#f"+f.id);
+       b.onclick=function(){y=box.scrollTop||scrollY;origin=b.getBoundingClientRect();
+         if(wide())location.replace("#f"+f.id);
          else location.hash="f"+f.id};
        l.appendChild(b)});
     if(!l.children.length)l.innerHTML='<div class="p">No feature found</div>';
@@ -160,25 +145,44 @@ function home(box,sel){
 }
 function page(box,f){
   var e=E[f.n]||["",""];
-  box.innerHTML='<div class="hd">'+BK+f.i+' '+f.n+'</div><div class="p">'+f.w+'.<h3>What is the use?</h3>'+e[0]+'<h3>Where to find it</h3>'+f.s[0]+'<h3>How to use</h3><ol>'+f.s.map(function(x){return"<li>"+x+"</li>"}).join("")+'</ol>'+(f.t?"<h3>Note</h3>"+f.t+".":"")+'<h3>Forgot or problem?</h3>'+e[1]+'<button class="b" id="pc">▶ Show preview</button><div id="pb"></div><button class="b go" id="go">Try this feature</button></div>';
+  box.innerHTML='<div class="hd">'+BK+f.i+' '+f.n+'</div><div class="p">'+f.w+'.<h3>What is the use?</h3>'+e[0]+'<h3>Where to find it</h3>'+f.s[0]+'<h3>How to use</h3><ol>'+f.s.map(function(x){return"<li>"+x+"</li>"}).join("")+'</ol>'+(f.t?"<h3>Note</h3>"+f.t+".":"")+'<h3>Forgot or problem?</h3>'+e[1]+'<button class="b" id="pc">▶ Show preview</button><button class="b go" id="go">Try this feature</button></div>';
   box.querySelector("#bk").onclick=function(){history.back()};
   box.querySelector("#go").onclick=function(){window.top.location.href=target(f)};
-  var p=box.querySelector("#pc"),b=box.querySelector("#pb");
-  p.onclick=function(){
-      if(f.n==="Panic button"){MCpanicDemo(box,function(){page(box,f)});return}
-    if(b.innerHTML){clearInterval(timer);b.innerHTML="";p.textContent="▶ Show preview";return}
-    demo(f,b);p.textContent="Hide preview";
+  box.querySelector("#pc").onclick=function(){
+    var back=function(){page(box,f);box.scrollTop=0};
+    if(f.n==="Panic button")MCpanicDemo(box,back);
+    else MCdemo(box,f.n,e[0],e[1],back);
+    fly(box,null);
   };
+}
+/* the new page flies out from the tapped row */
+function fly(el,from){
+  if(!el.animate||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  var r=el.getBoundingClientRect();
+  var x=from?from.left+from.width/2-r.left:r.width/2;
+  var yy=from?from.top+from.height/2-r.top:Math.min(r.height,innerHeight)/2;
+  el.style.transformOrigin=x+"px "+yy+"px";
+  el.animate([{transform:"scale(.15)",opacity:0},{transform:"scale(1)",opacity:1}],{duration:320,easing:"cubic-bezier(.2,.8,.2,1)"});
 }
 var wasWide=wide();
 function route(){
-  clearInterval(timer);
   var f=location.hash?F[location.hash.slice(2)]:null;
   if(wide()){
-    if(!f){location.replace("index.html?help=1");return}
-    a.innerHTML='<div class="cols"><div></div><div></div></div>';
-    var c=a.firstChild.children;home(c[0],f);page(c[1],f);c[0].scrollTop=y;
-  }else if(f){page(a,f);scrollTo(0,0)}else{home(a);scrollTo(0,y)}
+    if(!document.getElementById("pane")){
+      a.innerHTML='<div class="cols"><div></div><div><div id="pane"></div></div></div>';
+      home(a.firstChild.children[0],f);
+      a.firstChild.children[0].scrollTop=y;
+    }
+    var left=a.firstChild.children[0],pane=document.getElementById("pane");
+    [].forEach.call(left.querySelectorAll(".r"),function(b){b.classList.toggle("sel",!!f&&b.querySelector(".t").firstChild.textContent===f.n)});
+    var fresh=pane.cloneNode(false);pane.parentNode.replaceChild(fresh,pane);
+    if(f){page(fresh,f);fly(fresh,origin)}
+    else fresh.innerHTML='<div class="empty"><b>MyChat</b>Select a feature to learn</div>';
+  }else{
+    if(f){a.innerHTML='<div></div>';page(a.firstChild,f);scrollTo(0,0);fly(a.firstChild,origin)}
+    else{a.innerHTML='<div></div>';home(a.firstChild);scrollTo(0,y)}
+  }
+  origin=null;
 }
 addEventListener("hashchange",route);
 addEventListener("resize",function(){if(wide()!==wasWide){wasWide=wide();route()}});
