@@ -6,6 +6,7 @@
 <title>Group - MyChat</title>
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%234caf7a'/%3E%3Ctext x='50' y='68' font-size='56' text-anchor='middle' fill='white'%3EM%3C/text%3E%3C/svg%3E">
+<script src="delpop.js"></script>
 <script src="lock.js"></script>
 <script src="panic.js"></script>
 <link rel="stylesheet" href="style.css">
@@ -3186,9 +3187,10 @@ $("selDel").onclick = function () {
     var m = byId[id];
     return m && !m.deleted && (m.sender_id === myId || iAmAdmin);
   });
-  $("delEveryone").style.display = canAll ? "block" : "none";
-  $("delTitle").textContent = ids.length > 1 ? "Delete " + ids.length + " messages?" : "Delete message?";
-  $("delModal").style.display = "flex";
+  var n = ids.length;
+  var acts = [["Delete for me", function () { doDelete(false); }]];
+  if (canAll) acts.push(["Delete for everyone", function () { doDelete(true); }]);
+  MyChatDelPop(n > 1 ? "Delete " + n + " messages?" : "Delete message?", canAll ? "This cannot be undone." : "Removed only for you.", acts);
 };
 $("delCancel").onclick = function () { $("delModal").style.display = "none"; };
 function doDelete(forAll) {
@@ -6686,19 +6688,15 @@ $("ivShare").onclick = async function () {
 $("ivDel").onclick = function () {
   var m = ivList[ivPos];
   if (!m) return;
-  var bx = openBox("Delete photo?", 90);
   function del(forAll) {
-    bx.close();
     qSend("group_delete", { groupId: gid, ids: [m.id], forAll: forAll });
     ivList.splice(ivPos, 1);
     if (ivPos >= ivList.length) ivPos = ivList.length - 1;
     ivDraw();
   }
-  var list = [];
-  if (m.sender_id === myId || amAdmin) list.push(mkBtn("Delete for everyone", "danger", function () { del(true); }));
-  list.push(mkBtn("Delete for me", "danger", function () { del(false); }));
-  list.push(mkBtn("Cancel", "", bx.close));
-  bx.box.appendChild(btnRow(list));
+  var acts = [["Delete for me", function () { del(false); }]];
+  if (m.sender_id === myId || amAdmin) acts.push(["Delete for everyone", function () { del(true); }]);
+  MyChatDelPop("Delete photo?", "This cannot be undone.", acts);
 };
 ["fileCam", "filePhoto", "fileAudio", "fileAny"].forEach(function (id) {
   $(id).onchange = function () {
