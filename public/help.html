@@ -163,6 +163,11 @@ function page(box,f){
   box.querySelector("#go").onclick=function(){window.top.location.href=target(f)};
   box.querySelector("#pc").onclick=function(){
     var back=function(){page(box,f);box.scrollTop=0};
+        box.scrollTop=0;
+    Object.defineProperty(box,"clientWidth",{configurable:true,get:function(){
+      var r=f.n==="Share into MyChat"?2.22:1.78;
+      return Math.min(box.offsetWidth,Math.max(180,(innerHeight-250)/r)+40);
+    }});
     if(f.n==="Panic button")MCpanicDemo(box,back);
     else MCdemo(box,f.n,e[0],e[1],back);
     if(!wide())fly(box,null);
