@@ -35,6 +35,11 @@
     var handlers = {}, nid = 50;
     window.fetch = function (u, o) {
         var p = String(u).split("?")[0].replace(/^https?:\/\/[^/]+/, "");
+            if (/\/scheduled$/.test(p)) {
+        db[p] = db[p] || { items: [], max: 5 };
+        if (o && o.method === "POST") { var sc = JSON.parse(o.body); db[p].items.push({ id: 1, text: sc.text, send_at: sc.sendAt, repeat_type: sc.repeatType }); }
+        return Promise.resolve(new Response(JSON.stringify(db[p]), { headers: { "Content-Type": "application/json" } }));
+      }
       if (o && o.method === "POST" && /\/pins$/.test(p)) {
         var pin = JSON.parse(o.body);
         db[p] = { ok: true, pins: pin.pinned ? [{ message_id: pin.messageId }] : [] };
@@ -140,7 +145,7 @@
     "Poll": ["chat", plus("pmPoll", "Poll").concat([["w", ".pm-in", "Where to meet?", "Type the question"], ["w", ".pm-orow:nth-child(1) .pm-in", "Park", "Type option 1"], ["w", ".pm-orow:nth-child(2) .pm-in", "Home", "Type option 2"], ["t", ".pm-send", "Tap Send poll"], ["m", { poll: { id: 1, question: "Where to meet?", multi: 0, options: [{ id: 1, text: "Park", voters: [] }, { id: 2, text: "Home", voters: [] }] } }]], card("Poll", "People can vote now."))],
     "View once": ["chat", [["t", "#plusBtn", "Tap + at the bottom"], ["p", "#pmPhoto", "Tap Photo"], ["v"]].concat(card("View once", "The photo was opened one time. It cannot be opened again."))],
     "Remind me": ["chat", sel("#selRemind", "Remind me").concat([["p", "Turn on alerts", "Tap Turn on alerts"], ["a", "Allow MyChat to send notifications?", "Tap Allow (first time only)"], ["t", "Turn on alerts", "Alerts are now on"], ["p", ".rm-d", "Choose the day"], ["w", ".rm-top input:nth-of-type(2)", "59", "Set the minutes"], ["p", ".rm-ap", "Choose AM or PM"], ["t", "Set reminder", "Tap Set reminder"]], card("Reminder set", "You get an alert at that time. See it in ⋮ → Reminders."))],
-    "Schedule message": ["chat", menu("Scheduled messages").concat(card("Schedule", "Write the message and set date and time."))],
+      "Schedule message": ["chat", menu("Scheduled messages").concat([["t", "Schedule a message", "Tap Schedule a message"], ["w", ".schpg textarea", "Happy birthday!", "Write the message"], ["t", "Tomorrow", "Choose the date"], ["t", "Once", "Choose how often"], ["w", ".pm-clk-top input:nth-of-type(1)", "6", "Set the hour"], ["w", ".pm-clk-top input:nth-of-type(2)", "30", "Set the minutes"], ["t", "PM", "Choose AM or PM"], ["t", ".schfoot .ok", "Tap Schedule"], ["p", "Happy birthday!", "Your message is waiting to be sent"]], card("Scheduled", "It is sent by itself at that time. You can edit or delete it before then."))],
     "Disappearing messages": ["chat", menu("Disappearing messages", 1).concat(card("Disappearing", "Choose the time. Choose Never to turn it off."))],
     "Hide and lock": ["chat", menu("Hide and lock", 1).concat(card("Hide and lock", "Create a secret code. Type it in home search to open hidden chats."))],
     "Chat analytics": ["chat", menu("Chat analytics", 1).concat(card("Analytics", "Shows numbers about this chat."))],
