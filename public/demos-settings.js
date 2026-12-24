@@ -130,8 +130,7 @@
       ["w", "#detail textarea", "I am in a meeting. I will reply soon.", "3. Type your auto-reply message"],
       ["q", ".bzr", "4. Tap a time to set start and end"], ["c", "Only once", "5. Choose Only once, Every day or Pick days"], ["c", "Save", "6. Tap Save"],
           ["home", "Your home page shows Busy mode is on", true],
-            ["reply", "Dj sends you a message"], ["reply", "Dj gets your busy reply automatically", true],
-           ["reply", "Dj sends you a message"], ["reply", "Dj gets your busy reply automatically", true],
+              ["reply", "Dj types a message to you"],
      ["home", "End time comes: Busy mode turns off by itself"],
       ["card", "Remember", "• Each person gets the reply once<br>• It stops when the time ends"]]]
   };
@@ -170,11 +169,18 @@
     async function open(file, id) {
       var html = await load(file);
       if (id !== run) throw 0;
-      await new Promise(function (ok) { var n = fr.cloneNode(false); n.removeAttribute("srcdoc"); n.onload = ok; n.srcdoc = html; fr.parentNode.replaceChild(n, fr); fr = n; });
-      D = fr.contentDocument;
-      D.head.insertAdjacentHTML("beforeend", "<style>#busyBanner{display:none!important}</style>");
-            if (file === "index.html") fill(D);
-      await wait(900, id);
+      [].slice.call(root.querySelectorAll("iframe")).forEach(function (f) { if (f !== fr) f.remove(); });
+      var n = fr.cloneNode(false); n.removeAttribute("srcdoc");
+      n.style.cssText += ";position:absolute;left:0;top:0;opacity:0;transition:opacity .5s";
+      await new Promise(function (ok) { n.onload = ok; n.srcdoc = html; fr.parentNode.insertBefore(n, hand); });
+      if (id !== run) { n.remove(); throw 0; }
+      D = n.contentDocument;
+      D.head.insertAdjacentHTML("beforeend", "<style>#busyBanner{display:none!important}*{scroll-behavior:auto!important}</style>");
+      if (file === "index.html") fill(D);
+      await wait(500, id);
+      n.style.opacity = "1";
+      await wait(600, id);
+      fr.remove(); fr = n; n.style.position = ""; n.style.transition = "";
     }
     /* the smallest visible element with this exact text */
     function find(text) {
@@ -183,10 +189,16 @@
       if (!a.length) throw new Error("Not found: " + text);
       return a[a.length - 1];
     }
-    async function point(el, id) {
-      el.scrollIntoView({ block: "center" });
-      await wait(200, id);
+       async function point(el, id) {
       var r = el.getBoundingClientRect();
+      if (r.top < 90 || r.bottom > 540) {
+        var sc = D.scrollingElement;
+        for (var p = el.parentElement; p && p !== D.body; p = p.parentElement)
+          if (/auto|scroll/.test(fr.contentWindow.getComputedStyle(p).overflowY) && p.scrollHeight > p.clientHeight + 5) { sc = p; break; }
+        var from = sc.scrollTop, to = Math.max(0, Math.min(sc.scrollHeight - sc.clientHeight, from + r.top + r.height / 2 - 320));
+        await wait(1400, id, function (v) { sc.scrollTop = from + (to - from) * v * v * (3 - 2 * v); });
+        r = el.getBoundingClientRect();
+      }
       hand.style.display = "block";
       hand.style.left = (r.left + Math.min(r.width / 2, 110)) * k + "px";
       hand.style.top = (r.top + r.height / 2) * k + "px";
@@ -195,9 +207,16 @@
       el.style.outline = "3px solid #ff9f43";
       await wait(600, id);
       el.style.outline = old;
-      hand.style.display = "none";
     }
     async function tap(el, id) { await point(el, id); el.click(); await wait(900, id); }
+         async function typeIn(el, text, id) {
+      el.value = "";
+      for (var c = 0; c < text.length; c++) {
+        el.value += text.charAt(c);
+        el.dispatchEvent(new fr.contentWindow.Event("input", { bubbles: true }));
+        await wait(100, id);
+      }
+    }
     function switchOf(text) {
       for (var e = find(text); e && e !== D.body; e = e.parentElement) {
         var s = e.querySelector('[role="switch"],input[type="checkbox"],.sw,.switch');
@@ -246,7 +265,7 @@
           }
           if (s[0] === "card") { await card(s[1], s[2], id); continue; }
                    if (s[0] === "home") {
-            await open("index.html", id); cap.textContent = s[1];
+            await open("index.html", id); cap.textContent = s[1]; hand.style.display = "none";
             var bb = s[2] && D.getElementById("busyBanner");
             if (bb) { bb.style.setProperty("display", "flex", "important"); D.getElementById("bbUntil").textContent = "Auto-replying until 6:00 PM"; D.getElementById("bbMsg").textContent = "I am in a meeting. I will reply soon."; }
             await wait(3600, id); continue;
@@ -267,15 +286,24 @@
             }
             hand.style.display = "none"; continue;
           }
-                     if (s[0] === "reply") {
+                            if (s[0] === "reply") {
             await open("chat.html", id); cap.textContent = s[1];
             var put = function (i, t) { var e = D.getElementById(i); if (e) e.textContent = t; };
-            put("av", "J"); put("nm", "Jeevan"); put("st", "online"); put("backBtn", "←"); put("callBtn", "📞"); put("infoBtn", "⋮");
-            D.getElementById("msgs").innerHTML = '<div class="mrow out"><div class="mcol"><div class="msg out"><span class="mtext">Are you free?</span> <span class="meta">4:10 PM</span></div></div></div>' +
-              (s[2] ? '<div class="mrow in"><div class="mcol"><div class="msg in autoreply haspic" style="background-image:url(\'busy7.png\')"><div class="arlabel">🌙 <span>Currently Busy</span></div><div class="mtext">I am in a meeting. I will reply soon.</div><div class="meta">4:10 PM</div></div></div></div>' : "");
+            put("av", "J"); put("nm", "Jeevan"); put("st", "online"); put("backBtn", "←"); put("callBtn", "📞"); put("infoBtn", "⋮"); put("send", "➤");
+            var msgs = D.getElementById("msgs"), inp = D.getElementById("inp");
+            msgs.innerHTML = "";
+            await point(inp, id);
+            await typeIn(inp, "Are you free?", id);
+            await point(D.getElementById("send"), id);
+            inp.value = "";
+            msgs.innerHTML = '<div class="mrow out"><div class="mcol"><div class="msg out"><span class="mtext">Are you free?</span> <span class="meta">4:10 PM</span></div></div></div>';
+            hand.style.display = "none";
+            await wait(1500, id);
+            cap.textContent = "Dj gets your busy reply automatically";
+            msgs.insertAdjacentHTML("beforeend", '<div class="mrow in anim-pop"><div class="mcol"><div class="msg in autoreply haspic" style="background-image:url(\'busy7.png\')"><div class="arlabel">🌙 <span>Currently Busy</span></div><div class="mtext">I am in a meeting. I will reply soon.</div><div class="meta">4:10 PM</div></div></div></div>');
             await wait(4500, id); continue;
           }
-          if (s[0] === "x") { await mock(s[2], s[1], D, cap, wait, id); continue; }
+          if (s[0] === "x") { hand.style.display = "none"; await mock(s[2], s[1], D, cap, wait, id); continue; }
           if (s[0] === "reload") { await open("settings.html", id); await tap(find(p[0]), id); continue; }
           if (s[0] === "c" || s[0] === "q" || s[0] === "w") {
             var e = seek(s[1]);
@@ -284,7 +312,7 @@
             if (s[0] === "c") await tap(e, id);
             else {
               await point(e, id);
-              if (s[0] === "w") { e.value = s[2]; e.dispatchEvent(new fr.contentWindow.Event("input", { bubbles: true })); }
+              if (s[0] === "w") await typeIn(e, s[2], id);
               await wait(1200, id);
             }
             continue;
@@ -295,7 +323,7 @@
           else {
             var box2 = D.querySelectorAll("#detail input.field")[+s[1]];
             await point(box2, id);
-            box2.value = s[2]; box2.dispatchEvent(new fr.contentWindow.Event("input", { bubbles: true }));
+            await typeIn(box2, s[2], id);
             await wait(700, id);
           }
         }
