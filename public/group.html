@@ -2468,8 +2468,11 @@ function updateDown() {
   dcount.textContent = newCount > 99 ? "99+" : String(newCount);
 }
 var lastTop = 0;
+setInterval(function () {
+  if (stick && !userMoving && selCount() === 0) msgs.scrollTop = msgs.scrollHeight;
+}, 200);
 msgs.addEventListener("scroll", function () {
-  if (msgs.scrollTop < lastTop - 0.5) { stick = false; userMove(); }
+  if (userMoving && msgs.scrollTop < lastTop - 0.5) stick = false;
   else if (userMoving) stick = (msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 5);
   else if (stick && !isNearBottom()) msgs.scrollTop = msgs.scrollHeight;
   lastTop = msgs.scrollTop;
@@ -2586,6 +2589,7 @@ function jumpTo(id) {
   Object.keys(grpMap).forEach(function (k) { if (grpMap[k].indexOf(Number(id)) >= 0) id = k; });
   var el = msgs.querySelector('.mrow[data-id="' + id + '"]');
   if (!el) { toast("Older message. Scroll up to load it"); return; }
+   stick = false;
   el.scrollIntoView({ block: "center" });
   el.classList.remove("flash");
   void el.offsetWidth;
