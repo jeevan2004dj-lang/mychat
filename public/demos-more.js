@@ -45,6 +45,12 @@
     db["/api/broadcast"] = { lists: [] };
     var day = new Date().toISOString().slice(0, 10);
     db["/api/tasks/mine"] = { ok: true, done: 0, total: 2, tasks: [{ id: 1, title: "Buy groceries", due_date: day, priority: "m", status: "pending", assigned_to: 1, list_id: 1, list_name: "Personal", is_default: true, repeat_type: "once", reminders: [], steps: [] }, { id: 2, title: "Submit report", due_date: day, priority: "h", status: "pending", assigned_to: 1, list_id: 1, list_name: "Personal", is_default: true, repeat_type: "once", reminders: [], steps: [] }] };
+    var mk = function (i, t, x) { return Object.assign({ id: i, title: t, due_date: day, priority: "m", status: "pending", assigned_to: 1, assigned_name: "Jeevan", list_id: 2, list_name: "Project team", is_default: false, repeat_type: "once", reminders: [], steps: [] }, x); };
+    var team = { id: 2, name: "Project team", is_default: false, role: "admin", admin_name: "Jeevan", total: 3, done: 1 };
+    db["/api/tasks/home"] = { ok: true, lists: [{ id: 1, name: "Personal", is_default: true, role: "admin", total: 2, done: 0 }, team], done: 1, total: 5 };
+    db["/api/tasks/lists/2"] = { ok: true, list: team, total: 3, done: 1, tasks: [mk(3, "Make slides"), mk(4, "Send report", { assigned_to: 2, assigned_name: "Dj" }), mk(5, "Book room", { status: "done" })], members: [{ user_id: 1, name: "Jeevan", role: "admin", total: 2, done: 1 }, { user_id: 2, name: "Dj", role: "member", total: 1, done: 0 }] };
+    db["/api/tasks/alerts"] = { ok: true, alerts: [{ id: 1, icon: "⏰", state: "unread", title: "Reminder", text: "Submit report is due today", body: "Submit report is due today", message: "Submit report is due today", list_id: 1, is_default: 1, at: now - 300000 }], unread: 1 };
+    db["/api/tasks/progress"] = { ok: true, mine: { done: 2, notdone: 3, late: 0 }, people: [{ id: 1, name: "Jeevan", done: 2, total: 3, late: 0 }, { id: 2, name: "Dj", done: 0, total: 1, late: 0 }], by_list: [{ name: "Personal", done: 1, total: 2 }, { name: "Project team", done: 1, total: 3 }], activity: [{ text: "Jeevan completed Book room", at: now - 600000, list: "Project team" }], more: false };
     db["/api/jobs"] = { ok: true, jobs: [{ id: 1, title: "Software Trainee (sample)", company: "Sample Company", location: "Hyderabad", kind: "private", apply_url: "https://mychat.example", posted_ms: now - 3600000 }] };
     db["/api/jobs/list"] = db["/api/jobs"];
     db["/api/jobs/channels"] = { ok: true, channels: [{ id: 1, name: "Sample IT Jobs", slug: "sample", followed: true, new_count: 1 }, { id: 2, name: "Sample Govt Jobs", slug: "govt", followed: false, new_count: 0 }] };
@@ -140,6 +146,15 @@
     };
   }
 
+  /* simple sample screens (drawn by the preview, not real data) */
+  function scr(title, body, dark) { return '<div style="min-height:100%;background:' + (dark ? '#17231c;color:#fff' : '#f6f8f6;color:#14231a') + ';font:15px/1.5 sans-serif"><div style="padding:16px;font-weight:700;font-size:18px">' + title + '</div>' + body + '</div>'; }
+  function li(name, sub, tag) { return '<div style="display:flex;gap:10px;align-items:center;background:#fff;color:#14231a;margin:8px 12px;padding:11px;border-radius:14px"><b style="width:38px;height:38px;border-radius:50%;background:#dff0e2;display:flex;align-items:center;justify-content:center;flex:none">' + name.slice(0, 2).toUpperCase() + '</b><span style="flex:1"><b>' + name + '</b><br><small>' + sub + '</small></span>' + (tag ? '<b style="background:#2e9e26;color:#fff;border-radius:16px;padding:5px 12px;font-size:13px">' + tag + '</b>' : '') + '</div>'; }
+  async function mock(html, caption, D, cap, wait, id) {
+    var n = D.createElement("div");
+    n.style.cssText = "position:fixed;inset:0;z-index:99999;overflow:hidden";
+    n.innerHTML = html; D.body.appendChild(n); cap.textContent = caption;
+    await wait(3600, id); n.remove();
+  }
   function load(file, seed) {
     var get = function (f) { return fetch(f).then(function (r) { return r.ok ? r.text() : ""; }); };
     var skip = /^\/?(socket\.io|hint|panic|backup|offline|swipe|ripple|badge)|^https?:/;
@@ -172,14 +187,36 @@
   var PAGES = {
     "Chat panel": ["home", [["o", "entertainment.html"], ["t", "Sample nature video", "Play a video"], ["f", ".cp-fab", "Tap the chat button"], ["t", "Dj", "Pick a chat"], ["c", "Chat panel", "The chat stays open while the video plays. Video and chat here are samples."]]],
     "Safe Trip": ["home", [["trip"]]],
-    "My profile": ["home", [["o", "settings.html"], ["p", "View my profile", "Tap View my profile"], ["o", "myprofile.html"], ["c", "My profile", "Change your name, about, photo and more."]]],
-    "Tasks": ["home", [["o", "tasks.html"], ["c", "Tasks", "Add a task, then set a reminder or progress. These tasks are samples."]]],
+    "My profile": ["home", [["c", "My profile", "There are 2 ways to open it."], ["x", "Way 1: tap your profile circle on the home page", scr("MyChat", li("Jeevan", "Your profile circle is on top", "👆"))],
+      ["o", "settings.html"], ["p", "View my profile", "Way 2: Settings, then View my profile"], ["o", "myprofile.html"],
+      ["p", "Customize look", "Customize look is on your profile page"], ["c", "Customize look", "• <b>Cover</b>: top picture<br>• <b>Frame</b>: ring around your photo<br>• <b>Theme</b>: colours<br>• <b>Song</b>: a song on your profile"],
+      ["t", ".pp-pen", "Tap the pencil to edit"], ["p", ".pp-ecard input", "Change your name and about here"],
+      ["t", "Who can see my profile", "Tap Who can see my profile"],
+      ["c", "Choose what to control", "• <b>All</b>: everything together<br>• <b>About</b>, <b>Status</b>, <b>Song</b>, <b>Cover and frame</b>: one at a time"],
+      ["p", "Everyone", "Everyone: anyone who can open your profile"], ["p", "My chats only", "My chats only: people you chat with"], ["t", "Nobody", "Nobody: hidden from all"], ["p", "Specific contacts only", "Specific contacts: only people you pick"],
+      ["p", "Save", "Tap Save to keep it"]]],
+    "Tasks": ["home", [["o", "tasks.html"], ["c", "Tasks", "• <b>My Tasks</b>: your own<br>• <b>Groups</b>: team work<br>• <b>Alerts</b>: reminders<br>• <b>Progress</b>: what is done"],
+      ["p", "Buy groceries", "My Tasks: only you see your own tasks"], ["x", "Add a task, set date, time and reminder", scr("New personal task (sample)", li("Buy milk", "Today 6:00 PM • Reminder 5:45 PM", "Save"))],
+      ["t", "Groups", "Tap Groups"], ["t", "Project team", "Open a group"], ["p", "Send report", "The admin gives tasks to members"],
+      ["c", "Group roles", "• <b>Admin</b>: adds people and tasks<br>• <b>Member</b>: completes, snoozes or says can't do"],
+      ["x", "When it is time, you get a reminder", scr("9:41", li("Reminder", "Submit report is due now"), 1)],
+      ["t", "Alerts", "Alerts: reminders and updates are listed here"], ["t", "Progress", "Progress: see how much is done"],
+      ["c", "Tasks", "Finished tasks turn grey. You can View or Reopen them."]]],
     "Jobs": ["home", [["o", "jobs.html"], ["t", "Sample IT Jobs", "Open a channel"], ["p", "Software Trainee (sample)", "A job"], ["t", "Apply", "Tap Apply"], ["c", "Jobs", "Apply opens the company page. You can also like or save jobs. This job is a sample."]]],
     "Entertainment": ["home", [["o", "entertainment.html"], ["p", "#qBtn", "Search for a video"], ["t", "Songs", "Or pick a topic"], ["t", "Sample song video", "Tap a video"], ["c", "Entertainment", "The video plays here. This one is a sample."]]],
-    "Contacts": ["home", [["o", "settings.html"], ["p", "Contacts", "Tap Contacts"], ["o", "contacts.html"], ["c", "Contacts", "Find friends who already use MyChat."]]],
+    "Contacts": ["home", [["o", "settings.html"], ["p", "Contacts", "Tap Contacts"],
+      ["x", "People on MyChat show a Chat button", scr("Contacts (sample)", li("Jeevan D", "90000 00001 - @jeevand", "Chat") + li("Derangula Jeevan", "90000 00002 - @derangula", "Chat") + li("Dj", "90000 00003 - @dj", "Chat"))],
+      ["x", "Not chatted yet? Tap Chat to start", scr("Contacts (sample)", li("Jeevan Kumar", "90000 00004 - @jeevank", "👆 Chat"))],
+      ["x", "A new chat opens", scr("Jeevan Kumar", '<p style="text-align:center;color:#6b7a70">No messages yet. Say hi 👋</p>')],
+      ["x", "Not on MyChat? You see Invite", scr("Contacts (sample)", li("Ravi", "90000 00005", "Invite") + li("Priya", "90000 00006", "Invite"))],
+      ["c", "Contacts", "• <b>Chat</b>: already on MyChat<br>• <b>Invite</b>: not on MyChat yet"]]],
     "Invite friends": ["home", [["t", "#moreBtn", "Tap ⋮ on top"], ["p", "#settingsItem", "Tap Settings"], ["o", "settings.html"], ["t", "Invite friends", "Tap Invite friends"], ["p", "SMS", "Send by SMS"], ["p", "WhatsApp", "Or WhatsApp"], ["p", "Copy link", "Or copy the link"], ["p", "QR code", "Or show a QR code"], ["c", "Invite", "Invite by SMS, WhatsApp, link or QR."]]],
     "Share into MyChat": ["home", [["c", "Share", "In your gallery, tap Share and choose MyChat. That phone screen is not shown here."], ["o", "share.html"], ["c", "Pick a chat", "Choose who gets it, then send."]]],
-    "App update": ["home", [["o", "settings.html"], ["c", "App update", "In the Android app, tap <b>Update</b> in Settings when it appears."]]]
+    "App update": ["home", [["c", "Android app only", "Updates work only in the Android app you downloaded. Not in the browser."],
+      ["x", "Settings shows: New version ready", scr("Settings", li("App update", "New version ready", "Update"))], ["x", "Tap Update", scr("Settings", li("App update", "New version ready", "👆 Update"))],
+      ["x", "Downloading 35%", scr("Settings", li("App update", "Downloading… ▓▓▓░░░░░ 35%"))], ["x", "Downloading 100%", scr("Settings", li("App update", "Downloading… ▓▓▓▓▓▓▓▓ 100%"))],
+      ["x", "Android asks: tap Install (example)", scr("Install update?", li("MyChat", "Your chats stay safe", "Install"), 1)],
+      ["x", "Done: you have the latest version", scr("Settings", li("App update", "You have the latest", "✓"))]]]
   };
 
   function demo(box, name, back) {
@@ -393,6 +430,7 @@
         for (var i = 0; i < p[1].length; i++) {
           var s = p[1][i], e;
           if (s[0] === "trip") { await trip(id); continue; }
+          if (s[0] === "x") { await mock(s[2], s[1], D, cap, wait, id); continue; }
           if (s[0] === "o") { await open(s[1], id); continue; }
           if (s[0] === "f") { cap.textContent = s[2]; e = await need(s[1], "", id); await point(e, id); ["pointerdown", "pointerup"].forEach(function (n) { e.dispatchEvent(new fr.contentWindow.PointerEvent(n, { bubbles: true, pointerId: 1 })); }); await wait(1200, id); continue; }
           if (s[0] === "c") { await card(s[1], s[2], id); continue; }
