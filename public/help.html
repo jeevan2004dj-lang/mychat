@@ -159,7 +159,10 @@ function home(box,sel){
 function page(box,f){
   var e=E[f.n]||["",""];
   box.innerHTML='<div class="hd">'+BK+f.i+' '+f.n+'</div><div class="p">'+f.w+'.<h3>What is the use?</h3>'+e[0]+'<h3>Where to find it</h3>'+f.s[0]+'<h3>How to use</h3><ol>'+f.s.map(function(x){return"<li>"+x+"</li>"}).join("")+'</ol>'+(f.t?"<h3>Note</h3>"+f.t+".":"")+'<h3>Forgot or problem?</h3>'+e[1]+'<div class="acts"><button class="b" id="pc">▶ Show preview</button><button class="b go" id="go">Try this feature</button></div></div>';
-  box.querySelector("#bk").onclick=function(){history.back()};
+  box.querySelector("#bk").onclick=function(){
+    if(wide())location.replace("#");
+    else history.back();
+  };
   box.querySelector("#go").onclick=function(){window.top.location.href=target(f)};
   box.querySelector("#pc").onclick=function(){
     var back=function(){page(box,f);box.scrollTop=0};
