@@ -34,7 +34,12 @@
     window.URLSearchParams = function (x) { return new URLP(x || "id=5&name=Dj"); };
     var handlers = {}, nid = 50;
     window.fetch = function (u, o) {
-      var p = String(u).split("?")[0].replace(/^https?:\/\/[^/]+/, "");
+        var p = String(u).split("?")[0].replace(/^https?:\/\/[^/]+/, "");
+      if (o && o.method === "POST" && /\/pins$/.test(p)) {
+        var pin = JSON.parse(o.body);
+        db[p] = { ok: true, pins: pin.pinned ? [{ message_id: pin.messageId }] : [] };
+        return Promise.resolve(new Response(JSON.stringify({ ok: true }), { headers: { "Content-Type": "application/json" } }));
+      }
       if (o && o.method === "POST" && db[p] && typeof o.body === "string") { try { Object.assign(db[p], JSON.parse(o.body)); } catch (e) {} }
       return Promise.resolve(new Response(JSON.stringify(db[p] || { ok: true }), { headers: { "Content-Type": "application/json" } }));
     };
@@ -122,7 +127,7 @@
     "Copy message": ["chat", sel("#selCopy", "Copy").concat(card("Copied", "Now paste it anywhere."))],
     "Forward": ["chat", sel("#selFwd", "Forward").concat([["t", "Jeevan D", "Pick a person"], ["t", "#fwdSend", "Tap send"]], card("Forwarded", "The message is sent to Jeevan D."))],
     "Star message": ["chat", sel("#selStar", "Star").concat(card("Starred", "See all of them in ⋮ → Starred messages."))],
-    "Pin message": ["chat", sel("#selPin", "Pin").concat(card("Pin", "The pinned message stays at the top of the chat."))],
+    "Pin message": ["chat", sel("#selPin", "Pin").concat([["p", "#pinbar", "It shows at the top"]], card("Pin", "The pinned message stays at the top of the chat."))],
     "Delete message": ["chat", sel("#selDel", "Delete", "Okay, I will come").concat(card("Delete", "<b>For me</b> hides it for you.<br><b>For everyone</b> removes it for both."))],
     "Select messages": ["chat", [["h", "Meeting at 5 pm", "Press and hold a message"], ["t", "Hi Jeevan", "Tap more messages"]].concat(card("Select", "Use the top icons on all selected messages."))],
     "Search in chat": ["chat", [["t", "#srchBtn", "Tap the search icon"]].concat([["w", "#sInp", "meet", "Type the word"]], card("Search", "Use the arrows to move between matches."))],
