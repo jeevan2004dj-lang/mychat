@@ -130,7 +130,7 @@
     async function open(file, id) {
       var html = await load(file);
       if (id !== run) throw 0;
-      await new Promise(function (ok) { fr.onload = ok; fr.srcdoc = html; });
+      await new Promise(function (ok) { var n = fr.cloneNode(false); n.removeAttribute("srcdoc"); n.onload = ok; n.srcdoc = html; fr.parentNode.replaceChild(n, fr); fr = n; });
       D = fr.contentDocument;
       D.head.insertAdjacentHTML("beforeend", "<style>#busyBanner{display:none!important}</style>");
       await wait(900, id);
