@@ -741,7 +741,14 @@ chipsEl.onclick = function (e) {
 var jq = document.getElementById("jq"), jx = document.getElementById("jx");
 jq.oninput = function () { jx.style.display = jq.value ? "block" : "none"; drawChannels(); };
 jx.onclick = function () { jq.value = ""; jx.style.display = "none"; drawChannels(); jq.focus(); };
-window.__mcBack = function () { back(); return "handled"; };
+window.__mcBack = function () {
+  var pop = document.querySelector(".jov");
+  if (pop) { pop.remove(); return "handled"; }
+  if (view === "jobs" && !W()) { drawChannels(); return "handled"; }
+  if (window.self !== window.top) return "root"; // tab inside Home
+  location.href = "index.html";
+  return "handled";
+};
 document.addEventListener("visibilitychange", function () {
   if (document.visibilityState === "visible" && view === "ch") { loadChannels(); loadCounts(); }
 });
