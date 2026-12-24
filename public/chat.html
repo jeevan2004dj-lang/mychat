@@ -5985,7 +5985,7 @@ function stopTyping() {
   }
   iAmTyping = false;
 }
-
+window.mcSend = function (t) { if (iBlocked) { showErr("You blocked this contact"); return; } queueText(t, null); };
 function sendMsg() {
   var v = inp.value.trim();
   if (!v) {
@@ -7085,6 +7085,7 @@ quickPaint();
 loadOld();
 })();
 </script>
+ <script src="extras.js"></script>
   <script src="alert.js"></script>
   <script src="miniplayer.js"></script>
 </body>
