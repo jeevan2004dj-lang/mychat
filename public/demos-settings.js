@@ -38,6 +38,19 @@
     window.io = function () { return { on: function () {}, emit: function () {} }; };
   }
 
+  /* simple sample screens (drawn by the preview, not real data) */
+  function scr(title, body, dark) { return '<div style="min-height:100%;background:' + (dark ? '#17231c;color:#fff' : '#f6f8f6;color:#14231a') + ';font:15px/1.5 sans-serif"><div style="padding:16px;font-weight:700;font-size:18px">' + title + '</div>' + body + '</div>'; }
+  function li(name, sub, tag) { return '<div style="display:flex;gap:10px;align-items:center;background:#fff;color:#14231a;margin:8px 12px;padding:11px;border-radius:14px"><b style="width:38px;height:38px;border-radius:50%;background:#dff0e2;display:flex;align-items:center;justify-content:center;flex:none">' + name.slice(0, 2).toUpperCase() + '</b><span style="flex:1"><b>' + name + '</b><br><small>' + sub + '</small></span>' + (tag ? '<b style="background:#2e9e26;color:#fff;border-radius:16px;padding:5px 12px;font-size:13px">' + tag + '</b>' : '') + '</div>'; }
+  async function mock(html, caption, D, cap, wait, id) {
+    var n = D.createElement("div");
+    n.style.cssText = "position:fixed;inset:0;z-index:99999;overflow:hidden";
+    n.innerHTML = html; D.body.appendChild(n); cap.textContent = caption;
+    await wait(3600, id); n.remove();
+  }
+  function calc(v) { return scr("Calculator", '<div style="font-size:40px;text-align:right;padding:30px 20px">' + v + '</div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:12px">' + "789÷456×123−0.=+".split("").map(function (c) { return '<b style="background:#fff;color:#111;border-radius:50%;padding:18px 0;text-align:center">' + c + '</b>'; }).join("") + '</div>', 1); }
+  function home(top) { return scr("MyChat", (top || "") + li("Dj", "Hi, how are you?") + li("Jeevan D", "Okay, I will come") + li("Derangula Jeevan", "See you")); }
+  function weather(note) { return scr("Weather", '<div style="text-align:center;padding:20px"><div style="font-size:22px">Chennai</div><div style="font-size:64px">30°</div><div>Partly cloudy</div><p style="color:#ffeb3b">' + note + '</p></div>', 1); }
+
   function load(file) {
     var get = function (f) { return fetch(f).then(function (r) { return r.ok ? r.text() : ""; }); };
     var names = file === "settings.html" ? ["lock.js", "icon.js", "appearance.js"] : [];
@@ -69,14 +82,24 @@
       ["allow", "Allow MyChat to send notifications?", "Tap Allow"],
       ["card", "Allow alerts", "New messages will now notify you."]]],
     "PIN or password lock": ["App lock", [
-      ["tap", "PIN or password", "Tap PIN or password"],
+      ["c", "PIN or password", "Tap PIN or password"],
       ["type", "0", "1234", "Type a PIN"], ["type", "1", "1234", "Type it again"],
-      ["tap", "Save changes", "Tap Save changes"],
-      ["tap", "Save", "Tap Save to confirm"],
-      ["card", "PIN lock", "MyChat will ask this PIN when it opens."]]],
+      ["c", "Save changes", "Tap Save changes"], ["c", "Save", "Tap Save to confirm"],
+      ["card", "When is the PIN asked?", "You choose this under <b>Lock again</b>. Now see each option."], ["reload"],
+      ["c", "Every time the app is closed", "Option 1"], ["card", "Every time closed", "• Close MyChat fully<br>• Open again: PIN is asked"],
+      ["c", "Every time I leave the app", "Option 2"], ["card", "Every time you leave", "• Home button, back or switching apps<br>• Come back: PIN is asked"],
+      ["c", "After no activity", "Option 3"], ["card", "No activity", "• Do not touch the app for the chosen time<br>• Then PIN is asked"],
+      ["c", "Only after log out", "Option 4"], ["card", "Only after log out", "• PIN is asked only after you log out"]]],
     "App icon": ["App lock", [
-      ["tap", "App icon", "Tap App icon"], ["tap", "Calculator", "Choose an icon"],
-      ["card", "App icon", "Nothing changes until you tap <b>Save changes</b>."]]],
+      ["c", "App icon", "Tap App icon"], ["c", "Calculator", "1. Choose Calculator"],
+      ["c", "Add a secret", "2. Tap Add a secret"], ["w", "[placeholder^=\"Secret number\"]", "1234", "3. Type your secret number"],
+      ["c", "Save changes", "4. Tap Save changes"], ["c", "Save", "5. Tap Save. The app closes to change the icon"],
+      ["x", "Open MyChat: a calculator shows first", calc("0")], ["x", "Type your secret number", calc("1234")], ["x", "Press =", calc("1234 =")], ["x", "MyChat opens", home()],
+      ["card", "Weather secret", "Now see the Weather icon."],
+      ["reload"], ["c", "App icon", "Tap App icon"], ["c", "Weather", "1. Choose Weather"], ["c", "Add a secret", "2. Tap Add a secret"],
+      ["q", "#detail select", "3. Choose Tap or Hold, the spot and the number"], ["c", "Save changes", "4. Tap Save changes"], ["c", "Save", "5. Tap Save"],
+      ["x", "Open MyChat: a weather page shows first", weather("")], ["x", "Do your secret (example)", weather("👆 Tap the city name the chosen number of times")], ["x", "MyChat opens", home()],
+      ["card", "Forgot the secret?", "Open the MyChat website, log in, go to Settings and remove it."]]],
     "Dummy pages": ["App lock", [
       ["tap", "Dummy pages", "Tap Dummy pages"],
       ["card", "Dummy pages", "Turn it on, then choose a fake page and your secret spots."]]],
@@ -89,11 +112,24 @@
       ["tap", "Import chat", "Tap Import chat"],
       ["card", "Import chat", "1. Export from your other app.<br>2. Choose that file here.<br>3. Check and import."]]],
     "Customize look": ["Customize look", [
-      ["tap", "Dark", "Tap a theme"],
-      ["card", "Customize look", "Follow the 5 steps and choose which pages change."]]],
+      ["card", "Customize look", "Change how MyChat looks. Follow the steps from left to right."],
+      ["c", "Theme", "Step 1: Theme"], ["c", "Dark", "Tap a theme"], ["card", "Theme", "Changes the colours of the whole app."],
+      ["c", "Message", "Step 2: Message"], ["card", "Message colour", "Changes the colour of your own messages."],
+      ["c", "Text", "Step 3: Text"], ["card", "Text", "Choose the text size and font."],
+      ["c", "Wallpaper", "Step 4: Wallpaper"], ["card", "Wallpaper", "Choose the chat background."],
+      ["c", "Reset", "Last step: Reset"], ["q", "Reset all appearance to default", "Reset all to default"], ["c", "Reset all appearance to default", "Tap it"],
+      ["q", ".lo-red", "Tap Reset to confirm"], ["c", ".lo-red", "Tap Reset"],
+      ["card", "Reset", "All your look changes go back to the default. Your messages are not deleted."]]],
     "Busy mode": ["Busy mode", [
-      ["switch", "Busy mode", "Turn on Busy mode"],
-      ["card", "Busy mode", "Set your message and time, then save."]]]
+      ["card", "Busy mode", "When you are busy, MyChat replies for you."],
+      ["switch", "Busy mode", "1. Turn on Busy mode"], ["c", "Boy", "2. Choose Gender"],
+      ["w", "#detail textarea", "I am in a meeting. I will reply soon.", "3. Type your auto-reply message"],
+      ["q", ".bzr", "4. Tap a time to set start and end"], ["c", "Only once", "5. Choose Only once, Every day or Pick days"], ["c", "Save", "6. Tap Save"],
+      ["x", "Your home page shows Busy mode is on", home('<div style="margin:0 12px;padding:10px;border-radius:12px;background:#fff3cd;color:#7a5b00">🌙 Busy mode is on</div>')],
+      ["x", "Dj sends you a message", scr("Jeevan (Dj's phone)", '<p style="background:#dcfbcb;margin:12px 12px 8px 90px;padding:10px;border-radius:12px">Are you free?</p>')],
+      ["x", "Dj gets your reply automatically", scr("Jeevan (Dj's phone)", '<p style="background:#dcfbcb;margin:12px 12px 8px 90px;padding:10px;border-radius:12px">Are you free?</p><p style="background:#fff;margin:8px 90px 8px 12px;padding:10px;border-radius:12px">I am in a meeting. I will reply soon.</p>')],
+      ["x", "End time comes: Busy mode turns off by itself", home()],
+      ["card", "Remember", "• Each person gets the reply once<br>• It stops when the time ends"]]]
   };
 
   function demo(box, name, back) {
@@ -171,6 +207,14 @@
       ov.style.display = "none";
     }
 
+    function seek(t) {
+      var see = function (e) { return e.getBoundingClientRect().width > 0; };
+      if (/^[#.\[]/.test(t)) return [].filter.call(D.querySelectorAll(t), see)[0] || null;
+      var all = [].filter.call(D.querySelectorAll("body *"), see), txt = function (e) { return e.textContent.replace(/\s+/g, " ").trim(); };
+      var a = all.filter(function (e) { return txt(e) === t; });
+      if (!a.length) a = all.filter(function (e) { return txt(e).indexOf(t) >= 0 && txt(e).length <= t.length + 4; });
+      return a[a.length - 1] || null;
+    }
     async function play() {
       var id = ++run, p = PAGES[name];
       paused = false; q(".b1").textContent = "⏸ Pause";
@@ -196,6 +240,20 @@
             continue;
           }
           if (s[0] === "card") { await card(s[1], s[2], id); continue; }
+          if (s[0] === "x") { await mock(s[2], s[1], D, cap, wait, id); continue; }
+          if (s[0] === "reload") { await open("settings.html", id); await tap(find(p[0]), id); continue; }
+          if (s[0] === "c" || s[0] === "q" || s[0] === "w") {
+            var e = seek(s[1]);
+            if (!e) { console.log("preview: skipped " + s[1]); continue; }
+            cap.textContent = s[s.length - 1];
+            if (s[0] === "c") await tap(e, id);
+            else {
+              await point(e, id);
+              if (s[0] === "w") { e.value = s[2]; e.dispatchEvent(new fr.contentWindow.Event("input", { bubbles: true })); }
+              await wait(1200, id);
+            }
+            continue;
+          }
           cap.textContent = s[s.length - 1];
           if (s[0] === "tap") await tap(find(s[1]), id);
           else if (s[0] === "switch") await tap(switchOf(s[1]), id);
