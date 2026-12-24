@@ -172,6 +172,7 @@ function MCpanicDemo(box, back) {
       show(chat, "Next time, drag up again"); await drag("pdSnd", 0, -60, id);
       show(full("▶️", "YouTube opened"), "Dynamic: now the second one opens"); await wait(2500, id);
       show(home, "On the home page, drag Search left"); await drag("pdFab", -70, 0, id);
+            show(full("🔒", "MyChat is locked"), "A normal tap still works as usual");
           $("pdCur").style.display = "none";
       await wait(2500, id);
       show(full("👍", "Hope you understand how to use the Panic button.<br>Tap Replay to watch again."), "");
