@@ -2,6 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<script>
+if (history.state && history.state.mchelp) {
+  document.write('<style id="mchold">body{visibility:hidden}iframe[name=mchelp]{visibility:visible}</style>');
+  setTimeout(function () { var s = document.getElementById("mchold"); if (s) s.remove(); }, 4000);
+}
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MyChat</title>
 <link rel="manifest" href="/manifest.json">
