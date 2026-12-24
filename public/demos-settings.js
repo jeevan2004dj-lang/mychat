@@ -130,8 +130,8 @@
       ["w", "#detail textarea", "I am in a meeting. I will reply soon.", "3. Type your auto-reply message"],
       ["q", ".bzr", "4. Tap a time to set start and end"], ["c", "Only once", "5. Choose Only once, Every day or Pick days"], ["c", "Save", "6. Tap Save"],
           ["home", "Your home page shows Busy mode is on", true],
-      ["x", "Dj sends you a message", scr("Jeevan (Dj's phone)", '<p style="background:#dcfbcb;margin:12px 12px 8px 90px;padding:10px;border-radius:12px">Are you free?</p>')],
-      ["x", "Dj gets your reply automatically", scr("Jeevan (Dj's phone)", '<p style="background:#dcfbcb;margin:12px 12px 8px 90px;padding:10px;border-radius:12px">Are you free?</p><p style="background:#fff;margin:8px 90px 8px 12px;padding:10px;border-radius:12px">I am in a meeting. I will reply soon.</p>')],
+            ["reply", "Dj sends you a message"], ["reply", "Dj gets your busy reply automatically", true],
+           ["reply", "Dj sends you a message"], ["reply", "Dj gets your busy reply automatically", true],
      ["home", "End time comes: Busy mode turns off by itself"],
       ["card", "Remember", "• Each person gets the reply once<br>• It stops when the time ends"]]]
   };
@@ -266,6 +266,14 @@
               key.style.outline = "";
             }
             hand.style.display = "none"; continue;
+          }
+                     if (s[0] === "reply") {
+            await open("chat.html", id); cap.textContent = s[1];
+            var put = function (i, t) { var e = D.getElementById(i); if (e) e.textContent = t; };
+            put("av", "J"); put("nm", "Jeevan"); put("st", "online"); put("backBtn", "←"); put("callBtn", "📞"); put("infoBtn", "⋮");
+            D.getElementById("msgs").innerHTML = '<div class="mrow out"><div class="mcol"><div class="msg out"><span class="mtext">Are you free?</span> <span class="meta">4:10 PM</span></div></div></div>' +
+              (s[2] ? '<div class="mrow in"><div class="mcol"><div class="msg in autoreply haspic" style="background-image:url(\'busy7.png\')"><div class="arlabel">🌙 <span>Currently Busy</span></div><div class="mtext">I am in a meeting. I will reply soon.</div><div class="meta">4:10 PM</div></div></div></div>' : "");
+            await wait(4500, id); continue;
           }
           if (s[0] === "x") { await mock(s[2], s[1], D, cap, wait, id); continue; }
           if (s[0] === "reload") { await open("settings.html", id); await tap(find(p[0]), id); continue; }
