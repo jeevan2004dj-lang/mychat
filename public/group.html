@@ -3994,12 +3994,12 @@ async function loadOld() {
         await loadQueue(false);
     hasOlder = !!r.data.has_older;
     hiddenOlder = !!r.data.has_hidden_older;
-    render("bottom");
+      var away = !stick;
+    render(away ? "keep" : "bottom");
     var ul = $("unreadLine");
     if (ul) {
-            unreadAt = Date.now();
-      stick = false;
-      ul.scrollIntoView({ block: "start" });
+      unreadAt = Date.now();
+      if (!away) { stick = false; ul.scrollIntoView({ block: "start" }); }
       updateDown();
       setTimeout(function () { if (unreadFrom && isNearBottom()) clearUnread(); }, 4000);
     }
