@@ -6,6 +6,7 @@
 <title>Help - MyChat</title>
 <script src="lock.js"></script>
 <script src="panic.js"></script>
+<script src="panicdemo.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:system-ui,Roboto,sans-serif;background:#fff;color:#1c2a21;font-size:15px}
@@ -164,6 +165,7 @@ function page(box,f){
   box.querySelector("#go").onclick=function(){window.top.location.href=target(f)};
   var p=box.querySelector("#pc"),b=box.querySelector("#pb");
   p.onclick=function(){
+      if(f.n==="Panic button"){MCpanicDemo(box,function(){page(box,f)});return}
     if(b.innerHTML){clearInterval(timer);b.innerHTML="";p.textContent="▶ Show preview";return}
     demo(f,b);p.textContent="Hide preview";
   };
