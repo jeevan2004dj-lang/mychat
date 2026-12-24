@@ -42,7 +42,7 @@ img{max-width:100%;border-radius:12px;margin-top:12px}
 .cols>div:last-child{flex:1}
 .r.sel{background:#f0fcf0}
 .cols>div:last-child{display:flex;justify-content:center;padding:0 clamp(16px,9.8vw - 76px,200px);background:#f3f7f3;overflow:hidden}
-#pane{flex:1;min-width:0;max-width:720px;overflow-y:auto;background:#fff;box-shadow:0 0 14px rgba(0,0,0,.12)}
+#pane{flex:1;min-width:0;overflow-y:auto;background:#fff;box-shadow:0 0 14px rgba(0,0,0,.12)}
 .empty{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#6b7b71;text-align:center}
 .empty b{font-size:28px;color:#1c2a21}
 .st-hand{margin:-2px 0 0 -12px}
@@ -189,12 +189,12 @@ function drag(s){
 function fitPreview(box){
   var h=box.querySelector(".hand"),ph=box.querySelector(".st-ph,.dm-ph,.pd-ph")||(h&&h.parentNode);
   if(!ph)return;
-  var wrap=ph.parentNode,kids=[].filter.call(wrap.children,function(c){return c.tagName!=="STYLE"}),last="";
+  var wrap=ph.parentNode,kids=[].filter.call(wrap.children,function(c){return c.tagName!=="STYLE"}),last="",css=wrap.style.cssText;
   function fit(){
     if(!ph.isConnected){removeEventListener("resize",fit);if(box.ro)box.ro.disconnect();return}
     var W=box.clientWidth,H=innerHeight,now=W+"x"+H;
     if(now===last)return;last=now;
-    wrap.style.display="";ph.style.zoom=1;
+    wrap.style.cssText=css;ph.style.zoom=1;ph.style.alignSelf="";
     kids.forEach(function(c){c.style.gridColumn=c.style.gridRow=""});
     var pw=ph.offsetWidth,hh=ph.offsetHeight,head=kids[0].offsetHeight;
     var under=Math.min((H-(wrap.offsetHeight-hh)-8)/hh,(W-32)/pw);
@@ -206,7 +206,9 @@ function fitPreview(box){
     wrap.style.gridTemplateColumns="minmax(0,1fr) auto 16px";
     var rest=kids.filter(function(c,i){return i&&c!==ph});
     wrap.style.gridTemplateRows="auto 1fr repeat("+rest.length+",auto) 1fr";
-    wrap.style.alignContent="start";
+      wrap.style.alignContent="start";
+    wrap.style.height=H+"px";wrap.style.boxSizing="border-box";wrap.style.paddingBottom="0";
+    ph.style.alignSelf="center";
     kids[0].style.gridColumn="1 / -1";kids[0].style.gridRow="1";
     ph.style.gridColumn="2";ph.style.gridRow="2 / span "+(rest.length+2);
     rest.forEach(function(c,i){c.style.gridColumn="1";c.style.gridRow=i+3});
