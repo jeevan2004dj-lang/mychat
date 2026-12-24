@@ -129,6 +129,7 @@
     "Star message": ["chat", sel("#selStar", "Star").concat(card("Starred", "See all of them in ⋮ → Starred messages."))],
     "Pin message": ["chat", sel("#selPin", "Pin").concat([["p", "#pinbar", "It shows at the top"]], card("Pin", "The pinned message stays at the top of the chat."))],
     "Delete message": ["chat", sel("#selDel", "Delete", "Okay, I will come").concat(card("Delete", "<b>For me</b> hides it for you.<br><b>For everyone</b> removes it for both."))],
+    "Select messages": ["chat", [["h", "Meeting at 5 pm", "Press and hold a message"], ["t", "Hi Jeevan", "Tap more messages"], ["c", "Select", "Use the top icons on all selected messages."], ["c", "Select all", "Now see how to select every message at once."], ["t", "#selClose", "First, clear the selection"], ["h", "Meeting at 5 pm", "Press and hold any message"], ["t", "#selMore", "Tap ⋮ on top"], ["t", "Select all", "Tap Select all"], ["p", "#selbar", "All messages are selected"], ["c", "All selected", "Now use the top icons on all of them."]]],
     "Search in chat": ["chat", [["t", "#srchBtn", "Tap the search icon"]].concat([["w", "#sInp", "meet", "Type the word"]], card("Search", "Use the arrows to move between matches."))],
     "Clear chat": ["chat", menu("Clear chat", 1).concat(card("Clear chat", "Removes the messages only for you. This cannot be undone."))],
     "Photos, videos and files": ["chat", [["t", "#plusBtn", "Tap + at the bottom"]].concat(card("Send files", "Choose Photo, Camera, Audio or File, then send."))],
