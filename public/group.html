@@ -2142,6 +2142,7 @@ if (window.twemoji) twemoji.parse(qt);
   } else if (m.image_url && !m.deleted) {
     var im = document.createElement("img");
     im.className = "mimg";
+    im.style.aspectRatio = "4 / 3"; im.style.minHeight = "0";
        loadLocal(m, im);
           im.onload = function () {
       if (stick && !userMoving && selCount() === 0) msgs.scrollTop = msgs.scrollHeight;
