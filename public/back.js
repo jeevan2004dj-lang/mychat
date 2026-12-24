@@ -28,6 +28,9 @@
     }
     el = document.querySelector("#back, #backBtn, #bk");
     if (el) { el.click(); return "handled"; }
-    return "exit";
+    if (["", "index", "login", "locked", "calc", "weather"].indexOf(page) >= 0) return "exit";
+    if (history.length > 1) history.back();
+    else location.replace("/index.html");
+    return "handled";
   };
 })();
