@@ -7,14 +7,22 @@ function MChelp() {
   var f = document.createElement("iframe");
   f.name = "mchelp";
   f.title = "Help";
-  f.src = "help.html";
+  var keep = history.state && history.state.mchelp, at = "";
+  try { at = sessionStorage.getItem("mychat_help_at") || ""; } catch (e) {}
+  f.src = "help.html" + (keep ? at : "");
+  f.onload = function () {
+    var w = f.contentWindow;
+    function save() { try { sessionStorage.setItem("mychat_help_at", w.location.hash); } catch (e) {} }
+    save();
+    w.addEventListener("hashchange", save);
+  };
   f.style.cssText = "position:fixed;left:0;top:0;width:100%;height:100%;border:0;background:#fff;z-index:2147483000";
   f.style.transformOrigin = (r.left + r.width / 2) + "px " + (r.top + r.height / 2) + "px";
   var menu = document.getElementById("menu");
   if (menu) menu.classList.remove("open");
   document.body.appendChild(f);
   MCH = f;
-  history.pushState({ mchelp: 1 }, "");
+  if (!keep) history.pushState({ mchelp: 1 }, "");
   if (f.animate) f.animate([{ transform: "scale(.05)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }], { duration: 320, easing: "cubic-bezier(.2,.8,.2,1)" });
 }
 function MChelpClose() { history.back(); }
@@ -29,7 +37,8 @@ window.addEventListener("popstate", function (e) {
 }, true);
 window.addEventListener("load", function () {
   var p = new URLSearchParams(location.search), hl = p.get("hl"), tip = p.get("tip");
-  if (p.get("help")) setTimeout(MChelp, 300);
+  if (history.state && history.state.mchelp) MChelp();
+  else if (p.get("help")) setTimeout(MChelp, 300);
   if (tip) {
     var t = document.createElement("div");
     t.textContent = tip;
