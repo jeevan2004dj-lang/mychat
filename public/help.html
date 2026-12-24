@@ -32,10 +32,16 @@ img{max-width:100%;border-radius:12px;margin-top:12px}
 .hd button{color:#1f9d55;display:flex}
 .cols{display:flex;height:100vh;height:100dvh}
 .cols>div{overflow-y:auto}
-.cols>div:first-child{width:380px;flex:none;border-right:1px solid #e2e9e2}
+.cols>div:first-child{width:var(--hsb,460px);max-width:55%;flex:none;border-right:1px solid #e2e9e2}
+.cols>div.split{width:0;flex:none;position:relative;overflow:visible;z-index:6;cursor:col-resize;touch-action:none}
+.split::before{content:"";position:absolute;top:0;bottom:0;left:-6px;width:12px}
+.split::after{content:"";position:absolute;top:0;bottom:0;left:-1px;width:3px;pointer-events:none}
+.split:hover::after,.split.drag::after{background:#e6007e}
+.acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:14px}
+.acts .b{flex:1 1 220px;width:auto;margin:0}
 .cols>div:last-child{flex:1}
 .r.sel{background:#f0fcf0}
-.cols>div:last-child{display:flex;justify-content:center;padding:0;background:#f3f7f3;overflow:hidden}
+.cols>div:last-child{display:flex;justify-content:center;padding:0 clamp(16px,9.8vw - 76px,200px);background:#f3f7f3;overflow:hidden}
 #pane{flex:1;min-width:0;max-width:720px;overflow-y:auto;background:#fff;box-shadow:0 0 14px rgba(0,0,0,.12)}
 .empty{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#6b7b71;text-align:center}
 .empty b{font-size:28px;color:#1c2a21}
@@ -152,7 +158,7 @@ function home(box,sel){
 }
 function page(box,f){
   var e=E[f.n]||["",""];
-  box.innerHTML='<div class="hd">'+BK+f.i+' '+f.n+'</div><div class="p">'+f.w+'.<h3>What is the use?</h3>'+e[0]+'<h3>Where to find it</h3>'+f.s[0]+'<h3>How to use</h3><ol>'+f.s.map(function(x){return"<li>"+x+"</li>"}).join("")+'</ol>'+(f.t?"<h3>Note</h3>"+f.t+".":"")+'<h3>Forgot or problem?</h3>'+e[1]+'<button class="b" id="pc">▶ Show preview</button><button class="b go" id="go">Try this feature</button></div>';
+  box.innerHTML='<div class="hd">'+BK+f.i+' '+f.n+'</div><div class="p">'+f.w+'.<h3>What is the use?</h3>'+e[0]+'<h3>Where to find it</h3>'+f.s[0]+'<h3>How to use</h3><ol>'+f.s.map(function(x){return"<li>"+x+"</li>"}).join("")+'</ol>'+(f.t?"<h3>Note</h3>"+f.t+".":"")+'<h3>Forgot or problem?</h3>'+e[1]+'<div class="acts"><button class="b" id="pc">▶ Show preview</button><button class="b go" id="go">Try this feature</button></div></div>';
   box.querySelector("#bk").onclick=function(){history.back()};
   box.querySelector("#go").onclick=function(){window.top.location.href=target(f)};
   box.querySelector("#pc").onclick=function(){
@@ -164,6 +170,18 @@ function page(box,f){
   };
 }
 /* the new page flies out from the tapped row */
+function drag(s){
+  try{var w=localStorage.getItem("mychat_help_sb");if(w)document.documentElement.style.setProperty("--hsb",w+"px")}catch(x){}
+  s.onpointerdown=function(e){
+    e.preventDefault();s.setPointerCapture(e.pointerId);s.classList.add("drag");
+    s.onpointermove=function(ev){
+      var w=Math.max(300,Math.min(600,ev.clientX));
+      document.documentElement.style.setProperty("--hsb",w+"px");
+      try{localStorage.setItem("mychat_help_sb",w)}catch(x){}
+    };
+    s.onpointerup=s.onpointercancel=function(){s.classList.remove("drag");s.onpointermove=null};
+  };
+}
 function endScreen(box,name){
   if(box.eo)box.eo.disconnect();
   box.eo=new MutationObserver(function(){
@@ -192,7 +210,8 @@ function route(){
   var f=location.hash?F[location.hash.slice(2)]:null;
   if(wide()){
     if(!document.getElementById("pane")){
-      a.innerHTML='<div class="cols"><div></div><div><div id="pane"></div></div></div>';
+    a.innerHTML='<div class="cols"><div></div><div class="split"></div><div><div id="pane"></div></div></div>';
+      drag(a.querySelector(".split"));
       home(a.firstChild.children[0],f);
       a.firstChild.children[0].scrollTop=y;
     }
