@@ -40,6 +40,12 @@ window.addEventListener("popstate", function (e) {
 if (history.state && history.state.mchelp) MChelp();
 window.addEventListener("load", function () {
   var p = new URLSearchParams(location.search), hl = p.get("hl"), tip = p.get("tip");
+  if (tip || hl) {
+    var u = new URL(location.href);
+    u.searchParams.delete("tip");
+    u.searchParams.delete("hl");
+    history.replaceState(history.state, "", u.pathname + u.search + u.hash);
+  }
   if (history.state && history.state.mchelp) MChelp();
   else if (p.get("help")) setTimeout(MChelp, 300);
   if (tip) {
