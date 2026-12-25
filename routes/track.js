@@ -8,7 +8,6 @@ const db = require("../db");
 const PUB = path.join(__dirname, "..", "public");
 const NO_PAGE = ["calc.html", "weather.html", "locked.html"]; // lock and disguise pages
 const SECRET_API = /\/(lock|lock-[a-z]+|pin-[a-z-]+|panic|disguise[a-z-]*|secret)(\/|$)/;
-const SECRET_SECTION = /lock|secret|panic/;
 
 let ready = null;
 function tables() {
@@ -41,7 +40,7 @@ function tooMany(id) {
   const now = Date.now();
   let c = counts.get(id);
   if (!c || now - c.t > 60000) { c = { t: now, n: 0 }; counts.set(id, c); }
-  return ++c.n > 60;
+  return ++c.n > 200;
 }
 
 function setup(app, onlineIds) {
@@ -83,7 +82,7 @@ function setup(app, onlineIds) {
     if (!uid) return res.status(401).end();
     const b = req.body || {};
     const name = String(b.name || "").slice(0, 100);
-    const ok = ["open", "section", "error"].includes(b.kind) && name && !(b.kind === "section" && SECRET_SECTION.test(name));
+    const ok = ["open", "section", "tap", "error"].includes(b.kind) && name;
     if (ok && !tooMany(uid)) save(uid, b.kind, name, b.detail);
     res.status(204).end();
   });
