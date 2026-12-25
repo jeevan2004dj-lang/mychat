@@ -514,6 +514,7 @@ pc.onicegatheringstatechange = function () { dbg(c); };
       c.failT = setTimeout(function () { if (call === c && !c.over && !isUp(c)) recover(c); }, 5000);
     } else if (s === "failed") {
       setNote("Weak network, reconnecting...");
+      if (window.MCTrack) window.MCTrack("error", "call", (c.video ? "video" : "audio") + " connection failed"); // TRACK
       recover(c);
     }
   }
