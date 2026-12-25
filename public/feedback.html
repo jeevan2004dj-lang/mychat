@@ -40,6 +40,7 @@ p{margin-top:12px;color:#4d5f54;line-height:1.5}
 <p id="out" role="status">The app owner will see your message with your name. Do not write passwords or PINs.</p>
 </main>
 <script>
+var $ = function (id) { return document.getElementById(id); };
 var photo = null;
 function clearPhoto() { photo = null; $("file").value = ""; $("prev").hidden = $("remove").hidden = true; }
 $("attach").onclick = function () { $("file").click(); };
@@ -66,7 +67,7 @@ $("file").onchange = function () {
   img.onerror = function () { $("out").textContent = "Could not open that photo."; };
   img.src = URL.createObjectURL(this.files[0]);
 };
-$("back").onclick = function () { if (history.length > 1) history.back(); else location.replace("settings.html"); };
+$("back").onclick = function () { if (location.search && parent !== window && parent.closeRight) parent.closeRight(); else if (history.length > 1) history.back(); else location.replace("settings.html"); };
 $("send").onclick = async function () {
   var message = $("msg").value.trim();
   if (!message) { $("out").textContent = "Write your message first."; return; }
