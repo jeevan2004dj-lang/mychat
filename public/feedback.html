@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feedback - MyChat</title>
+<script src="lock.js"></script>
+<script src="panic.js"></script>
+<script src="back.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,Roboto,sans-serif;background:#f3f7f3;color:#1c2a21;font-size:15px}
+header{background:#dff3e4;padding:16px;display:flex;gap:14px;align-items:center;font-size:18px;font-weight:600}
+header button{border:0;background:none;font-size:22px;color:#1f9d55;cursor:pointer;min-width:32px}
+main{max-width:520px;margin:0 auto;padding:16px}
+label{display:block;font-weight:600;margin:14px 0 6px}
+select,textarea{width:100%;font:inherit;border:1px solid #d5e3d5;border-radius:12px;padding:12px;background:#fff;color:inherit}
+textarea{min-height:160px;resize:vertical}
+#send{width:100%;margin-top:18px;padding:13px;border:0;border-radius:24px;background:#146c3c;color:#fff;font:600 15px system-ui,sans-serif;cursor:pointer}
+#send:disabled{opacity:.6}
+p{margin-top:12px;color:#4d5f54;line-height:1.5}
+</style>
+</head>
+<body>
+<header><button id="back" aria-label="Back">&larr;</button>Feedback</header>
+<main>
+<label for="cat">What is it about?</label>
+<select id="cat"><option>Problem</option><option>Idea</option><option>Other</option></select>
+<label for="msg">Your message</label>
+<textarea id="msg" maxlength="2000" placeholder="Which feature, and what happened?"></textarea>
+<button id="send">Send feedback</button>
+<p id="out" role="status">The app owner will see your message with your name. Do not write passwords or PINs.</p>
+</main>
+<script>
+var $ = function (id) { return document.getElementById(id); };
+$("back").onclick = function () { if (history.length > 1) history.back(); else location.replace("settings.html"); };
+$("send").onclick = async function () {
+  var message = $("msg").value.trim();
+  if (!message) { $("out").textContent = "Write your message first."; return; }
+  $("send").disabled = true;
+  try {
+    var r = await fetch("/api/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + localStorage.getItem("mychat_token") },
+      body: JSON.stringify({ category: $("cat").value, message: message })
+    });
+    var d = await r.json();
+    if (!r.ok) throw new Error(d.error);
+    $("msg").value = "";
+    $("out").textContent = "Feedback sent. Thank you.";
+  } catch (e) {
+    $("out").textContent = e.message || "Could not send. Try again.";
+  }
+  $("send").disabled = false;
+};
+</script>
+</body>
+</html>
