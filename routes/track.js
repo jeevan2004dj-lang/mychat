@@ -15,6 +15,7 @@ function tables() {
   if (!ready) ready = (async function () {
     await db.query("CREATE TABLE IF NOT EXISTS usage_events (id BIGINT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, kind VARCHAR(10) NOT NULL, name VARCHAR(100) NOT NULL, detail VARCHAR(200) NULL, ms INT NULL, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX (created_at), INDEX (user_id, created_at))");
     await db.query("CREATE TABLE IF NOT EXISTS feedback (id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, category VARCHAR(20) NOT NULL, message VARCHAR(2000) NOT NULL, done TINYINT NOT NULL DEFAULT 0, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX (created_at))");
+        await db.query("ALTER TABLE feedback ADD COLUMN IF NOT EXISTS photo MEDIUMTEXT NULL");
     await db.query("CREATE TABLE IF NOT EXISTS online_users (user_id INT NOT NULL PRIMARY KEY, seen_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)");
   })().catch(function (e) { ready = null; throw e; });
   return ready;
@@ -98,7 +99,8 @@ function setup(app, onlineIds) {
       await tables();
       const [n] = await db.query("SELECT COUNT(*) AS n FROM feedback WHERE user_id = ? AND created_at > NOW() - INTERVAL 1 DAY", [uid]);
       if (Number(n[0].n) >= 10) return res.status(429).json({ error: "Too much feedback today. Try tomorrow." });
-      await db.query("INSERT INTO feedback (user_id, category, message) VALUES (?, ?, ?)", [uid, category, message]);
+           const photo = /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(b.photo || "") && b.photo.length <= 90000 ? b.photo : null;
+      await db.query("INSERT INTO feedback (user_id, category, message, photo) VALUES (?, ?, ?, ?)", [uid, category, message, photo]);
       res.json({ ok: true });
     } catch (e) {
       console.error(e);
