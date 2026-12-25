@@ -8,6 +8,8 @@ const db = require("./db");
 
 const app = express();
 app.use(express.json());
+const track = require("./routes/track"); // TRACK
+track.setup(app, function () { return Object.keys(online); });
 app.use(express.static(path.join(__dirname, "public")));
 
 const pushRoutes = require("./routes/push");
@@ -1247,6 +1249,7 @@ async function callLog(c, text, seen) {
 async function callFinish(c, reasonCaller, reasonCallee, kind) {
   if (!c || c.over) return;
   c.over = true;
+  track.call(c, reasonCaller === "cancelled" ? "cancelled" : kind); // TRACK
   clearTimeout(c.ringTimer);
   clearTimeout(c.graceTimer);
   delete calls[c.id];
