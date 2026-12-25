@@ -4960,7 +4960,7 @@ function renderMenu() {
   ]));
 
   m.appendChild(mk("div", "sec", "Help"));
-  m.appendChild(card([row({ icon: "info", title: "Help Center", sub: "Learn every feature", chev: true, onclick: function () { window.location.href = "help.html"; } }),
+   m.appendChild(card([row({ icon: "info", title: "Help Center", sub: "Learn every feature", chev: true, onclick: function () { var p = window.parent; if (p !== window && p.MChelp && p.innerWidth >= 900) p.MChelp(); else window.location.href = "help.html"; } }),
     row({ icon: "info", title: "Feedback", sub: "Tell us a problem or idea", chev: true, onclick: function () { window.location.href = "feedback.html"; } })]));
   if (UPD.show) {
     m.appendChild(mk("div", "sec", "Update"));
