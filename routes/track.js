@@ -4,6 +4,14 @@ const fs = require("fs");
 const path = require("path");
 const jwt = require("jsonwebtoken");
 const db = require("../db");
+const crypto = require("crypto");
+
+// Lock and secret features are saved under a scrambled negative number: countable, but no name
+const PRIVATE = /lock|secret|panic|hidden|dummy|disguise|trick|calculator|weather|spot|quick exit|drag|pin (type|pad|screen)|(change|forgot|wrong|new|current) pin/i;
+function anon(id) {
+  const h = crypto.createHmac("sha256", String(process.env.JWT_SECRET)).update("u" + id).digest();
+  return -((h.readUInt32BE(0) % 2000000000) + 1);
+}
 
 const PUB = path.join(__dirname, "..", "public");
 const NO_PAGE = ["calc.html", "weather.html", "locked.html"]; // lock and disguise pages
@@ -22,6 +30,7 @@ function tables() {
 
 // Tracking must never break MyChat, so errors are only logged
 function save(userId, kind, name, detail, ms) {
+  if (PRIVATE.test(String(name))) userId = anon(userId);
   tables().then(function () {
     return db.query("INSERT INTO usage_events (user_id, kind, name, detail, ms) VALUES (?, ?, ?, ?, ?)",
       [userId, kind, String(name).slice(0, 100), detail ? String(detail).slice(0, 200) : null, ms == null ? null : Math.round(ms)]);
@@ -82,7 +91,7 @@ function setup(app, onlineIds) {
     if (!uid) return res.status(401).end();
     const b = req.body || {};
     const name = String(b.name || "").slice(0, 100);
-    const ok = ["open", "section", "tap", "error"].includes(b.kind) && name;
+    const ok = ["open", "section", "tap", "error", "state"].includes(b.kind) && name;
     if (ok && !tooMany(uid)) save(uid, b.kind, name, b.detail);
     res.status(204).end();
   });
