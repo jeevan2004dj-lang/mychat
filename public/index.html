@@ -455,7 +455,19 @@ if (!localStorage.getItem("mychat_token")) {
 <script src="offline.js"></script>
 <script src="call.js"></script>
   <script src="invite.js"></script>
-    <script>document.getElementById("settingsItem").insertAdjacentHTML("afterend", '<button type="button" onclick="location.href=\'feedback.html\'">Feedback</button>');</script>
+  <script>
+document.getElementById("settingsItem").insertAdjacentHTML("afterend", '<button type="button" onclick="openFeedback()">Feedback</button>');
+function openFeedback() {
+  if (!isWide()) { location.href = "feedback.html"; return; }
+  openChatId = null;
+  openGroupId = null;
+  frame.removeAttribute("data-id");
+  frame.src = "feedback.html?from=home";
+  frame.style.display = "block";
+  placeholder.style.display = "none";
+  render();
+}
+</script>
   <script src="hint.js"></script>
 <script>
 var token = localStorage.getItem("mychat_token");
