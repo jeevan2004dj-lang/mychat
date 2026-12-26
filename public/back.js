@@ -34,3 +34,12 @@
     return "handled";
   };
 })();
+document.addEventListener("click", function (e) {
+  var el = e.target.closest && e.target.closest('a[href="index.html"], [onclick*="index.html"]');
+  if (!el || window.__mini || history.length < 2 || !document.referrer) return;
+  var ref = new URL(document.referrer);
+  if (ref.origin !== location.origin || !/(\/|\/index\.html)$/.test(ref.pathname)) return;
+  e.preventDefault();
+  e.stopPropagation();
+  history.back();
+}, true);
