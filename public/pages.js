@@ -1,0 +1,78 @@
+/* Phone: open chats, groups and Settings on top of Home, so Home never reloads */
+var MCPG = null;
+function MCpage(url) {
+  if (MCPG) return;
+  var f = document.createElement("iframe");
+  f.name = "mcpage";
+  f.style.cssText = "position:fixed;left:0;top:0;width:100%;height:100%;border:0;background:var(--inb,#fff);z-index:9500";
+  f.src = url + (url.indexOf("?") < 0 ? "?" : "&") + "embed=1";
+  f.onload = function () {
+    var w = f.contentWindow, d = f.contentDocument, p = w.location.pathname;
+    if (p === "/" || /index\.html$/.test(p)) {
+      var next = w.location.search;
+      if (next) location.replace("index.html" + next); else MCclose();
+      return;
+    }
+    var s = d.createElement("style");
+    s.textContent = "html.embed #backBtn{display:inline-flex !important}";
+    d.head.appendChild(s);
+    w.addEventListener("click", function (e) {
+      if (!e.target.closest || !e.target.closest("#backBtn")) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      MCclose();
+    }, true);
+  };
+  history.pushState({ mcpage: 1 }, "");
+  document.body.appendChild(f);
+  MCPG = f;
+  fitPage();
+}
+function fitPage() {
+  var v = window.visualViewport;
+  if (!MCPG || !v) return;
+  MCPG.style.top = v.offsetTop + "px";
+  MCPG.style.height = v.height + "px";
+}
+if (window.visualViewport) {
+  window.visualViewport.addEventListener("resize", fitPage);
+  window.visualViewport.addEventListener("scroll", fitPage);
+}
+function dropPage() {
+  MCPG.remove();
+  MCPG = null;
+  openChatId = null;
+  openGroupId = null;
+  applyRead();
+  render();
+  loadChats();
+  loadGroups();
+}
+/* Back button on the page: remove it, then drop its history step */
+var closing = false;
+function MCclose() {
+  if (!MCPG) return;
+  dropPage();
+  closing = true;
+  history.back();
+}
+window.addEventListener("popstate", function (e) {
+  if (closing) { closing = false; e.stopImmediatePropagation(); return; }
+  if (!MCPG || (e.state && e.state.mcpage)) return;
+  e.stopImmediatePropagation();
+  dropPage();
+}, true);
+if (history.state && history.state.mcpage) history.replaceState(null, "");
+
+/* chat and group pages call this to go home */
+var closeWide = window.closeRight;
+window.closeRight = function () { if (MCPG) MCclose(); else closeWide(); };
+
+/* Android Back button */
+var backBefore = window.__mcBack;
+window.__mcBack = function () {
+  if (!MCPG) return backBefore();
+  var w = MCPG.contentWindow;
+  if (!w.__mcBack || w.__mcBack() !== "handled") MCclose();
+  return "handled";
+};
