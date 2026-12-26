@@ -46,6 +46,7 @@ router.ensureTables = async function () {
       "PRIMARY KEY (user_id, other_id, kind), INDEX (other_id))"
     );
     await db.query("CREATE TABLE IF NOT EXISTS status_likes (status_id INT NOT NULL, user_id INT NOT NULL, liked_ms BIGINT NOT NULL, PRIMARY KEY (status_id, user_id), INDEX (user_id))");
+       await db.query("CREATE TABLE IF NOT EXISTS status_downloads (status_id INT NOT NULL, user_id INT NOT NULL, down_ms BIGINT NOT NULL, PRIMARY KEY (status_id, user_id))");
     await db.query("CREATE TABLE IF NOT EXISTS status_scheduled (id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, kind VARCHAR(8) NOT NULL, text TEXT NULL, media_url VARCHAR(500) NULL, bg VARCHAR(10) NULL, send_ms BIGINT NOT NULL, claimed_ms BIGINT NOT NULL DEFAULT 0, INDEX (user_id), INDEX (send_ms))");
     const dlTables = ["status_privacy", "status_posts", "status_scheduled"];
     for (const t of dlTables) {
@@ -742,9 +743,15 @@ router.get("/:id/views", async function (req, res) {
 
     const [rows] = await db.query(
       "SELECT u.id, u.username, u.avatar_url, u.priv_photo, v.viewed_ms, (SELECT MAX(l.liked_ms) FROM status_likes l WHERE l.status_id = v.status_id AND l.user_id = v.viewer_id) AS liked_ms " +
+            ", (SELECT d.down_ms FROM status_downloads d WHERE d.status_id = v.status_id AND d.user_id = v.viewer_id) AS down_ms " +
       "FROM status_views v JOIN users u ON u.id = v.viewer_id " +
       "WHERE v.status_id = ? ORDER BY v.viewed_ms DESC",
       [id]
+    );
+        const [rep] = await db.query(
+      "SELECT m.sender_id, m.text, UNIX_TIMESTAMP(m.created_at) * 1000 AS ms FROM messages m JOIN chats c ON c.id = m.chat_id " +
+      "WHERE (c.user1_id = ? OR c.user2_id = ?) AND m.sender_id <> ? AND m.deleted = 0 AND m.forwarded = 0 AND m.text LIKE ? ORDER BY m.id",
+      [me, me, me, "%[[status:%#" + id + "|%"]
     );
     res.json({
       views: rows.map(function (r) {
@@ -754,7 +761,10 @@ router.get("/:id/views", async function (req, res) {
           avatar_url: photoOf(r, me),
           viewed_ms: Number(r.viewed_ms),
           liked: Number(r.liked_ms) > 0,
-          liked_ms: Number(r.liked_ms) || 0
+                   liked_ms: Number(r.liked_ms) || 0,
+          down_ms: Number(r.down_ms) || 0,
+          replies: rep.filter(function (m) { return Number(m.sender_id) === Number(r.id); })
+            .map(function (m) { return { text: String(m.text).split("\n[[status:")[0], ms: Number(m.ms) }; })
         };
       })
     });
@@ -795,7 +805,22 @@ router.post("/:id/like", async function (req, res) {
     res.status(500).json({ error: "Server error" });
   }
 });
-
+/* ---------- note who downloaded a status ---------- */
+router.post("/:id/download", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const id = toId(req.params.id);
+    if (!id) return res.status(400).json({ error: "Invalid request" });
+    const [s] = await db.query("SELECT id, user_id, expires_ms, aud_mode, allow_dl FROM status_posts WHERE id = ?", [id]);
+    if (!s.length || Number(s[0].expires_ms) <= Date.now()) return res.status(404).json({ error: "Status not found" });
+    if (Number(s[0].user_id) === me || Number(s[0].allow_dl) !== 1 || !(await canSeePost(s[0], me))) return res.json({ ok: true });
+    await db.query("INSERT IGNORE INTO status_downloads (status_id, user_id, down_ms) VALUES (?, ?, ?)", [id, me, Date.now()]);
+    res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
 /* ---------- reply to a status (goes to our chat) ---------- */
 router.post("/:id/reply", async function (req, res) {
   try {
@@ -1121,6 +1146,7 @@ router.delete("/:id", async function (req, res) {
 
     await db.query("DELETE FROM status_views WHERE status_id = ?", [id]);
     await db.query("DELETE FROM status_likes WHERE status_id = ?", [id]);
+        await db.query("DELETE FROM status_downloads WHERE status_id = ?", [id]);
     await db.query("DELETE FROM status_audience WHERE status_id = ?", [id]);
     await dropPoll([id]);
     await db.query("DELETE FROM status_posts WHERE id = ?", [id]);
@@ -1148,6 +1174,7 @@ router.cleanup = async function () {
       const ids = rows.map(function (r) { return Number(r.id); });
       await db.query("DELETE FROM status_views WHERE status_id IN (?)", [ids]);
       await db.query("DELETE FROM status_likes WHERE status_id IN (?)", [ids]);
+      await db.query("DELETE FROM status_downloads WHERE status_id IN (?)", [ids]);
       await db.query("DELETE FROM status_audience WHERE status_id IN (?)", [ids]);
       await dropPoll(ids);
       await db.query("DELETE FROM status_posts WHERE id IN (?)", [ids]);
