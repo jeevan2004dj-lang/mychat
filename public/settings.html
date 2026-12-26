@@ -4895,12 +4895,12 @@ function renderMenu() {
   m.innerHTML = "";
 
   var hd = mk("div", "hd");
-  if (!EMBED) {
+  if (!EMBED || window.name === "mcpage") {
     var back = mk("button");
     back.type = "button";
     back.setAttribute("aria-label", "Back to chats");
     back.innerHTML = svg("back", 22);
-    back.onclick = function () { if (history.length > 1 && /(\/|index\.html)$/.test(document.referrer)) history.back(); else location.href = "index.html"; };
+    back.onclick = function () { if (window.name === "mcpage") parent.MCclose(); else if (history.length > 1 && /(\/|index\.html)$/.test(document.referrer)) history.back(); else location.href = "index.html"; };
     hd.appendChild(back);
   }
   hd.appendChild(mk("div", "", "Settings"));
@@ -5051,6 +5051,7 @@ window.__mcBack = function () {
     else { S.page = ""; render(); }
     return "handled";
   }
+  if (window.name === "mcpage") return "exit";
   window.location.href = "index.html";
   return "handled";
 };
