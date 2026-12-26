@@ -125,18 +125,35 @@ MCpage = function (url) {
   if (!fresh || !f || !/^(chat|group)\.html\?id=\d+&name=[^&]*$/.test(url)) return;
   var grey = tap && spread(tap), start = Date.now();
   tap = null;
-  f.style.transform = "translateX(100%)";
+  f.style.transform = "translate3d(100%,0,0)";
+  f.style.willChange = "transform";
   document.body.style.pointerEvents = "none";
   var timer = setInterval(function () {
     var d = f.contentDocument, age = Date.now() - start;
-    var ready = d && d.querySelector("#msgs .mrow");
-    var empty = d && d.readyState === "complete" && age > 1500;
-    if (MCPG === f && (age < 300 || (!ready && !empty && age < 4000))) return;
+    var box = d && d.getElementById("msgs");
+    if (box && !d.getElementById("mcArrow")) {
+      var s = d.createElement("style");
+      s.id = "mcArrow";
+      s.textContent = "html.embed #backBtn{display:inline-flex !important}";
+      d.head.appendChild(s);
+      d.addEventListener("click", function (e) {
+        if (!e.target.closest || !e.target.closest("#backBtn")) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        MCclose();
+      }, true);
+    }
+    var ready = box && (box.querySelector(".mrow") || age >= 500);
+    if (MCPG === f && (age < 300 || (!ready && age < 4000))) return;
     clearInterval(timer);
-    document.body.style.pointerEvents = "";
-    f.style.transition = "transform .25s ease-out";
-    f.style.transform = "translateX(0)";
-    setTimeout(function () { if (grey) grey.remove(); }, 260);
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        document.body.style.pointerEvents = "";
+        f.style.transition = "transform .3s cubic-bezier(.2,.8,.2,1)";
+        f.style.transform = "translate3d(0,0,0)";
+        setTimeout(function () { if (grey) grey.remove(); }, 320);
+      });
+    });
   }, 30);
 };
 dropPage = function () {
