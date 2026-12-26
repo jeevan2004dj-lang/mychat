@@ -1360,6 +1360,7 @@ function validUsername(q) {
 }
 
 function render() {
+    if (window.__wait) return;
   if (Date.now() < (window.__mcHold || 0) && selectedIds().length === 0) {
     clearTimeout(window.__mcT);
     window.__mcT = setTimeout(render, (window.__mcHold - Date.now()) + 20);
@@ -1558,7 +1559,8 @@ function render() {
     // rows come up one by one, only when the page opens
   if (!window.__introAt) window.__introAt = Date.now();
   var gone = Date.now() - window.__introAt;
-  if (false) {
+  if (window.__intro === undefined) { window.__intro = !sessionStorage.getItem("mychat_intro"); sessionStorage.setItem("mychat_intro", "1"); }
+  if (window.__intro && gone < 700) {
     list.querySelectorAll(".row").forEach(function (r, i) {
       r.style.animation = "rowIn .35s ease " + (Math.min(i, 5) * 60 - gone) + "ms backwards";
     });
@@ -2835,12 +2837,13 @@ window.__mcBack = function () {
     if (cg && cg.groups && !groups.length) {
       groups = cg.groups.filter(function (g) { return Number(g.locked) !== 1; });
     }
+      if (cc && cg) window.__wait = false;
     if (chats.length || groups.length) { window.__drawn = true; render(); }
   } catch (e) {}
 })();
 connectSocket();
-loadChats();
-loadGroups();
+window.__wait = true;
+Promise.all([loadChats(), loadGroups()]).then(function () { window.__wait = false; render(); });
 
 loadStatusRing();
 if (socket) {
