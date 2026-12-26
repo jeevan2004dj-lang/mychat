@@ -4900,7 +4900,7 @@ function renderMenu() {
     back.type = "button";
     back.setAttribute("aria-label", "Back to chats");
     back.innerHTML = svg("back", 22);
-    back.onclick = function () { window.location.href = "index.html"; };
+    back.onclick = function () { if (history.length > 1 && /(\/|index\.html)$/.test(document.referrer)) history.back(); else location.href = "index.html"; };
     hd.appendChild(back);
   }
   hd.appendChild(mk("div", "", "Settings"));
