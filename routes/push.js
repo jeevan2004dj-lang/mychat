@@ -409,6 +409,7 @@ router.post("/group-mark-read", auth, async function (req, res) {
 });
 function previewOf(msg) {
   const t = String(msg.text || "").trim();
+    if (t.indexOf("e2e1.") === 0) return "\uD83D\uDD12 New message";
   if (t) return t.length > 120 ? t.slice(0, 120) + "..." : t;
   if (msg.image_url) return "Photo";
   if (msg.media_type === "video") return "Video";
