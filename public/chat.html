@@ -7105,22 +7105,26 @@ async function quickPaint() {
     render("bottom");
   } catch (e) {}
 }
-quickPaint();
-loadOld();
+quickPaint().then(function () {
+  setTimeout(loadOld, window.__mcSpare && window.__quick ? 500 : 0);
+});
 };
 (function () {
   function go() {
     window.__mcStart();
-    ["extras.js", "alert.js", "miniplayer.js"].forEach(function (src) {
-      var x = document.createElement("script");
-      x.src = src;
-      x.async = false;
-      document.body.appendChild(x);
-    });
+    setTimeout(function () {
+      ["extras.js", "alert.js", "miniplayer.js"].forEach(function (src) {
+        var x = document.createElement("script");
+        x.src = src;
+        x.async = false;
+        document.body.appendChild(x);
+      });
+    }, window.__mcSpare ? 600 : 0);
   }
   if (!/[?&]prep=1/.test(location.search)) return go();
   window.__mcOpen = function (url) {
     history.replaceState(history.state, "", url);
+    window.__mcSpare = true;
     go();
   };
   window.__mcReady = true;
