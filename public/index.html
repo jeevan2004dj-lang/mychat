@@ -774,7 +774,7 @@ function openChat(id, name) {
       markRead("c" + id, getChat(Number(id)));
           MCpage("chat.html?id=" + encodeURIComponent(id) +
         "&name=" + encodeURIComponent(name));
-    }, 300);
+    }, 0);
   }
 }
 
@@ -810,7 +810,7 @@ function openGroup(id, name) {
     setTimeout(function () {
            markRead("g" + id, getGroup(id));
       MCpage(url);
-    }, 300);
+    }, 0);
   }
 }
 window.closeRight = closeRight;
@@ -2816,6 +2816,14 @@ window.addEventListener("storage", function (e) { if (!e.key || e.key.indexOf("m
 
 /* Back button (Android app): press twice to exit */
 var mcLast = 0;
+/* Back on Archived goes to All chats, not out of the app */
+function leaveArchive() { document.querySelector('#chips [data-f="all"]').click(); }
+document.getElementById("archChip").addEventListener("click", function () {
+  if (!history.state || !history.state.arch) history.pushState({ arch: 1 }, "");
+});
+window.addEventListener("popstate", function (e) {
+  if (chatFilter === "archived" && !(e.state && e.state.arch)) leaveArchive();
+});
 window.__mcBack = function () {
   var av = document.getElementById("avView");
   var cd = document.getElementById("avCard");
@@ -2827,6 +2835,7 @@ window.__mcBack = function () {
   if (av && av.style.display === "flex") { closeAv(); return "handled"; }
   if (selectedIds().length > 0) { clearSelection(); return "handled"; }
   if (searchInp.value) { searchInp.value = ""; searchQuery = ""; render(); return "handled"; }
+  if (chatFilter === "archived") { if (history.state && history.state.arch) history.back(); else leaveArchive(); return "handled"; }
    return "exit";
 };
 (async function () {
