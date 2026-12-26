@@ -847,7 +847,7 @@ if (window.twemoji) {
 <script src="media.js"></script>
 <script src="report.js"></script>
 <script>
-(function () {
+window.__mcStart = function () {
 /* ======================================================================
    API CONTRACT (the backend files must match this)
    REST  /api/groups ...
@@ -5286,12 +5286,12 @@ function toggleMute() {
   var n = document.getElementById("nm");
   if (n) n.classList.toggle("disap", Number(secs) > 0);
 }
-window.addEventListener("load", async function () {
+setTimeout(async function () {
   try {
     var r = await api("GET", "/" + gid + "/disappear");
     if (r.ok) paintDisap(r.data.secs);
   } catch (e) {}
-});
+}, 0);
 async function openDisappear() {
   var r = await api("GET", "/" + gid + "/disappear");
   var cur = r.ok ? Number(r.data.secs) || 0 : 0;
@@ -7076,12 +7076,30 @@ MyChatOffline.onChange(function () { loadQueue(); });
     window.__quick = true;
     render("bottom");
   } catch (e) {}
-})();
-loadOld();
+})().then(function () {
+  setTimeout(loadOld, window.__mcSpare && window.__quick ? 500 : 0);
+});
+};
+(function () {
+  function go() {
+    window.__mcStart();
+    setTimeout(function () {
+      ["extras.js", "alert.js", "back.js"].forEach(function (src) {
+        var x = document.createElement("script");
+        x.src = src;
+        x.async = false;
+        document.body.appendChild(x);
+      });
+    }, window.__mcSpare ? 600 : 0);
+  }
+  if (!/[?&]prep=1/.test(location.search)) return go();
+  window.__mcOpen = function (url) {
+    history.replaceState(history.state, "", url);
+    window.__mcSpare = true;
+    go();
+  };
+  window.__mcReady = true;
 })();
 </script>
-<script src="extras.js"></script>
-<script src="alert.js"></script>
-<script src="back.js"></script>
 </body>
 </html>
