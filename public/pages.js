@@ -101,34 +101,39 @@ window.__mcBack = function () {
       k === "openProfileRight" ? "myprofile.html" : k === "openSettingsRight" ? "settings.html" : "calls.html");
   };
 });
-/* Chat and group: the page slides in when its messages are ready */
-var openPage = MCpage, dropNow = dropPage;
-MCpage = function (url) {
-  var fresh = !MCPG;
-  openPage(url);
-  var f = MCPG;
-  if (!fresh || !f || !/^(chat|group)\.html\?id=\d+&name=[^&]*$/.test(url)) return;
+/* Chat and group: one chat screen is kept ready, then it slides in */
+var openPage = MCpage, dropNow = dropPage, spare = null;
+function dress(f) {
+  var w = f.contentWindow, d = f.contentDocument;
+  if (!d || !d.head || d.mcDone) return;
+  d.mcDone = true;
+  var s = d.createElement("style");
+  s.textContent = "html.embed #backBtn{display:inline-flex !important}";
+  d.head.appendChild(s);
+  w.addEventListener("click", function (e) {
+    if (!/chat|group/.test(w.location.pathname) || !e.target.closest || !e.target.closest("#backBtn")) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    MCclose();
+  }, true);
+}
+function prepare() {
+  if (spare || isWide() || !localStorage.getItem("mychat_token")) return;
+  spare = document.createElement("iframe");
+  spare.name = "mcpage";
+  spare.style.cssText = "position:fixed;left:0;top:0;width:100%;height:100%;border:0;background:var(--inb,#fff);z-index:9500;visibility:hidden;transform:translate3d(100%,0,0)";
+  spare.src = "chat.html?prep=1&embed=1";
+  document.body.appendChild(spare);
+}
+function slideIn(f) {
   var start = Date.now();
-  f.style.transform = "translate3d(100%,0,0)";
-  f.style.willChange = "transform";
   document.body.style.pointerEvents = "none";
   var timer = setInterval(function () {
     var d = f.contentDocument, age = Date.now() - start;
     var box = d && d.getElementById("msgs");
-    if (box && !d.getElementById("mcArrow")) {
-      var s = d.createElement("style");
-      s.id = "mcArrow";
-      s.textContent = "html.embed #backBtn{display:inline-flex !important}";
-      d.head.appendChild(s);
-      d.addEventListener("click", function (e) {
-        if (!e.target.closest || !e.target.closest("#backBtn")) return;
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        MCclose();
-      }, true);
-    }
-    var ready = box && (box.querySelector(".mrow") || age >= 1500);
-    if (MCPG === f && (age < 380 || (!ready && age < 4000))) return;
+    if (box) dress(f);
+    var ready = box && (box.querySelector(".mrow") || age >= 900);
+    if (MCPG === f && (age < 320 || (!ready && age < 4000))) return;
     clearInterval(timer);
     requestAnimationFrame(function () {
       requestAnimationFrame(function () {
@@ -138,13 +143,38 @@ MCpage = function (url) {
       });
     });
   }, 30);
+}
+MCpage = function (url) {
+  var fresh = !MCPG;
+  if (fresh && /^chat\.html\?id=\d+&name=[^&]*$/.test(url) && spare && spare.contentWindow.__mcReady) {
+    var f = spare;
+    spare = null;
+    history.pushState({ mcpage: 1 }, "");
+    MCPG = f;
+    f.style.visibility = "visible";
+    fitPage();
+    f.onload = function () {
+      var w = f.contentWindow, p = w.location.pathname;
+      if (p === "/" || /index\.html$/.test(p)) MCclose(); else dress(f);
+    };
+    dress(f);
+    f.contentWindow.__mcOpen(url + "&embed=1");
+    slideIn(f);
+    return;
+  }
+  openPage(url);
+  if (!fresh || !MCPG || !/^(chat|group)\.html\?id=\d+&name=[^&]*$/.test(url)) return;
+  MCPG.style.transform = "translate3d(100%,0,0)";
+  slideIn(MCPG);
 };
 dropPage = function () {
   var f = MCPG;
   if (/(chat|group)\.html/.test(f.src)) f.remove = function () {
     f.style.pointerEvents = "none";
-    f.style.transform = "translateX(100%)";
+    f.style.transform = "translate3d(100%,0,0)";
     setTimeout(function () { HTMLElement.prototype.remove.call(f); }, 450);
   };
   dropNow();
+  setTimeout(prepare, 700);
 };
+setTimeout(prepare, 1500);
