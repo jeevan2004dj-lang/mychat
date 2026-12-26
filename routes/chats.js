@@ -719,7 +719,7 @@ router.get("/:id/messages", async (req, res) => {
       `SELECT * FROM (
          SELECT m.id, m.sender_id, m.text, m.seen, m.delivered, m.created_at,
                 m.edited, m.deleted, m.forwarded, m.reply_to, IF(m.view_once = 1, NULL, m.image_url) AS image_url, IF(m.view_once = 1, NULL, m.media_url) AS media_url, m.media_type, IF(m.view_once = 1, NULL, m.media_name) AS media_name, m.view_once, m.once_opened, IF(m.view_once = 1, IF(m.media_type IS NULL, 'image', m.media_type), NULL) AS once_kind, m.auto_reply, m.file_removed, m.busy_pic, m.lat, m.lng, m.loc_label, m.poll_id,
-             IF(r.lat IS NOT NULL, '📍 Location', IF(r.poll_id IS NOT NULL, CONCAT('📊 ', LEFT(r.text, 150)), IF(r.image_url IS NOT NULL AND r.text = '', '📷 Photo', LEFT(r.text, 200)))) AS reply_text,
+             IF(r.lat IS NOT NULL, '📍 Location', IF(r.poll_id IS NOT NULL, CONCAT('📊 ', LEFT(r.text, 150)), IF(r.image_url IS NOT NULL AND r.text = '', '📷 Photo', IF(r.text LIKE 'e2e1.%', r.text, LEFT(r.text, 200))))) AS reply_text,
                 r.sender_id AS reply_sender,
                 r.deleted AS reply_deleted
          FROM messages m
@@ -1349,7 +1349,7 @@ router.post("/:id/scheduled", async (req, res) => {
 
     const body = req.body || {};
     const text = String(body.text || "").trim();
-    if (text.length > 2000) return res.status(400).json({ error: "Message is too long" });
+    if (text.length > (text.indexOf("e2e1.") === 0 ? 9000 : 2000)) return res.status(400).json({ error: "Message is too long" });
 
     let mediaUrl = null;
     let mediaType = null;
@@ -1416,7 +1416,7 @@ router.put("/:id/scheduled/:sid", async (req, res) => {
 
     const body = req.body || {};
     const text = String(body.text || "").trim();
-    if (text.length > 2000) return res.status(400).json({ error: "Message is too long" });
+    if (text.length > (text.indexOf("e2e1.") === 0 ? 9000 : 2000)) return res.status(400).json({ error: "Message is too long" });
     if (!text && !rows[0].media_url) return res.status(400).json({ error: "Type a message" });
 
     const t = readSendAt(body.sendAt);
