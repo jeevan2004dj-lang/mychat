@@ -567,7 +567,7 @@ document.getElementById("broadcastItem").onclick = function () {
 };
 document.getElementById("settingsItem").onclick = function () {
   if (isWide() && window.openSettingsRight) window.openSettingsRight();
-  else window.location.href = "settings.html";
+  else MCpage("settings.html");
 };
 document.getElementById("moreBtn").onclick = function (e) {
   e.stopPropagation();
@@ -772,8 +772,8 @@ function openChat(id, name) {
   } else {
     setTimeout(function () {
       markRead("c" + id, getChat(Number(id)));
-          window.location.href = "chat.html?id=" + encodeURIComponent(id) +
-        "&name=" + encodeURIComponent(name);
+          MCpage("chat.html?id=" + encodeURIComponent(id) +
+        "&name=" + encodeURIComponent(name));
     }, 300);
   }
 }
@@ -809,7 +809,7 @@ function openGroup(id, name) {
   } else {
     setTimeout(function () {
            markRead("g" + id, getGroup(id));
-      window.location.href = url;
+      MCpage(url);
     }, 300);
   }
 }
@@ -3041,5 +3041,6 @@ setInterval(function () {
 <script src="ripple.js"></script>
 <script src="rightpane.js"></script>
 <script src="back.js"></script>
+<script src="pages.js"></script>
 </body>
 </html>
