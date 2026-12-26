@@ -101,8 +101,8 @@ window.__mcBack = function () {
       k === "openProfileRight" ? "myprofile.html" : k === "openSettingsRight" ? "settings.html" : "calls.html");
   };
 });
-/* Chat and group: one chat screen is kept ready, then it slides in */
-var openPage = MCpage, dropNow = dropPage, spare = null;
+/* Chat and group: a ready screen for each, move first and do the work after */
+var openPage = MCpage, dropNow = dropPage, spares = {};
 function dress(f) {
   var w = f.contentWindow, d = f.contentDocument;
   if (!d || !d.head || d.mcDone) return;
@@ -117,64 +117,76 @@ function dress(f) {
     MCclose();
   }, true);
 }
-function prepare() {
-  if (spare || isWide() || !localStorage.getItem("mychat_token")) return;
-  spare = document.createElement("iframe");
-  spare.name = "mcpage";
-  spare.style.cssText = "position:fixed;left:0;top:0;width:100%;height:100%;border:0;background:var(--inb,#fff);z-index:9500;visibility:hidden;transform:translate3d(100%,0,0)";
-  spare.src = "chat.html?prep=1&embed=1";
-  document.body.appendChild(spare);
+function prepare(kind) {
+  if (spares[kind] || isWide() || !localStorage.getItem("mychat_token")) return;
+  var f = spares[kind] = document.createElement("iframe");
+  f.name = "mcpage";
+  f.style.cssText = "position:fixed;left:0;top:0;width:100%;height:100%;border:0;background:var(--inb,#fff);z-index:9500;visibility:hidden;transform:translate3d(100%,0,0)";
+  f.src = kind + ".html?prep=1&embed=1";
+  document.body.appendChild(f);
 }
-function slideIn(f) {
-  var start = Date.now();
+function openReady(kind, url) {
+  prepare(kind); /* does nothing if it is already ready */
+  var f = spares[kind], start = Date.now(), opened = 0;
+  delete spares[kind];
+  history.pushState({ mcpage: 1 }, "");
+  MCPG = f;
+  f.style.visibility = "visible";
+  fitPage();
   document.body.style.pointerEvents = "none";
   var timer = setInterval(function () {
-    var d = f.contentDocument, age = Date.now() - start;
-    var box = d && d.getElementById("msgs");
+    var w = f.contentWindow, now = Date.now();
+    if (MCPG !== f) return clearInterval(timer);
+    if (!opened) {
+      if (w.__mcReady) {
+        opened = now;
+        dress(f);
+        w.__mcOpen(url + "&embed=1");
+      } else if (now - start > 6000) {
+        opened = now;
+        w.location.replace(url + "&embed=1");
+      }
+      return;
+    }
+    var d = f.contentDocument, box = d && d.getElementById("msgs");
     if (box) dress(f);
-    var ready = box && (box.querySelector(".mrow") || age >= 900);
-    if (MCPG === f && (age < 320 || (!ready && age < 4000))) return;
+    var ready = box && box.querySelector(".mrow") && now - start >= 320;
+    if (!ready && now - opened < 900) return;
     clearInterval(timer);
+    f.onload = function () {
+      var p = f.contentWindow.location.pathname;
+      if (p === "/" || /index\.html$/.test(p)) MCclose(); else dress(f);
+    };
     requestAnimationFrame(function () {
       requestAnimationFrame(function () {
         document.body.style.pointerEvents = "";
-        f.style.transition = "transform .42s cubic-bezier(.25,.8,.25,1)";
+        f.style.transition = "transform .38s cubic-bezier(.25,.8,.25,1)";
         f.style.transform = "translate3d(0,0,0)";
       });
     });
-  }, 30);
+  }, 16);
 }
 MCpage = function (url) {
-  var fresh = !MCPG;
-  if (fresh && /^chat\.html\?id=\d+&name=[^&]*$/.test(url) && spare && spare.contentWindow.__mcReady) {
-    var f = spare;
-    spare = null;
-    history.pushState({ mcpage: 1 }, "");
-    MCPG = f;
-    f.style.visibility = "visible";
-    fitPage();
-    f.onload = function () {
-      var w = f.contentWindow, p = w.location.pathname;
-      if (p === "/" || /index\.html$/.test(p)) MCclose(); else dress(f);
-    };
-    dress(f);
-    f.contentWindow.__mcOpen(url + "&embed=1");
-    slideIn(f);
-    return;
-  }
-  openPage(url);
-  if (!fresh || !MCPG || !/^(chat|group)\.html\?id=\d+&name=[^&]*$/.test(url)) return;
-  MCPG.style.transform = "translate3d(100%,0,0)";
-  slideIn(MCPG);
+  var m = /^(chat|group)\.html\?id=\d+&name=[^&]*$/.exec(url);
+  if (!MCPG && m) openReady(m[1], url); else openPage(url);
 };
 dropPage = function () {
-  var f = MCPG;
-  if (/(chat|group)\.html/.test(f.src)) f.remove = function () {
-    f.style.pointerEvents = "none";
-    f.style.transform = "translate3d(100%,0,0)";
-    setTimeout(function () { HTMLElement.prototype.remove.call(f); }, 450);
-  };
-  dropNow();
-  setTimeout(prepare, 700);
+  var f = MCPG, m = /(chat|group)\.html/.exec(f.src);
+  if (!m) return dropNow();
+  MCPG = null;
+  openChatId = null;
+  openGroupId = null;
+  document.body.style.pointerEvents = "";
+  f.style.pointerEvents = "none";
+  f.style.transform = "translate3d(100%,0,0)";
+  setTimeout(function () {
+    f.remove();
+    applyRead();
+    render();
+    loadChats();
+    loadGroups();
+    setTimeout(function () { prepare(m[1]); }, 600);
+  }, 420);
 };
-setTimeout(prepare, 1500);
+setTimeout(function () { prepare("chat"); }, 1200);
+setTimeout(function () { prepare("group"); }, 2400);
