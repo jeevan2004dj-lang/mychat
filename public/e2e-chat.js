@@ -148,7 +148,7 @@
     return b;
   }
   function later(p) {
-    button(p.box, "Later", false, function () { sessionStorage.setItem("e2e_later", "1"); p.ov.remove(); });
+    button(p.box, "Later", false, function () { sessionStorage.setItem("e2e_later", token()); p.ov.remove(); });
   }
 
   function showCode(code) {
@@ -189,7 +189,7 @@
   }
 
   function ask() {
-    if (!token() || sessionStorage.getItem("e2e_later")) return;
+    if (!token() || sessionStorage.getItem("e2e_later") === token()) return;
     E.status().then(function (s) {
       if (s === "need-setup") createPin(false);
       if (s === "need-pin") enterPin(false);
