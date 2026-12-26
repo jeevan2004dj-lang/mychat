@@ -808,6 +808,10 @@ html { animation: mcin .18s ease-out; }
   .fwdrow:nth-of-type(5n+3) .avatar:not(.img) { background: #fdf4d5 !important; color: #1c2a21 !important; }
   .fwdrow:nth-of-type(5n+4) .avatar:not(.img) { background: #ddf2fd !important; color: #1c2a21 !important; }
   .fwdrow:nth-of-type(5n) .avatar:not(.img) { background: #fde2e8 !important; color: #1c2a21 !important; }
+  #fwdModal .fwdhead { position: relative; height: 80px; padding: 0 8px 14px; background: #dff3e4; }
+  #fwdModal .fwdhead::before, #fwdModal .fwdhead::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 22px; pointer-events: none; background-size: 100% 100%; }
+  #fwdModal .fwdhead::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 340 22' preserveAspectRatio='none'%3E%3Cpath fill='%231D9E75' fill-opacity='.2' d='M0 4C70-6 130 20 210 10S300-2 340 6V22H0Z'/%3E%3C/svg%3E"); }
+  #fwdModal .fwdhead::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 340 22' preserveAspectRatio='none'%3E%3Cpath fill='%23ffffff' d='M0 15C80 8 150 22 230 16S310 13 340 15V22H0Z'/%3E%3C/svg%3E"); }
 </style>
 </head>
 <body>
@@ -3918,7 +3922,12 @@ function updateFwdBtn() {
     var c = document.createElement("button");
     c.type = "button";
     c.setAttribute("aria-label", "Remove " + r.querySelector(".fn").textContent);
-    c.appendChild(r.querySelector(".avatar").cloneNode(true));
+    var a = r.querySelector(".avatar"), b = a.cloneNode(true);
+    if (!a.classList.contains("img")) {
+      b.style.setProperty("background", getComputedStyle(a).backgroundColor, "important");
+      b.style.setProperty("color", getComputedStyle(a).color, "important");
+    }
+    c.appendChild(b);
     var x = document.createElement("i");
     x.textContent = "\u2715";
        c.appendChild(x);
