@@ -1,7 +1,13 @@
 /* Phone: open chats, groups and Settings on top of Home, so Home never reloads */
 var MCPG = null;
 function MCpage(url) {
-  if (MCPG) return;
+  if (MCPG) { /* already open: change the page inside it */
+    var now = MCPG.contentWindow.location;
+    var go = url + (url.indexOf("?") < 0 ? "?" : "&") + "embed=1";
+    MCPG.from = now.pathname;
+    if (/newgroup/.test(now.pathname)) now.replace(go); else now.href = go;
+    return;
+  }
   var f = document.createElement("iframe");
   f.name = "mcpage";
   f.style.cssText = "position:fixed;left:0;top:0;width:100%;height:100%;border:0;background:var(--inb,#fff);z-index:9500";
@@ -17,7 +23,7 @@ function MCpage(url) {
     s.textContent = "html.embed #backBtn{display:inline-flex !important}";
     d.head.appendChild(s);
     w.addEventListener("click", function (e) {
-      if (!e.target.closest || !e.target.closest("#backBtn")) return;
+      if (!/chat|group/.test(p) || !e.target.closest || !e.target.closest("#backBtn")) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       MCclose();
@@ -57,7 +63,11 @@ function MCclose() {
   history.back();
 }
 window.addEventListener("popstate", function (e) {
-  if (closing) { closing = false; e.stopImmediatePropagation(); return; }
+  if (closing) {
+    e.stopImmediatePropagation();
+    if (e.state && e.state.mcpage) history.back(); else closing = false;
+    return;
+  }
   if (!MCPG || (e.state && e.state.mcpage)) return;
   e.stopImmediatePropagation();
   dropPage();
@@ -66,7 +76,12 @@ if (history.state && history.state.mcpage) history.replaceState(null, "");
 
 /* chat and group pages call this to go home */
 var closeWide = window.closeRight;
-window.closeRight = function () { if (MCPG) MCclose(); else closeWide(); };
+window.closeRight = function () {
+  if (!MCPG) return closeWide();
+  var w = MCPG.contentWindow;
+  if (/myprofile/.test(w.location.pathname) && /settings/.test(MCPG.from || "")) w.history.back();
+  else MCclose();
+};
 
 /* Android Back button */
 var backBefore = window.__mcBack;
@@ -76,3 +91,13 @@ window.__mcBack = function () {
   if (!w.__mcBack || w.__mcBack() !== "handled") MCclose();
   return "handled";
 };
+
+/* pages that open the desktop side panel: on a phone, use the page on top */
+["openRight", "openProfileRight", "openSettingsRight", "openCallsRight"].forEach(function (k) {
+  var wide = window[k];
+  window[k] = function (id, name) {
+    if (!MCPG) return wide(id, name);
+    MCpage(k === "openRight" ? "chat.html?id=" + encodeURIComponent(id) + "&name=" + encodeURIComponent(name) :
+      k === "openProfileRight" ? "myprofile.html" : k === "openSettingsRight" ? "settings.html" : "calls.html");
+  };
+});
