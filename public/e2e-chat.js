@@ -152,7 +152,7 @@
   }
 
   function showCode(code) {
-    var p = popup("Save your recovery key", "Write it down. It opens your chats if you forget the PIN. It is shown only now.");
+    var p = popup("Save your recovery key", "Write it down. It opens your chats if you forget the PIN. You can see it again in Settings, Chat lock.");
     p.box.appendChild(el("div", "font-size:18px;font-weight:600;text-align:center;word-break:break-all;margin:8px 0 12px;user-select:all;", code));
     button(p.box, "I saved it", true, function () { location.reload(); });
   }
@@ -187,7 +187,45 @@
     });
     later(p);
   }
-
+  /* ---------- Settings > Chat lock ---------- */
+  function keyPopup(code) {
+    var p = popup("Your recovery key", "Keep it safe. Do not share it.");
+    p.box.appendChild(el("div", "font-size:18px;font-weight:600;text-align:center;word-break:break-all;margin:8px 0 12px;user-select:all;", code));
+    button(p.box, "Close", true, function () { p.ov.remove(); });
+  }
+  function newPinPopup() {
+    var p = popup("Change chat PIN", "Use at least 8 characters.");
+    var a = field(p.box, "New PIN"), b = field(p.box, "Type it again");
+    var msg = el("div", "font-size:13px;color:#c62828;min-height:18px;");
+    p.box.appendChild(msg);
+    button(p.box, "Save", true, function () {
+      if (a.value !== b.value) { msg.textContent = "The two PINs are not the same"; return; }
+      E.changePin(a.value).then(function () { p.ov.remove(); alert("PIN changed"); })
+        .catch(function (e) { msg.textContent = e.message; });
+    });
+    button(p.box, "Close", false, function () { p.ov.remove(); });
+  }
+  window.MyChatLockSettings = function () {
+    E.status().then(function (s) {
+      if (s === "need-setup") return createPin(false);
+      if (s === "need-pin") return enterPin(false);
+      var p = popup("Chat lock", "Enter your chat PIN to see or renew the recovery key.");
+      var a = field(p.box, "Chat PIN");
+      var msg = el("div", "font-size:13px;color:#c62828;min-height:18px;");
+      p.box.appendChild(msg);
+      function run(job) {
+        msg.textContent = "Please wait...";
+        job(a.value).then(function (code) {
+          if (!code) { msg.textContent = "No key saved on this phone. Tap Make new key."; return; }
+          p.ov.remove(); keyPopup(code);
+        }).catch(function (e) { msg.textContent = e.message; });
+      }
+      button(p.box, "Show recovery key", true, function () { run(E.showCode); });
+      button(p.box, "Make new key (old one stops)", false, function () { run(E.newCode); });
+      button(p.box, "Change PIN", false, function () { p.ov.remove(); newPinPopup(); });
+      button(p.box, "Close", false, function () { p.ov.remove(); });
+    }).catch(function () { alert("Cannot reach the server"); });
+  };
   function ask() {
     if (!token() || sessionStorage.getItem("e2e_later") === token()) return;
     E.status().then(function (s) {
