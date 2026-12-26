@@ -222,7 +222,13 @@
       }
       button(p.box, "Show recovery key", true, function () { run(E.showCode); });
       button(p.box, "Make new key (old one stops)", false, function () { run(E.newCode); });
-      button(p.box, "Change PIN", false, function () { p.ov.remove(); newPinPopup(); });
+      function verified(check) {
+        msg.textContent = "Please wait...";
+        check(a.value).then(function () { p.ov.remove(); newPinPopup(); })
+          .catch(function (e) { msg.textContent = e.message; });
+      }
+      button(p.box, "Change PIN", false, function () { verified(E.showCode); });
+      button(p.box, "Forgot PIN? Type recovery key above, tap here", false, function () { verified(E.unlockWithRecovery); });
       button(p.box, "Close", false, function () { p.ov.remove(); });
     }).catch(function () { alert("Cannot reach the server"); });
   };
