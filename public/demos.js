@@ -52,7 +52,7 @@ function MCdemo(box, name, use, problem, back) {
       '<div class="dm-fab" data-k="dm-search">🔍</div>' + nav("Chats");
   }
   function dots() {
-    return home() + '<div class="dm-menu">' + row("Broadcast lists") + row("Settings") + row("Help") + row("Logout") + '</div>';
+    return home() + '<div class="dm-menu">' + row("Broadcast lists") + row("Settings") + row("Feedback") + row("Help") + row("Logout") + '</div>';
   }
   function selBar() {
     return '<div class="dm-hb">✕ 1<span class="r">' + tap$("Pin", "📌") + tap$("Mute", "🔕") + tap$("Archive", "🗄️") + tap$("Delete", "🗑️") + '</span></div>' +
