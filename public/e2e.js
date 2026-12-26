@@ -121,7 +121,7 @@
       return api("POST", "", { public_key: pub, pin_box: pinBox, rec_box: recBox, replace: !!replace });
     }).then(function (d) {
       delete publics[myId()];
-      return saveLocal(d.id, pair.privateKey);
+            return saveLocal(d.id, pair.privateKey).then(function () { return saveCode(d.id, code); });
     }).then(function () { return code; });
   }
   function openWith(field, secret, wrongText) {
@@ -147,7 +147,35 @@
     }).then(function (raw) { return makeBox(raw, String(pin)); })
       .then(function (box) { return api("PUT", "/" + kid + "/pin", { pin_box: box }); });
   }
-
+  /* ---------- recovery key kept on this phone ---------- */
+  function saveCode(kid, code) {
+    return store("readwrite", function (s) { return s.put({ kid: kid, code: code }, "c" + myId()); });
+  }
+  function withPin(pin) {
+    var row;
+    return api("GET", "/me").then(function (d) {
+      row = d.key;
+      if (!row) throw new Error("No chat PIN yet");
+      return openBox(row.pin_box, String(pin || "")).catch(function () { throw new Error("Wrong PIN"); });
+    }).then(function (raw) { return { row: row, raw: raw }; });
+  }
+  // returns "" when this phone does not have the current key saved
+  function showCode(pin) {
+    return withPin(pin).then(function (x) {
+      return store("readonly", function (s) { return s.get("c" + myId()); }).then(function (v) {
+        return v && v.kid === x.row.id ? v.code : "";
+      });
+    });
+  }
+  // makes a new recovery key; the old one stops working
+  function newCode(pin) {
+    var code = newRecoveryCode();
+    return withPin(pin).then(function (x) {
+      return makeBox(x.raw, cleanCode(code)).then(function (box) {
+        return api("PUT", "/" + x.row.id + "/rec", { rec_box: box });
+      }).then(function () { return saveCode(x.row.id, code); });
+    }).then(function () { return code; });
+  }
   /* ---------- messages ---------- */
   function publicKeys(userId, fresh) {
     if (!publics[userId] || fresh) {
@@ -206,6 +234,6 @@
 
   window.MyChatE2E = {
     status: status, setup: setup, unlock: unlock, unlockWithRecovery: unlockWithRecovery,
-    changePin: changePin, encrypt: encrypt, decrypt: decrypt, isLocked: isLocked, forget: forget
+    changePin: changePin, showCode: showCode, newCode: newCode, encrypt: encrypt, decrypt: decrypt, isLocked: isLocked, forget: forget
   };
 })();
