@@ -589,6 +589,7 @@ var placeholder = document.getElementById("placeholder");
 var chats = [];
 var groups = []; // GROUPS
 var onlineMap = {};
+window.__mcHold = Date.now() + 400;
 var typingMap = {};
 var typingTimers = {};
 var selected = {};
@@ -1631,7 +1632,7 @@ function fetchPresence() {
       if (!p || p.error) return;
           var was = !!onlineMap[c.other_id];
       onlineMap[c.other_id] = !!p.online;
-      if (was !== !!p.online) render();
+      if (was !== !!p.online) { clearTimeout(window.__pt); window.__pt = setTimeout(render, 300); }
     });
   });
 }
