@@ -101,30 +101,14 @@ window.__mcBack = function () {
       k === "openProfileRight" ? "myprofile.html" : k === "openSettingsRight" ? "settings.html" : "calls.html");
   };
 });
-/* Chat and group: grey spreads from the tap, then the ready page slides in */
-var tap = null, openPage = MCpage, dropNow = dropPage;
-document.addEventListener("pointerdown", function (e) {
-  var r = e.target.closest && e.target.closest(".row");
-  tap = r ? { box: r.getBoundingClientRect(), x: e.clientX, y: e.clientY } : null;
-}, true);
-function spread(t) {
-  var b = t.box, x = t.x - b.left, y = t.y - b.top;
-  var R = Math.hypot(Math.max(x, b.width - x), Math.max(y, b.height - y));
-  var box = document.createElement("div"), dot = document.createElement("div");
-  box.style.cssText = "position:fixed;overflow:hidden;pointer-events:none;z-index:9400;left:" + b.left + "px;top:" + b.top + "px;width:" + b.width + "px;height:" + b.height + "px";
-  dot.style.cssText = "position:absolute;border-radius:50%;background:rgba(128,128,128,.10);left:" + (x - R) + "px;top:" + (y - R) + "px;width:" + 2 * R + "px;height:" + 2 * R + "px";
-  box.appendChild(dot);
-  document.body.appendChild(box);
-  dot.animate([{ transform: "scale(0)" }, { transform: "scale(1)" }], { duration: 350, easing: "ease-out", fill: "forwards" });
-  return box;
-}
+/* Chat and group: the page slides in when its messages are ready */
+var openPage = MCpage, dropNow = dropPage;
 MCpage = function (url) {
   var fresh = !MCPG;
   openPage(url);
   var f = MCPG;
   if (!fresh || !f || !/^(chat|group)\.html\?id=\d+&name=[^&]*$/.test(url)) return;
-  var grey = tap && spread(tap), start = Date.now();
-  tap = null;
+  var start = Date.now();
   f.style.transform = "translate3d(100%,0,0)";
   f.style.willChange = "transform";
   document.body.style.pointerEvents = "none";
@@ -143,7 +127,7 @@ MCpage = function (url) {
         MCclose();
       }, true);
     }
-    var ready = box && (box.querySelector(".mrow") || age >= 500);
+    var ready = box && (box.querySelector(".mrow") || age >= 1500);
     if (MCPG === f && (age < 380 || (!ready && age < 4000))) return;
     clearInterval(timer);
     requestAnimationFrame(function () {
@@ -151,7 +135,6 @@ MCpage = function (url) {
         document.body.style.pointerEvents = "";
         f.style.transition = "transform .42s cubic-bezier(.25,.8,.25,1)";
         f.style.transform = "translate3d(0,0,0)";
-        setTimeout(function () { if (grey) grey.remove(); }, 450);
       });
     });
   }, 30);
@@ -160,7 +143,7 @@ dropPage = function () {
   var f = MCPG;
   if (/(chat|group)\.html/.test(f.src)) f.remove = function () {
     f.style.pointerEvents = "none";
-    f.style.transform = "translate3d(100%,0,0)";
+    f.style.transform = "translateX(100%)";
     setTimeout(function () { HTMLElement.prototype.remove.call(f); }, 450);
   };
   dropNow();
