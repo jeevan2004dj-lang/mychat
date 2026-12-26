@@ -1048,7 +1048,7 @@ if (window.__redir) return;
 
 /* Back button (Android app): close popups first, then go to the chat list */
 window.__mcBack = function () {
-  if (window.self !== window.top) return "exit";
+  if (window.self !== window.top && window.name !== "mcpage") return "exit";
   if (recPv) { recBack(); return "handled"; }
   if (selCount() > 0) { clearSelection(); return "handled"; }
   if (searching) { closeSearch(); return "handled"; }
