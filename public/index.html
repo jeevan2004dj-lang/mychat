@@ -589,7 +589,6 @@ var placeholder = document.getElementById("placeholder");
 var chats = [];
 var groups = []; // GROUPS
 var onlineMap = {};
-window.__mcHold = Date.now() + 400;
 var typingMap = {};
 var typingTimers = {};
 var selected = {};
@@ -2811,7 +2810,7 @@ window.addEventListener("pageshow", function (ev) {
     split.addEventListener("pointerup", up);
   });
 })();
-window.addEventListener("storage", function () { render(); });
+window.addEventListener("storage", function (e) { if (!e.key || e.key.indexOf("mychat_read_") === 0) render(); });
 
 /* Back button (Android app): press twice to exit */
 var mcLast = 0;
