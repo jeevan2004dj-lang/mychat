@@ -222,6 +222,7 @@ sx = t.screenX; x = 0; // page starts exactly under the finger, no jump
     p = p || 0; // how far the finger already moved (%)
     var old = cur, dir = n > old ? 1 : -1;
     cur = n;
+    [].forEach.call(document.querySelectorAll(".menu.open"), function (m) { m.classList.remove("open"); });
     pause(old);
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
 
