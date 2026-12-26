@@ -459,7 +459,6 @@ if (!localStorage.getItem("mychat_token")) {
 <script src="call.js"></script>
   <script src="invite.js"></script>
   <script>
-document.getElementById("settingsItem").insertAdjacentHTML("afterend", '<button type="button" onclick="openFeedback()">Feedback</button>');
 function openFeedback() {
   if (!isWide()) { MCpage("feedback.html"); return; }
   openChatId = null;
