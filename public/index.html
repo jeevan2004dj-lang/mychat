@@ -461,7 +461,7 @@ if (!localStorage.getItem("mychat_token")) {
   <script>
 document.getElementById("settingsItem").insertAdjacentHTML("afterend", '<button type="button" onclick="openFeedback()">Feedback</button>');
 function openFeedback() {
-  if (!isWide()) { location.href = "feedback.html"; return; }
+  if (!isWide()) { MCpage("feedback.html"); return; }
   openChatId = null;
   openGroupId = null;
   frame.removeAttribute("data-id");
@@ -556,7 +556,7 @@ function askLogout() {
 }
 document.getElementById("logout").onclick = askLogout;
 document.getElementById("broadcastItem").onclick = function () {
-  if (!isWide()) { window.location.href = "broadcast.html"; return; }
+  if (!isWide()) { MCpage("broadcast.html"); return; }
   openChatId = null;
   openGroupId = null;
   frame.removeAttribute("data-id");
@@ -1033,7 +1033,7 @@ function openGroupCard(g) {
   item("Message", '<path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.6A8.4 8.4 0 1 1 21 11.5z"/>', function () { openGroup(g.id, g.name); });
   item("Info", '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>', function () {
     var url = "group.html?id=" + encodeURIComponent(g.id) + "&name=" + encodeURIComponent(g.name) + "&info=1";
-    if (!isWide()) { window.location.href = url; return; }
+    if (!isWide()) { MCpage(url); return; }
     openChatId = null;
     openGroupId = Number(g.id);
     frame.removeAttribute("data-id");
@@ -1085,7 +1085,7 @@ function openNewGroupRight() {
 }
 document.getElementById("newGroupBtn").onclick = function () {
   if (isWide()) openNewGroupRight();
-  else window.location.href = "newgroup.html";
+  else MCpage("newgroup.html");
 };
 
 function sortChats() {
@@ -2091,7 +2091,7 @@ document.getElementById("callsBtn").onclick = function () {
   try { localStorage.setItem("mychat_calls_seen", String(Date.now())); } catch (e) {}
   paintMissed(0);
   if (isWide()) openCallsRight();
-  else window.location.href = "calls.html";
+  else MCpage("calls.html");
 };
 
 function paintMissed(n) {
@@ -2308,7 +2308,7 @@ function openChatInfo(c) {
     placeholder.style.display = "none";
     render();
   } else {
-    window.location.href = base + "&info=1";
+    MCpage(base + "&info=1");
   }
 }
 
@@ -2324,7 +2324,7 @@ function openChatFlag(c, flag) {
     placeholder.style.display = "none";
     render();
   } else {
-    window.location.href = base + "&" + flag + "=1";
+    MCpage(base + "&" + flag + "=1");
   }
 }
 
@@ -2359,7 +2359,7 @@ function openAvCard(c) {
   var items = [
     ["Message", '<path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.6A8.4 8.4 0 1 1 21 11.5z"/>', function () { openChat(c.id, c.other_name); }],
     ["Info", '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>', function () { openChatInfo(c); }],
-    ["Safe trip", '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/>', function () { window.location.href = "safetrip.html?chat=" + encodeURIComponent(c.id); }],
+    ["Safe trip", '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/>', function () { MCpage("safetrip.html?chat=" + encodeURIComponent(c.id)); }],
     ["Location", PIN_ON, function () {
       if (locOff) { showErr("Location is off. Turn it on and allow access to share"); ov.remove(); return; }
       openChatFlag(c, "live");
@@ -2513,7 +2513,7 @@ document.getElementById("avView").onclick = function (e) { if (e.target === this
 document.getElementById("avChange").onclick = function () { closeAv(); document.getElementById("avFile").click(); };
 myAv.onclick = function () {
   if (isWide()) openProfileRight();
-  else window.location.href = "myprofile.html";
+  else MCpage("myprofile.html");
 };
 document.getElementById("avRemove").onclick = async function () {
   if (!confirm("Remove your profile photo?")) return;
