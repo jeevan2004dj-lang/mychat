@@ -7101,5 +7101,38 @@ MyChatOffline.onChange(function () { loadQueue(); });
   window.__mcReady = true;
 })();
 </script>
+<script>
+(function () {
+  var box = document.getElementById("msgs");
+  if (!box) return;
+  var chip = document.createElement("div");
+  chip.className = "dayline";
+  chip.style.cssText = "position:fixed;margin:0;z-index:5;transform:translateX(-50%);pointer-events:none;display:none;";
+  var text = document.createElement("span");
+  chip.appendChild(text);
+  document.body.appendChild(chip);
+  var timer, byUser = false;
+  ["touchstart", "wheel", "pointerdown"].forEach(function (n) {
+    box.addEventListener(n, function () { byUser = true; }, { passive: true });
+  });
+  box.addEventListener("scroll", function () {
+    if (!byUser) return;
+    var r = box.getBoundingClientRect();
+    var days = box.querySelectorAll(".dayline span");
+    if (!days.length) return;
+    var label = days[0].textContent;
+    for (var i = 0; i < days.length; i++) {
+      if (days[i].getBoundingClientRect().top > r.top + 40) break;
+      label = days[i].textContent;
+    }
+    text.textContent = label;
+    chip.style.top = (r.top + 8) + "px";
+    chip.style.left = (r.left + r.width / 2) + "px";
+    chip.style.display = "block";
+    clearTimeout(timer);
+    timer = setTimeout(function () { chip.style.display = "none"; }, 1000);
+  }, { passive: true });
+})();
+</script>
 </body>
 </html>
