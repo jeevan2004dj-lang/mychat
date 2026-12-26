@@ -1,14 +1,14 @@
 (function () {
   var SEL = ".row, .chatrow, .crow, .item, .fwdrow, .gi-row, .pf-row, .gal-row, .iconbtn, .logout, .gbar button, .fab, .searchfab, #myAv, .bk, .back, .gbtn, .menu button, [data-ripple]";
   var SKIP = ".mrow, .msg, input, textarea, select";
-  var MINHOLD = 380;
+  var MINHOLD = 600;
   var st = document.createElement("style");
   st.textContent =
     ".mc-clip{position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none;z-index:4}" +
-    ".mc-fill{position:absolute;inset:0;background:rgba(128,128,128,.14);opacity:0;transition:opacity 100ms linear}" +
+    ".mc-fill{position:absolute;inset:0;background:rgba(128,128,128,0);opacity:0;transition:opacity 100ms linear}" +
     ".mc-fill.on{opacity:1}" +
     ".mc-fill.out{opacity:0;transition:opacity 320ms ease-out}" +
-    ".mc-rp{position:absolute;border-radius:50%;background:rgba(128,128,128,.26);transform:scale(0);transition:transform 420ms cubic-bezier(.2,.6,.2,1),opacity 320ms ease-out}" +
+    ".mc-rp{position:absolute;border-radius:50%;background:rgba(128,128,128,.12);transform:scale(0);transition:transform 350ms cubic-bezier(.2,.6,.2,1),opacity 320ms ease-out}" +
     ".mc-rp.go{transform:scale(1)}" +
     ".mc-rp.out{opacity:0}";
   document.head.appendChild(st);
