@@ -19,6 +19,7 @@ const jobsRoutes = require("./routes/jobs");
 app.use("/api/auth", require("./routes/auth"));
 app.use("/api/invite", require("./routes/invite")); // INVITE
 app.use("/api/chats", require("./routes/chats"));
+app.use("/api/keys", require("./routes/keys")); // E2E
 app.use("/api/push", pushRoutes);
 app.use("/api/tasks", tasksRoutes);
 app.use("/api/groups", groupsRoutes); // GROUPS
@@ -1691,7 +1692,7 @@ io.on("connection", function (socket) {
         mediaType = mt;
         mediaName = String(md.name || "").slice(0, 200) || null;
       }
-      if (!chatId || (!text && !image && !mediaUrl && !loc) || text.length > 2000) {
+      if (!chatId || (!text && !image && !mediaUrl && !loc) || text.length > (text.indexOf("e2e1.") === 0 ? 9000 : 2000)) {
         return ack && ack({ error: "Invalid message" });
       }
 
@@ -1754,7 +1755,7 @@ io.on("connection", function (socket) {
         deleted: 0,
         forwarded: forwarded,
         reply_to: replyTo,
-        reply_text: reply ? String(reply.text || "").slice(0, 200) : null,
+        reply_text: reply ? String(reply.text || "").slice(0, String(reply.text || "").indexOf("e2e1.") === 0 ? 9000 : 200) : null,
         reply_sender: reply ? reply.sender_id : null,
         reply_deleted: reply ? reply.deleted : 0,
         reactions: [],
@@ -2882,7 +2883,7 @@ io.on("connection", function (socket) {
       const chatId = Number(data && data.chatId);
       const messageId = Number(data && data.messageId);
       const text = String((data && data.text) || "").trim();
-      if (!chatId || !messageId || !text || text.length > 2000) {
+           if (!chatId || !messageId || !text || text.length > (text.indexOf("e2e1.") === 0 ? 9000 : 2000)) {
         return ack && ack({ error: "Invalid message" });
       }
       const chat = await getChat(chatId);
@@ -3020,7 +3021,7 @@ io.on("connection", function (socket) {
         by: me,
         added: added,
         emoji: emoji,
-        msg_text: String(m[0].text || "").slice(0, 40)
+        msg_text: String(m[0].text || "").indexOf("e2e1.") === 0 ? "Message" : String(m[0].text || "").slice(0, 40)
       };
       io.to("user:" + otherOf(chat, me)).emit("reaction_update", payload);
       io.to("user:" + me).emit("reaction_update", payload);
@@ -3367,6 +3368,7 @@ const REMIND_MAX = 3;
 
 function previewText(m) {
   const t = String(m.text || "").trim();
+    if (t.indexOf("e2e1.") === 0) return "\uD83D\uDD12 Message";
   if (t) return t.length > 120 ? t.slice(0, 120) + "..." : t;
   if (m.image_url) return "Photo";
   if (m.media_type === "video") return "Video";
