@@ -112,10 +112,10 @@ function spread(t) {
   var R = Math.hypot(Math.max(x, b.width - x), Math.max(y, b.height - y));
   var box = document.createElement("div"), dot = document.createElement("div");
   box.style.cssText = "position:fixed;overflow:hidden;pointer-events:none;z-index:9400;left:" + b.left + "px;top:" + b.top + "px;width:" + b.width + "px;height:" + b.height + "px";
-  dot.style.cssText = "position:absolute;border-radius:50%;background:rgba(128,128,128,.22);left:" + (x - R) + "px;top:" + (y - R) + "px;width:" + 2 * R + "px;height:" + 2 * R + "px";
+  dot.style.cssText = "position:absolute;border-radius:50%;background:rgba(128,128,128,.10);left:" + (x - R) + "px;top:" + (y - R) + "px;width:" + 2 * R + "px;height:" + 2 * R + "px";
   box.appendChild(dot);
   document.body.appendChild(box);
-  dot.animate([{ transform: "scale(0)" }, { transform: "scale(1)" }], { duration: 280, easing: "ease-out", fill: "forwards" });
+  dot.animate([{ transform: "scale(0)" }, { transform: "scale(1)" }], { duration: 350, easing: "ease-out", fill: "forwards" });
   return box;
 }
 MCpage = function (url) {
@@ -144,14 +144,14 @@ MCpage = function (url) {
       }, true);
     }
     var ready = box && (box.querySelector(".mrow") || age >= 500);
-    if (MCPG === f && (age < 300 || (!ready && age < 4000))) return;
+    if (MCPG === f && (age < 380 || (!ready && age < 4000))) return;
     clearInterval(timer);
     requestAnimationFrame(function () {
       requestAnimationFrame(function () {
         document.body.style.pointerEvents = "";
-        f.style.transition = "transform .3s cubic-bezier(.2,.8,.2,1)";
+        f.style.transition = "transform .42s cubic-bezier(.25,.8,.25,1)";
         f.style.transform = "translate3d(0,0,0)";
-        setTimeout(function () { if (grey) grey.remove(); }, 320);
+        setTimeout(function () { if (grey) grey.remove(); }, 450);
       });
     });
   }, 30);
@@ -160,8 +160,8 @@ dropPage = function () {
   var f = MCPG;
   if (/(chat|group)\.html/.test(f.src)) f.remove = function () {
     f.style.pointerEvents = "none";
-    f.style.transform = "translateX(100%)";
-    setTimeout(function () { HTMLElement.prototype.remove.call(f); }, 260);
+    f.style.transform = "translate3d(100%,0,0)";
+    setTimeout(function () { HTMLElement.prototype.remove.call(f); }, 450);
   };
   dropNow();
 };
