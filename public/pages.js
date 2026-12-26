@@ -101,92 +101,50 @@ window.__mcBack = function () {
       k === "openProfileRight" ? "myprofile.html" : k === "openSettingsRight" ? "settings.html" : "calls.html");
   };
 });
-/* Instant chat screen: show saved messages while the real chat loads behind it */
-var SHELL_KEY = "mychat_chatshell", openPage = MCpage;
+/* Chat and group: grey spreads from the tap, then the ready page slides in */
+var tap = null, openPage = MCpage, dropNow = dropPage;
+document.addEventListener("pointerdown", function (e) {
+  var r = e.target.closest && e.target.closest(".row");
+  tap = r ? { box: r.getBoundingClientRect(), x: e.clientX, y: e.clientY } : null;
+}, true);
+function spread(t) {
+  var b = t.box, x = t.x - b.left, y = t.y - b.top;
+  var R = Math.hypot(Math.max(x, b.width - x), Math.max(y, b.height - y));
+  var box = document.createElement("div"), dot = document.createElement("div");
+  box.style.cssText = "position:fixed;overflow:hidden;pointer-events:none;z-index:9400;left:" + b.left + "px;top:" + b.top + "px;width:" + b.width + "px;height:" + b.height + "px";
+  dot.style.cssText = "position:absolute;border-radius:50%;background:rgba(128,128,128,.22);left:" + (x - R) + "px;top:" + (y - R) + "px;width:" + 2 * R + "px;height:" + 2 * R + "px";
+  box.appendChild(dot);
+  document.body.appendChild(box);
+  dot.animate([{ transform: "scale(0)" }, { transform: "scale(1)" }], { duration: 280, easing: "ease-out", fill: "forwards" });
+  return box;
+}
 MCpage = function (url) {
   var fresh = !MCPG;
   openPage(url);
-  var m = /^chat\.html\?id=(\d+)&name=([^&]*)$/.exec(url);
-  if (fresh && m && MCPG) instant(MCPG, m[1], decodeURIComponent(m[2]));
-};
-async function instant(frame, id, name) {
-  var pre = null, start = Date.now();
+  var f = MCPG;
+  if (!fresh || !f || !/^(chat|group)\.html\?id=\d+&name=[^&]*$/.test(url)) return;
+  var grey = tap && spread(tap), start = Date.now();
+  tap = null;
+  f.style.transform = "translateX(100%)";
+  document.body.style.pointerEvents = "none";
   var timer = setInterval(function () {
-    var d = frame.contentDocument;
+    var d = f.contentDocument, age = Date.now() - start;
     var ready = d && d.querySelector("#msgs .mrow");
-    var empty = d && d.readyState === "complete" && Date.now() - start > 2500;
-    if (MCPG === frame && !ready && !empty && Date.now() - start < 8000) return;
+    var empty = d && d.readyState === "complete" && age > 1500;
+    if (MCPG === f && (age < 300 || (!ready && !empty && age < 4000))) return;
     clearInterval(timer);
-    if (MCPG === frame && ready) saveShell(d);
-    if (pre) pre.remove();
-    pre = frame = null;
+    document.body.style.pointerEvents = "";
+    f.style.transition = "transform .25s ease-out";
+    f.style.transform = "translateX(0)";
+    setTimeout(function () { if (grey) grey.remove(); }, 260);
   }, 30);
-  var shell = localStorage.getItem(SHELL_KEY);
-  if (!shell) return;
-  var c = await MyChatOffline.cacheGet(MyChatOffline.msgKey("chat", id));
-  if (!frame || MCPG !== frame || !c || !c.messages) return;
-  var d = new DOMParser().parseFromString(shell, "text/html");
-  d.getElementById("nm").textContent = c.name || name;
-  var av = d.getElementById("av");
-  if (c.other_avatar) { av.classList.add("img"); av.style.backgroundImage = 'url("' + c.other_avatar + '")'; }
-  else av.textContent = (c.name || name).slice(0, 2).toUpperCase();
-  var list = d.getElementById("msgs");
-  function add(tag, cls, parent, text) {
-    var e = d.createElement(tag);
-    e.className = cls;
-    if (text) e.textContent = text;
-    parent.appendChild(e);
-    return e;
-  }
-  var day = "", who = null;
-  function dayName(t) {
-    var now = Date.now();
-    if (t.toDateString() === new Date(now).toDateString()) return "Today";
-    if (t.toDateString() === new Date(now - 86400000).toDateString()) return "Yesterday";
-    return (now - t) / 86400000 < 6 ? t.toLocaleDateString("en-US", { weekday: "long" }) :
-      t.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-  }
-  c.messages.slice(-30).forEach(function (x) {
-    var side = Number(x.sender_id) === Number(c.me) ? "out" : "in";
-    var t = new Date(x.created_at);
-    if (t.toDateString() !== day) {
-      day = t.toDateString();
-      who = null;
-      add("span", "", add("div", "dayline", list), dayName(t));
-    }
-    var row = add("div", "mrow " + side, list);
-    row.style.paddingTop = who === x.sender_id ? "1px" : "10px";
-    row.style.paddingBottom = "1px";
-    who = x.sender_id;
-    var b = add("div", "msg " + side, add("div", "mcol", row));
-    add("span", "mtext", b, x.deleted ? "This message was deleted" : x.text || (x.image_url ? "\uD83D\uDCF7 Photo" : "\uD83D\uDCCE Attachment"));
-    add("span", "", add("span", "meta", b), t.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true }));
-  });
-  pre = document.createElement("iframe");
-  pre.style.cssText = frame.style.cssText;
-  pre.style.zIndex = 9501;
-  pre.onload = function () {
-    var p = pre && pre.contentDocument;
-    if (!p) return;
-    var m = p.getElementById("msgs");
-    m.scrollTop = m.scrollHeight;
-    p.getElementById("backBtn").onclick = function (e) { e.preventDefault(); MCclose(); };
+};
+dropPage = function () {
+  var f = MCPG;
+  if (/(chat|group)\.html/.test(f.src)) f.remove = function () {
+    f.style.pointerEvents = "none";
+    f.style.transform = "translateX(100%)";
+    setTimeout(function () { HTMLElement.prototype.remove.call(f); }, 260);
   };
-  pre.srcdoc = "<!DOCTYPE html>" + d.documentElement.outerHTML;
-  document.body.appendChild(pre);
-}
-/* keep a copy of the empty chat screen (no messages, no names) */
-function saveShell(d) {
-  var h = d.documentElement.cloneNode(true);
-  h.querySelectorAll("script, iframe").forEach(function (e) { e.remove(); });
-  ["msgs", "nm", "st", "pinText", "toast"].forEach(function (i) {
-    var e = h.querySelector("#" + i);
-    if (e) e.textContent = "";
-  });
-  h.querySelectorAll(".overlay, #imgView, #avView").forEach(function (e) { e.remove(); });
-  var av = h.querySelector("#av");
-  if (av) { av.textContent = ""; av.classList.remove("img"); av.removeAttribute("style"); }
-  var inp = h.querySelector("#inp");
-  if (inp) inp.textContent = "";
-  try { localStorage.setItem(SHELL_KEY, h.outerHTML); } catch (e) {}
-}
+  dropNow();
+};
