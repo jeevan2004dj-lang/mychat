@@ -158,7 +158,8 @@
   function $(id) { return document.getElementById(id); }
 
   function goBack() {
-    location.href = "chat.html?id=" + chatId + "&name=" + encodeURIComponent(chatName);
+       if (history.length > 1 && /\/chat\.html/.test(document.referrer)) history.back();
+    else location.replace("chat.html?id=" + chatId + "&name=" + encodeURIComponent(chatName));
   }
   $("back").onclick = function (e) { e.preventDefault(); goBack(); };
   window.__mcBack = function () { goBack(); return "handled"; };
