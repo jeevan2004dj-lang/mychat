@@ -1079,6 +1079,7 @@ var token = localStorage.getItem("mychat_token");
 var params = new URLSearchParams(window.location.search);
 var chatId = Number(params.get("id"));
 var chatName = params.get("name") || "Chat";
+if (chatName === "You (Message yourself)") { window.__self = true; document.getElementById("callBtn").style.display = "none"; }
 try { if (window.MyChatLook) window.MyChatLook.forChat(chatId); } catch (e) {}
 if (!chatId) {
   window.location.href = "index.html";
@@ -7097,6 +7098,7 @@ async function quickPaint() {
     if (myId || !c || !c.messages || !c.messages.length) return;
     myId = Number(c.me);
     otherId = c.other_id;
+       if (Number(otherId) === myId) { window.__self = true; $("callBtn").style.display = "none"; }
     otherName = c.name || otherName;
     otherAvatar = c.other_avatar || null;
     $("nm").textContent = otherName;
