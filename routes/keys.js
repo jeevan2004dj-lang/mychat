@@ -97,5 +97,13 @@ router.put("/:id/pin", safe(async function (req, res, me) {
   if (!u.affectedRows) return res.status(404).json({ error: "Key not found" });
   res.json({ ok: true });
 }));
-
+// new recovery key (new locked box)
+router.put("/:id/rec", safe(async function (req, res, me) {
+  const id = Number(req.params.id);
+  const box = req.body && req.body.rec_box;
+  if (!Number.isInteger(id) || !okText(box, 2000)) return res.status(400).json({ error: "Invalid request" });
+  const [u] = await db.query("UPDATE user_keys SET rec_box = ? WHERE id = ? AND user_id = ?", [box, id, me]);
+  if (!u.affectedRows) return res.status(404).json({ error: "Key not found" });
+  res.json({ ok: true });
+}));
 module.exports = router;
