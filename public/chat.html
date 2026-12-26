@@ -1026,7 +1026,7 @@ if (window.twemoji) {
 <script src="report.js"></script>
   <script src="call.js"></script>
 <script>
-(function () {
+window.__mcStart = function () {
 /* ======================================================================
    API CONTRACT for this page (the backend files must match this)
    REST  /api/chats ...
@@ -4664,12 +4664,12 @@ function paintDisap(secs) {
   var n = document.getElementById("nm");
   if (n) n.classList.toggle("disap", Number(secs) > 0);
 }
-window.addEventListener("load", async function () {
+setTimeout(async function () {
   try {
     var r = await api("GET", "/" + chatId + "/disappear");
     if (r.ok) paintDisap(r.data.secs);
   } catch (e) {}
-});
+}, 0);
 async function openDisappear() {
   var r = await api("GET", "/" + chatId + "/disappear");
   var cur = r.ok ? Number(r.data.secs) || 0 : 0, pick = cur;
@@ -7107,10 +7107,24 @@ async function quickPaint() {
 }
 quickPaint();
 loadOld();
+};
+(function () {
+  function go() {
+    window.__mcStart();
+    ["extras.js", "alert.js", "miniplayer.js"].forEach(function (src) {
+      var x = document.createElement("script");
+      x.src = src;
+      x.async = false;
+      document.body.appendChild(x);
+    });
+  }
+  if (!/[?&]prep=1/.test(location.search)) return go();
+  window.__mcOpen = function (url) {
+    history.replaceState(history.state, "", url);
+    go();
+  };
+  window.__mcReady = true;
 })();
 </script>
- <script src="extras.js"></script>
-  <script src="alert.js"></script>
-  <script src="miniplayer.js"></script>
 </body>
 </html>
