@@ -4239,6 +4239,7 @@ function textToBlob(it) {
 function downloadCurrent() {
   var it = cur();
   if (!viewer || !it || !it.allow_dl) return;
+    if (!viewer.g.mine) api("POST", "/" + it.id + "/download").catch(function () {});
 toast("Saving...");
   if (it.kind === "poll") { pollToBlob(it).then(function (b) { saveBlob(b, "poll.png"); toast("Saved"); }).catch(function () { toast("Could not save"); }); return; }
   if (it.kind === "text") {
@@ -5014,69 +5015,117 @@ function openViews() {
   if (!viewer || !it) return;
   viewer.sheet = true;
   applyPause();
-  var sh = openSheet(viewer.ov, "Viewed by " + it.views, []);
-  var origClose = sh.close;
-  function closeAll() { origClose(); if (viewer) { viewer.sheet = false; applyPause(); } }
-  sh.ov.onclick = function (e) { if (e.target === sh.ov) closeAll(); };
+  var sh = openSheet(viewer.ov, "", []);
+  sh.ov.onclick = function (e) {
+    if (e.target !== sh.ov) return;
+    sh.close();
+    if (viewer) { viewer.sheet = false; applyPause(); }
+  };
 
+  var sbox = mk("div");
+  sbox.style.cssText = "display:flex;align-items:center;gap:8px;margin:8px 16px 0;padding:0 16px;height:46px;flex:none;border:1px solid var(--sub, #6b7a72);border-radius:23px;";
+  sbox.innerHTML = ico('<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/>', 20);
   var sb = mk("input");
   sb.type = "text";
   sb.placeholder = "Search";
-  sb.style.cssText = "margin:8px 16px;padding:10px 14px;border:1px solid var(--bd, #e3e8e5);border-radius:20px;font-size:16px;outline:none;background:var(--bar, #eef3f0);color:inherit;font-family:inherit;box-sizing:border-box;width:calc(100% - 32px);";
-  sh.ov.firstChild.insertBefore(sb, sh.list);
+  sb.style.cssText = "flex:1;min-width:0;border:0;outline:none;background:none;color:inherit;font-family:inherit;font-size:16px;";
+  sbox.appendChild(sb);
+  var bar = mk("div");
+  bar.style.cssText = "display:flex;flex:none;padding:6px 8px;";
+  sh.ov.firstChild.insertBefore(sbox, sh.list);
+  sh.ov.firstChild.insertBefore(bar, sh.list);
 
-  var note = mk("div", "st-note");
-  note.textContent = "Loading...";
-  sh.list.appendChild(note);
-  var close = mk("div", "st-sheet-i");
-  close.textContent = "Close";
-  close.style.textAlign = "center";
-  close.onclick = closeAll;
-  sh.ov.firstChild.appendChild(close);
-
-  var rows = [];
-  function draw() {
+  var rows = [], sel = "all", openId = 0;
+  var tabs = [["all", ""], ["view", P.eye], ["like", P.heart], ["reply", P.comment], ["down", P.download]];
+  function has(v, k) {
+    if (k === "like") return v.liked;
+    if (k === "reply") return v.replies.length > 0;
+    if (k === "down") return v.down_ms > 0;
+    return true;
+  }
+  function paintBar() {
+    bar.innerHTML = "";
+    tabs.forEach(function (t) {
+      var b = mk("button"); b.type = "button";
+      b.style.cssText = "flex:1;display:flex;align-items:center;justify-content:center;gap:5px;border:0;background:none;color:inherit;font-family:inherit;font-size:15px;padding:10px 0;";
+      var s = mk("span");
+      s.style.cssText = "display:flex;font-weight:600;" + (sel === t[0] ? "color:#0a9d12;" : "");
+      if (t[1]) s.innerHTML = ico(t[1], 22); else s.textContent = "All";
+      b.appendChild(s);
+      if (t[1]) {
+        var n = mk("span");
+        n.textContent = rows.filter(function (v) { return has(v, t[0]); }).length;
+        b.appendChild(n);
+      }
+      b.onclick = function () { sel = t[0]; paintBar(); draw(); };
+      bar.appendChild(b);
+    });
+  }
+  function mark(p, color, fill) {
+    var s = mk("span");
+    s.style.cssText = "display:flex;flex:none;color:" + color + ";";
+    s.innerHTML = fill ? ico(p, 20).replace('fill="none"', 'fill="currentColor"') : ico(p, 20);
+    return s;
+  }
+  function line(label, ms) {
+    var d = mk("div");
+    d.style.cssText = "display:flex;justify-content:space-between;padding:4px 16px 2px 72px;font-size:14px;";
+    var a = mk("span"); a.textContent = label; a.style.color = "var(--sub, #6b7a72)";
+    var c = mk("span"); c.textContent = clock(ms);
+    d.appendChild(a); d.appendChild(c);
+    sh.list.appendChild(d);
+  }
+  function note(text) {
     sh.list.innerHTML = "";
+    var n = mk("div", "st-note"); n.textContent = text;
+    sh.list.appendChild(n);
+  }
+  function draw() {
     var q = sb.value.trim().toLowerCase();
-    var list = rows.filter(function (v) { return !q || String(v.username || "").toLowerCase().indexOf(q) >= 0; });
-    if (!list.length) {
-      note.textContent = q ? "No match" : "No views yet";
-      sh.list.appendChild(note);
-      return;
-    }
+    var list = rows.filter(function (v) {
+      return has(v, sel) && String(v.username || "").toLowerCase().indexOf(q) >= 0;
+    });
+    if (!list.length) { note(rows.length ? "No one found" : "No views yet"); return; }
+    sh.list.innerHTML = "";
     list.forEach(function (v) {
       var row = mk("div", "vw-row");
-      row.appendChild(avatarEl(v, "", 40));
+      row.appendChild(avatarEl(v, "", 44));
+      var mid = mk("div"); mid.style.cssText = "flex:1;min-width:0;";
       var n = mk("div", "vw-nm"); n.textContent = v.username;
-      var t = mk("div", "vw-tm"); t.textContent = ago(v.liked ? v.liked_ms : v.viewed_ms);
-      row.appendChild(n);
-      row.appendChild(t);
-      if (v.liked) {
-        var h = mk("span");
-        h.style.cssText = "color:#ff3b5c;display:flex;flex:none;";
-        h.innerHTML = ico(P.heart, 18).replace('fill="none"', 'fill="currentColor"');
-        row.appendChild(h);
-      }
+      var t = mk("div", "vw-tm"); t.textContent = "Viewed " + clock(v.viewed_ms);
+      mid.appendChild(n); mid.appendChild(t);
+      row.appendChild(mid);
+      if (v.liked) row.appendChild(mark(P.heart, "#ff3b5c", true));
+      if (v.replies.length) row.appendChild(mark(P.comment, "var(--sub, #6b7a72)"));
+      if (v.down_ms) row.appendChild(mark(P.download, "var(--sub, #6b7a72)"));
+      row.onclick = function () { openId = openId === v.user_id ? 0 : v.user_id; draw(); };
       sh.list.appendChild(row);
+      if (openId !== v.user_id) return;
+      line("Viewed", v.viewed_ms);
+      if (v.liked) line("Liked", v.liked_ms);
+      v.replies.forEach(function (r) {
+        line("Replied", r.ms);
+        var m = mk("div"); m.textContent = r.text;
+        m.style.cssText = "margin:4px 16px 4px 72px;padding:6px 12px;border-radius:12px;background:rgba(128,128,128,0.12);font-size:14px;word-break:break-word;";
+        sh.list.appendChild(m);
+      });
+      if (v.down_ms) line("Downloaded", v.down_ms);
     });
   }
   sb.oninput = draw;
+  paintBar();
+  note("Loading...");
 
   api("GET", "/" + it.id + "/views").then(function (r) {
-    if (!r.ok) {
-      sh.list.innerHTML = "";
-      note.textContent = r.data.error || "Could not load";
-      sh.list.appendChild(note);
-      return;
-    }
-    rows = (r.data.views || []).slice().sort(function (a, b) {
-      if (!!a.liked !== !!b.liked) return a.liked ? -1 : 1;
-      return a.liked ? b.liked_ms - a.liked_ms : b.viewed_ms - a.viewed_ms;
+    if (!r.ok) { note(r.data.error || "Could not load"); return; }
+    rows = (r.data.views || []).map(function (v) {
+      v.replies = v.replies || [];
+      return v;
     });
+    paintBar();
     draw();
-  }).catch(function () { note.textContent = "Cannot reach the server"; });
+  }).catch(function () { note("Cannot reach the server"); });
 }
-
 function editPhoto(it) {
   toast("Opening...");
   if (viewer) { viewer.sheet = true; applyPause(); }
