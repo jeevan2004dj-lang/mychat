@@ -2791,7 +2791,7 @@ if (window.twemoji) twemoji.parse(qt);
   if ((m.media_url || (m.view_once && m.once_kind !== "image")) && !m.deleted && !m.file_removed && window.MyChatMedia) {
     window.MyChatMedia.bubble(b, m, selCount);
   }
-  if (m.pending && m.client_id && (m.image_url || m.media_url) && !m.deleted) b.appendChild(pendRing(m));
+  if ((m.pending || m.failed) && m.client_id && (m.image_url || m.media_url) && !m.deleted) b.appendChild(m.failed ? MyChatOffline.retryRing(m.client_id) : MyChatOffline.stopRing(pendRing(m), m.client_id));
   if (m.poll && !m.deleted) b.appendChild(buildPoll(m));
   else if (hasLoc(m) && !m.deleted) b.appendChild(buildLoc(m));
   if (!(m.poll && !m.deleted)) {
