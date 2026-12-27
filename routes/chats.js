@@ -664,7 +664,7 @@ router.get("/:id/messages", async (req, res) => {
       const like = "%" + search.replace(/[\\%_]/g, "\\$&") + "%";
       const [sm] = await db.query(
         `SELECT m.id, m.created_at FROM messages m
-         WHERE m.chat_id = ? AND m.id > ? AND m.deleted = 0 AND m.text LIKE ?
+         WHERE m.chat_id = ? AND m.id > ? AND m.deleted = 0 AND LOWER(m.text) LIKE LOWER(?)
            AND NOT EXISTS (SELECT 1 FROM message_hidden h WHERE h.message_id = m.id AND h.user_id = ?)
                   ORDER BY m.created_at DESC, m.id DESC LIMIT 500`,
         [chatId, cleared, like, me]
