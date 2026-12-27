@@ -226,6 +226,8 @@ function setAv(el, url, name) {
 
 /* ---------- clean up what was shared to us ---------- */
 var fromJob = false, jobs = [];
+var inApp = location.hash.indexOf("#back=") === 0 ? decodeURIComponent(location.hash.slice(6)) : "";
+if (!/^(chat|group)\.html\?/.test(inApp)) inApp = "";
 function readJob() {
   try { jobs = JSON.parse(sessionStorage.getItem("mychat_jobshare") || "[]"); } catch (e) { jobs = []; }
   if (!jobs.length) return false;
@@ -317,13 +319,14 @@ async function sendJobs() {
   finish();
 }
 function cleanup() {
+  if (inApp) { try { caches.delete("mychat-share"); } catch (e) {} return; }
   if (fromJob) { try { sessionStorage.removeItem("mychat_jobshare"); } catch (e) {} return; }
   try { if (window.MCShare) window.MCShare.done(); } catch (e) {}
   try { if (window.caches) caches.delete("mychat-share"); } catch (e) {}
 }
 function cancelShare() {
   cleanup();
-  window.location.replace(fromJob ? "jobs.html" : "index.html");
+  window.location.replace(inApp || (fromJob ? "jobs.html" : "index.html"));
 }
 function isAlive(n) { return !!(n && n.isConnected && n.getClientRects().length > 0); }
 function snapshotNodes() {
@@ -576,10 +579,11 @@ function watchDone() {
 function finish() {
   var s = selected();
   busy = true;
-  cleanup();
+   cleanup();
+  var em = inApp.indexOf("embed=1") >= 0 ? "&embed=1" : "";
   setTimeout(function () {
-    if (s.length === 1 && s[0].t === "c") window.location.replace("chat.html?id=" + s[0].id + "&name=" + encodeURIComponent(s[0].name));
-    else if (s.length === 1) window.location.replace("group.html?id=" + s[0].id + "&name=" + encodeURIComponent(s[0].name));
+    if (s.length === 1 && s[0].t === "c") window.location.replace("chat.html?id=" + s[0].id + "&name=" + encodeURIComponent(s[0].name) + em);
+    else if (s.length === 1) window.location.replace("group.html?id=" + s[0].id + "&name=" + encodeURIComponent(s[0].name) + em);
     else window.location.replace("index.html");
   }, 200);
 }
@@ -660,7 +664,7 @@ function connect() {
 }
 async function init() {
   var ok = false;
-  try { ok = readJob() || (window.MCShare ? await readNative() : await readWeb()); } catch (e) { ok = false; }
+  try { ok = inApp ? await readWeb() : (readJob() || (window.MCShare ? await readNative() : await readWeb())); } catch (e) { ok = false; }
   if (!ok || (!items.length && !text)) {
     $("load").innerHTML = '<div>Nothing to share</div><button type="button" id="loadBack">Go to chats</button>';
     $("loadBack").onclick = function () { window.location.replace("index.html"); };
@@ -668,6 +672,7 @@ async function init() {
   }
    $("load").style.display = "none";
   if (fromJob) showCards();
+    if (inApp) $("nextBtn").innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>';
   connect();
   loadList();
   showStep(1);
