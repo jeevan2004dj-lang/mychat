@@ -47,6 +47,7 @@ router.ensureTables = async function () {
     );
     await db.query("CREATE TABLE IF NOT EXISTS status_likes (status_id INT NOT NULL, user_id INT NOT NULL, liked_ms BIGINT NOT NULL, PRIMARY KEY (status_id, user_id), INDEX (user_id))");
        await db.query("CREATE TABLE IF NOT EXISTS status_downloads (status_id INT NOT NULL, user_id INT NOT NULL, down_ms BIGINT NOT NULL, PRIMARY KEY (status_id, user_id))");
+    await db.query("CREATE TABLE IF NOT EXISTS status_shares (status_id INT NOT NULL, user_id INT NOT NULL, shared_ms BIGINT NOT NULL, PRIMARY KEY (status_id, user_id))");
     await db.query("CREATE TABLE IF NOT EXISTS status_scheduled (id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, kind VARCHAR(8) NOT NULL, text TEXT NULL, media_url VARCHAR(500) NULL, bg VARCHAR(10) NULL, send_ms BIGINT NOT NULL, claimed_ms BIGINT NOT NULL DEFAULT 0, INDEX (user_id), INDEX (send_ms))");
     const dlTables = ["status_privacy", "status_posts", "status_scheduled"];
     for (const t of dlTables) {
@@ -744,6 +745,7 @@ router.get("/:id/views", async function (req, res) {
     const [rows] = await db.query(
       "SELECT u.id, u.username, u.avatar_url, u.priv_photo, v.viewed_ms, (SELECT MAX(l.liked_ms) FROM status_likes l WHERE l.status_id = v.status_id AND l.user_id = v.viewer_id) AS liked_ms " +
             ", (SELECT d.down_ms FROM status_downloads d WHERE d.status_id = v.status_id AND d.user_id = v.viewer_id) AS down_ms " +
+      ", (SELECT h.shared_ms FROM status_shares h WHERE h.status_id = v.status_id AND h.user_id = v.viewer_id) AS shared_ms " +
       "FROM status_views v JOIN users u ON u.id = v.viewer_id " +
       "WHERE v.status_id = ? ORDER BY v.viewed_ms DESC",
       [id]
@@ -763,6 +765,7 @@ router.get("/:id/views", async function (req, res) {
           liked: Number(r.liked_ms) > 0,
                    liked_ms: Number(r.liked_ms) || 0,
           down_ms: Number(r.down_ms) || 0,
+          shared_ms: Number(r.shared_ms) || 0,
           replies: rep.filter(function (m) { return Number(m.sender_id) === Number(r.id); })
             .map(function (m) { return { text: String(m.text).split("\n[[status:")[0], ms: Number(m.ms) }; })
         };
@@ -1127,6 +1130,11 @@ router.post("/:id/share", async function (req, res) {
       else lastErr = (r && r.error) || "Could not share";
     }
     if (!done) return res.status(400).json({ error: lastErr || "Could not share" });
+    if (Number(st.user_id) !== me) {
+      try {
+        await db.query("INSERT IGNORE INTO status_shares (status_id, user_id, shared_ms) VALUES (?, ?, ?)", [id, me, Date.now()]);
+      } catch (e7) { console.error(e7); }
+    }
     res.json({ ok: true, sent: done, failed: chatIds.length - done });
   } catch (e) {
     console.error(e);
@@ -1148,6 +1156,7 @@ router.delete("/:id", async function (req, res) {
     await db.query("DELETE FROM status_likes WHERE status_id = ?", [id]);
         await db.query("DELETE FROM status_downloads WHERE status_id = ?", [id]);
     await db.query("DELETE FROM status_audience WHERE status_id = ?", [id]);
+    await db.query("DELETE FROM status_shares WHERE status_id = ?", [id]);
     await dropPoll([id]);
     await db.query("DELETE FROM status_posts WHERE id = ?", [id]);
     if (s[0].audio_url && dropFiles) dropFiles([s[0].audio_url]).catch(function (e) { console.error(e); });
@@ -1175,6 +1184,7 @@ router.cleanup = async function () {
       await db.query("DELETE FROM status_views WHERE status_id IN (?)", [ids]);
       await db.query("DELETE FROM status_likes WHERE status_id IN (?)", [ids]);
       await db.query("DELETE FROM status_downloads WHERE status_id IN (?)", [ids]);
+      await db.query("DELETE FROM status_shares WHERE status_id IN (?)", [ids]);
       await db.query("DELETE FROM status_audience WHERE status_id IN (?)", [ids]);
       await dropPoll(ids);
       await db.query("DELETE FROM status_posts WHERE id IN (?)", [ids]);
