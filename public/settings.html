@@ -4938,7 +4938,7 @@ function renderMenu() {
     ["Privacy & Security", ["privacy", "lock", "secret", "panic"]],
     ["Chats", ["look", "impexp"]],
     ["Notifications", ["alerts", "busy"]]
-  ].forEach(function (g) {
+   ].forEach(function (g) {
     m.appendChild(mk("div", "sec", g[0]));
     m.appendChild(card(g[1].map(function (key) {
       var n = NAV.filter(function (x) { return x[0] === key; })[0];
@@ -4948,14 +4948,13 @@ function renderMenu() {
         onclick: function () { openPage(key, true); }
       });
     })));
+    if (g[0] === "Chats") m.lastChild.appendChild(row({ icon: "lock", title: "Chat lock", sub: "PIN and recovery key", chev: true, onclick: function () { window.MyChatLockSettings(); } }));
   });
 
     if (DG && (DG.icon_on || DG.dummy_on || DG.icon_rm || DG.dummy_rm)) {
     m.appendChild(mk("div", "sec", "App lock"));
     m.appendChild(disguiseCard());
   }
-  m.appendChild(mk("div", "sec", "Chat lock"));
-  m.appendChild(card([row({ icon: "lock", title: "Chat lock", sub: "PIN and recovery key", chev: true, onclick: function () { window.MyChatLockSettings(); } })]));
   m.appendChild(mk("div", "sec", "Make New Friends"));
   m.appendChild(card([
     row({ icon: "phone", title: "Contacts", sub: "Find friends and invite", chev: true, onclick: function () { window.location.href = "contacts.html"; } }),
