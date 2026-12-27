@@ -2514,6 +2514,9 @@ function getRow(m) {
   return c.el;
 }
 function render(mode) {
+  (window.__r = window.__r || []).push(Math.round(performance.now() / 100) / 10 + "s " + (new Error().stack.split("\n")[2] || "").trim().split(" ")[1]);
+  clearTimeout(window.__rt);
+  window.__rt = setTimeout(function () { alert(window.__r.join("\n")); }, 6000);
   var distBottom = msgs.scrollHeight - msgs.scrollTop;
   var anchorId = null, anchorOff = 0;
   var mt0 = msgs.getBoundingClientRect().top;
