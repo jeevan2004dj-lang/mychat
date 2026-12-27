@@ -904,7 +904,11 @@ function ensurePlayer() {
   var t = el("div", "mm-t", "Video");
   var d = mkBtn(I.down, "Download", function () { if (plVid && plVid.getAttribute("data-url")) download(plVid.getAttribute("data-url"), "video"); });
   b.appendChild(x);
-  b.appendChild(t);
+   b.appendChild(t);
+  b.appendChild(mkBtn('<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/>', "Share", function () {
+    var u = plVid.getAttribute("data-url");
+    if (u) { closePlayer(); shareInApp(u, "video.mp4"); }
+  }));
   b.appendChild(d);
   plVid = el("video");
   plVid.controls = true;
@@ -1085,7 +1089,23 @@ function bubble(b, m, sel) {
     b.appendChild(c);
   }
 }
-
+/* ---------- Share inside MyChat: pick chats, then the edit page ---------- */
+async function shareInApp(url, name) {
+  say("Preparing...");
+  try {
+    var saved = window.MyChatFiles ? await window.MyChatFiles.get(url) : null;
+    var r = await fetch(saved || url);
+    if (!r.ok) throw new Error("gone");
+    var blob = await r.blob();
+    var type = blob.type || (/\.mp4$/.test(name) ? "video/mp4" : "image/jpeg");
+    await caches.delete("mychat-share");
+    var c = await caches.open("mychat-share");
+    await c.put("/share-file/0", new Response(blob, { headers: { "Content-Type": type } }));
+    await c.put("/share-meta", new Response(JSON.stringify({ files: [{ name: name, type: type }] })));
+    var here = location.pathname.split("/").pop() + location.search;
+    location.replace("share.html#back=" + encodeURIComponent(here));
+  } catch (e) { say("Could not share"); }
+}
 /* ---------- Public API ---------- */
 window.MyChatMedia = {
   setup: function (o) {
@@ -1101,6 +1121,7 @@ window.MyChatMedia = {
   bubble: bubble,
   openVideo: openVideo,
   openFile: openFile,
+  share: shareInApp,
   download: download
 };
 })();
