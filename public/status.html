@@ -528,7 +528,7 @@ textarea.st-cap { display: block; resize: none; height: 46px; max-height: 120px;
 .lv-mh { margin: 2px 16px 12px; }
 
 @media (min-width: 900px) {
-  .st-comp { left: var(--sb, 380px); right: 0; width: auto; transform: none; }
+  .st-comp { left: calc(var(--sb, 380px) + clamp(12px, 9.8vw - 76px, 200px)); right: clamp(12px, 9.8vw - 76px, 200px); width: auto; transform: none; box-shadow: 0 0 28px rgba(0,0,0,.32); }
     .sv { left: calc(var(--sb, 380px) + clamp(12px, 9.8vw - 76px, 200px)) !important; right: clamp(12px, 9.8vw - 76px, 200px) !important; width: auto !important; max-width: none !important; margin: 0 !important; transform: none !important; }
 }
 </style>
