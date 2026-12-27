@@ -168,6 +168,7 @@ function start() {
     closeMenu();
     draw.apply(null, args);
     var m = current();
+    zoom.style.display = m && m.image_url ? "" : "none";
     cap.textContent = (m && m.text) || "";
     cap.style.display = cap.textContent ? "block" : "none";
       cap.style.visibility = "visible";
