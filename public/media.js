@@ -151,6 +151,13 @@ function addCss() {
     ".mm-fm span{font-size:12px;color:var(--sub,#667)}"
   ].join("\n");
   var st = document.createElement("style");
+  css += ".mm-pv{background:#fff;color:#111}.mm-pv .mm-ib,.mm-pv .mm-card{color:#111}.mm-pv .mm-ib.on{background:#e4f5e4}" +
+    ".mm-pv .mm-cap{background:#fff;color:#111;border:1px solid #c9ccd1}.mm-pv .mm-once{border-color:#111;color:#111}.mm-pv .mm-once.on{color:#fff}" +
+    ".mm-pv .mm-th.on{border-color:#0a9d12}.mm-pv .mm-dot{border-color:#bbb}.mm-pv .mm-dot.on{border-color:#111}" +
+    ".mm-pv .mm-btn:not(.main){background:#eef0ef;color:#111}.mm-pv .mm-tl,.mm-pv .mm-card span{color:#667}" +
+    ".mm-emo{position:absolute;left:10px;right:10px;bottom:70px;max-height:240px;overflow-y:auto;display:none;grid-template-columns:repeat(8,1fr);background:#fff;border:1px solid #ddd;border-radius:14px;padding:6px;z-index:5}" +
+    ".mm-emo button{border:0;background:none;font-size:22px;padding:6px 0;cursor:pointer}" +
+    "@media (max-width:480px){.mm-pv .mm-ib{padding:6px}}";
   st.textContent = css;
   document.head.appendChild(st);
 }
@@ -197,7 +204,7 @@ function ensureDom() {
   root = el("div", "mm-pv");
 
   bar = el("div", "mm-bar");
-  bClose = mkBtn(I.x, "Close", function () { closePreview(); });
+  bClose = mkBtn(I.x, "Close", function () { askDiscard(); });
   title = el("div", "mm-t");
   bCrop = mkBtn(I.crop, "Crop", startCrop);
   bRot = mkBtn(I.rot, "Rotate", rotate);
@@ -206,7 +213,33 @@ function ensureDom() {
   bUndo = mkBtn(I.undo, "Undo", undo);
   bDel = mkBtn(I.del, "Remove", removeCur);
   [bClose, title, bCrop, bRot, bPen, bTxt, bUndo, bDel].forEach(function (x) { bar.appendChild(x); });
-  root.appendChild(bar);
+   function picture() {
+    var it = S && cur();
+    if (!it || !it.cv) return null;
+    return new Promise(function (ok) { it.cv.toBlob(ok, "image/png"); });
+  }
+  var bCopy = mkBtn('<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>', "Copy", function () {
+    var p = picture();
+    if (!p || !window.ClipboardItem) { say("Cannot copy this"); return; }
+    navigator.clipboard.write([new ClipboardItem({ "image/png": p })])
+      .then(function () { say("Photo copied"); }, function () { say("Could not copy"); });
+  });
+  var bDown = mkBtn(I.down, "Download", function () {
+    if (!S) return;
+    var it = cur(), p = picture();
+    (p || Promise.resolve(it.file)).then(function (blob) {
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = p ? "photo.png" : it.name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+    });
+  });
+  bar.insertBefore(bCopy, bDel);
+  bar.insertBefore(bDown, bDel);
+   root.appendChild(bar);
 
   stage = el("div", "mm-stage");
   root.appendChild(stage);
@@ -273,6 +306,24 @@ function ensureDom() {
   goBtn.setAttribute("aria-label", "Send");
   goBtn.onclick = sendAll;
    sendRow.appendChild(capInp);
+  var emo = el("div", "mm-emo");
+  (typeof EMOJI_CATS !== "undefined" ? splitEmoji(EMOJI_CATS.map(function (c) { return c[1]; }).join("")) : ["😀", "❤️", "👍"]).forEach(function (ch) {
+    var b = el("button", "", ch);
+    b.type = "button";
+    b.onclick = function () {
+      capInp.setRangeText(ch, capInp.selectionStart, capInp.selectionEnd, "end");
+      if (S) cur().caption = capInp.value;
+    };
+    emo.appendChild(b);
+  });
+  var bEmo = mkBtn('<circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/>', "Emoji", function () {
+    emo.style.display = emo.style.display === "grid" ? "none" : "grid";
+  });
+  sendRow.insertBefore(bEmo, capInp);
+  root.appendChild(emo);
+  root.addEventListener("pointerdown", function (e) {
+    if (!emo.contains(e.target) && !bEmo.contains(e.target)) emo.style.display = "none";
+  });
   var ob = el("button", "mm-once", "1");
   ob.type = "button";
   ob.setAttribute("aria-label", "View once");
@@ -313,10 +364,11 @@ function preview(list) {
     });
   });
   if (!items.length) return;
-  if (S) closePreview();
+  if (S) closePreview(false, true);
   S = { items: items, cur: 0, mode: "view", color: "#ffffff", cropper: null, cropUrl: "" };
   items.forEach(prep);
   root.style.display = "flex";
+  holdPage();
   capInp.value = "";
   paint();
 }
@@ -690,8 +742,70 @@ function removeCur() {
   capInp.value = cur().caption;
   paint();
 }
-function closePreview(skipRevoke) {
+var held = false, skipPop = false, askBox = null, backWrapped = false;
+function closeAsk() {
+  if (askBox) { askBox.remove(); askBox = null; }
+}
+function askDiscard() {
+  if (!S || askBox) return;
+  var n = S.items.length, k = cur().kind;
+  askBox = el("div");
+  askBox.style.cssText = "position:fixed;inset:0;background:rgba(40,40,60,.35);z-index:400;display:flex;align-items:center;justify-content:center;padding:16px";
+  var box = el("div");
+  box.style.cssText = "width:100%;max-width:280px;box-sizing:border-box;background:#fff;color:#222;border-radius:20px;padding:22px 18px 16px;text-align:center";
+  box.innerHTML = '<div style="width:52px;height:52px;margin:0 auto 12px;border-radius:50%;background:#EEEDFE;color:#534AB7;display:flex;align-items:center;justify-content:center">' + ic(I.del, 24) + '</div>' +
+    '<div style="font-size:18px;font-weight:600"></div><div style="font-size:13px;color:#777;margin:6px 0 18px">It has not been sent yet.</div><div style="display:flex;gap:10px"></div>';
+  box.children[1].textContent = "Discard " + (n > 1 ? n + " files" : k === "image" ? "photo" : k) + "?";
+  function add(label, bg, color, fn) {
+    var b = el("button");
+    b.type = "button";
+    b.textContent = label;
+    b.style.cssText = "flex:1;padding:11px;border:0;border-radius:22px;font-size:14px;font-weight:600;font-family:inherit;cursor:pointer;background:" + bg + ";color:" + color;
+    b.onclick = fn;
+    box.children[3].appendChild(b);
+  }
+  add("Keep editing", "#f2f2f6", "#222", closeAsk);
+  add("Discard", "#FCEBEB", "#A32D2D", function () { closePreview(); });
+  askBox.appendChild(box);
+  cfg.app.appendChild(askBox);
+}
+function holdPage() {
+  if (!backWrapped && typeof window.__mcBack === "function") {
+    var oldBack = window.__mcBack;
+    backWrapped = true;
+    window.__mcBack = function () {
+      if (!S) return oldBack();
+      if (askBox) closeAsk(); else askDiscard();
+      return "handled";
+    };
+  }
+  if (!held) { history.pushState({ mmPv: 1 }, ""); held = true; }
+  root.ontouchmove = function (e) {
+    if (!e.target.closest(".mm-emo,.mm-cap,.mm-strip")) e.preventDefault();
+  };
+}
+function releasePage() {
+  if (!held) return;
+  held = false;
+  if (history.state && history.state.mmPv) { skipPop = true; history.back(); }
+}
+if (history.state && history.state.mmPv) history.replaceState(null, "");
+window.addEventListener("popstate", function (e) {
+  if (skipPop) { skipPop = false; e.stopImmediatePropagation(); return; }
+  if (!S || !held) return;
+  e.stopImmediatePropagation();
+  history.pushState({ mmPv: 1 }, "");
+  if (askBox) closeAsk();
+  else if (S.mode === "crop") exitCrop(false);
+  else askDiscard();
+}, true);
+window.addEventListener("beforeunload", function (e) {
+  if (S) { e.preventDefault(); e.returnValue = ""; }
+});
+function closePreview(skipRevoke, keepHist) {
   if (!S) return;
+  closeAsk();
+  if (!keepHist) releasePage();
   if (S.cropper) { try { S.cropper.destroy(); } catch (e) {} }
   if (S.cropUrl) URL.revokeObjectURL(S.cropUrl);
   var v = stage.querySelector("video");
