@@ -63,7 +63,8 @@ router.ensureTables = async function () {
       "audio_url VARCHAR(500) NULL",
       "audio_secs FLOAT NULL",
       "allow_share TINYINT NOT NULL DEFAULT 0",
-      "allow_like TINYINT NOT NULL DEFAULT 1"
+          "allow_like TINYINT NOT NULL DEFAULT 1",
+      "reshared TINYINT NOT NULL DEFAULT 0"
     ];
     for (const t2 of ["status_posts", "status_scheduled"]) {
       for (const c of newCols) {
@@ -422,6 +423,7 @@ function item(r, views) {
     allow_dl: Number(r.allow_dl) === 1,
     allow_reply: r.allow_reply === undefined ? true : Number(r.allow_reply) !== 0,
     allow_share: Number(r.allow_share) === 1,
+        reshared: Number(r.reshared) === 1,
     allow_like: r.allow_like === undefined || r.allow_like === null ? true : Number(r.allow_like) !== 0,
     v_start: r.v_start === null || r.v_start === undefined ? null : Number(r.v_start),
     v_end: r.v_end === null || r.v_end === undefined ? null : Number(r.v_end),
@@ -456,7 +458,7 @@ router.get("/feed", async function (req, res) {
     const [pd] = await db.query("SELECT allow_dl FROM status_privacy WHERE user_id = ?", [me]);
     meInfo.allow_dl = pd.length ? Number(pd[0].allow_dl) === 1 : false;
     const [mineRows] = await db.query(
-      "SELECT id, kind, text, media_url, bg, allow_dl, allow_reply, allow_like, aud_mode, v_start, v_end, v_mute, audio_url, audio_secs, allow_share, created_ms, expires_ms FROM status_posts WHERE user_id = ? AND expires_ms > ? ORDER BY id ASC",
+      "SELECT id, kind, text, media_url, bg, allow_dl, allow_reply, allow_like, aud_mode, v_start, v_end, v_mute, audio_url, audio_secs, allow_share, reshared, created_ms, expires_ms FROM status_posts WHERE user_id = ? AND expires_ms > ? ORDER BY id ASC",
       [me, now]
     );
     const counts = {};
@@ -514,7 +516,7 @@ router.get("/feed", async function (req, res) {
     const contacts = [];
     if (ids.length) {
       const [posts] = await db.query(
-        "SELECT id, user_id, kind, text, media_url, bg, allow_dl, allow_reply, allow_like, aud_mode, v_start, v_end, v_mute, audio_url, audio_secs, allow_share, created_ms, expires_ms FROM status_posts WHERE user_id IN (?) AND expires_ms > ? ORDER BY id ASC",
+        "SELECT id, user_id, kind, text, media_url, bg, allow_dl, allow_reply, allow_like, aud_mode, v_start, v_end, v_mute, audio_url, audio_secs, allow_share, reshared, created_ms, expires_ms FROM status_posts WHERE user_id IN (?) AND expires_ms > ? ORDER BY id ASC",
         [ids, now]
       );
       if (posts.length) {
@@ -1146,6 +1148,30 @@ router.post("/:id/share", async function (req, res) {
       } catch (e7) { console.error(e7); }
     }
     res.json({ ok: true, sent: done, failed: chatIds.length - done });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});router.post("/:id/reshare", async function (req, res) {
+  try {
+    const me = Number(req.user.id);
+    const id = toId(req.params.id);
+    const now = Date.now();
+    const [s] = await db.query("SELECT * FROM status_posts WHERE id = ?", [id]);
+    if (!s.length || Number(s[0].expires_ms) <= now) return res.status(404).json({ error: "Status not found" });
+    const st = s[0];
+    if (Number(st.user_id) === me || st.kind === "poll" || Number(st.allow_share) !== 1 || !(await canSeePost(st, me))) {
+      return res.status(403).json({ error: "Not allowed" });
+    }
+    const [cnt] = await db.query("SELECT COUNT(*) AS n FROM status_posts WHERE user_id = ? AND expires_ms > ?", [me, now]);
+    if (Number(cnt[0].n) >= MAX_ACTIVE) return res.status(400).json({ error: "You have too many statuses" });
+    await db.query(
+      "INSERT INTO status_posts (user_id, kind, text, media_url, bg, v_start, v_end, v_mute, audio_url, audio_secs, reshared, created_ms, expires_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)",
+      [me, st.kind, st.text, st.media_url, st.bg, st.v_start, st.v_end, st.v_mute, st.audio_url, st.audio_secs, now, now + DAY_MS]
+    );
+    await db.query("INSERT IGNORE INTO status_shares (status_id, user_id, shared_ms) VALUES (?, ?, ?)", [id, me, now]);
+    tellOwnerCircle(me);
+    res.json({ ok: true });
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: "Server error" });
