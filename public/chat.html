@@ -6406,7 +6406,7 @@ setTimeout(function () {
     if (!m) return;
        MyChatSharePop("Share photo", "Choose where to send it.", [
            ["Send in MyChat", function () {
-        window.MyChatMedia.share(m.image_url, "photo.jpg");
+        window.MyChatMedia.share(m.image_url || m.media_url, m.image_url ? "photo.jpg" : "video.mp4");
       }],
       ["Other apps", function () {
         var t = tools();
@@ -6440,6 +6440,12 @@ function openViewer(id, list) {
   $("imgView").style.display = "flex";
   ivDraw();
 }
+function isVideoMsg(x) { return x.media_type === "video" && x.media_url && !x.view_once; }
+window.MyChatPlayVideo = function (m) {
+  openViewer(m.id, messages.filter(function (x) { return (x.image_url || isVideoMsg(x)) && !x.deleted && !x.file_removed; }));
+  var p = $("vidBig").play();
+  if (p && p.catch) p.catch(function () {});
+};
 function ivDraw() {
   var m = ivList[ivPos];
   if (!m) { $("imgClose").onclick(); return; }
@@ -6486,7 +6492,7 @@ $("ivPrev").onclick = function () { ivGo(-1); };
 $("ivNext").onclick = function () { ivGo(1); };
 
 var ivSx = null;
-$("ivStage").addEventListener("pointerdown", function (e) { ivSx = e.clientX; });
+$("ivStage").addEventListener("pointerdown", function (e) { ivSx = e.target.tagName === "VIDEO" ? null : e.clientX; });
 $("ivStage").addEventListener("pointerup", function (e) {
   if (ivSx === null) return;
   var dx = e.clientX - ivSx;
@@ -6507,11 +6513,11 @@ $("ivSave").onclick = function () {
   if (!m) return;
   var a = document.createElement("a");
   a.href = (m.image_url || m.media_url).replace("/upload/", "/upload/fl_attachment/");
-  a.download = "photo";
+  a.download = m.image_url ? "photo" : "video";
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  toast("Downloading photo");
+  toast(m.image_url ? "Downloading photo" : "Downloading video");
 };
 
 $("ivShare").onclick = async function () {
@@ -6551,7 +6557,7 @@ $("ivDel").onclick = function () {
   }
   var acts = [["Delete for me", function () { del(false); }]];
   if (m.sender_id === myId) acts.push(["Delete for everyone", function () { del(true); }]);
-  MyChatDelPop("Delete photo?", "This cannot be undone.", acts);
+  MyChatDelPop(m.image_url ? "Delete photo?" : "Delete video?", "This cannot be undone.", acts);
 };
 ["fileCam", "filePhoto", "fileAudio", "fileAny"].forEach(function (id) {
   $(id).onchange = function () {
