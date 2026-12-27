@@ -4120,7 +4120,7 @@ viewer.vid = null;
     viewer.bars.appendChild(b);
   });
 
-viewer.tm.textContent = ago(it.created_ms);
+viewer.tm.textContent = (it.reshared ? "Reshared \u00B7 " : "") + ago(it.created_ms);
   var pvx = viewer.ov.querySelector(".sv-pv"); if (pvx) pvx.style.display = "none";
   if (viewer.pollEl) { viewer.pollEl.remove(); viewer.pollEl = null; }
   try { sessionStorage.setItem("st_open", String(it.id)); } catch (e) {}
@@ -4961,10 +4961,17 @@ function openShare() {
   if (!viewer || !it) return;
   viewer.sheet = true;
   applyPause();
-  var sh = openSheet(viewer.ov, "Share status", [
+   var opts = [
     ["MyChat", function () { shareToChats(it); }],
     ["Other", function () { shareOther(it); }]
-  ]);
+  ];
+  if (it.kind !== "poll") opts.splice(1, 0, ["Add to my status", function () {
+    closeAll();
+    api("POST", "/" + it.id + "/reshare").then(function (r) {
+      toast(r.ok ? "Added to your status" : (r.data.error || "Could not add"));
+    }).catch(function () { toast("Cannot reach the server"); });
+  }]);
+  var sh = openSheet(viewer.ov, "Share status", opts);
   function closeAll() { sh.close(); if (viewer) { viewer.sheet = false; applyPause(); } }
   sh.ov.onclick = function (e) { if (e.target === sh.ov) closeAll(); };
   var cn = mk("div", "st-sheet-i sv-sh-cancel");
