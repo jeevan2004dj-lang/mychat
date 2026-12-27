@@ -307,47 +307,42 @@ function ensureDom() {
   goBtn.setAttribute("aria-label", "Send");
   goBtn.onclick = sendAll;
    sendRow.appendChild(capInp);
-  var emo = el("div", "mm-emo"), emoFull = false;
-  function fillEmo(list) {
-    emo.innerHTML = "";
-    list.forEach(function (ch) {
-      var b = el("button");
-      b.type = "button";
-      b.textContent = ch;
-      b.onclick = function () {
-        capInp.setRangeText(ch, capInp.selectionStart, capInp.selectionEnd, "end");
-        if (S) cur().caption = capInp.value;
-      };
-      emo.appendChild(b);
-    });
-    if (window.twemoji) window.twemoji.parse(emo, { attributes: function () { return { loading: "lazy", onerror: "this.replaceWith(document.createTextNode(this.alt))" }; } });
+  // uses the chat page's own emoji panel, so tabs, search and HD images are the same
+  var panel = null, home = null;
+  function toCaption(e) {
+    var b = e.target.closest("#egrid button");
+    if (!b) return;
+    e.stopPropagation();
+    var img = b.querySelector("img");
+    capInp.setRangeText(img ? img.alt : b.textContent, capInp.selectionStart, capInp.selectionEnd, "end");
+    if (S) cur().caption = capInp.value;
   }
-  function loadEmo() {
-    if (emoFull) return;
-    emoFull = true;
-    fillEmo("😀 😂 🤣 😊 😍 🥰 😘 😎 🤔 😅 😢 😭 😡 🥺 😴 🤗 👍 👎 👏 🙏 💪 👌 ✌️ 🤝 ❤️ 💔 💕 🔥 🎉 ✨ 🌹 💯".split(" "));
-    fetch("https://cdn.jsdelivr.net/npm/unicode-emoji-json@0.8.0/data-by-group.json")
-      .then(function (r) { return r.json(); })
-      .then(function (d) {
-        var all = [];
-        Object.keys(d).forEach(function (k) {
-          (d[k].emojis || d[k]).forEach(function (x) { all.push(x.emoji); });
-        });
-        if (all.length) fillEmo(all);
-      })
-      .catch(function () { emoFull = false; });
+  function closeEmo() {
+    if (!panel) return;
+    panel.removeEventListener("click", toCaption, true);
+    panel.style.display = "none";
+    home.parentNode.insertBefore(panel, home);
+    home.remove();
+    panel = home = null;
   }
+  function openEmo() {
+    panel = document.getElementById("emojipanel");
+    if (!panel) return;
+    home = document.createComment("emoji");
+    panel.parentNode.insertBefore(home, panel);
+    root.insertBefore(panel, sendRow);
+    panel.addEventListener("click", toCaption, true);
+    panel.style.display = "flex";
+    capInp.blur();
+  }
+  cfg.closeEmo = closeEmo;
   var bEmo = mkBtn('<circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/>', "Emoji", function () {
-    var open = emo.style.display !== "grid";
-    if (open) { loadEmo(); emo.style.bottom = sendRow.offsetHeight + "px"; }
-    emo.style.display = open ? "grid" : "none";
+    if (panel) closeEmo(); else openEmo();
   });
   sendRow.insertBefore(bEmo, capInp);
-  root.appendChild(emo);
   root.addEventListener("pointerdown", function (e) {
-    if (!emo.contains(e.target) && !bEmo.contains(e.target)) emo.style.display = "none";
-  });
-  var ob = el("button", "mm-once", "1");
+    if (panel && !panel.contains(e.target) && !bEmo.contains(e.target)) closeEmo();
+  });  var ob = el("button", "mm-once", "1");
   ob.type = "button";
   ob.setAttribute("aria-label", "View once");
   ob.onclick = function () {
@@ -804,7 +799,7 @@ function holdPage() {
   }
   if (!held) { history.pushState({ mmPv: 1 }, ""); held = true; }
   root.ontouchmove = function (e) {
-    if (!e.target.closest(".mm-emo,.mm-cap,.mm-strip")) e.preventDefault();
+    if (!e.target.closest("#emojipanel,.mm-cap,.mm-strip")) e.preventDefault();
   };
 }
 function releasePage() {
@@ -827,7 +822,8 @@ window.addEventListener("beforeunload", function (e) {
 });
 function closePreview(skipRevoke, keepHist) {
   if (!S) return;
-  closeAsk();
+   closeAsk();
+  if (cfg.closeEmo) cfg.closeEmo();
   if (!keepHist) releasePage();
   if (S.cropper) { try { S.cropper.destroy(); } catch (e) {} }
   if (S.cropUrl) URL.revokeObjectURL(S.cropUrl);
