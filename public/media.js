@@ -141,8 +141,9 @@ function addCss() {
     ".mm-box .mm-btn{width:100%;background:var(--bar,#e8efe9);color:var(--txt,#111)}",
     ".mm-box .mm-btn.main{background:var(--accent,#4caf7a);color:#fff}",
     ".mm-toast{position:absolute;left:50%;bottom:90px;transform:translateX(-50%);background:rgba(30,40,35,0.94);color:#fff;font-size:13px;padding:8px 14px;border-radius:16px;z-index:200;display:none;max-width:90%;text-align:center}",
-    ".mm-vt{position:relative;display:inline-block;max-width:100%;margin-bottom:3px;cursor:pointer;line-height:0}",
-    ".mm-vt video{display:block;width:240px;max-width:100%;height:260px;object-fit:contain;border-radius:8px;background:#000;pointer-events:none}",
+  ".msg:has(> .mm-vt){width:240px;max-width:100%;padding:3px 3px 4px}",
+    ".mm-vt{position:relative;display:block;margin-bottom:3px;cursor:pointer;line-height:0}",
+    ".mm-vt video{display:block;width:100%;height:340px;object-fit:cover;border-radius:8px;background:#000;pointer-events:none}",
     ".mm-vp{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;background:rgba(0,0,0,0.55);color:#fff;display:flex;align-items:center;justify-content:center;line-height:1}",
     ".mm-fc{display:flex;align-items:center;gap:10px;min-width:190px;max-width:100%;box-sizing:border-box;padding:8px 10px;margin-bottom:3px;border-radius:8px;background:rgba(128,128,128,0.15);cursor:pointer;line-height:1.3}",
     ".mm-fi{flex:none;width:38px;height:44px;border-radius:6px;background:var(--accent,#4caf7a);color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}",
@@ -1100,8 +1101,9 @@ function bubble(b, m, sel) {
       if (window.MyChatPlayVideo) window.MyChatPlayVideo(m);
       else openVideo(m.media_url);
     };
-    b.appendChild(w);
-  } else if (m.media_type === "audio") {
+      b.appendChild(w);
+    if (!m.text) b.classList.add("imgonly");
+  } else if(m.media_type === "audio") {
     var au = document.createElement("audio");
     au.src = m.media_url;
     au.controls = true;
