@@ -157,7 +157,8 @@ function addCss() {
     ".mm-pv .mm-btn:not(.main){background:#eef0ef;color:#111}.mm-pv .mm-tl,.mm-pv .mm-card span{color:#667}" +
     ".mm-emo{position:absolute;left:10px;right:10px;bottom:70px;max-height:240px;overflow-y:auto;display:none;grid-template-columns:repeat(8,1fr);background:#fff;border:1px solid #ddd;border-radius:14px;padding:6px;z-index:5}" +
     ".mm-emo button{border:0;background:none;font-size:22px;padding:6px 0;cursor:pointer}" +
-    "@media (max-width:480px){.mm-pv .mm-ib{padding:6px}}";
+       ".mm-emo{overscroll-behavior:contain}.mm-emo img.emoji{width:28px;height:28px;vertical-align:middle}" +
+     "@media (max-width:480px){.mm-pv .mm-ib{padding:6px}}";
   st.textContent = css;
   document.head.appendChild(st);
 }
@@ -306,18 +307,40 @@ function ensureDom() {
   goBtn.setAttribute("aria-label", "Send");
   goBtn.onclick = sendAll;
    sendRow.appendChild(capInp);
-  var emo = el("div", "mm-emo");
-  (typeof EMOJI_CATS !== "undefined" ? splitEmoji(EMOJI_CATS.map(function (c) { return c[1]; }).join("")) : ["😀", "❤️", "👍"]).forEach(function (ch) {
-    var b = el("button", "", ch);
-    b.type = "button";
-    b.onclick = function () {
-      capInp.setRangeText(ch, capInp.selectionStart, capInp.selectionEnd, "end");
-      if (S) cur().caption = capInp.value;
-    };
-    emo.appendChild(b);
-  });
+  var emo = el("div", "mm-emo"), emoFull = false;
+  function fillEmo(list) {
+    emo.innerHTML = "";
+    list.forEach(function (ch) {
+      var b = el("button");
+      b.type = "button";
+      b.textContent = ch;
+      b.onclick = function () {
+        capInp.setRangeText(ch, capInp.selectionStart, capInp.selectionEnd, "end");
+        if (S) cur().caption = capInp.value;
+      };
+      emo.appendChild(b);
+    });
+    if (window.twemoji) window.twemoji.parse(emo, { attributes: function () { return { loading: "lazy", onerror: "this.replaceWith(document.createTextNode(this.alt))" }; } });
+  }
+  function loadEmo() {
+    if (emoFull) return;
+    emoFull = true;
+    fillEmo("😀 😂 🤣 😊 😍 🥰 😘 😎 🤔 😅 😢 😭 😡 🥺 😴 🤗 👍 👎 👏 🙏 💪 👌 ✌️ 🤝 ❤️ 💔 💕 🔥 🎉 ✨ 🌹 💯".split(" "));
+    fetch("https://cdn.jsdelivr.net/npm/unicode-emoji-json@0.8.0/data-by-group.json")
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        var all = [];
+        Object.keys(d).forEach(function (k) {
+          (d[k].emojis || d[k]).forEach(function (x) { all.push(x.emoji); });
+        });
+        if (all.length) fillEmo(all);
+      })
+      .catch(function () { emoFull = false; });
+  }
   var bEmo = mkBtn('<circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/>', "Emoji", function () {
-    emo.style.display = emo.style.display === "grid" ? "none" : "grid";
+    var open = emo.style.display !== "grid";
+    if (open) { loadEmo(); emo.style.bottom = sendRow.offsetHeight + "px"; }
+    emo.style.display = open ? "grid" : "none";
   });
   sendRow.insertBefore(bEmo, capInp);
   root.appendChild(emo);
