@@ -211,7 +211,9 @@ function ensureDom() {
   bRot = mkBtn(I.rot, "Rotate", rotate);
   bPen = mkBtn(I.pen, "Draw", function () { setMode(S.mode === "draw" ? "view" : "draw"); });
   bTxt = mkBtn(I.txt, "Add text", function () { setMode(S.mode === "text" ? "view" : "text"); });
-  bUndo = mkBtn(I.undo, "Undo", undo);
+  bUndo = mkBtn('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>', "Undo", undo);
+  bUndo.style.cssText = "flex-direction:column;align-items:center;padding:2px 6px";
+  bUndo.insertAdjacentHTML("beforeend", '<span style="font-size:9px;font-weight:600;line-height:1.2;color:#9aa0a6">UNDO</span>');
   bDel = mkBtn(I.del, "Remove", removeCur);
   [bClose, title, bCrop, bRot, bPen, bTxt, bUndo, bDel].forEach(function (x) { bar.appendChild(x); });
    function picture() {
@@ -457,7 +459,7 @@ function paintTop() {
   bDel.style.display = crop ? "none" : "flex";
   bPen.classList.toggle("on", S.mode === "draw");
   bTxt.classList.toggle("on", S.mode === "text");
-  bUndo.disabled = !it.hist.length;
+  if (!it.hist.length) bUndo.style.display = "none";
   colRow.style.display = (S.mode === "draw" || S.mode === "text") ? "flex" : "none";
   var dots = colRow.children;
   for (var i = 0; i < dots.length; i++) dots[i].classList.toggle("on", dots[i].getAttribute("data-c") === S.color);
