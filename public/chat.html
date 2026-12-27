@@ -2647,8 +2647,31 @@ MyDots.draw(msgs, frag);
   }
     updateDown();
   snap();
+  if (window.holdReset) holdReset();
   window.__sig = viewSig();
 }
+(function () {
+  var row = null, pos = 0;
+  function at(r) { return r.getBoundingClientRect().top - msgs.getBoundingClientRect().top + msgs.scrollTop; }
+  window.holdReset = function () { row = null; };
+  function tick() {
+    requestAnimationFrame(tick);
+    if (stick || searching) { row = null; return; }
+    if (row && row.isConnected) {
+      var d = at(row) - pos;
+      if (Math.abs(d) > 1) msgs.scrollTop += d;
+    }
+    var rows = msgs.querySelectorAll(".mrow"), top = msgs.getBoundingClientRect().top;
+    var lo = 0, hi = rows.length - 1;
+    while (lo < hi) {
+      var mid = (lo + hi) >> 1;
+      if (rows[mid].getBoundingClientRect().top < top) lo = mid + 1; else hi = mid;
+    }
+    row = rows[lo] || null;
+    if (row) pos = at(row);
+  }
+  requestAnimationFrame(tick);
+})();
 function redrawRow(m) {
   var old = msgs.querySelector('.mrow[data-id="' + m.id + '"]');
   if (!old || searching) { render("keep"); return; }
