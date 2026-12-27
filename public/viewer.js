@@ -15,7 +15,6 @@ function start() {
     "#imgView .iv-top{color:#111;border-bottom:1px solid #eee}" +
     "#imgView .iv-btn,#imgView .iv-name,#imgView .iv-act{color:#111}" +
     "#imgView .iv-time,#imgView .iv-count{color:#667}" +
-    "#imgView #imgClose{order:9}" +
     "#imgView .iv-nav{background:#eef0ef;color:#111}" +
     "#imgView .iv-th{background-color:#eee}#imgView .iv-th.on{border-color:#0a9d12}" +
     "#imgView .iv-cap{flex:none;max-height:64px;overflow:auto;text-align:center;font-size:14px;color:#445;padding:6px 16px;white-space:pre-wrap;word-break:break-word}" +
@@ -23,10 +22,11 @@ function start() {
     "#imgView #ivShare,#imgView #ivChat,#imgView #ivDel,#imgView .iv-mid,#imgView .iv-wide{display:none}" +
     "#imgView .iv-menu{position:absolute;right:10px;bottom:78px;background:#fff;border:1px solid #ddd;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.15);padding:6px;z-index:5;min-width:180px}" +
     "#imgView .iv-menu button{display:block;width:100%;text-align:left;border:0;background:none;color:#111;font:inherit;font-size:15px;padding:10px 12px;cursor:pointer}" +
-    "#imgView .iv-menu .row{display:flex}#imgView .iv-menu .row button{font-size:20px;padding:6px;text-align:center}" +
+      "#imgView .iv-menu button.del{background:#FCEBEB;color:#A32D2D;border-radius:8px}" +
+    "#imgView .emojipanel{position:absolute;left:0;right:0;bottom:0;z-index:6;background:#fff;color:#111}" +
     "@media (min-width:600px){" +
-    "#imgView .iv-top{padding-right:420px}#imgView #imgClose{position:absolute;right:8px;top:10px}#imgView .iv-count{display:none}" +
-    "#imgView .iv-bar{position:absolute;top:8px;right:52px;border:0;padding:0;gap:2px}" +
+    "#imgView .iv-top{padding-right:420px}#imgView .iv-count{display:none}" +
+      "#imgView .iv-bar{position:absolute;top:8px;right:10px;border:0;padding:0;gap:2px}" +
     "#imgView .iv-bar .iv-act{padding:8px}#imgView .iv-bar .iv-act span{display:none}" +
     "#imgView .iv-bar .iv-mid{display:flex}" +
     "#imgView .iv-menu{top:58px;bottom:auto}}" +
@@ -93,12 +93,12 @@ function start() {
   var reply = make("ivReply", P.reply, "Reply", "", function () { onMessage("selReply"); });
   var star = make("ivStar", P.star, "Star", "iv-mid", function () { onMessage("selStar"); });
   var pin = make("ivPin", PIN, "Pin", "iv-wide", function () { onMessage("selPin"); });
-  var react = make("ivReact", SMILE, "React", "iv-wide", function () { openMenu(true); });
+  var react = make("ivReact", SMILE, "React", "", function () { if (panel) closeEmo(); else openEmo(); });
   var fwd = make("ivFwd", P.fwd, "Forward", "", function () { onMessage("selFwd"); });
   var more = make("ivMore", MORE, "More", "", function () { openMenu(false); });
   var save = $("ivSave");
   save.innerHTML = icon(P.download) + "<span>Download</span>";
-  [zoom, inChat, reply, star, pin, react, fwd, save, more].forEach(function (b) { bar.appendChild(b); });
+  [zoom, inChat, reply, star, pin, fwd, save, react, more].forEach(function (b) { bar.appendChild(b); });
 
   function item(parent, label, fn) {
     var b = document.createElement("button");
@@ -107,30 +107,62 @@ function start() {
     b.onclick = function () { closeMenu(); fn(); };
     parent.appendChild(b);
   }
-  function openMenu(onlyReact) {
+   // uses the chat page's own emoji panel, so tabs, search and HD images are the same
+  var panel = null, home = null;
+  function toReact(e) {
+    var b = e.target.closest("#egrid button");
+    if (!b) return;
+    e.stopPropagation();
+    var img = b.querySelector("img"), em = img ? img.alt : b.textContent;
+    var m = current();
+    closeEmo();
+    if (m) { api.react(m.id, em); toast("Reacted " + em); }
+  }
+  function closeEmo() {
+    if (!panel) return;
+    panel.removeEventListener("click", toReact, true);
+    panel.style.display = "none";
+    home.parentNode.insertBefore(panel, home);
+    home.remove();
+    panel = home = null;
+  }
+  function openEmo() {
+    closeMenu();
+    panel = $("emojipanel");
+    if (!panel) return;
+    home = document.createComment("emoji");
+    panel.parentNode.insertBefore(home, panel);
+    view.appendChild(panel);
+    panel.addEventListener("click", toReact, true);
+    panel.style.display = "flex";
+  }
+  function openMenu() {
+    closeEmo();
     if (menu) { closeMenu(); return; }
     var m = current();
     if (!m) return;
     var real = api.byId()[m.id] || m;
     menu = document.createElement("div");
     menu.className = "iv-menu";
-    var row = document.createElement("div");
-    row.className = "row";
-    QUICK.forEach(function (em) { item(row, em, function () { sendReaction(m.id, em); toast("Reacted " + em); }); });
-    menu.appendChild(row);
-    if (!onlyReact) {
-      item(menu, real.starred ? "Unstar" : "Star", function () { onMessage("selStar"); });
-      var pinned = api.pins().some(function (p) { return Number(p.message_id) === m.id; });
-      item(menu, pinned ? "Unpin" : "Pin", function () { onMessage("selPin"); });
-      item(menu, "Show in chat", showInChat);
-      item(menu, "Share", function () { $("ivShare").click(); });
-      if ($("ivDel").style.display !== "none") item(menu, "Delete", function () { $("ivDel").click(); });
+    item(menu, real.starred ? "Unstar" : "Star", function () { onMessage("selStar"); });
+    var pinned = api.pins().some(function (p) { return Number(p.message_id) === m.id; });
+    item(menu, pinned ? "Unpin" : "Pin", function () { onMessage("selPin"); });
+    item(menu, "Show in chat", showInChat);
+    item(menu, "Share", function () { $("ivShare").click(); });
+    if ($("ivDel").style.display !== "none") {
+      item(menu, "Delete", function () { $("ivDel").click(); });
+      menu.lastChild.className = "del";
     }
     view.appendChild(menu);
   }
   view.addEventListener("pointerdown", function (e) {
     if (menu && !menu.contains(e.target) && !bar.contains(e.target)) closeMenu();
+    if (panel && !panel.contains(e.target) && !react.contains(e.target)) closeEmo();
   });
+  // put the panel back when the photo screen closes
+  new MutationObserver(function () {
+    if (view.style.display === "none") { closeMenu(); closeEmo(); }
+  }).observe(view, { attributes: true, attributeFilter: ["style"] });
 
   api.wrapDraw(function (draw, args) {
     closeMenu();
