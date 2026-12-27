@@ -489,6 +489,16 @@ router.get("/feed", async function (req, res) {
       return it0;
     });
     for (let mi = 0; mi < mine.length; mi++) {
+          for (const it1 of mine) {
+      const [sh0] = await db.query("SELECT COUNT(*) AS n FROM status_shares h JOIN status_views v ON v.status_id = h.status_id AND v.viewer_id = h.user_id WHERE h.status_id = ?", [it1.id]);
+      const [rp0] = await db.query(
+        "SELECT COUNT(DISTINCT m.sender_id) AS n FROM messages m JOIN chats c ON c.id = m.chat_id JOIN status_views v ON v.status_id = ? AND v.viewer_id = m.sender_id " +
+        "WHERE (c.user1_id = ? OR c.user2_id = ?) AND m.sender_id <> ? AND m.deleted = 0 AND m.forwarded = 0 AND m.text LIKE ?",
+        [it1.id, me, me, me, "%[[status:%#" + it1.id + "|%"]
+      );
+      it1.shared = Number(sh0[0].n);
+      it1.replied = Number(rp0[0].n);
+    }
       if (mine[mi].kind === "poll") mine[mi].poll = await buildPoll(mine[mi].id, me, me);
     }
 
