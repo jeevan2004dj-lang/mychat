@@ -2459,6 +2459,36 @@ MyDots.draw(msgs, frag);
   updateDown();
   snap();
 }
+(function () {
+  var t0 = Date.now(), id = null, pos = 0, userUntil = 0, off = false;
+  function by(ms) { return function () { userUntil = Date.now() + ms; }; }
+  msgs.addEventListener("wheel", by(400), { passive: true });
+  msgs.addEventListener("touchmove", by(1500), { passive: true });
+  msgs.addEventListener("touchend", by(1500), { passive: true });
+  msgs.addEventListener("pointerdown", function (e) { if (e.target === msgs) userUntil = Infinity; });
+  window.addEventListener("pointerup", function () { if (userUntil === Infinity) userUntil = Date.now() + 400; });
+  document.addEventListener("click", function () { off = true; }, true);
+  document.addEventListener("keydown", function () { off = true; }, true);
+  function y(r) { return r.getBoundingClientRect().top - msgs.getBoundingClientRect().top; }
+  function tick() {
+    if (off || Date.now() - t0 > 15000) return;
+    requestAnimationFrame(tick);
+    if (stick || searching) { id = null; return; }
+    var row = id && msgs.querySelector('.mrow[data-id="' + id + '"]');
+    if (row && Date.now() > userUntil) {
+      var d = y(row) - pos;
+      if (Math.abs(d) > 1) msgs.scrollTop += d;
+      return;
+    }
+    var rows = msgs.querySelectorAll(".mrow"), lo = 0, hi = rows.length - 1;
+    while (lo < hi) {
+      var mid = (lo + hi) >> 1;
+      if (y(rows[mid]) < 0) lo = mid + 1; else hi = mid;
+    }
+    if (rows[lo]) { id = rows[lo].getAttribute("data-id"); pos = y(rows[lo]); }
+  }
+  requestAnimationFrame(tick);
+})();
 function redrawRow(m) {
   var old = msgs.querySelector('.mrow[data-id="' + m.id + '"]');
   if (!old || searching || grpMap[m.id]) { render("keep"); return; }
