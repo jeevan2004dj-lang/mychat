@@ -162,8 +162,7 @@
   .sv-mini { position: absolute; left: 50%; bottom: 90px; margin-left: -11px; color: #ff3b5c; z-index: 5; pointer-events: none; opacity: 0; animation: svfloat 1.2s ease-out forwards; }
   .vw-ov { animation: vwfade .25s ease; }
    .st-sheet-ov.vw-ov { align-items: flex-end; justify-content: center; }
-  .st-sheet-ov.vw-ov .st-sheet { height: 60%; max-height: 60%; border-radius: 16px 16px 0 0; padding-top: 0; animation: vwup .5s cubic-bezier(.25, .8, .25, 1); }
-  .vw-ov .st-sheet-list { flex: 1; }
+  .st-sheet-ov.vw-ov .st-sheet { max-height: 60%; border-radius: 16px 16px 0 0; padding-top: 0; animation: vwup .5s cubic-bezier(.25, .8, .25, 1); }
   .vw-grip { flex: none; padding: 10px 0 4px; touch-action: none; cursor: grab; }
   .vw-grip::before { content: ""; display: block; width: 40px; height: 4px; border-radius: 2px; margin: 0 auto; background: rgba(128, 128, 128, 0.5); }
   .st-sheet-ov.vw-ov.vw-out { animation: none; background: transparent; transition: background .5s; }
@@ -5122,6 +5121,12 @@ function openViews() {
         var n = mk("span");
         n.textContent = rows.filter(function (v) { return has(v, t[0]); }).length;
         b.appendChild(n);
+      }
+          if (sel === t[0]) {
+        b.style.position = "relative";
+        var u = mk("span");
+        u.style.cssText = "position:absolute;bottom:0;left:50%;width:28px;margin-left:-14px;height:3px;border-radius:2px;background:#0a9d12;";
+        b.appendChild(u);
       }
       b.onclick = function () { sel = t[0]; paintBar(); draw(); };
       bar.appendChild(b);
