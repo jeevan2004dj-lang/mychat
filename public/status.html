@@ -1228,6 +1228,7 @@ function logout() {
   localStorage.removeItem("mychat_user");
   window.location.href = "login.html";
 }
+  var RS = null;
 function api(method, path, body) {
   return fetch("/api/status" + path, {
     method: method,
@@ -1235,7 +1236,10 @@ function api(method, path, body) {
     body: body ? JSON.stringify(body) : undefined
   }).then(function (r) {
     if (r.status === 401) { logout(); return { ok: false, data: {} }; }
-    return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, data: d }; });
+     return r.json().catch(function () { return {}; }).then(function (d) {
+      if (RS && method === "POST" && path === "" && r.ok && RS.ov.isConnected) { api("POST", "/" + RS.id + "/reshare", { newId: d.id }); RS = null; }
+      return { ok: r.ok, data: d };
+    });
   });
 }
 function pad(n) { return n < 10 ? "0" + n : "" + n; }
@@ -4956,6 +4960,35 @@ function openViewerMenu() {
   }
   viewer.ov.appendChild(ov2);
 }
+function addToMine(it) {
+  function leave() { fromChat = false; closeViewer(); }
+  function mark() { RS = { id: it.id, ov: app.lastElementChild }; }
+  if (it.kind === "text") {
+    leave();
+    setTimeout(function () {
+      RESTORE_TEXT = { t: it.text, b: Math.max(0, COLORS.indexOf(it.bg)) };
+      openTextComposer(); mark();
+    }, 300);
+    return;
+  }
+  var url = it.media_url;
+  if (it.kind === "video" && it.v_start !== null && it.v_end !== null) {
+    url = url.replace("/upload/", "/upload/so_" + it.v_start + ",eo_" + it.v_end + (it.v_mute ? ",ac_none" : "") + "/");
+  }
+  toast("Opening...");
+  fetch(url).then(function (r) {
+    if (!r.ok) throw new Error("x");
+    return r.blob();
+  }).then(function (b) {
+    leave();
+    setTimeout(function () {
+      openMediaComposer(new File([b], "status", { type: b.type }));
+      mark();
+      var c = document.querySelector(".st-comp .st-cap");
+      if (c && it.text) c.value = it.text.slice(0, 300);
+    }, 300);
+  }).catch(function () { toast("Could not open"); });
+}
 function openShare() {
   var it = cur();
   if (!viewer || !it) return;
@@ -4965,11 +4998,9 @@ function openShare() {
     ["MyChat", function () { shareToChats(it); }],
     ["Other", function () { shareOther(it); }]
   ];
-  if (it.kind !== "poll") opts.splice(1, 0, ["Add to my status", function () {
+  if (it.kind !== "poll" && !it.audio_url) opts.splice(1, 0, ["Add to my status", function () {
     closeAll();
-    api("POST", "/" + it.id + "/reshare").then(function (r) {
-      toast(r.ok ? "Added to your status" : (r.data.error || "Could not add"));
-    }).catch(function () { toast("Cannot reach the server"); });
+    addToMine(it);
   }]);
   var sh = openSheet(viewer.ov, "Share status", opts);
   function closeAll() { sh.close(); if (viewer) { viewer.sheet = false; applyPause(); } }
