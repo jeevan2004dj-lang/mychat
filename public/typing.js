@@ -2,14 +2,14 @@
   var css = document.createElement("style");
   css.textContent =
     "@media (prefers-reduced-motion:no-preference){" +
-    ".mrow.anim-lift .msg,.mrow.anim-pop .msg{animation:igin .5s cubic-bezier(.3,1.35,.5,1) var(--ad,0ms) backwards}" +
+    ".mrow.anim-lift .msg,.mrow.anim-pop .msg{animation:igin .5s cubic-bezier(.25,.6,.3,1) var(--ad,0ms) backwards}" +
     ".mrow.anim-lift .msg{transform-origin:right bottom}.mrow.anim-pop .msg{transform-origin:left bottom}}" +
-    "@keyframes igin{from{opacity:0;transform:translateY(40px) scale(.75)}}" +
+    "@keyframes igin{from{opacity:0;transform:scale(.75)}}" +
     ".tdots{flex:none;align-self:flex-start;position:relative;width:38%;height:22px;margin-left:12px}" +
     ".tdots i{position:absolute;top:8px;left:0;width:7px;height:7px;border-radius:7px;background:#bcc2c7;opacity:0}";
   document.head.appendChild(css);
 
-  var el = document.createElement("div"), on = false, raf = 0, seen = {};
+  var el = document.createElement("div"), on = false, raf = 0, seen = {}, hideT = 0;
   el.className = "tdots";
   el.innerHTML = "<i></i><i></i><i></i>";
 
@@ -30,8 +30,13 @@
 
   window.MyDots = {
     set: function (box, show) {
-      on = show;
-      if (!show) { el.remove(); return; }
+      if (!show) {
+        if (on && !hideT) hideT = setTimeout(function () { hideT = 0; on = false; el.remove(); }, 600);
+        return;
+      }
+      clearTimeout(hideT); hideT = 0;
+      if (on && el.parentNode === box) return;
+      on = true;
       var near = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
       box.appendChild(el);
       if (near) box.scrollTop = box.scrollHeight;
@@ -47,20 +52,9 @@
       setTimeout(function () { row.classList.remove(c); }, 700);
     },
     draw: function (box, frag) {
-      var rows = box.querySelectorAll(".mrow"), last = rows[rows.length - 1];
-      var id = last && last.getAttribute("data-id");
-      var top = last && last.getBoundingClientRect().top;
+      if (hideT) { clearTimeout(hideT); hideT = 0; on = false; }
       box.replaceChildren(frag);
       if (on) box.appendChild(el);
-      if (!last) return;
-      requestAnimationFrame(function () {
-        var row = box.querySelector('.mrow[data-id="' + id + '"]');
-        var d = row ? top - row.getBoundingClientRect().top : 0;
-        if (d < 2 || d > 300 || !box.querySelector(".anim-lift,.anim-pop")) return;
-        box.querySelectorAll(".mrow:not(.anim-lift):not(.anim-pop),.dayline").forEach(function (r) {
-          r.animate([{ transform: "translateY(" + d + "px)" }, { transform: "none" }], { duration: 500, easing: "cubic-bezier(.25,.6,.3,1)" });
-        });
-      });
     }
   };
 })();
