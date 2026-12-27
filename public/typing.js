@@ -5,13 +5,17 @@
     ".mrow.anim-lift .msg,.mrow.anim-pop .msg{animation:igin .5s cubic-bezier(.25,.6,.3,1) var(--ad,0ms) backwards}" +
     ".mrow.anim-lift .msg{transform-origin:right bottom}.mrow.anim-pop .msg{transform-origin:left bottom}}" +
     "@keyframes igin{from{opacity:0;transform:scale(.75)}}" +
-    ".tdots{flex:none;align-self:flex-start;position:relative;width:38%;height:22px;margin-left:12px}" +
-    ".tdots i{position:absolute;top:8px;left:0;width:7px;height:7px;border-radius:7px;background:#bcc2c7;opacity:0}";
+    ".tdots{flex:none;align-self:flex-start;display:flex;align-items:center;gap:3px;height:22px;margin-left:12px}" +
+    ".tdots b{font-weight:400;font-size:15px;margin-right:2px;background:linear-gradient(90deg,#9aa29d 35%,var(--txt,#1c2a21) 50%,#9aa29d 65%) 0/300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:tshine 2s linear infinite}" +
+    ".tdots i{width:4px;height:4px;border-radius:50%;background:#8b948f;animation:tdot 1.2s ease-in-out infinite}" +
+    ".tdots i:nth-of-type(2){animation-delay:.2s}.tdots i:nth-of-type(3){animation-delay:.4s}" +
+    "@keyframes tshine{from{background-position:100% 0}to{background-position:0 0}}" +
+    "@keyframes tdot{0%,80%,100%{opacity:.2}40%{opacity:1}}";
   document.head.appendChild(css);
 
   var el = document.createElement("div"), on = false, raf = 0, seen = {}, hideT = 0;
   el.className = "tdots";
-  el.innerHTML = "<i></i><i></i><i></i>";
+  el.innerHTML = "<b>typing</b><i></i><i></i><i></i>";
 
   function frame(now) {
     if (!on) { raf = 0; return; }
@@ -40,7 +44,6 @@
       var near = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
       box.appendChild(el);
       if (near) box.scrollTop = box.scrollHeight;
-      if (!raf) raf = requestAnimationFrame(frame);
     },
     mark: function (key) { if (!seen[key]) seen[key] = Date.now(); },
     apply: function (row, key, mine) {
@@ -54,7 +57,12 @@
     draw: function (box, frag) {
       if (hideT) { clearTimeout(hideT); hideT = 0; on = false; }
       box.replaceChildren(frag);
-      if (on) box.appendChild(el);
+          if (on) box.appendChild(el);
+      box.querySelectorAll(".anim-lift,.anim-pop").forEach(function (r) {
+        var now = Date.now();
+        if (!r._t) r._t = now + (parseFloat(r.style.getPropertyValue("--ad")) || 0);
+        r.style.setProperty("--ad", (r._t - now) + "ms");
+      });
     }
   };
 })();
