@@ -1163,12 +1163,7 @@ router.post("/:id/share", async function (req, res) {
     if (Number(st.user_id) === me || st.kind === "poll" || Number(st.allow_share) !== 1 || !(await canSeePost(st, me))) {
       return res.status(403).json({ error: "Not allowed" });
     }
-    const [cnt] = await db.query("SELECT COUNT(*) AS n FROM status_posts WHERE user_id = ? AND expires_ms > ?", [me, now]);
-    if (Number(cnt[0].n) >= MAX_ACTIVE) return res.status(400).json({ error: "You have too many statuses" });
-    await db.query(
-      "INSERT INTO status_posts (user_id, kind, text, media_url, bg, v_start, v_end, v_mute, audio_url, audio_secs, reshared, created_ms, expires_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)",
-      [me, st.kind, st.text, st.media_url, st.bg, st.v_start, st.v_end, st.v_mute, st.audio_url, st.audio_secs, now, now + DAY_MS]
-    );
+       await db.query("UPDATE status_posts SET reshared = 1 WHERE id = ? AND user_id = ?", [toId(req.body && req.body.newId), me]);
     await db.query("INSERT IGNORE INTO status_shares (status_id, user_id, shared_ms) VALUES (?, ?, ?)", [id, me, now]);
     tellOwnerCircle(me);
     res.json({ ok: true });
