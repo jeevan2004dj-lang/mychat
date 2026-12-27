@@ -7079,6 +7079,20 @@ MyChatOffline.onChange(function () { loadQueue(); });
 })().then(function () {
   setTimeout(loadOld, window.__mcSpare && window.__quick ? 500 : 0);
 });
+// lets viewer.js use this page's photo viewer
+window.__mcPhoto = {
+  list: function () { return ivList; },
+  pos: function () { return ivPos; },
+  byId: function () { return byId; },
+  pins: function () { return pins; },
+  select: function (id) { selected = {}; selected[id] = true; updateSelUI(); },
+  closeGallery: function () { if (typeof galClose !== "undefined" && galClose) { galClose(); galClose = null; } },
+  wrapDraw: function (fn) { var old = ivDraw; ivDraw = function () { fn(old, arguments); }; },
+  goTo: function (id, at) { goToMessage(id, at); },
+  react: function (id, em) { sendReaction(id, em); },
+  toast: toast, icon: icon, P: P, quick: QUICK
+};
+document.dispatchEvent(new Event("mc-photo"));
 };
 (function () {
   function go() {
