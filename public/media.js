@@ -115,7 +115,7 @@ function addCss() {
     ".mm-th{flex:none;width:46px;height:46px;border-radius:6px;background:#333 center/cover no-repeat;border:2px solid transparent;display:flex;align-items:center;justify-content:center;color:#fff;cursor:pointer;box-sizing:border-box}",
     ".mm-th.on{border-color:#fff}",
     ".mm-send{flex:none;display:flex;align-items:center;gap:8px;padding:8px 10px;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}",
-    ".mm-cap{flex:1;min-width:0;border:0;outline:0;border-radius:20px;background:#2a2a2a;color:#fff;font-size:16px;padding:10px 14px;font-family:inherit}",
+    ".mm-cap{flex:1;min-width:0;border:0;outline:0;border-radius:20px;background:#2a2a2a;color:#fff;font-size:16px;padding:10px 14px;font-family:inherit;resize:none;field-sizing:content;line-height:1.35;max-height:120px;overflow-y:auto}",
     ".mm-go{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:var(--accent,#4caf7a);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}",
   ".mm-once{flex:none;width:36px;height:36px;border-radius:50%;border:2px solid #fff;background:none;color:#fff;font-size:15px;font-weight:700;cursor:pointer;padding:0}",
     ".mm-once.on{background:var(--accent,#4caf7a);border-color:var(--accent,#4caf7a)}",
@@ -260,8 +260,11 @@ function ensureDom() {
   root.appendChild(strip);
 
   sendRow = el("div", "mm-send");
-  capInp = el("input", "mm-cap");
-  capInp.type = "text";
+  capInp = el("textarea", "mm-cap");
+  capInp.rows = 1;
+  capInp.onkeydown = function (e) {
+    if (e.key === "Enter" && !e.shiftKey && !window.matchMedia("(pointer: coarse)").matches) { e.preventDefault(); sendAll(); }
+  };
   capInp.placeholder = "Add a caption";
   capInp.maxLength = 1000;
   capInp.oninput = function () { if (S) cur().caption = capInp.value; };
