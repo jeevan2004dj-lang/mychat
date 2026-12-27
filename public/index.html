@@ -1555,7 +1555,13 @@ function render() {
        ringAv(av, c.other_id);
     list.appendChild(a);
   });
-
+  // save each person's icon colour, so the Status page shows the same one
+  if (chatFilter === "all" && !searchQuery.trim()) {
+    var colors = ["#e1fbe1", "#eee0fd", "#fdf4d5", "#ddf2fd", "#fde2e8"];
+    var saved = {};
+    entries.forEach(function (en, i) { if (en.c) saved[en.c.other_id] = colors[i % 5]; });
+    try { localStorage.setItem("mychat_avc_home:" + token.slice(-12), JSON.stringify(saved)); } catch (e) {}
+  }
   list.scrollTop = keepTop;
     // rows come up one by one, only when the page opens
   if (!window.__introAt) window.__introAt = Date.now();
