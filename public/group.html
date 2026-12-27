@@ -6597,11 +6597,8 @@ setTimeout(function () {
     var m = ivList[ivPos];
     if (!m) return;
         MyChatSharePop("Share photo", "Choose where to send it.", [
-      ["Send in MyChat", function () {
-        $("imgClose").onclick();
-        clearSelection();
-        setSelected(m.id, true);
-        $("selFwd").onclick();
+           ["Send in MyChat", function () {
+        window.MyChatMedia.share(m.image_url, "photo.jpg");
       }],
       ["Other apps", function () {
         var t = tools();
