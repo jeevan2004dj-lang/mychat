@@ -1023,6 +1023,7 @@ if (window.twemoji) {
 <script src="e2e.js"></script>
 <script src="e2e-chat.js"></script>
 <script src="filestore.js"></script>
+<script src="typing.js"></script>
 <script src="offline.js"></script>
 <script src="media.js"></script>
 <script src="report.js"></script>
@@ -1675,7 +1676,8 @@ function noteLine(t) {
 
 /* ---------- Status line (online / last seen / typing) ---------- */
 function setStatus(text, isTyping) {
-  st.textContent = text;
+ st.textContent = text;
+MyDots.set(msgs, !!isTyping && !hasNewer);
   st.className = "status" + (isTyping ? " typing" : "");
   var ps = document.querySelector("#profScr .pf-st");
   if (ps) {
@@ -2621,7 +2623,7 @@ function render(mode) {
     newer.onclick = function () { loadNewer(); };
    frag.appendChild(newer);
   }
-  msgs.replaceChildren(frag);
+MyDots.draw(msgs, frag);
   highlightAll();
    liveMark();
   if (mode === "bottom") stick = true;
@@ -5613,7 +5615,8 @@ function connectSocket() {
         return true;
       });
     }
-    addMessages([m]);
+   if (!mine) MyDots.set(msgs, false);
+addMessages([m]);
        if (!mine && !m.deleted) animIds[m.client_id || Number(m.id)] = "pop";
     render(mine || wasNear ? "bottom" : "keep");
     if (!mine) {
