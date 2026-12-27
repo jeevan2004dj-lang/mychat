@@ -1696,10 +1696,6 @@ function openEmojiOld(parent, onPick) {
       gr.appendChild(b);
     });
   }
-  sbox.style.display = "none";
-  new MutationObserver(function () {
-    if (sh.list.scrollHeight > sh.list.clientHeight + 2) sbox.style.display = "flex";
-  }).observe(sh.list, { childList: true });
   sb.oninput = draw;
   draw();
   sh.list.appendChild(gr);
@@ -5184,6 +5180,10 @@ function openViews() {
       if (v.down_ms) line("Downloaded", v.down_ms);
     });
   }
+    sbox.style.display = "none";
+  new MutationObserver(function () {
+    if (sh.list.scrollHeight > sh.list.clientHeight + 2) sbox.style.display = "flex";
+  }).observe(sh.list, { childList: true });
   sb.oninput = draw;
   paintBar();
   note("Loading...");
