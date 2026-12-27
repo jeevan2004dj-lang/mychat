@@ -1,0 +1,142 @@
+/* Light photo screen for chats and groups: caption (hides on zoom), and more actions under the 3 dots. */
+(function () {
+  var view = document.getElementById("imgView");
+  if (!view || typeof window.ivDraw !== "function") return;
+  var $ = function (id) { return document.getElementById(id); };
+  var bar = view.querySelector(".iv-bar");
+
+  var css = document.createElement("style");
+  css.textContent =
+    "#imgView{background:#fff;color:#111}" +
+    "#imgView .iv-top{color:#111;border-bottom:1px solid #eee}" +
+    "#imgView .iv-btn,#imgView .iv-name,#imgView .iv-act{color:#111}" +
+    "#imgView .iv-time,#imgView .iv-count{color:#667}" +
+    "#imgView #imgClose{order:9}" +
+    "#imgView .iv-nav{background:#eef0ef;color:#111}" +
+    "#imgView .iv-th{background-color:#eee}#imgView .iv-th.on{border-color:#0a9d12}" +
+    "#imgView .iv-cap{flex:none;max-height:64px;overflow:auto;text-align:center;font-size:14px;color:#445;padding:6px 16px;white-space:pre-wrap;word-break:break-word}" +
+    "#imgView .iv-bar{border-top:1px solid #eee}" +
+    "#imgView #ivShare,#imgView #ivChat,#imgView #ivDel,#imgView .iv-mid,#imgView .iv-wide{display:none}" +
+    "#imgView .iv-menu{position:absolute;right:10px;bottom:78px;background:#fff;border:1px solid #ddd;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.15);padding:6px;z-index:5;min-width:180px}" +
+    "#imgView .iv-menu button{display:block;width:100%;text-align:left;border:0;background:none;color:#111;font:inherit;font-size:15px;padding:10px 12px;cursor:pointer}" +
+    "#imgView .iv-menu .row{display:flex}#imgView .iv-menu .row button{font-size:20px;padding:6px;text-align:center}" +
+    "@media (min-width:600px){" +
+    "#imgView .iv-top{padding-right:420px}#imgView #imgClose{position:absolute;right:8px;top:10px}#imgView .iv-count{display:none}" +
+    "#imgView .iv-bar{position:absolute;top:8px;right:52px;border:0;padding:0;gap:2px}" +
+    "#imgView .iv-bar .iv-act{padding:8px}#imgView .iv-bar .iv-act span{display:none}" +
+    "#imgView .iv-bar .iv-mid{display:flex}" +
+    "#imgView .iv-menu{top:58px;bottom:auto}}" +
+    "@media (min-width:1000px){#imgView .iv-bar .iv-wide{display:flex}}";
+  document.head.appendChild(css);
+
+  var cap = document.createElement("div");
+  cap.className = "iv-cap";
+  view.insertBefore(cap, $("ivStrip"));
+
+  var big = $("imgBig");
+  function zoomed() {
+    var s = /scale\(([\d.]+)\)/.exec(big.style.transform || "");
+    return !!s && Number(s[1]) > 1.01;
+  }
+  new MutationObserver(function () { cap.style.visibility = zoomed() ? "hidden" : "visible"; })
+    .observe(big, { attributes: true, attributeFilter: ["style"] });
+
+  var menu = null;
+  function closeMenu() { if (menu) { menu.remove(); menu = null; } }
+  function current() { return ivList[ivPos]; }
+  function closeViewer() {
+    closeMenu();
+    $("imgClose").onclick();
+    if (typeof galClose !== "undefined" && galClose) { galClose(); galClose = null; }
+  }
+  function showInChat() {
+    var m = current();
+    if (!m) return;
+    closeViewer();
+    goToMessage(m.id, m.created_at);
+  }
+  // uses the same action as selecting the message in the chat
+  function onMessage(buttonId) {
+    var m = current();
+    if (!m) return;
+    if (!byId[m.id]) { toast("Tap Show in chat first"); return; }
+    closeViewer();
+    selected = {};
+    selected[m.id] = true;
+    updateSelUI();
+    $(buttonId).onclick();
+  }
+
+  function make(id, path, label, cls, fn) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.id = id;
+    b.className = "iv-act" + (cls ? " " + cls : "");
+    b.setAttribute("aria-label", label);
+    b.innerHTML = icon(path) + "<span>" + label + "</span>";
+    b.onclick = fn;
+    return b;
+  }
+  var ZOOM = '<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/><line x1="8" y1="11" x2="14" y2="11"/><line x1="11" y1="8" x2="11" y2="14"/>';
+  var CHAT = '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>';
+  var PIN = '<path d="M9 4h6l-1 6 3 4H7l3-4z"/><line x1="12" y1="14" x2="12" y2="21"/>';
+  var SMILE = '<circle cx="12" cy="12" r="9"/><path d="M8 14s1.500 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.010" y2="9"/><line x1="15" y1="9" x2="15.010" y2="9"/>';
+  var MORE = '<circle cx="12" cy="5" r="1.500"/><circle cx="12" cy="12" r="1.500"/><circle cx="12" cy="19" r="1.500"/>';
+
+  var zoom = make("ivZoom", ZOOM, "Zoom", "iv-mid", function () {
+    if (zoomed() && big.resetZoom) { big.resetZoom(); return; }
+    for (var i = 0; i < 4; i++) big.dispatchEvent(new WheelEvent("wheel", { deltaY: -200, cancelable: true }));
+  });
+  var inChat = make("ivShow", CHAT, "Show in chat", "iv-wide", showInChat);
+  var reply = make("ivReply", P.reply, "Reply", "", function () { onMessage("selReply"); });
+  var star = make("ivStar", P.star, "Star", "iv-mid", function () { onMessage("selStar"); });
+  var pin = make("ivPin", PIN, "Pin", "iv-wide", function () { onMessage("selPin"); });
+  var react = make("ivReact", SMILE, "React", "iv-wide", function () { openMenu(true); });
+  var fwd = make("ivFwd", P.fwd, "Forward", "", function () { onMessage("selFwd"); });
+  var more = make("ivMore", MORE, "More", "", function () { openMenu(false); });
+  var save = $("ivSave");
+  save.innerHTML = icon(P.download) + "<span>Download</span>";
+  [zoom, inChat, reply, star, pin, react, fwd, save, more].forEach(function (b) { bar.appendChild(b); });
+
+  function item(parent, label, fn) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.textContent = label;
+    b.onclick = function () { closeMenu(); fn(); };
+    parent.appendChild(b);
+  }
+  function openMenu(onlyReact) {
+    if (menu) { closeMenu(); return; }
+    var m = current();
+    if (!m) return;
+    var real = byId[m.id] || m;
+    menu = document.createElement("div");
+    menu.className = "iv-menu";
+    var row = document.createElement("div");
+    row.className = "row";
+    QUICK.forEach(function (em) { item(row, em, function () { sendReaction(m.id, em); toast("Reacted " + em); }); });
+    menu.appendChild(row);
+    if (!onlyReact) {
+      item(menu, real.starred ? "Unstar" : "Star", function () { onMessage("selStar"); });
+      var pinned = pins.some(function (p) { return Number(p.message_id) === m.id; });
+      item(menu, pinned ? "Unpin" : "Pin", function () { onMessage("selPin"); });
+      item(menu, "Show in chat", showInChat);
+      item(menu, "Share", function () { $("ivShare").click(); });
+      if ($("ivDel").style.display !== "none") item(menu, "Delete", function () { $("ivDel").click(); });
+    }
+    view.appendChild(menu);
+  }
+  view.addEventListener("pointerdown", function (e) {
+    if (menu && !menu.contains(e.target) && !bar.contains(e.target)) closeMenu();
+  });
+
+  var draw = window.ivDraw;
+  window.ivDraw = function () {
+    closeMenu();
+    draw.apply(this, arguments);
+    var m = current();
+    cap.textContent = (m && m.text) || "";
+    cap.style.display = cap.textContent ? "block" : "none";
+    cap.style.visibility = "visible";
+  };
+})();
