@@ -1,7 +1,11 @@
 /* Light photo screen for chats and groups: caption (hides on zoom), and more actions under the 3 dots. */
 (function () {
+function start() {
+  var api = window.__mcPhoto;
   var view = document.getElementById("imgView");
-  if (!view || typeof window.ivDraw !== "function") return;
+  if (!view || !api) return;
+  var icon = api.icon, P = api.P, QUICK = api.quick, toast = api.toast;
+  var goToMessage = api.goTo, sendReaction = api.react;
   var $ = function (id) { return document.getElementById(id); };
   var bar = view.querySelector(".iv-bar");
 
@@ -43,11 +47,11 @@
 
   var menu = null;
   function closeMenu() { if (menu) { menu.remove(); menu = null; } }
-  function current() { return ivList[ivPos]; }
+  function current() { return api.list()[api.pos()]; }
   function closeViewer() {
     closeMenu();
     $("imgClose").onclick();
-    if (typeof galClose !== "undefined" && galClose) { galClose(); galClose = null; }
+    api.closeGallery();
   }
   function showInChat() {
     var m = current();
@@ -59,11 +63,9 @@
   function onMessage(buttonId) {
     var m = current();
     if (!m) return;
-    if (!byId[m.id]) { toast("Tap Show in chat first"); return; }
+      if (!api.byId()[m.id]) { toast("Tap Show in chat first"); return; }
     closeViewer();
-    selected = {};
-    selected[m.id] = true;
-    updateSelUI();
+    api.select(m.id);
     $(buttonId).onclick();
   }
 
@@ -109,7 +111,7 @@
     if (menu) { closeMenu(); return; }
     var m = current();
     if (!m) return;
-    var real = byId[m.id] || m;
+    var real = api.byId()[m.id] || m;
     menu = document.createElement("div");
     menu.className = "iv-menu";
     var row = document.createElement("div");
@@ -118,7 +120,7 @@
     menu.appendChild(row);
     if (!onlyReact) {
       item(menu, real.starred ? "Unstar" : "Star", function () { onMessage("selStar"); });
-      var pinned = pins.some(function (p) { return Number(p.message_id) === m.id; });
+      var pinned = api.pins().some(function (p) { return Number(p.message_id) === m.id; });
       item(menu, pinned ? "Unpin" : "Pin", function () { onMessage("selPin"); });
       item(menu, "Show in chat", showInChat);
       item(menu, "Share", function () { $("ivShare").click(); });
@@ -130,13 +132,15 @@
     if (menu && !menu.contains(e.target) && !bar.contains(e.target)) closeMenu();
   });
 
-  var draw = window.ivDraw;
-  window.ivDraw = function () {
+  api.wrapDraw(function (draw, args) {
     closeMenu();
-    draw.apply(this, arguments);
+    draw.apply(null, args);
     var m = current();
     cap.textContent = (m && m.text) || "";
     cap.style.display = cap.textContent ? "block" : "none";
-    cap.style.visibility = "visible";
-  };
+      cap.style.visibility = "visible";
+  });
+}
+if (window.__mcPhoto) start();
+else document.addEventListener("mc-photo", start, { once: true });
 })();
