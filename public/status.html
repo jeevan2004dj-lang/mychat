@@ -161,7 +161,14 @@
   @keyframes svpop { 0% { transform: scale(0.3); opacity: 0; } 25% { transform: scale(1.2); opacity: 1; } 50% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.4) translateY(-40px); opacity: 0; } }
   .sv-mini { position: absolute; left: 50%; bottom: 90px; margin-left: -11px; color: #ff3b5c; z-index: 5; pointer-events: none; opacity: 0; animation: svfloat 1.2s ease-out forwards; }
   .vw-ov { animation: vwfade .25s ease; }
-  .vw-ov .st-sheet { animation: vwup .32s cubic-bezier(.2, .8, .2, 1); }
+   .st-sheet-ov.vw-ov { align-items: flex-end; justify-content: center; }
+  .st-sheet-ov.vw-ov .st-sheet { height: 60%; max-height: 60%; border-radius: 16px 16px 0 0; padding-top: 0; animation: vwup .5s cubic-bezier(.25, .8, .25, 1); }
+  .vw-ov .st-sheet-list { flex: 1; }
+  .vw-grip { flex: none; padding: 10px 0 4px; touch-action: none; cursor: grab; }
+  .vw-grip::before { content: ""; display: block; width: 40px; height: 4px; border-radius: 2px; margin: 0 auto; background: rgba(128, 128, 128, 0.5); }
+  .st-sheet-ov.vw-ov.vw-out { animation: none; background: transparent; transition: background .5s; }
+  .st-sheet-ov.vw-ov.vw-out .st-sheet { animation: vwdown .5s cubic-bezier(.25, .8, .25, 1) forwards; }
+  @keyframes vwdown { to { transform: translateY(100%); } }
   @keyframes vwfade { from { background-color: transparent; } }
   @keyframes vwup { from { transform: translateY(100%); } }
   @keyframes svfloat { 0% { transform: translate(0, 0) scale(0.6); opacity: 0; } 20% { opacity: 1; } 100% { transform: translate(var(--dx), -260px) scale(1.2); opacity: 0; } }
@@ -1689,6 +1696,10 @@ function openEmojiOld(parent, onPick) {
       gr.appendChild(b);
     });
   }
+  sbox.style.display = "none";
+  new MutationObserver(function () {
+    if (sh.list.scrollHeight > sh.list.clientHeight + 2) sbox.style.display = "flex";
+  }).observe(sh.list, { childList: true });
   sb.oninput = draw;
   draw();
   sh.list.appendChild(gr);
@@ -5060,10 +5071,24 @@ function openViews() {
   applyPause();
   var sh = openSheet(viewer.ov, "", []);
   sh.ov.classList.add("vw-ov");
-  sh.ov.onclick = function (e) {
-    if (e.target !== sh.ov) return;
-    sh.close();
-    if (viewer) { viewer.sheet = false; applyPause(); }
+  function shut() {
+    if (sh.ov.classList.contains("vw-out")) return;
+    sh.ov.classList.add("vw-out");
+    setTimeout(function () { sh.close(); if (viewer) { viewer.sheet = false; applyPause(); } }, 500);
+  }
+  sh.ov.onclick = function (e) { if (e.target === sh.ov) shut(); };
+  var card = sh.ov.firstChild, grip = mk("div", "vw-grip"), y0 = null, dy = 0;
+  card.insertBefore(grip, card.firstChild);
+  grip.onpointerdown = function (e) { y0 = e.clientY; dy = 0; grip.setPointerCapture(e.pointerId); };
+  grip.onpointermove = function (e) {
+    if (y0 === null) return;
+    dy = Math.max(0, e.clientY - y0);
+    card.style.transform = "translateY(" + dy + "px)";
+  };
+  grip.onpointerup = grip.onpointercancel = function () {
+    if (y0 === null) return;
+    y0 = null;
+    if (dy > 70) shut(); else card.style.transform = "";
   };
 
   var sbox = mk("div");
