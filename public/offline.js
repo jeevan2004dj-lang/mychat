@@ -35,6 +35,7 @@ var seqN = 0;
 var urls = {};
 var memBlobs = {};
 var saving = {};
+var xhrs = {}, stopped = {};
 var downAt = 0;
 var bc = null;
 try { bc = new BroadcastChannel("mychat-outbox"); } catch (e) { bc = null; }
@@ -331,6 +332,49 @@ function stripItem(item) {
   return c;
 }
 
+/* ---------- stop an upload, then retry it ---------- */
+function stopHere(cid) {
+  stopped[cid] = true;
+  prog[cid] = 0;
+  if (xhrs[cid]) xhrs[cid].abort();
+}
+function allow(cid) {
+  delete stopped[cid];
+  if (bc) { try { bc.postMessage({ t: "go", cid: cid }); } catch (e) {} }
+}
+async function cancel(cid) {
+  var item = await idbGet("outbox", cid);
+  if (!item || !item.upload) return;   // already uploaded, too late to stop
+  stopHere(cid);
+  if (bc) { try { bc.postMessage({ t: "stop", cid: cid }); } catch (e) {} }
+  await failItem(item, "Stopped");
+}
+function stopRing(ov, cid) {
+  var t = ov.querySelector(".pr-t");
+  if (!t) return ov;
+  t.style.display = "none";
+  var b = document.createElement("button");
+  b.type = "button";
+  b.setAttribute("aria-label", "Stop sending");
+  b.textContent = "\u2715";
+  b.style.cssText = "position:absolute;width:44px;height:44px;border:0;border-radius:50%;background:none;color:#1c2a21;font-size:20px;cursor:pointer;padding:0";
+  b.onclick = function (e) { e.stopPropagation(); cancel(cid); };
+  t.parentNode.appendChild(b);
+  return ov;
+}
+function retryRing(cid) {
+  var ov = document.createElement("div");
+  ov.className = "pend-ov";
+  var b = document.createElement("button");
+  b.type = "button";
+  b.setAttribute("aria-label", "Retry");
+  b.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>';
+  b.style.cssText = "width:56px;height:56px;border:0;border-radius:50%;background:rgba(255,255,255,0.92);color:#1c2a21;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0";
+  b.onclick = function (e) { e.stopPropagation(); retry(cid); };
+  ov.appendChild(b);
+  return ov;
+}
+
 // Delete button on a failed message
 async function discard(cid) {
   await removeItem(cid);
@@ -338,6 +382,7 @@ async function discard(cid) {
 }
 // Retry button on a failed message
 async function retry(cid) {
+  allow(cid);
   var item = await idbGet("outbox", cid);
   if (!item) return;
   item.status = "waiting";
@@ -444,6 +489,8 @@ function uploadBlob(blob, kind, name, cid) {
         else resolve(null);
       };
       x.onerror = function () { resolve(null); };
+      x.onabort = function () { resolve(null); };
+      if (cid) xhrs[cid] = x;
       x.send(fd);
     } catch (e) { resolve(null); }
   });
@@ -485,6 +532,7 @@ if (!textOnly && item.tries >= MAX_TRIES) return failItem(item, msg || "Could no
 // one item. gives "ok" | "retry" | "failed" | "net"
 async function sendItem(item) {
   if (!navigator.onLine || !canSend()) return "net";
+   if (stopped[item.cid]) return failItem(item, "Stopped");
   item.status = "sending";
   await saveItem(item);
   try {
@@ -492,7 +540,8 @@ async function sendItem(item) {
           var blob = memBlobs[item.cid] || await idbGet("blobs", item.cid);
       if (!blob) return failItem(item, "File is missing");
      var url = await uploadBlob(blob, item.upload.kind, item.upload.name, item.cid);
-      if (!url) {
+           if (stopped[item.cid]) return failItem(item, "Stopped");
+       if (!url) {
         if (!navigator.onLine) { item.status = "waiting"; await saveItem(item); return "net"; }
         return retryItem(item, "Upload failed");
       }
@@ -570,7 +619,12 @@ function changed(fromOther) {
   if (!fromOther && bc) { try { bc.postMessage({ t: "c" }); } catch (e) {} }
   updateBanner();
 }
-if (bc) bc.onmessage = function () { changed(true); };
+if (bc) bc.onmessage = function (e) {
+  var d = e.data || {};
+  if (d.t === "stop") stopHere(d.cid);
+  else if (d.t === "go") delete stopped[d.cid];
+  else changed(true);
+};
 
 /* ---------- "No internet" banner ---------- */
 var bn = null;
@@ -654,6 +708,8 @@ window.MyChatOffline = {
   enqueue: enqueue,
   list: list,
   retry: retry,
+  stopRing: stopRing,
+  retryRing: retryRing,
   discard: discard,
   flush: flush,
   toMessage: toMessage,
