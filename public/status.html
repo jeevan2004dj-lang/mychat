@@ -150,7 +150,7 @@
 
   .vw-row { display: flex; align-items: center; gap: 12px; padding: 8px 16px; }
   .vw-nm { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .vw-tm { font-size: 12px; color: inherit; opacity: .6; flex: none; }
+  .vw-tm { font-size: 12px; color: inherit; opacity: .8; flex: none; }
   .sv-reply { display: flex; align-items: center; gap: 8px; width: 100%; padding: 0 12px; box-sizing: border-box; }
   .sv-rin { flex: 1; min-width: 0; box-sizing: border-box; border: 1px solid rgba(255, 255, 255, 0.6); outline: none; border-radius: 24px; padding: 11px 16px; font-size: 16px; font-family: inherit; background: rgba(0, 0, 0, 0.35); color: #fff; }
   .sv-rin::placeholder { color: rgba(255, 255, 255, 0.75); }
@@ -160,6 +160,10 @@
   .sv-pop svg { width: 120px; height: 120px; }
   @keyframes svpop { 0% { transform: scale(0.3); opacity: 0; } 25% { transform: scale(1.2); opacity: 1; } 50% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.4) translateY(-40px); opacity: 0; } }
   .sv-mini { position: absolute; left: 50%; bottom: 90px; margin-left: -11px; color: #ff3b5c; z-index: 5; pointer-events: none; opacity: 0; animation: svfloat 1.2s ease-out forwards; }
+  .vw-ov { animation: vwfade .25s ease; }
+  .vw-ov .st-sheet { animation: vwup .32s cubic-bezier(.2, .8, .2, 1); }
+  @keyframes vwfade { from { background-color: transparent; } }
+  @keyframes vwup { from { transform: translateY(100%); } }
   @keyframes svfloat { 0% { transform: translate(0, 0) scale(0.6); opacity: 0; } 20% { opacity: 1; } 100% { transform: translate(var(--dx), -260px) scale(1.2); opacity: 0; } }
 </style>
 <style>
@@ -1270,7 +1274,8 @@ function loadHomeColors() {
     if (changed && feed.me.id) drawList();
   }).catch(function () {});
 }
-loadHomeColors();
+if (!localStorage.getItem("mychat_avc_home:" + token.slice(-12))) loadHomeColors();
+else try { homeColors = JSON.parse(localStorage.getItem("mychat_avc_home:" + token.slice(-12))) || {}; } catch (e) {}
 function avatarEl(u, ring, size) {
   var a = mk("div", "st-av" + (ring ? " " + ring : ""));
   a.style.width = size + "px";
@@ -4071,13 +4076,21 @@ function startAud(it) {
 
 function paintEye(it) {
   if (!viewer || !viewer.eye || cur() !== it) return;
+  function part(icon, n, color) {
+    if (!n) return "";
+    return "<span style=\"display:flex;align-items:center;gap:5px;margin-left:8px\"><span style=\"display:flex;" +
+      (color ? "color:" + color : "") + "\">" + ico(icon, 18) + "</span>" + n + "</span>";
+  }
   viewer.eye.innerHTML = ico(P.eye, 18) + "<span>" + it.views + "</span>" +
-    "<span style=\"margin-left:10px\">\u2764\uFE0F " + (it.likes || 0) + "</span>";
+    part(P.heart, it.likes, "#ff3b5c") + part(P.comment, it.replied) + part(P.share, it.shared);
 }
 function loadLikes(it) {
   api("GET", "/" + it.id + "/views").then(function (r) {
     if (!r.ok) return;
-    it.likes = (r.data.views || []).filter(function (v) { return v.liked; }).length;
+    var v = r.data.views || [];
+    it.likes = v.filter(function (x) { return x.liked; }).length;
+    it.replied = v.filter(function (x) { return x.replies && x.replies.length; }).length;
+    it.shared = v.filter(function (x) { return x.shared_ms > 0; }).length;
     paintEye(it);
   }).catch(function () {});
 }
@@ -5046,6 +5059,7 @@ function openViews() {
   viewer.sheet = true;
   applyPause();
   var sh = openSheet(viewer.ov, "", []);
+  sh.ov.classList.add("vw-ov");
   sh.ov.onclick = function (e) {
     if (e.target !== sh.ov) return;
     sh.close();
@@ -5066,11 +5080,12 @@ function openViews() {
   sh.ov.firstChild.insertBefore(bar, sh.list);
 
   var rows = [], sel = "all", openId = 0;
-  var tabs = [["all", ""], ["view", P.eye], ["like", P.heart], ["reply", P.comment], ["down", P.download]];
+  var tabs = [["all", ""], ["view", P.eye], ["like", P.heart], ["reply", P.comment], ["share", P.share], ["down", P.download]];
   function has(v, k) {
     if (k === "like") return v.liked;
     if (k === "reply") return v.replies.length > 0;
     if (k === "down") return v.down_ms > 0;
+    if (k === "share") return v.shared_ms > 0;
     return true;
   }
   function paintBar() {
@@ -5100,7 +5115,7 @@ function openViews() {
   function line(label, ms) {
     var d = mk("div");
     d.style.cssText = "display:flex;justify-content:space-between;padding:4px 16px 2px 72px;font-size:14px;";
-    var a = mk("span"); a.textContent = label; a.style.opacity = ".6";
+    var a = mk("span"); a.textContent = label; a.style.opacity = ".8";
     var c = mk("span"); c.textContent = clock(ms);
     d.appendChild(a); d.appendChild(c);
     sh.list.appendChild(d);
@@ -5125,9 +5140,10 @@ function openViews() {
       var t = mk("div", "vw-tm"); t.textContent = "Viewed " + clock(v.viewed_ms);
       mid.appendChild(n); mid.appendChild(t);
       row.appendChild(mid);
-      if (v.liked) row.appendChild(mark(P.heart, "#ff3b5c", true));
-      if (v.replies.length) row.appendChild(mark(P.comment, "var(--sub, #6b7a72)"));
-      if (v.down_ms) row.appendChild(mark(P.download, "var(--sub, #6b7a72)"));
+      if (v.liked) row.appendChild(mark(P.heart, "#ff3b5c"));
+      if (v.replies.length) row.appendChild(mark(P.comment, "inherit"));
+      if (v.down_ms) row.appendChild(mark(P.download, "inherit"));
+      if (v.shared_ms) row.appendChild(mark(P.share, "inherit"));
       row.onclick = function () { openId = openId === v.user_id ? 0 : v.user_id; draw(); };
       sh.list.appendChild(row);
       if (openId !== v.user_id) return;
@@ -5139,6 +5155,7 @@ function openViews() {
         m.style.cssText = "margin:4px 16px 4px 72px;padding:6px 12px;border-radius:12px;background:rgba(128,128,128,0.12);font-size:14px;word-break:break-word;";
         sh.list.appendChild(m);
       });
+      if (v.shared_ms) line("Shared", v.shared_ms);
       if (v.down_ms) line("Downloaded", v.down_ms);
     });
   }
