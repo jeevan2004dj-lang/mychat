@@ -253,8 +253,13 @@ function ensureDom() {
     d.style.background = c;
     d.setAttribute("data-c", c);
     d.onclick = function () { S.color = c; paintTop(); };
-    colRow.appendChild(d);
+      colRow.appendChild(d);
   });
+  var clr = el("button", "", "Clear all");
+  clr.type = "button";
+  clr.style.cssText = "border:0;border-radius:16px;padding:7px 12px;background:#FCEBEB;color:#A32D2D;font-size:13px;font-weight:600;font-family:inherit;white-space:nowrap;cursor:pointer";
+  clr.onclick = function () { clearDraw(); };
+  colRow.appendChild(clr);
   root.appendChild(colRow);
 
   cropRow = el("div", "mm-row");
@@ -556,12 +561,32 @@ function setMode(m) {
 }
 
 /* ---------- Image tools ---------- */
+function copyCv(o) {
+  var c = document.createElement("canvas");
+  c.width = o.width;
+  c.height = o.height;
+  c.getContext("2d").drawImage(o, 0, 0);
+  return c;
+}
+function keepClean(it) {
+  if (!it.clean && it.cv) it.clean = copyCv(it.cv);
+}
+function clearDraw() {
+  var it = cur();
+  if (!it.clean) return;
+  pushHist(it);
+  it.cv = copyCv(it.clean);
+  it.clean = null;
+  makeThumb(it);
+  paint();
+}
 function pushHist(it) {
   if (!it.cv) return;
   var c = document.createElement("canvas");
   c.width = it.cv.width;
   c.height = it.cv.height;
   c.getContext("2d").drawImage(it.cv, 0, 0);
+  c.clean = it.clean;
   it.hist.push(c);
   if (it.hist.length > 6) it.hist.shift();
   it.ops++;
@@ -579,6 +604,7 @@ function undo() {
   var it = cur();
   if (!it.hist.length) return;
   it.cv = it.hist.pop();
+  it.clean = it.cv.clean || null;
   it.ops = Math.max(0, it.ops - 1);
   makeThumb(it);
   paint();
@@ -596,6 +622,16 @@ function rotate() {
   x.rotate(Math.PI / 2);
   x.drawImage(o, 0, 0);
   it.cv = c;
+  if (it.clean) {
+    var k = document.createElement("canvas");
+    k.width = c.width;
+    k.height = c.height;
+    var kx = k.getContext("2d");
+    kx.translate(k.width, 0);
+    kx.rotate(Math.PI / 2);
+    kx.drawImage(it.clean, 0, 0);
+    it.clean = k;
+  }
   makeThumb(it);
   paint();
 }
@@ -633,6 +669,7 @@ function bindDraw(it) {
   cv.onpointerdown = function (e) {
     if (S.mode === "draw") {
       e.preventDefault();
+      keepClean(it);
       pushHist(it);
       drawing = true;
       last = pos(e);
@@ -650,6 +687,7 @@ function bindDraw(it) {
       var p = pos(e);
       var t = window.prompt("Type your text", "");
       if (t && t.trim()) {
+           keepClean(it);
         pushHist(it);
         drawText(cv, t.trim(), p);
         makeThumb(it);
@@ -712,6 +750,7 @@ function exitCrop(apply) {
     var c = S.cropper.getCroppedCanvas({ maxWidth: MAX_SIDE, maxHeight: MAX_SIDE });
     if (c && c.width > 0 && c.height > 0) {
       pushHist(it);
+            it.clean = null;
       it.cv = c;
     }
   }
