@@ -843,6 +843,7 @@ if (window.twemoji) {
 </script>
 <script src="/socket.io/socket.io.js"></script>
 <script src="filestore.js"></script>
+<script src="typing.js"></script>
 <script src="offline.js"></script>
 <script src="media.js"></script>
 <script src="report.js"></script>
@@ -1000,6 +1001,7 @@ function paintStatus() {
   } else {
     $("st").textContent = names.length + " people are typing...";
   }
+  MyDots.set(msgs, names.length > 0);
 }
 function sendTyping(on) {
   if (!socket) return;
@@ -2107,7 +2109,8 @@ function buildRow(m, showName) {
   var mine = m.sender_id === myId;
   var row = document.createElement("div");
   row.className = "mrow " + (mine ? "out" : "in") + (selected[m.id] ? " sel" : "");
-  row.setAttribute("data-id", String(m.id));
+row.setAttribute("data-id", String(m.id));
+MyDots.apply(row, m.client_id || m.id, mine);
 
   var col = document.createElement("div");
   col.className = "mcol";
@@ -2439,7 +2442,7 @@ function render(mode) {
     prevM = m.is_system ? null : m;
     frag.appendChild(rowEl);
   });
-  msgs.replaceChildren(frag);
+MyDots.draw(msgs, frag);
   highlightAll();
   if (mode === "bottom") stick = true;
   if (stick) {
@@ -6216,7 +6219,12 @@ function connectSocket() {
         return true;
       });
     }
-    addMessages([m]);
+  MyDots.mark(m.client_id || m.id);
+if (!mine) {
+  delete typers[m.sender_id];
+  if (!Object.keys(typers).length) MyDots.set(msgs, false);
+}
+addMessages([m]);
     render(mine || wasNear ? "bottom" : "keep");
     if (!mine && !wasNear) { newCount++; updateDown(); }
     delete typers[m.sender_id];
@@ -6397,7 +6405,8 @@ function loadQueue(redraw) {
       var raw = MyChatOffline.toMessage(it, myId, "You");
       if (!raw) return;
       var m = norm(raw);
-      m.queued = true;
+   m.queued = true;
+MyDots.mark(m.client_id || m.id);
       qIds[m.id] = true;
       byId[m.id] = m;
       messages.push(m);
