@@ -2355,10 +2355,11 @@ async function loadLive(quiet) {
     var res = await fetch("/api/live/" + chatId, { headers: { Authorization: "Bearer " + token } });
     if (res.status === 401) { logout(); return; }
     var d = await res.json();
-    (d.items || []).forEach(function (r) {
+    var was = JSON.stringify(liveMap);
+(d.items || []).forEach(function (r) {
       liveMap[Number(r.message_id)] = { ends_ms: Number(r.ends_ms), stopped: Number(r.stopped) ? 1 : 0, last_ms: Number(r.last_ms) || 0 };
     });
-   if (!quiet && Object.keys(liveMap).length) render("keep");
+ if (!quiet && JSON.stringify(liveMap) !== was) render("keep");
     syncWatch();
   } catch (e) {}
 }
@@ -2513,10 +2514,13 @@ function getRow(m) {
   c.el.classList.toggle("sel", !!selected[m.id]);
   return c.el;
 }
+function viewSig() {
+  try {
+    var busy = messages.some(function (x) { return x.auto_reply; }) ? busyPic : 0;
+    return JSON.stringify([messages, pins, starred, unreadFrom, hasOlder, hasNewer, busy, otherName, otherAvatar]);
+  } catch (e) { return String(Math.random()); }
+}
 function render(mode) {
-  (window.__r = window.__r || []).push(Math.round(performance.now() / 100) / 10 + "s " + (new Error().stack.split("\n")[2] || "").trim().split(" ")[1]);
-  clearTimeout(window.__rt);
-  window.__rt = setTimeout(function () { alert(window.__r.join("\n")); }, 6000);
   var distBottom = msgs.scrollHeight - msgs.scrollTop;
   var anchorId = null, anchorOff = 0;
   var mt0 = msgs.getBoundingClientRect().top;
@@ -2641,6 +2645,7 @@ MyDots.draw(msgs, frag);
   }
     updateDown();
   snap();
+  window.__sig = viewSig();
 }
 function redrawRow(m) {
   var old = msgs.querySelector('.mrow[data-id="' + m.id + '"]');
@@ -3782,7 +3787,7 @@ function loadBusyPic() {
       else if (g === "boy") n = (busyPic >= 7 && busyPic <= 12) ? busyPic : 7 + Math.floor(Math.random() * 6);
       if (n !== busyPic) {
         busyPic = n;
-        if (messages.some(function (x) { return x.auto_reply; })) render("keep");
+        if (!window.__quick && messages.some(function (x) { return x.auto_reply; })) render("keep");
       }
     }).catch(function () {});
 }
@@ -5871,7 +5876,7 @@ async function loadOld() {
     paintPins();
     applyBlock();
     var away = !stick;
-    render(away ? "keep" : "bottom");
+    if (viewSig() !== window.__sig) render(away ? "keep" : "bottom");
     var ul = $("unreadLine");
     if (ul) {
       unreadAt = Date.now();
