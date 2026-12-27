@@ -3568,6 +3568,7 @@ async function fileInUse(url, selfId, cut, selfGid) {
     ["SELECT 1 FROM broadcast_scheduled WHERE media_url = ? LIMIT 1", [url]], // BROADCAST
     ["SELECT 1 FROM group_scheduled WHERE media_url = ? LIMIT 1", [url]],
      ["SELECT 1 FROM status_posts WHERE media_url = ? LIMIT 1", [url]],
+            ["SELECT 1 FROM status_posts WHERE audio_url = ? LIMIT 1", [url]],
       ["SELECT 1 FROM status_scheduled WHERE media_url = ? LIMIT 1", [url]],
       ["SELECT 1 FROM users WHERE avatar_url = ? LIMIT 1", [url]],
       ["SELECT 1 FROM chat_groups WHERE avatar_url = ? LIMIT 1", [url]],
