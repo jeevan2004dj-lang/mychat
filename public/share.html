@@ -124,6 +124,27 @@ body.job .sh-jobs .sh-bot{display:flex}
   body.job .sh-step>*{width:100%;margin:0}
 }
   .sh-split{display:none}
+/* Send to page, same look as the Forward page */
+#pick .sh-hd{position:relative;height:80px;padding:0 8px 14px;background:#dff3e4;font-size:18px;color:#0a5d10}
+#pick .sh-hd button{color:#0a5d10}
+#pick .sh-hd::before,#pick .sh-hd::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:22px;pointer-events:none;background-size:100% 100%}
+#pick .sh-hd::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 340 22' preserveAspectRatio='none'%3E%3Cpath fill='%231D9E75' fill-opacity='.2' d='M0 4C70-6 130 20 210 10S300-2 340 6V22H0Z'/%3E%3C/svg%3E")}
+#pick .sh-hd::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 340 22' preserveAspectRatio='none'%3E%3Cpath fill='%23ffffff' d='M0 15C80 8 150 22 230 16S310 13 340 15V22H0Z'/%3E%3C/svg%3E")}
+#pick .sh-sb{border-bottom:0;padding:12px 16px 8px}
+#botNames{flex:none;display:flex;gap:8px;overflow-x:auto;padding:4px 16px 0;scrollbar-width:none}
+#botNames:empty{display:none}
+#botNames .chip{width:58px}
+#botNames .chip .sh-av{width:46px;height:46px}
+#pick .sh-list{padding-bottom:96px}
+#pick .sh-av{width:46px;height:46px;border:1px solid #b9e3cd;color:#1c2a21;font-weight:500}
+#pick .sh-av.c0{background-color:#e1fbe1}
+#pick .sh-av.c1{background-color:#eee0fd}
+#pick .sh-av.c2{background-color:#fdf4d5}
+#pick .sh-av.c3{background-color:#ddf2fd}
+#pick .sh-av.c4{background-color:#fde2e8}
+#pick .sh-row.on .sh-ck{background:#0a7d10;border-color:#0a7d10}
+#pick .sh-bot{position:absolute;right:18px;bottom:18px;width:auto;margin:0;padding:0;border:0;background:none}
+#pick .sh-go{width:60px;height:60px;background:#0a7d10;box-shadow:0 3px 10px rgba(0,0,0,.25)}
 </style>
 </head>
 <body>
@@ -149,9 +170,9 @@ body.job .sh-jobs .sh-bot{display:flex}
         <input id="searchInp" type="text" placeholder="Search chats and groups" autocomplete="off">
       </div>
     </div>
+       <div id="botNames"></div>
     <div class="sh-list" id="list"></div>
     <div class="sh-bot" id="bot">
-      <div class="names" id="botNames"></div>
       <button type="button" class="sh-go" id="nextBtn" aria-label="Next"></button>
     </div>
   </div>
@@ -443,10 +464,10 @@ function selected() {
 function updateBot() {
   var s = selected();
   $("bot").style.display = s.length ? "flex" : "none";
-   $("botNames").innerHTML = "";
+  $("botNames").innerHTML = "";
   s.forEach(function (x) {
     var av = document.createElement("div");
-    av.className = "sh-av";
+    av.className = "sh-av c" + (all.indexOf(x) % 5);
     setAv(av, x.av, x.name);
     $("botNames").appendChild(chip(av, x.name, function () {
       delete sel[x.t + x.id];
@@ -460,7 +481,7 @@ function makeRow(x) {
   var r = document.createElement("div");
   r.className = "sh-row" + (sel[key] ? " on" : "");
   var av = document.createElement("div");
-  av.className = "sh-av";
+  av.className = "sh-av c" + (all.indexOf(x) % 5);
   setAv(av, x.av, x.name);
   var nm = document.createElement("div");
   nm.className = "sh-nm";
