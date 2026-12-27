@@ -976,7 +976,7 @@ router.get("/:id/messages", async function (req, res) {
       const like = "%" + search.replace(/[\\%_]/g, "\\$&") + "%";
       const [sm] = await db.query(
         "SELECT gm.id, gm.created_at FROM group_messages gm " +
-        "WHERE gm.group_id = ? AND gm.deleted = 0 AND gm.is_system = 0 AND gm.text LIKE ?" + notHidden("gm") +
+        "WHERE gm.group_id = ? AND gm.deleted = 0 AND gm.is_system = 0 AND LOWER(gm.text) LIKE LOWER(?)" + notHidden("gm") +
         " AND gm.id > ? ORDER BY gm.id DESC LIMIT 500",
         [gid, like, me, vi.low]
       );
