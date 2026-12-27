@@ -2996,7 +2996,7 @@ msgs.addEventListener("scroll", function () {
   else if (stick && !hasNewer && !isNearBottom()) msgs.scrollTop = msgs.scrollHeight;
   lastTop = msgs.scrollTop;
   updateDown();
-if (userMoving && msgs.scrollTop < 4000 && hasOlder && !loadingOlder && Date.now() - (window.__rl || 0) > 150) loadOlder();
+if (userMoving && msgs.scrollTop < 1500 && hasOlder && !loadingOlder && Date.now() - (window.__rl || 0) > 150) loadOlder();
   if (hasNewer && !loadingNewer && isNearBottom()) loadNewer();
   if (unreadFrom && unreadAt && Date.now() - unreadAt > 3000 && isNearBottom()) clearUnread();
 });
@@ -5961,7 +5961,10 @@ function loadQueue(redraw) {
       return (new Date(a.created_at).getTime() - new Date(b.created_at).getTime()) || (a.id - b.id);
     });
        var after = Object.keys(qIds).length;
-    if (redraw !== false && (after !== before || after > 0)) render(after > before ? "bottom" : "keep");
+   if (redraw === false) return;
+clearTimeout(window.__qt);
+if (after < before) window.__qt = setTimeout(function () { render("keep"); }, 1500);
+else if (after !== before || after > 0) render(after > before ? "bottom" : "keep");
   });
 }
 
