@@ -361,6 +361,7 @@
   .iv-count { font-size: 13px; color: #b5b5b5; padding-right: 8px; }
   .iv-stage { flex: 1; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; }
   .imgview img#imgBig { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .imgview video#vidBig { display: none; max-width: 100%; max-height: 100%; }
   .iv-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border-radius: 50%; border: 0; background: rgba(0,0,0,0.55); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; }
   .iv-nav.prev { left: 8px; }
   .iv-nav.next { right: 8px; }
@@ -790,7 +791,7 @@ html:not([data-theme="light"]) #nm.disap::after { filter: none; }
       <span class="iv-count" id="ivCount"></span>
     </div>
     <div class="iv-stage" id="ivStage">
-      <img id="imgBig" alt="">
+      <img id="imgBig" alt=""><video id="vidBig" controls playsinline></video>
       <button class="iv-nav prev" id="ivPrev" type="button" aria-label="Previous"></button>
       <button class="iv-nav next" id="ivNext" type="button" aria-label="Next"></button>
     </div>
@@ -6585,6 +6586,7 @@ makeZoomable($("imgBig"));
   if ($("imgBig").resetZoom) $("imgBig").resetZoom();
   $("imgView").style.display = "none";
   $("imgBig").src = "";
+  try { $("vidBig").pause(); $("vidBig").removeAttribute("src"); } catch (e) {}
 };
 
 /* ---------- Image viewer (WhatsApp style) ---------- */
@@ -6597,7 +6599,7 @@ setTimeout(function () {
   var oldSave = $("ivSave").onclick, oldShare = $("ivShare").onclick;
   $("ivSave").onclick = function () {
     var t = tools(), m = ivList[ivPos];
-    if (!t || !m) { if (oldSave) oldSave(); return; }
+    if (!t || !m || !m.image_url) { if (oldSave) oldSave(); return; }
     toast("Saving photo");
     t.save({ url: m.image_url.replace("/upload/", "/upload/f_jpg,q_auto/") })
       .then(function () {}, function () { toast("Could not save"); });
@@ -6607,11 +6609,11 @@ setTimeout(function () {
     if (!m) return;
         MyChatSharePop("Share photo", "Choose where to send it.", [
            ["Send in MyChat", function () {
-        window.MyChatMedia.share(m.image_url, "photo.jpg");
+        window.MyChatMedia.share(m.image_url || m.media_url, m.image_url ? "photo.jpg" : "video.mp4");
       }],
       ["Other apps", function () {
         var t = tools();
-        if (!t) { if (oldShare) oldShare(); return; }
+        if (!t || !m.image_url) { if (oldShare) oldShare(); return; }
         toast("Preparing photo");
         t.share({ url: m.image_url.replace("/upload/", "/upload/f_jpg,w_1600,q_auto/") })
           .then(function () {}, function () { toast("Could not share"); });
@@ -6633,12 +6635,23 @@ function openViewer(id, list) {
   $("imgView").style.display = "flex";
   ivDraw();
 }
+function isVideoMsg(x) { return x.media_type === "video" && x.media_url && !x.view_once; }
+window.MyChatPlayVideo = function (m) {
+  openViewer(m.id, messages.filter(function (x) { return (x.image_url || isVideoMsg(x)) && !x.deleted && !x.file_removed; }));
+  var p = $("vidBig").play();
+  if (p && p.catch) p.catch(function () {});
+};
 function ivDraw() {
   var m = ivList[ivPos];
   if (!m) { $("imgClose").onclick(); return; }
   if ($("imgBig").resetZoom) $("imgBig").resetZoom();
-  $("imgBig").src = m.image_url;
-  if (window.MyChatFiles && isCloud(m.image_url)) {
+  var isVid = !m.image_url, vb = $("vidBig");
+  try { vb.pause(); } catch (e) {}
+  vb.style.display = isVid ? "block" : "none";
+  $("imgBig").style.display = isVid ? "none" : "block";
+  if (isVid) { vb.src = m.media_url; $("imgBig").removeAttribute("src"); }
+  else { vb.removeAttribute("src"); $("imgBig").src = m.image_url; }
+  if (!isVid && window.MyChatFiles && isCloud(m.image_url)) {
     MyChatFiles.get(m.image_url).then(function (u) {
       if (u && ivList[ivPos] === m) $("imgBig").src = u;
     }).catch(function () {});
@@ -6653,8 +6666,8 @@ function ivDraw() {
   ivList.forEach(function (x, i) {
     var t = document.createElement("div");
     t.className = "iv-th" + (i === ivPos ? " on" : "");
-      t.style.backgroundImage = 'url("' + x.image_url.replace("/upload/", "/upload/w_150,h_150,c_fill/") + '")';
-    if (window.MyChatFiles && isCloud(x.image_url)) {
+      t.style.backgroundImage = 'url("' + (x.image_url ? x.image_url.replace("/upload/", "/upload/w_150,h_150,c_fill/") : x.media_url.replace("/upload/", "/upload/so_0,w_150,h_150,c_fill/").replace(/\.[^./]+$/, ".jpg")) + '")';
+    if (x.image_url && window.MyChatFiles && isCloud(x.image_url)) {
       MyChatFiles.get(x.image_url).then(function (u) { if (u) t.style.backgroundImage = 'url("' + u + '")'; }).catch(function () {});
     }
     t.onclick = function () { ivPos = i; ivDraw(); };
@@ -6673,7 +6686,7 @@ $("ivPrev").onclick = function () { ivGo(-1); };
 $("ivNext").onclick = function () { ivGo(1); };
 
 var ivSx = null;
-$("ivStage").addEventListener("pointerdown", function (e) { ivSx = e.clientX; });
+$("ivStage").addEventListener("pointerdown", function (e) { ivSx = e.target.tagName === "VIDEO" ? null : e.clientX; });
 $("ivStage").addEventListener("pointerup", function (e) {
   if (ivSx === null) return;
   var dx = e.clientX - ivSx;
@@ -6693,17 +6706,22 @@ $("ivSave").onclick = function () {
   var m = ivList[ivPos];
   if (!m) return;
   var a = document.createElement("a");
-  a.href = m.image_url.replace("/upload/", "/upload/fl_attachment/");
-  a.download = "photo";
+  a.href = (m.image_url || m.media_url).replace("/upload/", "/upload/fl_attachment/");
+  a.download = m.image_url ? "photo" : "video";
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  toast("Downloading photo");
+  toast(m.image_url ? "Downloading photo" : "Downloading video");
 };
 
 $("ivShare").onclick = async function () {
   var m = ivList[ivPos];
   if (!m) return;
+  if (!m.image_url) {
+    if (navigator.share) { try { await navigator.share({ url: m.media_url }); } catch (e) {} return; }
+    copyText(m.media_url).then(function (ok) { toast(ok ? "Link copied" : "Could not share"); });
+    return;
+  }
   try {
     var r = await fetch(m.image_url.replace("/upload/", "/upload/w_1200,q_auto/"));
     var b = await r.blob();
@@ -6733,7 +6751,7 @@ $("ivDel").onclick = function () {
   }
   var acts = [["Delete for me", function () { del(false); }]];
   if (m.sender_id === myId || amAdmin) acts.push(["Delete for everyone", function () { del(true); }]);
-  MyChatDelPop("Delete photo?", "This cannot be undone.", acts);
+  MyChatDelPop(m.image_url ? "Delete photo?" : "Delete video?", "This cannot be undone.", acts);
 };
 ["fileCam", "filePhoto", "fileAudio", "fileAny"].forEach(function (id) {
   $(id).onchange = function () {
