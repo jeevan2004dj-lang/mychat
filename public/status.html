@@ -150,7 +150,7 @@
 
   .vw-row { display: flex; align-items: center; gap: 12px; padding: 8px 16px; }
   .vw-nm { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .vw-tm { font-size: 12px; color: var(--sub, #6b7a72); flex: none; }
+  .vw-tm { font-size: 12px; color: inherit; opacity: .6; flex: none; }
   .sv-reply { display: flex; align-items: center; gap: 8px; width: 100%; padding: 0 12px; box-sizing: border-box; }
   .sv-rin { flex: 1; min-width: 0; box-sizing: border-box; border: 1px solid rgba(255, 255, 255, 0.6); outline: none; border-radius: 24px; padding: 11px 16px; font-size: 16px; font-family: inherit; background: rgba(0, 0, 0, 0.35); color: #fff; }
   .sv-rin::placeholder { color: rgba(255, 255, 255, 0.75); }
@@ -1247,6 +1247,30 @@ function initials(name) {
   if (window.MyChatInitials) return window.MyChatInitials(name);
   return String(name || "").slice(0, 2).toUpperCase();
 }
+/* icon colours same as the home page */
+var AVC = ["#e1fbe1", "#eee0fd", "#fdf4d5", "#ddf2fd", "#fde2e8"];
+var homeColors = {};
+try { homeColors = JSON.parse(localStorage.getItem("mychat_avc:" + token.slice(-12)) || "{}"); } catch (e) {}
+function loadHomeColors() {
+  function get(u) {
+    return fetch(u, { headers: { Authorization: "Bearer " + token } }).then(function (r) { if (!r.ok) throw 0; return r.json(); });
+  }
+  Promise.all([get("/api/chats"), get("/api/groups")]).then(function (d) {
+    var all = (d[0].chats || []).concat((d[1].groups || []).filter(function (g) { return Number(g.locked) !== 1; }));
+    all = all.filter(function (x) { return Number(x.archived) !== 1; });
+    all.sort(function (a, b) {
+      return (Number(b.pinned) || 0) - (Number(a.pinned) || 0) ||
+        new Date(b.last_time || b.created_at) - new Date(a.last_time || a.created_at);
+    });
+    var map = {};
+    all.forEach(function (x, i) { if (x.other_id) map[x.other_id] = AVC[i % 5]; });
+    var changed = JSON.stringify(map) !== JSON.stringify(homeColors);
+    homeColors = map;
+    try { localStorage.setItem("mychat_avc:" + token.slice(-12), JSON.stringify(map)); } catch (e) {}
+    if (changed && feed.me.id) drawList();
+  }).catch(function () {});
+}
+loadHomeColors();
 function avatarEl(u, ring, size) {
   var a = mk("div", "st-av" + (ring ? " " + ring : ""));
   a.style.width = size + "px";
@@ -1256,6 +1280,12 @@ function avatarEl(u, ring, size) {
     a.style.backgroundImage = 'url("' + u.avatar_url.replace("/upload/", "/upload/w_150,h_150,c_fill/") + '")';
   } else {
     a.textContent = initials(u.username);
+      if (document.documentElement.getAttribute("data-theme") === "light") {
+      var id = Number(u.user_id || u.id) || 0;
+      a.style.backgroundColor = homeColors[id] || AVC[id % 5];
+      a.style.color = "#111";
+      a.style.fontWeight = "500";
+    }
   }
   return a;
 }
@@ -4955,7 +4985,7 @@ function shareToChats(it) {
     }
     shown.forEach(function (c) {
       var row = mk("div", "au-row");
-      row.appendChild(avatarEl({ username: c.other_name, avatar_url: c.other_avatar }, "", 40));
+      row.appendChild(avatarEl({ user_id: c.other_id, username: c.other_name, avatar_url: c.other_avatar }, "", 40));
       var n = mk("div", "au-nm"); n.textContent = c.other_name;
       var on = pick.indexOf(c.id) >= 0;
       var t = mk("span", "au-tick" + (on ? " on" : "")); t.textContent = on ? "✓" : "";
@@ -5070,7 +5100,7 @@ function openViews() {
   function line(label, ms) {
     var d = mk("div");
     d.style.cssText = "display:flex;justify-content:space-between;padding:4px 16px 2px 72px;font-size:14px;";
-    var a = mk("span"); a.textContent = label; a.style.color = "var(--sub, #6b7a72)";
+    var a = mk("span"); a.textContent = label; a.style.opacity = ".6";
     var c = mk("span"); c.textContent = clock(ms);
     d.appendChild(a); d.appendChild(c);
     sh.list.appendChild(d);
