@@ -2211,6 +2211,7 @@ setInterval(function () {
 /* ---------- Location and live location cards ---------- */
 var MAPPIN = '<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>';
 var liveMap = {};
+try { liveMap = JSON.parse(localStorage.getItem("mychat_live_" + chatId)) || {}; } catch (e) {}
 var watchId = null, lastPos = null, liveTimer = null, wakeLock = null;
 
 function fmtDur(ms) {
@@ -2359,7 +2360,8 @@ async function loadLive(quiet) {
 (d.items || []).forEach(function (r) {
       liveMap[Number(r.message_id)] = { ends_ms: Number(r.ends_ms), stopped: Number(r.stopped) ? 1 : 0, last_ms: Number(r.last_ms) || 0 };
     });
- if (!quiet && JSON.stringify(liveMap) !== was) render("keep");
+try { localStorage.setItem("mychat_live_" + chatId, JSON.stringify(liveMap)); } catch (e) {}
+if (!quiet && JSON.stringify(liveMap) !== was) render("keep");
     syncWatch();
   } catch (e) {}
 }
@@ -7113,7 +7115,9 @@ async function quickPaint() {
     mergeStarred(c.starred);
     addMessages(c.messages);
     hasOlder = !!c.has_older;
-    window.__quick = true;
+       window.__quick = true;
+    pins = c.pins || [];
+    paintPins();
     render("bottom");
   } catch (e) {}
 }
