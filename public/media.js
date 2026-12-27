@@ -1097,7 +1097,8 @@ function bubble(b, m, sel) {
     w.onclick = function (ev) {
       if (selecting()) return;
       ev.stopPropagation();
-      openVideo(m.media_url);
+      if (window.MyChatPlayVideo) window.MyChatPlayVideo(m);
+      else openVideo(m.media_url);
     };
     b.appendChild(w);
   } else if (m.media_type === "audio") {
