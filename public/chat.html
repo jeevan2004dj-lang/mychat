@@ -6178,7 +6178,7 @@ function afterInputChange() {
     socket.emit("typing", { chatId: chatId, typing: true });
   }
   clearTimeout(stopTypingTimer);
-  stopTypingTimer = setTimeout(stopTyping, 600);
+  stopTypingTimer = setTimeout(stopTyping, 400);
 }
 
 if (window.MyChatPanic && window.MyChatPanic.attachDrag) window.MyChatPanic.attachDrag($("send"), sendMsg);
