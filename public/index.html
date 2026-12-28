@@ -555,7 +555,7 @@ function askLogout() {
   document.getElementById("loNo").onclick = function () { ov.remove(); };
   document.getElementById("loYes").onclick = function () { ov.remove(); logout(); };
 }
-document.getElementById("logout").onclick = askLogout;
+document.getElementById("logout").onclick = function () { window.MyChatLogoutWarn(logout); };
 document.getElementById("broadcastItem").onclick = function () {
   if (!isWide()) { MCpage("broadcast.html"); return; }
   openChatId = null;
