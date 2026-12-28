@@ -319,6 +319,14 @@
     });
   }
   window.MyChatLogoutWarn = function (done) {
+      var app = false;
+    try { app = !!(window.Capacitor || window.parent.Capacitor || window.top.Capacitor); } catch (e) {}
+    if (!app) {
+      var q = popup("Log out?", "You will need to log in again.");
+      button(q.box, "Log out", true, function () { this.disabled = true; E.forget().then(clearSaved).then(done, done); });
+      button(q.box, "Cancel", false, function () { q.ov.remove(); });
+      return;
+    }
     var p = popup("Before you log out", "Do you know your chat password? If not, change it first.");
     p.box.style.cssText += "max-width:356px;max-height:100%;overflow:auto;border-radius:24px;padding:26px 20px 18px;";
     p.box.children[0].style.cssText = "font-size:22px;font-weight:600;text-align:center;margin-bottom:10px;";
