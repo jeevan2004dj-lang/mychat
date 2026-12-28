@@ -2715,21 +2715,19 @@ function pinText(p) {
 }
 function paintPins() {
   var bar = $("pinbar");
-  if (!pins.length) { bar.style.display = "none"; return; }
+  if (!pins.length) { pinSlide(bar, msgs, false); return; }
   if (pinIdx >= pins.length) pinIdx = 0;
   var p = pins[pinIdx];
   $("pinLabel").textContent = pins.length > 1 ? "Pinned message " + (pinIdx + 1) + " of " + pins.length : "Pinned message";
   $("pinText").textContent = pinText(p);
   $("pinX").style.display = canPin() ? "flex" : "none";
-  bar.style.display = "flex";
+  pinSlide(bar, msgs, true);
 }
 async function loadPins() {
   var r = await api("GET", "/" + gid + "/pins");
   if (!r.ok) return;
   pins = r.data.pins || [];
-   var top = msgs.getBoundingClientRect().top;
   paintPins();
-  msgs.scrollTop += msgs.getBoundingClientRect().top - top;
   render("keep");
 }
 $("pinbar").onclick = function () {
