@@ -273,8 +273,11 @@ router.post("/login", async (req, res) => {
 
     // 5 tries from one network, 20 tries in total for one number
     const here = mobile + "|" + String(clientIp(req)).slice(0, 80);
-    if ((await countTry(here)) > 5 || (await countTry(mobile)) > 20) {
-      return res.status(429).json({ error: "Too many wrong tries. Try again after 15 minutes." });
+      const blocked = (await countTry(here)) > 5 ? here : (await countTry(mobile)) > 20 ? mobile : "";
+    if (blocked) {
+      const [t] = await db.query("SELECT start_ms FROM login_tries WHERE k = ?", [blocked]);
+      const wait = Math.max(1, Math.ceil((Number(t[0].start_ms) + LOGIN_WAIT - Date.now()) / 1000));
+      return res.status(429).json({ error: "Too many wrong tries. Try again after 15 minutes.", wait: wait });
     }
 
     const [rows] = await db.query(
