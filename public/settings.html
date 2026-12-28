@@ -1005,8 +1005,6 @@ function pageAlerts(b) {
   b.appendChild(card([toggleRow("Allow alerts", ALB ? (ALV ? "Turning on..." : "Turning off...") : sub, ALB ? ALV : on, toggleAlerts, "bell")]));
   if (!supported) {
     b.appendChild(mk("div", "hint", "This browser cannot show alerts."));
-  } else if (on && apk) {
-    b.appendChild(mk("div", "hint ok", "Alerts are on for this phone."));
   } else if (on) {
     b.appendChild(mk("div", "sec", "When you tap an alert, open:"));
     if (getTap() === "fake" && !hasHiddenPage()) { setTap("home"); TAPWARN = true; }
