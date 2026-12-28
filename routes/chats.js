@@ -38,15 +38,27 @@ async function clearedOf(chatId, me) {
   return r.length ? Number(r[0].cleared_upto) || 0 : 0;
 }
 
+let pinCols = null;
+function ensurePinCols() {
+  if (!pinCols) {
+    pinCols = db.query("ALTER TABLE chat_pins ADD COLUMN IF NOT EXISTS start_ms BIGINT NOT NULL DEFAULT 0")
+      .then(function () { return db.query("ALTER TABLE chat_pins ADD COLUMN IF NOT EXISTS end_ms BIGINT NOT NULL DEFAULT 0"); })
+      .catch(function (e) { pinCols = null; throw e; });
+  }
+  return pinCols;
+}
 // Pinned messages of a chat, newest first
 async function getChatPins(chatId, me, cleared) {
+  await ensurePinCols();
+  const now = Date.now();
   const [rows] = await db.query(
     "SELECT p.message_id, m.text, m.created_at, m.image_url, m.media_url, m.media_type, m.lat, m.poll_id " +
     "FROM chat_pins p JOIN messages m ON m.id = p.message_id " +
     "WHERE p.chat_id = ? AND m.deleted = 0 AND m.id > ? " +
+    "AND p.start_ms <= ? AND (p.end_ms = 0 OR p.end_ms > ?) " +
     "AND NOT EXISTS (SELECT 1 FROM message_hidden h WHERE h.message_id = m.id AND h.user_id = ?) " +
     "ORDER BY p.pinned_at DESC, p.message_id DESC",
-    [chatId, cleared, me]
+    [chatId, cleared, now, now, me]
   );
   return rows.map(function (r) {
     return { message_id: Number(r.message_id), text: labelOf(r), sender_name: "", created_at: r.created_at };
@@ -1565,6 +1577,11 @@ router.post("/:id/pins", async (req, res) => {
     const want = !(req.body && req.body.pinned === false);
     if (want) {
       if (Number(m[0].deleted) === 1) return res.status(400).json({ error: "This message cannot be pinned" });
+           const startMs = Number(req.body.startMs) || 0;
+      const endMs = Number(req.body.endMs) || 0;
+      if (endMs && (endMs <= Date.now() || endMs <= startMs)) return res.status(400).json({ error: "Invalid time" });
+      await ensurePinCols();
+      await db.query("DELETE FROM chat_pins WHERE chat_id = ? AND (message_id = ? OR (end_ms > 0 AND end_ms <= ?))", [chatId, mid, Date.now()]);
       const [ex] = await db.query("SELECT 1 FROM chat_pins WHERE chat_id = ? AND message_id = ?", [chatId, mid]);
       if (!ex.length) {
         const [cnt] = await db.query(
@@ -1573,10 +1590,9 @@ router.post("/:id/pins", async (req, res) => {
         );
         if (Number(cnt[0].n) >= 3) return res.status(400).json({ error: "You can pin only 3 messages. Unpin one first." });
         await db.query(
-          "INSERT INTO chat_pins (chat_id, message_id, pinned_by, pinned_at) VALUES (?, ?, ?, ?)",
-          [chatId, mid, me, new Date()]
+          "INSERT INTO chat_pins (chat_id, message_id, pinned_by, pinned_at, start_ms, end_ms) VALUES (?, ?, ?, ?, ?, ?)",
+          [chatId, mid, me, new Date(), startMs, endMs]
         );
-      }
     } else {
       await db.query("DELETE FROM chat_pins WHERE chat_id = ? AND message_id = ?", [chatId, mid]);
     }
