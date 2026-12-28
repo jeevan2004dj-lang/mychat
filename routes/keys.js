@@ -106,4 +106,11 @@ router.put("/:id/rec", safe(async function (req, res, me) {
   if (!u.affectedRows) return res.status(404).json({ error: "Key not found" });
   res.json({ ok: true });
 }));
+// all my keys, oldest first (to restore older messages)
+router.get("/old", safe(async function (req, res, me) {
+  const [r] = await db.query(
+    "SELECT id, pin_box, created_ms FROM user_keys WHERE user_id = ? ORDER BY created_ms ASC, id ASC", [me]
+  );
+  res.json({ keys: r });
+}));
 module.exports = router;
