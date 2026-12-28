@@ -211,8 +211,73 @@
         .then(function () { p.ov.remove(); alert("Password changed"); })
         .catch(function (e) { go.disabled = false; msg.textContent = words(e); });
     });
+      button(p.box, "Restore older messages", false, function () { p.ov.remove(); restoreList(); });
     button(p.box, "Close", false, function () { p.ov.remove(); });
   }
+  /* ---------- restore older messages ---------- */
+  function day(ms) { return new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }); }
+  function restoreForm(row) {
+    var p = popup("Unlock " + day(row.from) + " - " + day(row.to), "Enter the password you used then, and your current one.");
+    var old = field(p.box, "Old password"), now = field(p.box, "Current password");
+    var msg = note(p.box);
+    var go = button(p.box, "Unlock", true, function () {
+      go.disabled = true;
+      msg.textContent = "Please wait...";
+      E.restore(row.id, old.value, now.value).then(function () { location.reload(); })
+        .catch(function (e) { go.disabled = false; msg.textContent = words(e); });
+    });
+    button(p.box, "Back", false, function () { p.ov.remove(); restoreList(); });
+  }
+  function restoreList() {
+    E.hidden().then(function (list) {
+      var p = popup("Restore older messages", list.length ? "Choose a period." : "Nothing is hidden.");
+      list.forEach(function (row) {
+        button(p.box, day(row.from) + " - " + day(row.to), true, function () { p.ov.remove(); restoreForm(row); });
+      });
+      button(p.box, "Close", false, function () { p.ov.remove(); });
+    }).catch(function () { alert("Cannot reach the server"); });
+  }
+  window.MyChatRestore = restoreList;
+
+  /* ---------- logout warning ---------- */
+  function clearSaved() {
+    return new Promise(function (done) {
+      var open = indexedDB.open("mychat_offline");
+      open.onerror = function () { done(); };
+      open.onsuccess = function () {
+        var db = open.result;
+        var names = ["kv", "msgs"].filter(function (n) { return db.objectStoreNames.contains(n); });
+        if (!names.length) { db.close(); done(); return; }
+        var tx = db.transaction(names, "readwrite");
+        names.forEach(function (n) { tx.objectStore(n).clear(); });
+        tx.oncomplete = tx.onerror = function () { db.close(); done(); };
+      };
+    });
+  }
+  window.MyChatLogoutWarn = function (done) {
+    var p = popup("Before you log out", "Do you know your chat password? If not, change it first. If you log out without knowing it, your encrypted chats can't be recovered.");
+    var row = el("label", "display:flex;gap:10px;align-items:center;font-size:14px;margin-bottom:8px;");
+    var tick = el("input", "width:18px;height:18px;");
+    tick.type = "checkbox";
+    row.appendChild(tick);
+    row.appendChild(el("span", "", "I know my chat password"));
+    p.box.appendChild(row);
+    button(p.box, "Change password", false, changePopup);
+    button(p.box, "Cancel", false, function () { clearInterval(timer); p.ov.remove(); });
+    var left = 10;
+    var out = button(p.box, "", true, function () {
+      out.disabled = true;
+      E.forget().then(clearSaved).then(done, done);
+    });
+    function paint() {
+      out.textContent = left > 0 ? "Log out (" + left + ")" : "Log out";
+      out.disabled = left > 0 || !tick.checked;
+      out.style.opacity = out.disabled ? "0.5" : "1";
+    }
+    tick.onchange = paint;
+    var timer = setInterval(function () { left--; paint(); if (left <= 0) clearInterval(timer); }, 1000);
+    paint();
+  };
   var onPage = /chat-password(\.html)?$/.test(location.pathname);
   function openPage() {
     try { window.top.location.replace("chat-password.html"); } catch (e) { location.replace("chat-password.html"); }
