@@ -38,7 +38,7 @@
   function slide(from, to, done) {
     if (anim) { anim.cancel(); anim = null; }
     if (!el.animate || matchMedia("(prefers-reduced-motion:reduce)").matches) { if (done) done(); return; }
-    anim = el.animate([from, to], { duration: done ? 200 : 700, easing: "ease-in-out", fill: done ? "forwards" : "none" });
+    anim = el.animate([from, to], { duration: 700, easing: "ease-in-out", fill: done ? "forwards" : "none" });
     if (done) anim.onfinish = done;
   }
 
