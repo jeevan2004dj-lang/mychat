@@ -132,7 +132,8 @@
     return e;
   }
   function popup(title, note) {
-    var ov = el("div", "position:fixed;inset:0;z-index:2147483647;background:#e4f3e4;display:flex;align-items:center;justify-content:center;padding:20px;");
+      var bg = /chat-password/.test(location.pathname) ? "#e4f3e4" : "rgba(0,0,0,.5)";
+    var ov = el("div", "position:fixed;inset:0;z-index:2147483647;background:" + bg + ";display:flex;align-items:center;justify-content:center;padding:20px;");
     var box = el("div", "width:100%;max-width:340px;background:var(--inb,#fff);color:var(--txt,#111);border-radius:16px;padding:20px;");
     box.appendChild(el("div", "font-size:18px;font-weight:600;margin-bottom:8px;", title));
     box.appendChild(el("div", "font-size:14px;line-height:1.5;margin-bottom:12px;", note));
@@ -255,27 +256,35 @@
     });
   }
   window.MyChatLogoutWarn = function (done) {
-    var p = popup("Before you log out", "Do you know your chat password? If not, change it first. If you log out without knowing it, your encrypted chats can't be recovered.");
-    var row = el("label", "display:flex;gap:10px;align-items:center;font-size:14px;margin-bottom:8px;");
-    var tick = el("input", "width:18px;height:18px;");
+    var p = popup("Before you log out", "Do you know your chat password? If not, change it first.");
+    p.box.style.cssText += "max-width:356px;max-height:100%;overflow:auto;border-radius:24px;padding:26px 20px 18px;";
+    p.box.children[0].style.cssText = "font-size:22px;font-weight:600;text-align:center;margin-bottom:10px;";
+    p.box.children[1].style.cssText = "font-size:17px;line-height:1.6;text-align:center;margin-bottom:12px;";
+    p.box.insertBefore(el("div", "width:64px;height:64px;margin:0 auto 14px;border-radius:50%;background:#fff3d6;color:#8a5a00;display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:700;", "!"), p.box.firstChild);
+    p.box.appendChild(el("div", "font-size:16px;line-height:1.6;background:#fdecec;color:#8a1c1c;border-radius:12px;padding:12px 14px;margin-bottom:16px;",
+      "If you log out without knowing it, your encrypted chats can't be recovered."));
+    var row = el("label", "display:flex;gap:12px;align-items:center;font-size:17px;margin-bottom:12px;cursor:pointer;");
+    var tick = el("input", "width:22px;height:22px;flex:none;accent-color:#0a9d12;");
     tick.type = "checkbox";
     row.appendChild(tick);
     row.appendChild(el("span", "", "I know my chat password"));
     p.box.appendChild(row);
-    button(p.box, "Change password", false, changePopup);
-    button(p.box, "Cancel", false, function () { clearInterval(timer); p.ov.remove(); });
-    var left = 10;
+    var left = 10, timer;
     var out = button(p.box, "", true, function () {
       out.disabled = true;
       E.forget().then(clearSaved).then(done, done);
     });
+    var change = button(p.box, "Change password", false, changePopup);
+    var cancel = button(p.box, "Cancel", false, function () { clearInterval(timer); p.ov.remove(); });
+    [out, change, cancel].forEach(function (b) { b.style.fontSize = "17px"; b.style.padding = "14px"; b.style.marginTop = "8px"; });
+    change.style.border = "1px solid var(--bd,#ccc)";
     function paint() {
       out.textContent = left > 0 ? "Log out (" + left + ")" : "Log out";
       out.disabled = left > 0 || !tick.checked;
       out.style.opacity = out.disabled ? "0.5" : "1";
     }
     tick.onchange = paint;
-    var timer = setInterval(function () { left--; paint(); if (left <= 0) clearInterval(timer); }, 1000);
+    timer = setInterval(function () { left--; paint(); if (left <= 0) clearInterval(timer); }, 1000);
     paint();
   };
   var onPage = /chat-password(\.html)?$/.test(location.pathname);
