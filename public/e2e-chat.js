@@ -295,7 +295,7 @@
       draw();
 
       var close = button(p.box, "Close", false, function () { p.ov.remove(); });
-      close.style.cssText += "flex:none;font-size:17px;font-weight:600;padding:13px;background:#d93025;color:#fff;border:2px solid #a11a12;";
+      close.style.cssText += "flex:none;font-size:17px;font-weight:600;padding:13px;background:#fdecec;color:#c53030;border:1.5px solid #f2a0a0;";
       if (p.box.animate && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
         p.box.animate([{ opacity: 0, transform: "translateY(30px) scale(.94)" }, { opacity: 1, transform: "none" }], { duration: 350, easing: "ease" });
       }
