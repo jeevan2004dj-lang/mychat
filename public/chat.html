@@ -2544,13 +2544,16 @@ function render(mode) {
   frag.appendChild(older);
   }
 
-  if (messages.some(function (x) { return x.text === "\uD83D\uDD12 Locked message"; })) {
-    var ln = document.createElement("div");
-    ln.className = "olderrow";
+  var ln = document.getElementById("hidBar");
+  if (!ln) {
+    ln = document.createElement("div");
+    ln.id = "hidBar";
+    ln.style.cssText = "flex:none;text-align:center;padding:10px 12px;font-size:14px;cursor:pointer;background:#fff3d6;color:#6b4700;";
     ln.textContent = "\uD83D\uDD12 Older messages are hidden. Tap to unlock";
     ln.onclick = function () { window.MyChatRestore(); };
-    frag.appendChild(ln);
+    msgs.parentNode.parentNode.insertBefore(ln, msgs.parentNode);
   }
+  ln.style.display = messages.some(function (x) { return x.text === "\uD83D\uDD12 Locked message"; }) ? "block" : "none";
   if (messages.length === 0) {
     var e = document.createElement("p");
     e.className = "emptynote";
