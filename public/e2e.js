@@ -132,7 +132,49 @@
       return openBox(row[field], secret).catch(function () { throw new Error(wrongText); });
     }).then(importSecret).then(function (key) { return saveLocal(row.id, key); });
   }
-  function unlock(pin) { return openWith("pin_box", String(pin || ""), "Wrong PIN"); }
+  function unlock(pin) {
+    return openWith("pin_box", String(pin || ""), "Wrong PIN").then(function () {
+      return openOthers(pin).catch(function () {});
+    });
+  }
+  /* ---------- older keys ---------- */
+  function allKeys() { return api("GET", "/old").then(function (d) { return d.keys; }); }
+  // older keys that this phone cannot open yet
+  function hidden() {
+    return Promise.all([allKeys(), localKeys()]).then(function (r) {
+      return r[0].map(function (k, i) {
+        var next = r[0][i + 1];
+        return { id: k.id, pin_box: k.pin_box, from: Number(k.created_ms), to: next ? Number(next.created_ms) : Date.now() };
+      }).filter(function (k) { return !r[1][k.id]; });
+    });
+  }
+  function openOld(row, pin) {
+    return openBox(row.pin_box, String(pin || "")).then(importSecret).then(function (key) {
+      return saveLocal(row.id, key).then(function () { return key; });
+    });
+  }
+  function openOthers(pin) {
+    return hidden().then(function (list) {
+      return list.reduce(function (p, row) {
+        return p.then(function () { return openOld(row, pin).catch(function () {}); });
+      }, Promise.resolve());
+    });
+  }
+  // lock a key again with the current password
+  function relock(kid, key, pin) {
+    return crypto.subtle.exportKey("pkcs8", key)
+      .then(function (raw) { return makeBox(raw, String(pin)); })
+      .then(function (box) { return api("PUT", "/" + kid + "/pin", { pin_box: box }); });
+  }
+  function restore(id, oldPin, pin) {
+    return withPin(pin).then(hidden).then(function (list) {
+      var row = list.filter(function (k) { return k.id === id; })[0];
+      if (!row) return;
+      return openOld(row, oldPin)
+        .catch(function () { throw new Error("Wrong old password"); })
+        .then(function (key) { return relock(row.id, key, pin); });
+    });
+  }
   function unlockWithRecovery(code) { return openWith("rec_box", cleanCode(code), "Wrong recovery key"); }
   // works while this phone still has the key, even if the old PIN is forgotten
   function changePin(pin) {
@@ -145,7 +187,16 @@
       if (!kid || !r[1][kid]) throw new Error("This phone does not have your key");
       return crypto.subtle.exportKey("pkcs8", r[1][kid]);
     }).then(function (raw) { return makeBox(raw, String(pin)); })
-      .then(function (box) { return api("PUT", "/" + kid + "/pin", { pin_box: box }); });
+         .then(function (box) { return api("PUT", "/" + kid + "/pin", { pin_box: box }); })
+      .then(function () {
+        // restored older keys get the new password too
+        return Promise.all([allKeys(), localKeys()]).then(function (r) {
+          return r[0].reduce(function (p, k) {
+            if (k.id === kid || !r[1][k.id]) return p;
+            return p.then(function () { return relock(k.id, r[1][k.id], pin); });
+          }, Promise.resolve());
+        });
+      });
   }
   /* ---------- recovery key kept on this phone ---------- */
   function saveCode(kid, code) {
@@ -234,6 +285,6 @@
 
   window.MyChatE2E = {
     status: status, setup: setup, unlock: unlock, unlockWithRecovery: unlockWithRecovery,
-    changePin: changePin, showCode: showCode, newCode: newCode, encrypt: encrypt, decrypt: decrypt, isLocked: isLocked, forget: forget
+    changePin: changePin, showCode: showCode, newCode: newCode, encrypt: encrypt, decrypt: decrypt, isLocked: isLocked, forget: forget, hidden: hidden, restore: restore
   };
 })();
