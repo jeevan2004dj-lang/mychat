@@ -244,6 +244,24 @@ router.post("/signup/verify", async (req, res) => {
 });
 
 /* ---------- Login (mobile + password) ---------- */
+/* ---------- Block wrong password tries ---------- */
+const LOGIN_WAIT = 15 * 60000;
+let triesReady = false;
+async function countTry(key) {
+  if (!triesReady) {
+    await db.query("CREATE TABLE IF NOT EXISTS login_tries (k VARCHAR(100) NOT NULL PRIMARY KEY, n INT NOT NULL, start_ms BIGINT NOT NULL)");
+    triesReady = true;
+  }
+  const now = Date.now(), old = now - LOGIN_WAIT;
+  await db.query(
+    "INSERT INTO login_tries (k, n, start_ms) VALUES (?, 1, ?) " +
+    "ON DUPLICATE KEY UPDATE n = IF(start_ms < ?, 1, n + 1), start_ms = IF(start_ms < ?, VALUES(start_ms), start_ms)",
+    [key, now, old, old]
+  );
+  const [r] = await db.query("SELECT n FROM login_tries WHERE k = ?", [key]);
+  return Number(r[0].n);
+}
+
 router.post("/login", async (req, res) => {
   try {
     const mobile = String(req.body.mobile || "").trim();
@@ -251,6 +269,12 @@ router.post("/login", async (req, res) => {
 
     if (!mobileRegex.test(mobile)) {
       return res.status(401).json({ error: "Wrong mobile or password" });
+    }
+
+    // 5 tries from one network, 20 tries in total for one number
+    const here = mobile + "|" + String(clientIp(req)).slice(0, 80);
+    if ((await countTry(here)) > 5 || (await countTry(mobile)) > 20) {
+      return res.status(429).json({ error: "Too many wrong tries. Try again after 15 minutes." });
     }
 
     const [rows] = await db.query(
@@ -266,6 +290,7 @@ router.post("/login", async (req, res) => {
       return res.status(401).json({ error: "Wrong mobile or password" });
     }
 
+    await db.query("DELETE FROM login_tries WHERE k IN (?, ?)", [here, mobile]);
     res.json({ token: makeToken(rows[0]), username: rows[0].username, id: rows[0].id });
   } catch (e) {
     console.error(e);
@@ -446,6 +471,7 @@ router.post("/reset", async (req, res) => {
 
     const hash = await bcrypt.hash(password, 10);
     await db.query("UPDATE users SET password_hash = ? WHERE id = ?", [hash, u.userId]);
+    await db.query("DELETE FROM login_tries WHERE k = ? OR k LIKE ?", [mobile, mobile + "|%"]).catch(function () {});
     await db.query("DELETE FROM password_resets WHERE user_id = ?", [u.userId]);
 
     res.json({ ok: true });
