@@ -2213,7 +2213,7 @@ if (window.twemoji) twemoji.parse(qt);
   }
   if (!m.deleted && (grpMap[m.id] || [m.id]).some(function (id) { return pins.some(function (p) { return Number(p.message_id) === Number(id); }); })) {
     var pn = document.createElement("span");
-    pn.innerHTML = smallIcon(P.pin, 11);
+    pn.innerHTML = smallIcon(P.pin, 11).replace('fill="none"', 'fill="currentColor"');
     meta.appendChild(pn);
   }
   var tm = document.createElement("span");
@@ -2365,7 +2365,7 @@ var userMoving = false, dragging = false, userTimer = null;
 var rowCache = {};
 var buildRowRaw = buildRow;
 buildRow = function (m, showName) {
-  var sig = JSON.stringify([m.text, m.edited, m.deleted, m.starred, m.reactions, m.poll, m.lat, m.lng, m.loc_label, m.image_url, m.media_url, m.media_type, m.media_name, m.file_removed, m.forwarded, m.reply_text, m.reply_deleted, m.reply_sender_name, m.sender_name, m.is_system, m.pending, m.failed, m.fail_error, !!showName, grpMap[m.id] || null]);
+  var sig = JSON.stringify([pins, m.text, m.edited, m.deleted, m.starred, m.reactions, m.poll, m.lat, m.lng, m.loc_label, m.image_url, m.media_url, m.media_type, m.media_name, m.file_removed, m.forwarded, m.reply_text, m.reply_deleted, m.reply_sender_name, m.sender_name, m.is_system, m.pending, m.failed, m.fail_error, !!showName, grpMap[m.id] || null]);
   var c = rowCache[m.id];
   if (searching || !c || c.sig !== sig || c.m !== m) {
     var el = buildRowRaw(m, showName);
