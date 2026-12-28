@@ -2505,7 +2505,7 @@ function buildGrid(m) {
   return g;
 }
 function rowSig(m) {
-  return JSON.stringify([pins, m.text, m.seen, m.delivered, m.deleted, m.edited, m.starred, m.pending, m.failed, m.fail_error, m.reactions, m.poll, m.lat, m.lng, m.loc_label, m.image_url, m.media_url, m.file_removed, m.forwarded, m.reply_text, m.reply_deleted, m.auto_reply, m.busy_pic, m.view_once, m.once_opened, liveMap[m.id] || null, otherName, busyPic, m.callCount, grpMap[m.id] ? grpMap[m.id].map(function (g) { var x = byId[g]; return x ? [x.id, x.seen, x.delivered, x.image_url, x.deleted] : g; }) : null]);
+  return JSON.stringify([(grpMap[m.id] || [m.id]).some(function (id) { return pins.some(function (p) { return Number(p.message_id) === Number(id); }); }), m.text, m.seen, m.delivered, m.deleted, m.edited, m.starred, m.pending, m.failed, m.fail_error, m.reactions, m.poll, m.lat, m.lng, m.loc_label, m.image_url, m.media_url, m.file_removed, m.forwarded, m.reply_text, m.reply_deleted, m.auto_reply, m.busy_pic, m.view_once, m.once_opened, liveMap[m.id] || null, otherName, busyPic, m.callCount, grpMap[m.id] ? grpMap[m.id].map(function (g) { var x = byId[g]; return x ? [x.id, x.seen, x.delivered, x.image_url, x.deleted] : g; }) : null]);
 }
 function getRow(m) {
   var sig = rowSig(m);
@@ -3285,7 +3285,9 @@ async function loadPins() {
   var r = await api("GET", "/" + chatId + "/pins");
   if (!r.ok) return;
   pins = r.data.pins || [];
+  var top = msgs.getBoundingClientRect().top;
   paintPins();
+  msgs.scrollTop += msgs.getBoundingClientRect().top - top;
   render("keep");
 }
 $("pinbar").onclick = function () {
@@ -3835,8 +3837,19 @@ $("selPin").onclick = async function () {
   clearSelection();
   var r = await api("POST", "/" + chatId + "/pins", Object.assign({ messageId: m.id, pinned: !isPinned }, when));
   if (!r.ok) { toast(r.data.error || "Could not pin"); return; }
-  toast(isPinned ? "Unpinned" : "Pinned");
-  loadPins();
+   toast(isPinned ? "Unpinned" : "Pinned");
+  await loadPins();
+  var el = !isPinned && msgs.querySelector('.mrow[data-id="' + m.id + '"] .msg');
+  if (!el) return;
+  var box = el.getBoundingClientRect();
+  var fly = document.createElement("div");
+  fly.className = "starfly";
+  fly.innerHTML = smallIcon(P.pin, 16).replace('fill="none"', 'fill="currentColor"');
+  fly.style.color = "var(--accent)";
+  fly.style.left = (box.left + box.width / 2 - 8) + "px";
+  fly.style.top = (box.top + box.height / 2 - 8) + "px";
+  document.body.appendChild(fly);
+  setTimeout(function () { fly.remove(); }, 900);
 };
 
 /* ---------- Busy picture, Remind me, logout and panic ---------- */
