@@ -217,7 +217,7 @@
   }
   /* ---------- restore older messages ---------- */
   function day(ms) { return new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }); }
-  function restoreForm(row) {
+  function restoreForm(row, back) {
     var p = popup("Unlock " + day(row.from) + " - " + day(row.to), "Enter the password you used then, and your current one.");
     var old = field(p.box, "Old password"), now = field(p.box, "Current password");
     var msg = note(p.box);
@@ -227,7 +227,7 @@
       E.restore(row.id, old.value, now.value).then(function () { location.reload(); })
         .catch(function (e) { go.disabled = false; msg.textContent = words(e); });
     });
-    button(p.box, "Back", false, function () { p.ov.remove(); restoreList(); });
+    button(p.box, "Back", false, function () { p.ov.remove(); back(); });
   }
   function restoreList() {
     E.hidden().then(function (list) {
@@ -284,7 +284,7 @@
           b.appendChild(el("span", "font-size:20px;", "\uD83D\uDD12"));
           b.appendChild(el("span", "flex:1;font-size:16px;", row.name || row.label));
           b.appendChild(el("span", "font-size:15px;font-weight:600;color:#0a9d12;", "Unlock"));
-          b.onclick = function () { p.ov.remove(); restoreForm(row); };
+          b.onclick = function () { p.ov.style.display = "none"; restoreForm(row, function () { p.ov.style.display = "flex"; }); };
           rows.appendChild(b);
           if (b.animate && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
             b.animate([{ opacity: 0, transform: "translateY(12px)" }, { opacity: 1, transform: "none" }],
