@@ -4755,9 +4755,20 @@ function askLogout() {
 /* ---------- App update ---------- */
 var UPD = { show: false, ready: false, apk: "" };
 
+// Home's app connection first (the red dot uses it), then this page's own
+function appCap() {
+  var list = [];
+  try { list.push(window.top.Capacitor); } catch (e) {}
+  list.push(window.Capacitor);
+  for (var i = 0; i < list.length; i++) {
+    if (list[i] && list[i].Plugins && list[i].Plugins.NotifPlugin) return list[i];
+  }
+  return null;
+}
+
 async function checkUpdate() {
   try {
-    var C = window.Capacitor || window.parent.Capacitor;
+    var C = appCap();
     var NP = C && C.Plugins && C.Plugins.NotifPlugin;
     if (!NP) return;
     var mine = 1;
@@ -4773,7 +4784,7 @@ checkUpdate();
 var UPDBUSY = false;
 async function startUpdate(pill) {
   if (UPDBUSY) return;
-  var C = window.Capacitor || window.parent.Capacitor;
+  var C = appCap();
   var U = C && C.Plugins && C.Plugins.AppUpdate;
   if (!U) { window.location.href = UPD.apk; return; }
   try {
