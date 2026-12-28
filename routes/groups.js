@@ -1012,7 +1012,7 @@ router.get("/:id/messages", async function (req, res) {
 
     const params = [gid, me, vi.low];
     let cond = " AND gm.id > ?";
-    let limit = before ? 100 : 200;
+    let limit = 200;
     if (before) {
       cond += " AND gm.id < ?";
       params.push(before);
