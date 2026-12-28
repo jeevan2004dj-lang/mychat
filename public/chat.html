@@ -2890,6 +2890,11 @@ if (window.twemoji) twemoji.parse(qt);
     ed.textContent = "edited";
     meta.appendChild(ed);
   }
+  if (!m.deleted && (grpMap[m.id] || [m.id]).some(function (id) { return pins.some(function (p) { return Number(p.message_id) === Number(id); }); })) {
+    var pn = document.createElement("span");
+    pn.innerHTML = smallIcon(P.pin, 11);
+    meta.appendChild(pn);
+  }
   var tm = document.createElement("span");
 var gl = grpMap[m.id], ml = gl ? (byId[gl[gl.length - 1]] || m) : m;
   tm.textContent = fmtTime(ml.created_at);
@@ -3280,6 +3285,7 @@ async function loadPins() {
   if (!r.ok) return;
   pins = r.data.pins || [];
   paintPins();
+  render("keep");
 }
 $("pinbar").onclick = function () {
   if (!pins.length) return;
