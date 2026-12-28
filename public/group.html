@@ -9,6 +9,7 @@
 <script src="delpop.js"></script>
 <script src="lock.js"></script>
 <script src="pin-popup.js"></script>
+<script src="star-select.js"></script>
 <script src="panic.js"></script>
 <link rel="stylesheet" href="style.css">
 <script src="appearance.js"></script>
@@ -5437,10 +5438,18 @@ async function openStarred() {
   if (!r.ok) { list.appendChild(noteLine(r.data.error || "Could not load")); return; }
   var items = r.data.messages || [];
   if (!items.length) { list.appendChild(noteLine("No starred messages")); return; }
+  var pick = starSelect(list, async function (id) {
+    var res = await api("POST", "/" + gid + "/messages/" + id + "/star", { starred: false });
+    if (!res.ok) return false;
+    if (byId[id]) byId[id].starred = false;
+    delete starred[id];
+    render("keep");
+    return true;
+  });
   items.forEach(function (raw) {
     var m = norm(raw);
     var row = pvRow(m, senderLabel(m));
-    row.onclick = function () { pg.remove(); goToMessage(m.id, m.created_at); };
+    pick.add(row, m.id, function () { pg.remove(); goToMessage(m.id, m.created_at); });
     list.appendChild(row);
   });
 }
