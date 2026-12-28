@@ -273,7 +273,7 @@
     }, 250);
   }
 
-  var KINDS = ["url", "lock", "both", "lockclose", "logout"];
+  var KINDS = ["url", "lock", "both", "lockclose"];
   function panic(sign) {
     var c = readLocal();
     if (!active(c)) return;
