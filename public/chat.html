@@ -3830,8 +3830,10 @@ $("selPin").onclick = async function () {
   var m = byId[ids[0]];
   if (!m || m.deleted) return;
   var isPinned = pins.some(function (p) { return Number(p.message_id) === m.id; });
+   var when = {};
+  if (!isPinned) { when = await pinPopup(); if (!when) return; }
   clearSelection();
-  var r = await api("POST", "/" + chatId + "/pins", { messageId: m.id, pinned: !isPinned });
+  var r = await api("POST", "/" + chatId + "/pins", Object.assign({ messageId: m.id, pinned: !isPinned }, when));
   if (!r.ok) { toast(r.data.error || "Could not pin"); return; }
   toast(isPinned ? "Unpinned" : "Pinned");
   loadPins();
