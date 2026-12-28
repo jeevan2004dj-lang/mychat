@@ -1,5 +1,5 @@
 // App shell cache (works offline). Not related to push.
-var SHELL = "mychat-shell-v158";
+var SHELL = "mychat-shell-v159";
 var SHELL_FILES = [
    "/invite.js", "/contacts.html",
 "/swipe.js", "/typing.js",
@@ -48,6 +48,41 @@ self.addEventListener("activate", function (event) {
 });
 
 // Normal message: one notification per chat or group, new lines are added to it
+// Open a locked message with the key saved in this browser
+function openLocked(data) {
+  if (!data.enc) return Promise.resolve(data);
+  var p = String(data.enc).split(".");
+  var enc = new TextEncoder();
+  function bytes(s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); }
+  return new Promise(function (res, rej) {
+    var open = indexedDB.open("mychat_e2e", 1);
+    open.onupgradeneeded = function () { open.result.createObjectStore("keys"); };
+    open.onerror = function () { rej(open.error); };
+    open.onsuccess = function () {
+      var db = open.result;
+      var req = db.transaction("keys", "readonly").objectStore("keys").get("u" + data.toId);
+      req.onsuccess = function () { db.close(); res((req.result || {})[p[2]]); };
+      req.onerror = function () { db.close(); rej(req.error); };
+    };
+  }).then(function (mine) {
+    if (!mine) return data;
+    return crypto.subtle.importKey("raw", bytes(data.pub), { name: "ECDH", namedCurve: "P-256" }, false, [])
+      .then(function (pub) { return crypto.subtle.deriveBits({ name: "ECDH", public: pub }, mine, 256); })
+      .then(function (bits) { return crypto.subtle.importKey("raw", bits, "HKDF", false, ["deriveKey"]); })
+      .then(function (k) {
+        return crypto.subtle.deriveKey({ name: "HKDF", hash: "SHA-256", salt: new Uint8Array(32), info: enc.encode("mychat-e2e-v1") },
+          k, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+      })
+      .then(function (key) {
+        return crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes(p[3]), additionalData: enc.encode(p[1] + "." + p[2]) }, key, bytes(p[4]));
+      })
+      .then(function (out) {
+        var t = new TextDecoder().decode(out);
+        data.body = t.length > 120 ? t.slice(0, 120) + "..." : t;
+        return data;
+      });
+  }).catch(function () { return data; });
+}
 function showMessage(data) {
   var tag = data.tag || "msg";
   return self.registration.getNotifications({ tag: tag }).then(function (list) {
@@ -210,7 +245,7 @@ self.addEventListener("push", function (event) {
       event.waitUntil(Promise.all([gotIt, flashClose("muted-" + (data.tag || "msg"))]));
       return;
     }
-    event.waitUntil(Promise.all([showMessage(data), gotIt]));
+    event.waitUntil(Promise.all([openLocked(data).then(showMessage), gotIt]));
     return;
   }
 
