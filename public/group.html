@@ -1020,7 +1020,7 @@ function onTypingInput() {
     return;
   }
   if (Date.now() - lastTypingSent > 3000) sendTyping(true);
-  typingStop = setTimeout(function () { sendTyping(false); }, 2500);
+  typingStop = setTimeout(function () { sendTyping(false); }, 600);
 }
 
 /* ---------- Header ---------- */
