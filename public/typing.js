@@ -38,7 +38,7 @@
   function slide(from, to, done) {
     if (anim) { anim.cancel(); anim = null; }
     if (!el.animate || matchMedia("(prefers-reduced-motion:reduce)").matches) { if (done) done(); return; }
-    anim = el.animate([from, to], { duration: 300, easing: "cubic-bezier(.25,.6,.3,1)", fill: done ? "forwards" : "none" });
+    anim = el.animate([from, to], { duration: 700, easing: "ease-in-out", fill: done ? "forwards" : "none" });
     if (done) anim.onfinish = done;
   }
 
@@ -48,7 +48,7 @@
         if (on && !hideT) hideT = setTimeout(function () {
           hideT = 0; on = false;
           slide(OPEN, SHUT, function () { if (!on) el.remove(); });
-        }, 600);
+        }, 2000);
         return;
       }
       clearTimeout(hideT); hideT = 0;
@@ -61,7 +61,7 @@
       (function follow() {
         if (!near || !on) return;
         box.scrollTop = box.scrollHeight;
-        if (Date.now() - t0 < 350) requestAnimationFrame(follow);
+        if (Date.now() - t0 < 750) requestAnimationFrame(follow);
       })();
     },
     mark: function (key) { if (!seen[key]) seen[key] = Date.now(); },
