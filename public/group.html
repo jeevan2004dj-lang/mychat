@@ -2211,6 +2211,11 @@ if (window.twemoji) twemoji.parse(qt);
     ed.textContent = "edited";
     meta.appendChild(ed);
   }
+  if (!m.deleted && (grpMap[m.id] || [m.id]).some(function (id) { return pins.some(function (p) { return Number(p.message_id) === Number(id); }); })) {
+    var pn = document.createElement("span");
+    pn.innerHTML = smallIcon(P.pin, 11);
+    meta.appendChild(pn);
+  }
   var tm = document.createElement("span");
   var gl = grpMap[m.id];
   tm.textContent = fmtTime(((gl && byId[gl[gl.length - 1]]) || m).created_at);
@@ -2721,6 +2726,7 @@ async function loadPins() {
   if (!r.ok) return;
   pins = r.data.pins || [];
   paintPins();
+  render("keep");
 }
 $("pinbar").onclick = function () {
   if (!pins.length) return;
@@ -3223,8 +3229,10 @@ $("selPin").onclick = async function () {
   var m = byId[ids[0]];
   if (!m || m.deleted) return;
   var isPinned = pins.some(function (p) { return Number(p.message_id) === m.id; });
+  var when = {};
+  if (!isPinned) { when = await pinPopup(); if (!when) return; }
   clearSelection();
-  var r = await api("POST", "/" + gid + "/pins", { messageId: m.id, pinned: !isPinned });
+  var r = await api("POST", "/" + gid + "/pins", Object.assign({ messageId: m.id, pinned: !isPinned }, when));
   if (!r.ok) { toast(r.data.error || "Could not pin"); return; }
   toast(isPinned ? "Unpinned" : "Pinned");
   loadPins();
