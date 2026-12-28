@@ -322,9 +322,22 @@
       var app = false;
     try { app = !!(window.Capacitor || window.parent.Capacitor || window.top.Capacitor); } catch (e) {}
     if (!app) {
-      var q = popup("Log out?", "You will need to log in again.");
-      button(q.box, "Log out", true, function () { this.disabled = true; E.forget().then(clearSaved).then(done, done); });
-      button(q.box, "Cancel", false, function () { q.ov.remove(); });
+          var q = popup("Log out?", "You will need to log in again.");
+      q.ov.style.background = "rgba(40,40,60,.35)";
+      q.ov.onclick = function (e) { if (e.target === q.ov) q.ov.remove(); };
+      q.box.style.cssText = "width:100%;max-width:280px;background:#fff;color:#222;border-radius:20px;padding:22px 18px 16px;text-align:center;";
+      q.box.children[0].style.cssText = "font-size:18px;font-weight:600;";
+      q.box.children[1].style.cssText = "font-size:13px;color:#777;margin:6px 0 18px;";
+      var ic = el("div", "width:52px;height:52px;margin:0 auto 12px;border-radius:50%;background:#EEEDFE;color:#534AB7;display:flex;align-items:center;justify-content:center;");
+      ic.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>';
+      q.box.insertBefore(ic, q.box.firstChild);
+      var btns = el("div", "display:flex;gap:10px;");
+      q.box.appendChild(btns);
+      var no = button(btns, "Cancel", false, function () { q.ov.remove(); });
+      var yes = button(btns, "Log out", false, function () { yes.disabled = true; E.forget().then(clearSaved).then(done, done); });
+      var look = "flex:1;padding:11px;border:0;border-radius:22px;font-size:14px;font-weight:600;font-family:inherit;cursor:pointer;";
+      no.style.cssText = look + "background:#f2f2f6;color:#222;";
+      yes.style.cssText = look + "background:#FCEBEB;color:#A32D2D;";
       return;
     }
     var p = popup("Before you log out", "Do you know your chat password? If not, change it first.");
