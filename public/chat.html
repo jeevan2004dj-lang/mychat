@@ -2893,7 +2893,8 @@ if (window.twemoji) twemoji.parse(qt);
   }
   if (!m.deleted && (grpMap[m.id] || [m.id]).some(function (id) { return pins.some(function (p) { return Number(p.message_id) === Number(id); }); })) {
     var pn = document.createElement("span");
-    pn.innerHTML = smallIcon(P.pin, 11).replace('fill="none"', 'fill="currentColor"');
+       pn.innerHTML = smallIcon(P.pin, 11).replace('fill="none"', 'fill="currentColor"');
+    pn.style.color = "#8a9399";
     meta.appendChild(pn);
   }
   var tm = document.createElement("span");
@@ -3838,18 +3839,20 @@ $("selPin").onclick = async function () {
   var r = await api("POST", "/" + chatId + "/pins", Object.assign({ messageId: m.id, pinned: !isPinned }, when));
   if (!r.ok) { toast(r.data.error || "Could not pin"); return; }
    toast(isPinned ? "Unpinned" : "Pinned");
-  await loadPins();
-  var el = !isPinned && msgs.querySelector('.mrow[data-id="' + m.id + '"] .msg');
-  if (!el) return;
-  var box = el.getBoundingClientRect();
-  var fly = document.createElement("div");
-  fly.className = "starfly";
-  fly.innerHTML = smallIcon(P.pin, 16).replace('fill="none"', 'fill="currentColor"');
-  fly.style.color = "var(--accent)";
-  fly.style.left = (box.left + box.width / 2 - 8) + "px";
-  fly.style.top = (box.top + box.height / 2 - 8) + "px";
-  document.body.appendChild(fly);
-  setTimeout(function () { fly.remove(); }, 900);
+   if (!isPinned) {
+    var el = msgs.querySelector('.mrow[data-id="' + m.id + '"] .msg');
+    if (el) {
+      var box = el.getBoundingClientRect();
+      var s = document.createElement("div");
+      s.className = "starfly";
+      s.innerHTML = smallIcon(P.pin, 16).replace('fill="none"', 'fill="#8a9399"').replace('stroke="currentColor"', 'stroke="#8a9399"');
+      s.style.left = (box.left + box.width / 2 - 8) + "px";
+      s.style.top = (box.top + box.height / 2 - 8) + "px";
+      document.body.appendChild(s);
+      setTimeout(function () { s.remove(); }, 900);
+    }
+  }
+  loadPins();
 };
 
 /* ---------- Busy picture, Remind me, logout and panic ---------- */
