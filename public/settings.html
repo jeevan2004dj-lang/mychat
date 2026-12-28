@@ -4948,7 +4948,7 @@ function renderMenu() {
         onclick: function () { openPage(key, true); }
       });
     })));
-    if (g[0] === "Chats") m.lastChild.appendChild(row({ icon: "lock", title: "Chat lock", sub: "PIN and recovery key", chev: true, onclick: function () { window.MyChatLockSettings(); } }));
+    if (g[0] === "Chats") m.lastChild.appendChild(row({ icon: "lock", title: "Chat lock", sub: "Change chat password", chev: true, onclick: function () { window.MyChatLockSettings(); } }));
   });
 
     if (DG && (DG.icon_on || DG.dummy_on || DG.icon_rm || DG.dummy_rm)) {
