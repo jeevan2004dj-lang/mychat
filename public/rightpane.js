@@ -59,8 +59,9 @@
     try {
       if (mq.matches && window.MCPG) {
         var l = MCPG.contentWindow.location;
-        var p = l.pathname.split("/").pop() + l.search.replace(/[?&](embed|prep)=1/g, "");
-        if (/^(chat|group|settings)\.html/.test(p)) {
+            var page = l.pathname.split("/").pop();
+        var p = page + (/^(chat|group|settings)\.html/.test(page) ? l.search.replace(/[?&](embed|prep)=1/g, "") : l.search);
+        if (/^(chat|group|settings|broadcast|calls|myprofile|newgroup)\.html/.test(p)) {
           sessionStorage.setItem("mychat_right", JSON.stringify({ u: localStorage.getItem("mychat_user") || "", p: p }));
         }
       }
