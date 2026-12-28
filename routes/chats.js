@@ -1591,8 +1591,9 @@ router.post("/:id/pins", async (req, res) => {
         if (Number(cnt[0].n) >= 3) return res.status(400).json({ error: "You can pin only 3 messages. Unpin one first." });
         await db.query(
           "INSERT INTO chat_pins (chat_id, message_id, pinned_by, pinned_at, start_ms, end_ms) VALUES (?, ?, ?, ?, ?, ?)",
-          [chatId, mid, me, new Date(), startMs, endMs]
+                 [chatId, mid, me, new Date(), startMs, endMs]
         );
+      }
     } else {
       await db.query("DELETE FROM chat_pins WHERE chat_id = ? AND message_id = ?", [chatId, mid]);
     }
