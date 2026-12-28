@@ -2533,7 +2533,7 @@ msgs.addEventListener("scroll", function () {
   else if (stick && !isNearBottom()) msgs.scrollTop = msgs.scrollHeight;
   lastTop = msgs.scrollTop;
   updateDown();
-  if (userMoving && msgs.scrollTop < 1500 && hasOlder && !loadingOlder && Date.now() - (window.__rl || 0) > 150) loadOlder();
+  if (userMoving && msgs.scrollTop < 4000 && hasOlder && !loadingOlder && Date.now() - (window.__rl || 0) > 150) loadOlder();
   if (unreadFrom && unreadAt && Date.now() - unreadAt > 3000 && isNearBottom()) clearUnread();
 });
 function userMove() {
@@ -2568,7 +2568,16 @@ downBtn.onclick = function () {
 };
 
 /* ---------- Older messages and jump to a date ---------- */
-async function loadOlder(fromIso) {
+// Keep the next older messages ready before the user needs them
+var ahead = null;
+function getReady() {
+  if (!hasOlder || loadingOlder || fromCache || !navigator.onLine || document.hidden || !messages.length) return;
+  var id = messages[0].id;
+  if (ahead && ahead.id === id && Date.now() - ahead.at < 120000) return;
+  ahead = { id: id, at: Date.now(), p: api("GET", "/" + gid + "/messages?before=" + id).catch(function () { return null; }) };
+}
+setInterval(getReady, 700);
+  async function loadOlder(fromIso) {
   if (loadingOlder || !hasOlder || messages.length === 0) return 0;
   loadingOlder = true;
   var got = 0;
@@ -2585,7 +2594,9 @@ async function loadOlder(fromIso) {
     }
     var path = "/" + gid + "/messages?before=" + messages[0].id;
     if (fromIso) path += "&from=" + encodeURIComponent(fromIso);
-    var r = await api("GET", path);
+     var r = !fromIso && ahead && ahead.id === messages[0].id ? await ahead.p : null;
+    ahead = null;
+    if (!r || !r.ok) r = await api("GET", path);
     if (r.ok) {
       mergeStarred(r.data.starred);
       got = (r.data.messages || []).length;
