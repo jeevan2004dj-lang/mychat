@@ -320,7 +320,7 @@
   }
   window.MyChatLogoutWarn = function (done) {
       var app = false;
-    try { app = !!(window.Capacitor || window.parent.Capacitor || window.top.Capacitor); } catch (e) {}
+    try { app = !!(window.MCDevice || window.Capacitor || window.parent.MCDevice || window.parent.Capacitor || window.top.MCDevice || window.top.Capacitor); } catch (e) {}
     if (!app) {
           var q = popup("Log out?", "You will need to log in again.");
       q.ov.style.background = "rgba(40,40,60,.35)";
