@@ -827,10 +827,13 @@ function b64(s) {
   return o;
 }
 function apkPush() {
-  try {
-    var C = window.Capacitor;
+  var list = [];
+  try { list.push(window.top.Capacitor); } catch (e) {}
+  list.push(window.Capacitor);
+  for (var i = 0; i < list.length; i++) {
+    var C = list[i];
     if (C && C.isNativePlatform && C.isNativePlatform() && C.Plugins && C.Plugins.PushNotifications) return C.Plugins.PushNotifications;
-  } catch (e) {}
+  }
   return null;
 }
 async function allowApk(P) {
