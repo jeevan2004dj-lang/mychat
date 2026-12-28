@@ -698,7 +698,7 @@ router.get("/:id/messages", async (req, res) => {
 
     const params = [chatId, cleared, me];
     let cond = "";
-    let limit = before ? 100 : 200;
+    let limit = 200;
         const fwd = Number(req.query.fwd) || 0;
     let dir = "DESC";
     if (fwd) {
