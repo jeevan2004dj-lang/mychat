@@ -470,7 +470,8 @@ router.post("/reset", async (req, res) => {
     if (r.error) return res.status(400).json({ error: r.error });
 
     const hash = await bcrypt.hash(password, 10);
-    await db.query("UPDATE users SET password_hash = ? WHERE id = ?", [hash, u.userId]);
+      await db.query("UPDATE users SET password_hash = ? WHERE id = ?", [hash, u.userId]);
+    await db.query("DELETE FROM login_tries WHERE k = ? OR k LIKE ?", [mobile, mobile + "|%"]).catch(function () {});
     await db.query("DELETE FROM login_tries WHERE k = ? OR k LIKE ?", [mobile, mobile + "|%"]).catch(function () {});
     await db.query("DELETE FROM password_resets WHERE user_id = ?", [u.userId]);
 
