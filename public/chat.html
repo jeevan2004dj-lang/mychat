@@ -2544,6 +2544,13 @@ function render(mode) {
   frag.appendChild(older);
   }
 
+  if (messages.some(function (x) { return x.text === "\uD83D\uDD12 Locked message"; })) {
+    var ln = document.createElement("div");
+    ln.className = "olderrow";
+    ln.textContent = "\uD83D\uDD12 Older messages are hidden. Tap to unlock";
+    ln.onclick = function () { window.MyChatRestore(); };
+    frag.appendChild(ln);
+  }
   if (messages.length === 0) {
     var e = document.createElement("p");
     e.className = "emptynote";
@@ -2595,7 +2602,7 @@ function render(mode) {
     }
   });
   messages.forEach(function (m) {
-    if (callSkip[m.id]) return;
+    if (callSkip[m.id] || m.text === "\uD83D\uDD12 Locked message") return;
     var d = new Date(m.created_at);
     var key = d.toDateString();
     if (key !== lastDay) {
