@@ -271,6 +271,20 @@ $('fEdit').onclick = function () {
   $('fMobile').focus();
 };
 
+var lockTimer = 0;
+function lockLogin(sec) {
+  var end = Date.now() + sec * 1000;
+  function tick() {
+    var s = Math.ceil((end - Date.now()) / 1000);
+    if (s <= 0) { clearInterval(lockTimer); say($('lMsg'), 'You can try again now.', true); return; }
+    say($('lMsg'), 'Too many wrong tries. Try again in ' + Math.floor(s / 60) + ':' + pad(s % 60));
+  }
+  clearInterval(lockTimer);
+  lockTimer = setInterval(tick, 1000);
+  tick();
+}
+$('lForgot').addEventListener('click', function () { clearInterval(lockTimer); });
+
 /* ---------- login ---------- */
 async function doLogin() {
   var mobile = $('lMobile').value.trim();
@@ -286,7 +300,8 @@ async function doLogin() {
       sessionStorage.setItem('fails', n);
       updateForgotLink();
     }
-    say($('lMsg'), r.data.error || 'Login failed');
+      if (r.data.wait) lockLogin(r.data.wait);
+    else { clearInterval(lockTimer); say($('lMsg'), r.data.error || 'Login failed'); }
   } catch (e) {
     say($('lMsg'), 'Network error. Try again.');
   }
