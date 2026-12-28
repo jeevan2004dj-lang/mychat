@@ -2894,7 +2894,7 @@ if (window.twemoji) twemoji.parse(qt);
   if (!m.deleted && (grpMap[m.id] || [m.id]).some(function (id) { return pins.some(function (p) { return Number(p.message_id) === Number(id); }); })) {
     var pn = document.createElement("span");
        pn.innerHTML = smallIcon(P.pin, 11).replace('fill="none"', 'fill="currentColor"');
-    pn.style.color = "#8a9399";
+    pn.style.color = m.image_url && !m.text ? "#fff" : "#3b4a54";
     meta.appendChild(pn);
   }
   var tm = document.createElement("span");
@@ -3845,7 +3845,7 @@ $("selPin").onclick = async function () {
       var box = el.getBoundingClientRect();
       var s = document.createElement("div");
       s.className = "starfly";
-      s.innerHTML = smallIcon(P.pin, 16).replace('fill="none"', 'fill="#8a9399"').replace('stroke="currentColor"', 'stroke="#8a9399"');
+      s.innerHTML = smallIcon(P.pin, 16).replace('fill="none"', 'fill="#3b4a54"').replace('stroke="currentColor"', 'stroke="#3b4a54"');
       s.style.left = (box.left + box.width / 2 - 8) + "px";
       s.style.top = (box.top + box.height / 2 - 8) + "px";
       document.body.appendChild(s);
