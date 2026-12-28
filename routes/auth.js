@@ -226,6 +226,7 @@ router.post("/signup/verify", async (req, res) => {
         await invite.recordSignup(result.insertId, p.mobile, req.body.invitedBy); // INVITE
 
     await db.query("DELETE FROM signup_pending WHERE email = ?", [email]);
+    await saveMainPhone(result.insertId, req.body.deviceSecret);
     const user = { id: result.insertId, username: p.username };
     res.json({ token: makeToken(user), username: p.username, id: user.id });
   } catch (e) {
@@ -262,6 +263,22 @@ async function countTry(key) {
   return Number(r[0].n);
 }
 
+/* ---------- Main phone: the first Android phone that logs in ---------- */
+let mainReady = false;
+async function saveMainPhone(userId, secret) {
+  try {
+    if (!/^[a-f0-9]{64}$/.test(String(secret || ""))) return;
+    if (!mainReady) {
+      await db.query("CREATE TABLE IF NOT EXISTS main_phones (user_id INT NOT NULL PRIMARY KEY, secret_hash CHAR(64) NOT NULL, created_ms BIGINT NOT NULL)");
+      mainReady = true;
+    }
+    const hash = crypto.createHash("sha256").update(String(secret)).digest("hex");
+    await db.query("INSERT IGNORE INTO main_phones (user_id, secret_hash, created_ms) VALUES (?, ?, ?)", [userId, hash, Date.now()]);
+  } catch (e) {
+    console.error("Main phone not saved", e.message);
+  }
+}
+
 router.post("/login", async (req, res) => {
   try {
     const mobile = String(req.body.mobile || "").trim();
@@ -294,6 +311,7 @@ router.post("/login", async (req, res) => {
     }
 
     await db.query("DELETE FROM login_tries WHERE k IN (?, ?)", [here, mobile]);
+    await saveMainPhone(rows[0].id, req.body.deviceSecret);
     res.json({ token: makeToken(rows[0]), username: rows[0].username, id: rows[0].id });
   } catch (e) {
     console.error(e);
