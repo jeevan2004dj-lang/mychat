@@ -206,6 +206,9 @@ function getDeviceId() {
 }
 var isPwa = ['standalone', 'window-controls-overlay', 'minimal-ui', 'fullscreen'].some(function (m) { return window.matchMedia('(display-mode: ' + m + ')').matches; }) || window.navigator.standalone === true;
 var isApp = !!window.MCDevice;
+function phoneSecret() {
+  return window.MCDevice && window.MCDevice.secret ? String(window.MCDevice.secret()) : '';
+}
 if (!isApp) {
   $('toSignup').classList.add('hide');
   $('webNote').classList.remove('hide');
@@ -293,7 +296,7 @@ async function doLogin() {
   if (!password) return say($('lMsg'), 'Enter your password');
   $('lBtn').disabled = true;
   try {
-    var r = await post('/api/auth/login', { mobile: mobile, password: password });
+    var r = await post('/api/auth/login', { mobile: mobile, password: password, deviceSecret: phoneSecret() });
     if (r.ok) return saveLogin(r.data);
     if (r.data.error === 'Wrong mobile or password') {
       var n = Number(sessionStorage.getItem('fails') || 0) + 1;
@@ -390,7 +393,7 @@ $('soBtn').onclick = async function () {
   if (!/^[0-9]{6}$/.test(code)) return say($('soMsg'), 'Enter the 6-digit code');
   $('soBtn').disabled = true;
   try {
-      var r = await post('/api/auth/signup/verify', { email: signupEmail, code: code, deviceId: getDeviceId(), invitedBy: $('sInviter').value.trim() });    if (r.ok) { stopSTimer(); return saveLogin(r.data); }
+      var r = await post('/api/auth/signup/verify', { email: signupEmail, code: code, deviceId: getDeviceId(), deviceSecret: phoneSecret(), invitedBy: $('sInviter').value.trim() });    if (r.ok) { stopSTimer(); return saveLogin(r.data); }
     say($('soMsg'), r.data.error || 'Wrong code');
     var err = String(r.data.error || '');
     if (err.indexOf('start again') > -1 || err.indexOf('try again') > -1 || err.indexOf('expired') > -1 || err.indexOf('maximum limit') > -1) {
