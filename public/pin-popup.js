@@ -31,3 +31,42 @@ function pinPopup() {
     };
   });
 }
+/* Slides the pinned bar down and up, keeping the messages still. */
+function pinSlide(bar, box, show) {
+  if (bar._want === show) return;
+  bar._want = show;
+  cancelAnimationFrame(bar._raf);
+  var from = bar.offsetHeight;
+  if (!show && !from) { bar.style.display = "none"; return; }
+  function size(h) {
+    var top = box.getBoundingClientRect().top;
+    if (h === null) bar.style.height = bar.style.paddingTop = bar.style.paddingBottom = bar.style.overflow = "";
+    else {
+      bar.style.overflow = "hidden";
+      bar.style.boxSizing = "border-box";
+      bar.style.height = h + "px";
+      bar.style.paddingTop = bar.style.paddingBottom = Math.min(6, h / 2) + "px";
+    }
+    box.scrollTop += box.getBoundingClientRect().top - top;
+  }
+  var top = box.getBoundingClientRect().top;
+  bar.style.display = "flex";
+  bar.style.height = bar.style.paddingTop = bar.style.paddingBottom = "";
+  var to = show ? bar.offsetHeight : 0;
+  box.scrollTop += box.getBoundingClientRect().top - top;
+  size(from);
+  var start = 0;
+  bar._raf = requestAnimationFrame(function step(now) {
+    start = start || now;
+    var p = Math.min(1, (now - start) / 500);
+    var e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+    size(Math.round(from + (to - from) * e));
+    if (p < 1) { bar._raf = requestAnimationFrame(step); return; }
+    if (!show) {
+      var t = box.getBoundingClientRect().top;
+      bar.style.display = "none";
+      box.scrollTop += box.getBoundingClientRect().top - t;
+    }
+    size(null);
+  });
+}
