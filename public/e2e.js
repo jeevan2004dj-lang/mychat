@@ -57,10 +57,24 @@
   function saveLocal(kid, key) {
     return localKeys().then(function (all) {
       all[kid] = key;
-      return store("readwrite", function (s) { return s.put(all, "u" + myId()); });
+    return store("readwrite", function (s) { return s.put(all, "u" + myId()); })
+        .then(function (r) { syncPhone(); return r; });
     });
   }
-
+  // Android app: give the keys to the phone, so notifications can show the text
+  function syncPhone() {
+    if (!window.MCKeys) return;
+    Promise.resolve().then(function () {
+      var id = myId();
+      return localKeys().then(function (all) {
+        var out = {};
+        return Promise.all(Object.keys(all).map(function (kid) {
+          return crypto.subtle.exportKey("pkcs8", all[kid]).then(function (raw) { out[kid] = b64(raw); });
+        })).then(function () { window.MCKeys.save(String(id), JSON.stringify(out)); });
+      });
+    }).catch(function () {});
+  }
+  setTimeout(syncPhone, 1500);
   /* ---------- locking the secret key with PIN or recovery key ---------- */
   function fromSecret(secret, salt) {
     return crypto.subtle.importKey("raw", enc.encode(secret), "PBKDF2", false, ["deriveKey"]).then(function (k) {
@@ -280,6 +294,7 @@
   }
   function forget() {
     shared = {}; publics = {};
+       if (window.MCKeys) try { window.MCKeys.clear(String(myId())); } catch (e) {}
     return store("readwrite", function (s) { s.delete("c" + myId()); return s.delete("u" + myId()); });
   }
 
