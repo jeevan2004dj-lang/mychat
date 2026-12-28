@@ -55,10 +55,11 @@ function pinSlide(bar, box, show) {
   var to = show ? bar.offsetHeight : 0;
   box.scrollTop += box.getBoundingClientRect().top - top;
   size(from);
-  var start = 0;
+   var done = 0, last = 0;
   bar._raf = requestAnimationFrame(function step(now) {
-    start = start || now;
-    var p = Math.min(1, (now - start) / 500);
+    done += last ? Math.min(32, now - last) : 0;
+    last = now;
+    var p = Math.min(1, done / 500);
     var e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
     size(Math.round(from + (to - from) * e));
     if (p < 1) { bar._raf = requestAnimationFrame(step); return; }
