@@ -2365,7 +2365,7 @@ var userMoving = false, dragging = false, userTimer = null;
 var rowCache = {};
 var buildRowRaw = buildRow;
 buildRow = function (m, showName) {
-  var sig = JSON.stringify([pins, m.text, m.edited, m.deleted, m.starred, m.reactions, m.poll, m.lat, m.lng, m.loc_label, m.image_url, m.media_url, m.media_type, m.media_name, m.file_removed, m.forwarded, m.reply_text, m.reply_deleted, m.reply_sender_name, m.sender_name, m.is_system, m.pending, m.failed, m.fail_error, !!showName, grpMap[m.id] || null]);
+  var sig = JSON.stringify([(grpMap[m.id] || [m.id]).some(function (id) { return pins.some(function (p) { return Number(p.message_id) === Number(id); }); }), m.text, m.edited, m.deleted, m.starred, m.reactions, m.poll, m.lat, m.lng, m.loc_label, m.image_url, m.media_url, m.media_type, m.media_name, m.file_removed, m.forwarded, m.reply_text, m.reply_deleted, m.reply_sender_name, m.sender_name, m.is_system, m.pending, m.failed, m.fail_error, !!showName, grpMap[m.id] || null]);
   var c = rowCache[m.id];
   if (searching || !c || c.sig !== sig || c.m !== m) {
     var el = buildRowRaw(m, showName);
@@ -2725,7 +2725,9 @@ async function loadPins() {
   var r = await api("GET", "/" + gid + "/pins");
   if (!r.ok) return;
   pins = r.data.pins || [];
+   var top = msgs.getBoundingClientRect().top;
   paintPins();
+  msgs.scrollTop += msgs.getBoundingClientRect().top - top;
   render("keep");
 }
 $("pinbar").onclick = function () {
@@ -3235,7 +3237,18 @@ $("selPin").onclick = async function () {
   var r = await api("POST", "/" + gid + "/pins", Object.assign({ messageId: m.id, pinned: !isPinned }, when));
   if (!r.ok) { toast(r.data.error || "Could not pin"); return; }
   toast(isPinned ? "Unpinned" : "Pinned");
-  loadPins();
+  await loadPins();
+  var el = !isPinned && msgs.querySelector('.mrow[data-id="' + m.id + '"] .msg');
+  if (!el) return;
+  var box = el.getBoundingClientRect();
+  var fly = document.createElement("div");
+  fly.className = "starfly";
+  fly.innerHTML = smallIcon(P.pin, 16).replace('fill="none"', 'fill="currentColor"');
+  fly.style.color = "var(--accent)";
+  fly.style.left = (box.left + box.width / 2 - 8) + "px";
+  fly.style.top = (box.top + box.height / 2 - 8) + "px";
+  document.body.appendChild(fly);
+  setTimeout(function () { fly.remove(); }, 900);
 };
 
 /* ---------- Delete (WhatsApp rules) ---------- */
