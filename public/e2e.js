@@ -121,7 +121,7 @@
       return api("POST", "", { public_key: pub, pin_box: pinBox, rec_box: recBox, replace: !!replace });
     }).then(function (d) {
       delete publics[myId()];
-            return saveLocal(d.id, pair.privateKey).then(function () { return saveCode(d.id, code); });
+            return saveLocal(d.id, pair.privateKey);
     }).then(function () { return code; });
   }
   function openWith(field, secret, wrongText) {
@@ -280,7 +280,7 @@
   }
   function forget() {
     shared = {}; publics = {};
-    return store("readwrite", function (s) { return s.delete("u" + myId()); });
+    return store("readwrite", function (s) { s.delete("c" + myId()); return s.delete("u" + myId()); });
   }
 
   window.MyChatE2E = {
