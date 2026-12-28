@@ -406,7 +406,18 @@ router.post("/group-mark-read", auth, async function (req, res) {
     console.error(e);
     res.status(500).json({ error: "Server error" });
   }
-});
+});// Locked text is sent along, so the receiver's own device can open it
+async function lockedParts(toId, msg) {
+  try {
+    const text = String(msg.text || "");
+    if (text.indexOf("e2e1.") !== 0 || text.length > 2500) return {};
+    const [r] = await db.query("SELECT public_key FROM user_keys WHERE id = ? AND user_id = ?",
+      [Number(text.split(".")[1]), Number(msg.sender_id)]);
+    return r.length ? { enc: text, pub: r[0].public_key, toId: String(toId) } : {};
+  } catch (e) {
+    return {};
+  }
+}
 function previewOf(msg) {
   const t = String(msg.text || "").trim();
     if (t.indexOf("e2e1.") === 0) return "\uD83D\uDD12 New message";
@@ -513,7 +524,8 @@ async function notifyMessage(toId, msg) {
       chatId: locked ? 0 : chatId,
             canReply: !locked && !muted,
       muted: muted,
-        msgId: Number(msg.id)
+       msgId: Number(msg.id),
+      ...(mode === 1 && !locked && !muted ? await lockedParts(toId, msg) : {})
     });
     if (!muted) sendFcm(toId, JSON.parse(payload));
 
