@@ -231,11 +231,74 @@
   }
   function restoreList() {
     E.hidden().then(function (list) {
-      var p = popup("Restore older messages", list.length ? "Choose a period." : "Nothing is hidden.");
+      var p = popup("Restore older messages", "");
+      var title = p.box.children[0], info = p.box.children[1];
+      p.box.style.cssText += "max-width:356px;max-height:100%;display:flex;flex-direction:column;border-radius:24px;padding:22px 16px 16px;box-sizing:border-box;";
+      title.style.cssText = "font-size:22px;font-weight:600;text-align:center;margin-bottom:6px;";
+      info.style.cssText = "font-size:16px;text-align:center;opacity:.7;margin-bottom:12px;";
+      var icon = el("div", "width:64px;height:64px;flex:none;margin:0 auto 14px;border-radius:50%;background:#def3de;color:#0a7a10;display:flex;align-items:center;justify-content:center;");
+      icon.innerHTML = '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>';
+      p.box.insertBefore(icon, title);
+
+      // newest first; two periods on the same dates get (1), (2)
+      var total = {}, used = {};
       list.forEach(function (row) {
-        button(p.box, day(row.from) + " - " + day(row.to), true, function () { p.ov.remove(); restoreForm(row); });
+        row.label = day(row.from) === day(row.to) ? day(row.from) : day(row.from) + " - " + day(row.to);
+        total[row.label] = (total[row.label] || 0) + 1;
       });
-      button(p.box, "Close", false, function () { p.ov.remove(); });
+      list.forEach(function (row) {
+        if (total[row.label] < 2) return;
+        used[row.label] = (used[row.label] || 0) + 1;
+        row.name = row.label + " (" + used[row.label] + ")";
+      });
+      list = list.slice().reverse();
+
+      var date = null;
+      if (list.length > 5) {
+        var bar = el("div", "display:flex;gap:8px;margin-bottom:10px;");
+        date = el("input", "flex:1;min-width:0;height:44px;font-size:16px;padding:0 12px;border:1px solid var(--bd,#ccc);border-radius:22px;background:none;color:inherit;");
+        date.type = "date";
+        var all = el("button", "height:44px;padding:0 18px;border:1px solid var(--bd,#ccc);border-radius:22px;background:none;color:inherit;cursor:pointer;", "All");
+        all.type = "button";
+        all.onclick = function () { date.value = ""; draw(); };
+        date.onchange = draw;
+        bar.appendChild(date);
+        bar.appendChild(all);
+        p.box.appendChild(bar);
+      }
+      var rows = el("div", "max-height:264px;overflow-y:auto;min-height:0;");
+      p.box.appendChild(rows);
+
+      function draw() {
+        var show = list;
+        if (date && date.value) {
+          var start = new Date(date.value + "T00:00:00").getTime(), end = start + 86400000;
+          show = list.filter(function (row) { return row.from < end && row.to >= start; });
+        }
+        info.textContent = !list.length ? "Nothing is hidden" : show.length + " locked period" + (show.length === 1 ? "" : "s");
+        rows.textContent = "";
+        if (list.length && !show.length) rows.appendChild(el("div", "font-size:16px;text-align:center;padding:20px 0;", "No locked messages on this date"));
+        show.forEach(function (row, i) {
+          var b = el("button", "width:100%;min-height:56px;flex:none;display:flex;align-items:center;gap:12px;text-align:left;margin-bottom:10px;padding:8px 14px;border:1px solid var(--bd,#ccc);border-radius:16px;background:none;color:inherit;cursor:pointer;");
+          b.type = "button";
+          b.appendChild(el("span", "font-size:20px;", "\uD83D\uDD12"));
+          b.appendChild(el("span", "flex:1;font-size:16px;", row.name || row.label));
+          b.appendChild(el("span", "font-size:15px;font-weight:600;color:#0a9d12;", "Unlock"));
+          b.onclick = function () { p.ov.remove(); restoreForm(row); };
+          rows.appendChild(b);
+          if (b.animate && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            b.animate([{ opacity: 0, transform: "translateY(12px)" }, { opacity: 1, transform: "none" }],
+              { duration: 300, delay: Math.min(i, 5) * 70, fill: "backwards" });
+          }
+        });
+      }
+      draw();
+
+      var close = button(p.box, "Close", false, function () { p.ov.remove(); });
+      close.style.cssText += "flex:none;font-size:17px;font-weight:600;padding:13px;background:#d93025;color:#fff;border:2px solid #a11a12;";
+      if (p.box.animate && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        p.box.animate([{ opacity: 0, transform: "translateY(30px) scale(.94)" }, { opacity: 1, transform: "none" }], { duration: 350, easing: "ease" });
+      }
     }).catch(function () { alert("Cannot reach the server"); });
   }
   window.MyChatRestore = restoreList;
