@@ -4971,7 +4971,7 @@ function renderMenu() {
   var out = mk("button", "so-out");
   out.type = "button";
   out.innerHTML = svg("logout", 18) + "<span>Log out</span>";
-  out.onclick = askLogout;
+  out.onclick = function () { window.MyChatLogoutWarn(logout); };
   m.appendChild(out);
 }
 
