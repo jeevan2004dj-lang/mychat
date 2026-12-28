@@ -132,7 +132,7 @@
     return e;
   }
   function popup(title, note) {
-    var ov = el("div", "position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;padding:20px;");
+    var ov = el("div", "position:fixed;inset:0;z-index:2147483647;background:#e4f3e4;display:flex;align-items:center;justify-content:center;padding:20px;");
     var box = el("div", "width:100%;max-width:340px;background:var(--inb,#fff);color:var(--txt,#111);border-radius:16px;padding:20px;");
     box.appendChild(el("div", "font-size:18px;font-weight:600;margin-bottom:8px;", title));
     box.appendChild(el("div", "font-size:14px;line-height:1.5;margin-bottom:12px;", note));
@@ -213,19 +213,29 @@
     });
     button(p.box, "Close", false, function () { p.ov.remove(); });
   }
+  var onPage = /chat-password(\.html)?$/.test(location.pathname);
+  function openPage() {
+    try { window.top.location.replace("chat-password.html"); } catch (e) { location.replace("chat-password.html"); }
+  }
   window.MyChatLockSettings = function () {
     E.status().then(function (s) {
-      if (s === "need-setup") return createPin(true);
-      if (s === "need-pin") return enterPin();
-      changePopup();
+      if (s === "ready") changePopup();
+      else openPage();
     }).catch(function () { alert("Cannot reach the server"); });
   };
   function ask() {
-    if (!token()) return;
+    if (!token()) { if (onPage) location.replace("login.html"); return; }
     E.status().then(function (s) {
+      if (s === "ready") { if (onPage) location.replace("index.html"); return; }
+      if (!onPage) return openPage();
+      var w = document.getElementById("wait");
+      if (w) w.remove();
       if (s === "need-setup") createPin(true);
-      if (s === "need-pin") enterPin();
-    }).catch(function () {});
+      else enterPin();
+    }).catch(function () {
+      var w = document.getElementById("wait");
+      if (w) w.textContent = "Cannot reach the server. Refresh to try again.";
+    });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ask);
   else ask();
