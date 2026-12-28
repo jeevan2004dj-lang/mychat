@@ -50,3 +50,21 @@
     ph.style.display = "none";
   }
 })();
+
+/* Window moved between one column and two columns: lay the page out again */
+(function () {
+  var mq = window.matchMedia("(min-width: 900px)");
+  if (!mq.addEventListener) return;
+  mq.addEventListener("change", function () {
+    try {
+      if (mq.matches && window.MCPG) {
+        var l = MCPG.contentWindow.location;
+        var p = l.pathname.split("/").pop() + l.search.replace(/[?&](embed|prep)=1/g, "");
+        if (/^(chat|group|settings)\.html/.test(p)) {
+          sessionStorage.setItem("mychat_right", JSON.stringify({ u: localStorage.getItem("mychat_user") || "", p: p }));
+        }
+      }
+    } catch (e) {}
+    location.reload();
+  });
+})();
