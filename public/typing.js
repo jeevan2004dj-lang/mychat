@@ -5,7 +5,7 @@
     ".mrow.anim-lift .msg,.mrow.anim-pop .msg{animation:igin .5s cubic-bezier(.25,.6,.3,1) var(--ad,0ms) backwards}" +
     ".mrow.anim-lift .msg{transform-origin:right bottom}.mrow.anim-pop .msg{transform-origin:left bottom}}" +
     "@keyframes igin{from{opacity:0;transform:scale(.75)}}" +
-    ".tdots{flex:none;align-self:flex-start;display:flex;align-items:center;gap:3px;height:24px;margin:10px 0 18px 12px;overflow:hidden}" +
+    ".tdots{flex:none;align-self:flex-start;display:flex;align-items:center;gap:3px;height:24px;margin:10px 0 18px clamp(12px,calc(8% - 20px),80px);overflow:hidden}" +
     ".tdots b{font-weight:400;font-size:15px;margin-right:2px;background:linear-gradient(90deg,#9aa29d 35%,var(--txt,#1c2a21) 50%,#9aa29d 65%) 0/300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:tshine 2s linear infinite}" +
     ".tdots i{width:4px;height:4px;border-radius:50%;background:#8b948f;animation:tdot 1.2s ease-in-out infinite}" +
     ".tdots i:nth-of-type(2){animation-delay:.2s}.tdots i:nth-of-type(3){animation-delay:.4s}" +
