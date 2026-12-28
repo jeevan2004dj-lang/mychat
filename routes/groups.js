@@ -564,15 +564,26 @@ function labelOf(r) {
   return "Message";
 }
 
+let pinCols = null;
+function ensurePinCols() {
+  if (!pinCols) {
+    pinCols = db.query("ALTER TABLE group_pins ADD COLUMN IF NOT EXISTS start_ms BIGINT NOT NULL DEFAULT 0")
+      .then(function () { return db.query("ALTER TABLE group_pins ADD COLUMN IF NOT EXISTS end_ms BIGINT NOT NULL DEFAULT 0"); })
+      .catch(function (e) { pinCols = null; throw e; });
+  }
+  return pinCols;
+}
 // Pinned messages of a group that I can see, newest first
 async function getPins(gid, me, vi) {
+  await ensurePinCols();
+  const now = Date.now();
   const [rows] = await db.query(
     "SELECT p.message_id, p.pinned_at, gm.text, gm.created_at, gm.image_url, gm.media_url, gm.media_type, gm.lat, gm.poll_id, u.username AS sender_name " +
     "FROM group_pins p JOIN group_messages gm ON gm.id = p.message_id " +
     "LEFT JOIN users u ON u.id = gm.sender_id " +
-    "WHERE p.group_id = ? AND gm.deleted = 0 AND gm.id > ?" + notHidden("gm") +
+    "WHERE p.group_id = ? AND p.start_ms <= ? AND (p.end_ms = 0 OR p.end_ms > ?) AND gm.deleted = 0 AND gm.id > ?" + notHidden("gm") +
     " ORDER BY p.pinned_at DESC, p.message_id DESC",
-    [gid, vi.low, me]
+    [gid, now, now, vi.low, me]
   );
   return rows.map(function (r) {
     return {
@@ -1387,6 +1398,11 @@ router.post("/:id/pins", async function (req, res) {
       if (Number(mm[0].deleted) === 1 || Number(mm[0].is_system) === 1) {
         return res.status(400).json({ error: "This message cannot be pinned" });
       }
+        const startMs = Number(req.body.startMs) || 0;
+      const endMs = Number(req.body.endMs) || 0;
+      if (endMs && (endMs <= Date.now() || endMs <= startMs)) return res.status(400).json({ error: "Invalid time" });
+      await ensurePinCols();
+      await db.query("DELETE FROM group_pins WHERE group_id = ? AND (message_id = ? OR (end_ms > 0 AND end_ms <= ?))", [gid, mid, Date.now()]);
       const [ex] = await db.query("SELECT 1 FROM group_pins WHERE group_id = ? AND message_id = ?", [gid, mid]);
       if (!ex.length) {
         const [cnt] = await db.query(
@@ -1398,8 +1414,8 @@ router.post("/:id/pins", async function (req, res) {
           return res.status(400).json({ error: "You can pin only " + MAX_MESSAGE_PINS + " messages. Unpin one first." });
         }
         await db.query(
-          "INSERT INTO group_pins (group_id, message_id, pinned_by, pinned_at) VALUES (?, ?, ?, ?)",
-          [gid, mid, me, new Date()]
+          "INSERT INTO group_pins (group_id, message_id, pinned_by, pinned_at, start_ms, end_ms) VALUES (?, ?, ?, ?, ?, ?)",
+          [gid, mid, me, new Date(), startMs, endMs]
         );
         tell(await memberIds(gid), "group_update", { group_id: gid, action: "pins" });
         await addNotice(gid, me, (await userName(me)) + " pinned a message");
