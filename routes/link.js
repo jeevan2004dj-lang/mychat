@@ -144,7 +144,12 @@ router.post("/leave", safe(async (req, res) => {
 
 // server.js uses these to stop logged-out devices
 async function alive(user) {
-  if (!user || !user.did) return true;
+  if (!user) return true;
+  if (!user.did) {
+    await db.query("CREATE TABLE IF NOT EXISTS login_cut (user_id INT NOT NULL PRIMARY KEY, cut_s BIGINT NOT NULL)");
+    const [c] = await db.query("SELECT cut_s FROM login_cut WHERE user_id = ?", [user.id]);
+    return !c.length || Number(user.iat) >= Number(c[0].cut_s);
+  }
   await tables();
   const [r] = await db.query("UPDATE linked_devices SET seen_ms = ? WHERE id = ? AND user_id = ?", [Date.now(), user.did, user.id]);
   return r.affectedRows > 0;
