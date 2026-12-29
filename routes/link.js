@@ -37,7 +37,7 @@ async function start(userId, name, pub) {
   if (!m.length) throw fail(400, "No main phone yet. Log in on your Android app first.");
   if (await count(userId) >= MAX) throw fail(403, "4 devices are already linked. Log one out first.");
   const now = Date.now();
-  const [c] = await db.query("SELECT COUNT(*) AS n FROM link_requests WHERE user_id = ? AND created_ms > ?", [userId, now - 3600000]);
+  const [c] = await db.query("SELECT COUNT(*) AS n FROM link_requests WHERE user_id = ? AND num > 0 AND created_ms > ?", [userId, now - 3600000]);
   if (Number(c[0].n) >= PER_HOUR) throw fail(429, "Too many requests. Try again after some time.");
   const set = new Set();
   while (set.size < 3) set.add(crypto.randomInt(10, 100));
