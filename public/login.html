@@ -60,7 +60,9 @@
          <button id="lVerify">Verify</button>
       <div id="lTimer" class="note"></div>
     </div>
-    <button id="toSignup" class="link">New user? Sign up</button>
+   <button id="toSignup" class="link">New user? Sign up</button>
+    <button id="lSend" class="link">Send request</button>
+    <style>#vLogin .link{margin-top:20px}</style>
     <div id="webNote" class="note hide">New accounts can be created only in the MyChat Android app.</div>
     <div id="lMsg" class="msg"></div>
   </div>
@@ -139,6 +141,7 @@
   </div>
 </div>
 
+<script src="/approve.js"></script>
 <script>
 var $ = function (id) { return document.getElementById(id); };
 var mobileRe = /^[6-9][0-9]{9}$/;
@@ -237,7 +240,7 @@ $('lVerify').onclick = async function () {
     if (v.ok) {
       clearInterval(codeTimer);
       say($('lMsg'), 'This is now your primary phone', true);
-      setTimeout(function () { saveLogin(primaryData); }, 1500);
+      setTimeout(function () { saveLogin(v.data); }, 1500);
       return;
     }
     say($('lMsg'), v.data.error || 'Wrong code');
@@ -363,17 +366,20 @@ $('lForgot').addEventListener('click', function () { clearInterval(lockTimer); }
 
 /* ---------- login ---------- */
 async function doLogin() {
-  if (primaryData) return saveLogin(primaryData);
   var mobile = $('lMobile').value.trim();
   var password = $('lPass').value;
   if (!mobileRe.test(mobile)) return say($('lMsg'), 'Enter a valid 10-digit mobile');
   if (!password) return say($('lMsg'), 'Enter your password');
   $('lBtn').disabled = true;
   try {
-    var r = await post('/api/auth/login', { mobile: mobile, password: password, deviceSecret: phoneSecret() });
-      if (r.ok) {
-      if (!r.data.newMain) return saveLogin(r.data);
-      showPrimary(r.data);
+      var dev = await window.MyChatLink.newDevice();
+    var r = await post('/api/auth/login', { mobile: mobile, password: password, deviceSecret: phoneSecret(), name: dev.name, pub: dev.pub });
+    if (r.ok) {
+      var d = r.data;
+      if (d.token && !d.newMain) return saveLogin(d);
+      if (d.newMain) showPrimary(d);
+      if (d.why) say($('lMsg'), d.why);
+      if (d.approve) window.MyChatLink.wait(d.approve, d.newMain ? function () { $('lPrimary').click(); } : null);
       $('lBtn').disabled = false;
       return;
     }
@@ -390,6 +396,7 @@ async function doLogin() {
   $('lBtn').disabled = false;
 }
 $('lBtn').onclick = doLogin;
+$('lSend').onclick = function () { window.MyChatLink.sendRequest($('lMobile').value.trim()); };
 $('lPass').addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
 
 /* ---------- signup step 1: check details + human check, then email the code ---------- */
