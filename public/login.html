@@ -61,7 +61,10 @@
       <div id="lTimer" class="note"></div>
     </div>
    <button id="toSignup" class="link">New user? Sign up</button>
-    <button id="lSend" class="link">Send request</button>
+  <div style="display:flex;justify-content:center;gap:16px">
+      <button id="lSend" class="link" type="button" style="margin-left:0;margin-right:0">Send request</button>
+      <button id="lQr" class="link" type="button" style="margin-left:0;margin-right:0">▦ QR</button>
+    </div>
     <style>#vLogin .link{margin-top:20px}</style>
     <div id="webNote" class="note hide">New accounts can be created only in the MyChat Android app.</div>
     <div id="lMsg" class="msg"></div>
@@ -397,6 +400,7 @@ async function doLogin() {
 }
 $('lBtn').onclick = doLogin;
 $('lSend').onclick = function () { window.MyChatLink.sendRequest($('lMobile').value.trim()); };
+$('lQr').onclick = function () { window.MyChatLink.showQR(); };
 $('lPass').addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
 
 /* ---------- signup step 1: check details + human check, then email the code ---------- */
