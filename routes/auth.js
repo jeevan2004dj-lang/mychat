@@ -5,6 +5,7 @@ const crypto = require("crypto");
 const db = require("../db");
 const invite = require("./invite"); // INVITE
 const link = require("./link"); // LINK
+const official = require("./official"); // OFFICIAL
 
 const router = express.Router();
 
@@ -325,6 +326,7 @@ router.post("/login", async (req, res) => {
       const mainToken = newMain ? jwt.sign({ id: rows[0].id }, process.env.JWT_SECRET + ":main", { expiresIn: "15m" }) : undefined;
       return res.json({ approve: approve, why: why, newMain: newMain, token: mainToken });
     }
+      await official.notify(rows[0].id, "New login to your account. If this was not you, change your password now.");
     res.json({ token: makeToken(rows[0]), username: rows[0].username, id: rows[0].id });
   } catch (e) {
     if (!e.status) console.error(e);
@@ -393,6 +395,7 @@ router.post("/main/verify", async (req, res) => {
      await mainMail(me, "Your MyChat primary phone changed", "A new phone is now your primary phone. If this was not you, change your password now.");
     await db.query("DELETE FROM linked_devices WHERE user_id = ?", [me]).catch(function () {});
     const [u] = await db.query("SELECT id, username FROM users WHERE id = ?", [me]);
+       await official.notify(me, "Your primary phone was changed. If this was not you, change your password now.");
     res.json({ ok: true, token: makeToken(u[0]), username: u[0].username, id: u[0].id });
   } catch (e) { console.error(e); res.status(500).json({ error: "Server error" }); }
 });
@@ -574,6 +577,7 @@ router.post("/reset", async (req, res) => {
     const hash = await bcrypt.hash(password, 10);
       await db.query("UPDATE users SET password_hash = ? WHERE id = ?", [hash, u.userId]);
     await db.query("DELETE FROM login_tries WHERE k = ? OR k LIKE ?", [mobile, mobile + "|%"]).catch(function () {});
+       await official.notify(u.userId, "Your login password was reset. If this was not you, reset it again now.");
     await db.query("DELETE FROM password_resets WHERE user_id = ?", [u.userId]);
 
     res.json({ ok: true });
