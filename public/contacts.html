@@ -259,8 +259,9 @@ async function init() {
   loadList();
 }
 
-$("back").onclick = function () { window.location.href = "index.html"; };
-window.__mcBack = function () { window.location.href = "index.html"; return "handled"; };
+function goBack() { if (history.length > 1) history.back(); else window.location.href = "settings.html"; }
+$("back").onclick = goBack;
+window.__mcBack = function () { goBack(); return "handled"; };
 init();
 })();
 </script>
