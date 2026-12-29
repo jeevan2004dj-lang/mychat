@@ -65,9 +65,9 @@
   .hint.ok { background: var(--bar); color: var(--txt); }
   .placeholder { margin: auto; padding: 20px; text-align: center; font-size: 14px; color: var(--sub); }
 
-  .sw { margin-left: auto; width: 40px; height: 23px; border-radius: 12px; background: rgba(128,128,128,0.5); position: relative; cursor: pointer; flex: none; transition: background .15s; }
+  .sw { margin-left: auto; width: 40px; height: 23px; border-radius: 12px; background: rgba(128,128,128,0.5); position: relative; cursor: pointer; flex: none; transition: background .3s ease; }
   .sw.on { background: var(--accent); }
-  .sw div { position: absolute; top: 3px; left: 3px; width: 17px; height: 17px; border-radius: 50%; background: #fff; transition: left .15s; }
+  .sw div { position: absolute; top: 3px; left: 3px; width: 17px; height: 17px; border-radius: 50%; background: #fff; transition: left .3s ease; }
   .sw.on div { left: 20px; }
   .rd { margin-left: auto; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--sub); flex: none; }
   .rd.on { border-color: var(--accent); background: radial-gradient(var(--accent) 45%, var(--inb) 50%); }
@@ -749,7 +749,17 @@ function row(o) {
 function switchEl(on, fn) {
   var s = mk("div", "sw" + (on ? " on" : ""));
   s.appendChild(mk("div"));
-  s.onclick = function (e) { e.stopPropagation(); fn(!on); };
+  s.onclick = function (e) {
+    e.stopPropagation();
+    if (s.busy) return;
+    s.busy = true;
+    s.classList.toggle("on", !on);
+    setTimeout(function () {
+      s.busy = false;
+      fn(!on);
+      if (s.isConnected) s.classList.toggle("on", on);
+    }, 320);
+  };
   return s;
 }
 function toggleRow(title, sub, on, fn, icon) {
