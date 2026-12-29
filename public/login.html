@@ -177,6 +177,19 @@ async function post(url, body) {
   return { ok: r.ok, data: data };
 }
 
+async function askMain(token) {
+  if (!confirm('Make this your main phone? We will email you a code.')) return;
+  var r = await post('/api/auth/main/code', { token: token });
+  if (!r.ok) { alert(r.data.error || 'Could not send the code'); return; }
+  for (var i = 0; i < 3; i++) {
+    var code = prompt('Enter the 6-digit code from your email');
+    if (code === null) return;
+    var v = await post('/api/auth/main/verify', { token: token, code: code, deviceSecret: phoneSecret() });
+    if (v.ok) { alert('This is now your main phone'); return; }
+    alert(v.data.error || 'Wrong code');
+  }
+}
+
 function saveLogin(d) {
   localStorage.setItem('mychat_token', d.token);
   localStorage.setItem('mychat_user', d.username);
@@ -297,7 +310,10 @@ async function doLogin() {
   $('lBtn').disabled = true;
   try {
     var r = await post('/api/auth/login', { mobile: mobile, password: password, deviceSecret: phoneSecret() });
-    if (r.ok) return saveLogin(r.data);
+    if (r.ok) {
+      if (r.data.newMain) await askMain(r.data.token);
+      return saveLogin(r.data);
+    }
     if (r.data.error === 'Wrong mobile or password') {
       var n = Number(sessionStorage.getItem('fails') || 0) + 1;
       sessionStorage.setItem('fails', n);
