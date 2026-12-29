@@ -4340,19 +4340,19 @@ const PORT = process.env.PORT || 3000;
 ensurePrivacyColumns().then(ensureHideTables).then(ensureNotifColumn).then(ensureFeatureTables).then(tasksRoutes.ensureTables).then(ensureGroupTables).then(ensureChatExtras).then(safetripRoutes.ensureTables).then(statusRoutes.ensureTables).then(jobsRoutes.ensureTables).then(function () {
   server.listen(PORT, () => {
     console.log("MyChat running on http://localhost:" + PORT);
-    setInterval(deliverDueScheduled, 15 * 1000);
-    setInterval(deliverDueReminders, 15 * 1000);
-    setInterval(deliverDuePollReminders, 15 * 1000);
-    setInterval(checkBusy, 15 * 1000);
+        setInterval(deliverDueScheduled, 60 * 1000);
+    setInterval(deliverDueReminders, 60 * 1000);
+    setInterval(deliverDuePollReminders, 60 * 1000);
+    setInterval(checkBusy, 60 * 1000);
         setInterval(runDisappear, 60 * 1000);
     setInterval(cleanupFiles, 60 * 60 * 1000);
         setTimeout(cleanupFiles, 120000);
     setInterval(cleanupGroupFiles, 60 * 60 * 1000);
     setTimeout(cleanupGroupFiles, 150000);
-    setInterval(tasksRoutes.runReminders, 15 * 1000);
+       setInterval(tasksRoutes.runReminders, 60 * 1000);
       setInterval(safetripRoutes.runTimer, 15 * 1000);
     setInterval(statusRoutes.cleanup, 5 * 60 * 1000); // STATUS
-     setInterval(statusRoutes.runScheduled, 15 * 1000); // STATUS
+        setInterval(statusRoutes.runScheduled, 60 * 1000); // STATUS
         setInterval(jobsRoutes.runFetch, 10 * 60 * 1000);
     setTimeout(jobsRoutes.runFetch, 90000);
     if (process.env.RENDER_EXTERNAL_URL) {
