@@ -90,10 +90,12 @@
   function newDevice() {
     var ua = navigator.userAgent;
     var os = /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "iPhone" : /Windows/.test(ua) ? "Windows PC" : /Mac/.test(ua) ? "Mac" : "Computer";
+       var br = /Edg/.test(ua) ? "Edge" : /OPR|Opera/.test(ua) ? "Opera" : /SamsungBrowser/.test(ua) ? "Samsung Internet" : /Firefox|FxiOS/.test(ua) ? "Firefox" : navigator.brave ? "Brave" : /Chrome|CriOS/.test(ua) ? "Chrome" : /Safari/.test(ua) ? "Safari" : "Browser";
     return makePair().then(function (p) {
       pair = p;
+      pair = p;
       return crypto.subtle.exportKey("raw", p.publicKey);
-    }).then(function (pub) { return { name: os, pub: b64(pub) }; });
+    }).then(function (pub) { return { name: br + " on " + os, pub: b64(pub) }; });
   }
   // data = {id, secret, number, seconds}. primary = action for "Make this your primary phone"
   function wait(data, primary) {
@@ -175,18 +177,26 @@
     button(p.box, "Deny", true, function () { answer(0); }).style.background = "#d32f2f";
   }
   var notMain = false;
+  function cacheKey() { return "mychat_linkcount_" + get("userId"); }
+  function showCount(n) {
+    var icon = document.getElementById("linkCount");
+    if (!icon) return;
+    n = Number(n) || 0;
+    icon.style.display = n ? "flex" : "none";
+    icon.innerHTML = '<span style="font-size:28px;line-height:1">\uD83D\uDCBB</span><span style="line-height:1">' + n + '</span>';
+  }
+  if (get("mychat_token")) showCount(get(cacheKey()));
   function check() {
     if (notMain || document.hidden || !get("mychat_token") || !secret()) return;
     api("/pending").then(function (d) {
-      var icon = document.getElementById("linkCount");
-      if (icon) {
-               icon.style.display = d.count ? "flex" : "none";
-               icon.innerHTML = '<span style="font-size:24px;line-height:1">\uD83D\uDCBB</span><span style="line-height:1">' + Number(d.count) + '</span>';
-      }
-         var item = document.getElementById("linkItem");
+      localStorage.setItem(cacheKey(), d.count || 0);
+      showCount(d.count);
+      var item = document.getElementById("linkItem");
       if (item) { item.style.display = ""; item.onclick = scanQR; }
       if (d.request && d.request.id !== seen) ask(d.request);
-    }).catch(function (e) { if (e.status === 403) notMain = true; });
+    }).catch(function (e) {
+      if (e.status === 403) { notMain = true; localStorage.removeItem(cacheKey()); showCount(0); }
+    });
   }
   // inside the home screen's right side, only the outer page asks
   if (window.top === window) { setInterval(check, 4000); setTimeout(check, 500); }
@@ -301,5 +311,5 @@
     button(p.box, "Cancel", false, function () { p.ov.remove(); });
   }
 
-  window.MyChatLink = { sendRequest: sendRequest, newDevice: newDevice, wait: wait, showQR: showQR };
+  window.MyChatLink = { sendRequest: sendRequest, newDevice: newDevice, wait: wait, showQR: showQR, scan: scanQR };
 })();
