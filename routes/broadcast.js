@@ -634,7 +634,7 @@ router.init = function (app, socketServer, helpers) {
    dropFiles = app.get("dropFiles");
   theApp = app;
   ensureTables().then(function () {
-    setInterval(runScheduled, 15 * 1000);
+       setInterval(runScheduled, 60 * 1000);
   }).catch(function (e) {
     console.error("Could not set up broadcast tables", e);
   });
