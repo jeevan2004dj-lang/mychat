@@ -58,12 +58,32 @@ router.post("/request", safe(async (req, res) => {
   res.json(await start(u[0].id, req.body.name, req.body.pub));
 }));
 
-// New device: am I approved?
+// New device: make a QR request (no number needed)
+router.post("/qr", safe(async (req, res) => {
+  const pub = String(req.body.pub || "");
+  if (!/^[A-Za-z0-9+/=]{80,200}$/.test(pub)) throw fail(400, "Please refresh and try again");
+  const id = rid(), secret = rid(), now = Date.now();
+  await db.query("DELETE FROM link_requests WHERE user_id = 0 AND created_ms < ?", [now - 3600000]);
+  await db.query("INSERT INTO link_requests (id, user_id, poll_hash, num, choices, name, pub, status, created_ms) VALUES (?, 0, ?, 0, '', ?, ?, 'qr', ?)",
+    [id, sha(secret), String(req.body.name || "New device").slice(0, 60), pub, now]);
+  res.json({ id, secret, seconds: WAIT / 1000 });
+}));
+
+// Main phone: scanned the QR and tapped Link
+router.post("/qr/approve", safe(async (req, res) => {
+  const me = await mainOnly(req);
+  const b = req.body;
+  if (await count(me) >= MAX) throw fail(403, "4 devices are already linked. Log one out first.");
+  const [r] = await db.query("UPDATE link_requests SET user_id = ?, status = 'ok', box = ?, phone_pub = ? WHERE id = ? AND status = 'qr' AND created_ms > ?",
+    [me, String(b.box || "").slice(0, 60000), String(b.phonePub || "").slice(0, 200), String(b.id || ""), Date.now() - WAIT]);
+  if (!r.affectedRows) throw fail(400, "This QR code has expired");
+  res.json({ ok: true });
+}));
 router.post("/poll", safe(async (req, res) => {
   const [r] = await db.query("SELECT * FROM link_requests WHERE id = ? AND poll_hash = ?", [String(req.body.id || ""), sha(req.body.secret || "")]);
   const q = r[0];
   if (!q || q.status === "denied" || q.status === "used") return res.json({ status: "denied" });
-  if (q.status === "wait") return res.json({ status: Date.now() > Number(q.created_ms) + WAIT ? "expired" : "wait" });
+  if (q.status === "wait" || q.status === "qr") return res.json({ status: Date.now() > Number(q.created_ms) + WAIT ? "expired" : "wait" });
   const [done] = await db.query("UPDATE link_requests SET status = 'used' WHERE id = ? AND status = 'ok'", [q.id]);
   if (!done.affectedRows) return res.json({ status: "denied" });
   if (await count(q.user_id) >= MAX) return res.json({ status: "denied" });
