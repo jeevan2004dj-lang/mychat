@@ -4,24 +4,41 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Linked devices</title>
+<link rel="stylesheet" href="style.css">
+<script src="lock.js"></script>
+<script src="panic.js"></script>
+<script src="appearance.js"></script>
 <style>
-body{margin:0;font-family:sans-serif;background:#f7f7f9;color:#222}
-main{max-width:520px;margin:auto;padding:16px}
-a{color:#128c7e;text-decoration:none;font-size:22px}
-h1{display:inline;font-size:20px;margin-left:12px}
-.card{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#fff;border:1px solid #ececf2;border-radius:14px;padding:14px;margin-top:14px}
-small{display:block;color:#777;margin-top:4px}
-button{border:1px solid #d32f2f;background:#fff;color:#d32f2f;border-radius:10px;padding:9px 14px}
-#all{width:100%;margin-top:18px;display:none}
+.page{width:100%;max-width:520px;height:100%;display:flex;flex-direction:column;background:var(--inb)}
+.head{flex:none;display:flex;align-items:center;gap:6px;min-height:76px;padding:20px 16px 10px;background:color-mix(in srgb,var(--accent) 18%,var(--inb))}
+.head button{width:42px;height:42px;border:0;background:none;color:var(--txt);display:flex;align-items:center;justify-content:center}
+.head h1{font-size:20px;font-weight:600}
+html[data-theme="light"] .head{height:84px;min-height:84px;padding-top:0;padding-bottom:26px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 340 84' preserveAspectRatio='none'%3E%3Cpath d='M0 66C70 56 130 82 210 72S300 60 340 68V84H0Z' fill='%23c6efc2'/%3E%3Cpath d='M0 77C80 70 150 84 230 78S310 75 340 77V84H0Z' fill='%23fff'/%3E%3C/svg%3E") center/100% 100% no-repeat,#e3f7e0}
+html[data-theme="light"] .head h1{font-size:22px;font-weight:700;color:#111}
+html[data-theme="light"] .head button{color:#111}
+.wide{flex:none;margin:12px 16px 4px;height:48px;border:0;border-radius:24px;font:600 15px var(--font);background:#0a7d10;color:#fff}
+#msg{font-size:13px;color:var(--sub);padding:8px 16px 0}
+#list{flex:1;overflow-y:auto}
+.item{display:flex;align-items:center;gap:12px;margin:0 12px;padding:12px 4px;border-bottom:1px solid var(--bd)}
+.ic{width:46px;height:46px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--accent) 16%,var(--inb));color:var(--sub)}
+.info{flex:1;min-width:0;font-size:16px;font-weight:600}
+small{display:block;font-size:13px;font-weight:400;color:var(--sub);margin-top:2px}
+.red{border:0;border-radius:22px;background:#FCEBEB;color:#A32D2D;font:600 14px var(--font);padding:11px 14px}
+#all{display:none;background:#FCEBEB;color:#A32D2D;margin-bottom:16px}
 </style>
 </head>
 <body>
-<main>
-  <a href="index.html">&#8592;</a><h1>Linked devices</h1>
+<div class="page">
+  <div class="head">
+    <button type="button" aria-label="Back" onclick="location.href='index.html'"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg></button>
+    <h1>Linked devices</h1>
+  </div>
+  <button class="wide" id="add" type="button">+ Link a device</button>
   <p id="msg">Loading...</p>
   <div id="list"></div>
-  <button id="all">Log out all devices</button>
-</main>
+  <button class="wide" id="all" type="button">Log out all devices</button>
+</div>
+<script src="approve.js"></script>
 <script>
 function $(id) { return document.getElementById(id); }
 function api(path, body) {
@@ -36,8 +53,21 @@ function api(path, body) {
   }).then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error); return d; }); });
 }
 function when(ms) { return new Date(Number(ms)).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); }
-function out(body, text) {
-  if (confirm(text)) api('/logout', body).then(load).catch(function (e) { $('msg').textContent = e.message; });
+function out(body, title) {
+  var ov = document.createElement('div');
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(40,40,60,.35);z-index:300;display:flex;align-items:center;justify-content:center;padding:16px';
+  var btn = 'flex:1;padding:11px;border:0;border-radius:22px;font-size:14px;font-weight:600;font-family:inherit;';
+  ov.innerHTML = '<div style="width:100%;max-width:280px;background:#fff;color:#222;border-radius:20px;padding:22px 18px 16px;text-align:center">' +
+    '<div style="width:52px;height:52px;margin:0 auto 12px;border-radius:50%;background:#EEEDFE;color:#534AB7;display:flex;align-items:center;justify-content:center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></div>' +
+    '<div style="font-size:18px;font-weight:600"></div>' +
+    '<div style="font-size:13px;color:#777;margin:6px 0 18px">It will need to be linked again.</div>' +
+    '<div style="display:flex;gap:10px"><button type="button" style="' + btn + 'background:#f2f2f6;color:#222">Cancel</button><button type="button" style="' + btn + 'background:#FCEBEB;color:#A32D2D">Log out</button></div></div>';
+  ov.firstChild.children[1].textContent = title;
+  var b = ov.querySelectorAll('button');
+  b[0].onclick = function () { ov.remove(); };
+  b[1].onclick = function () { ov.remove(); api('/logout', body).then(load).catch(function (e) { $('msg').textContent = e.message; }); };
+  ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
+  document.body.appendChild(ov);
 }
 function load() {
   api('/devices').then(function (d) {
@@ -45,22 +75,21 @@ function load() {
     $('all').style.display = d.devices.length ? 'block' : 'none';
     $('list').textContent = '';
     d.devices.forEach(function (x) {
-      var card = document.createElement('div'), info = document.createElement('div');
-      var s = document.createElement('small'), b = document.createElement('button');
-      card.className = 'card';
-      info.textContent = x.name;
-      s.textContent = 'Last active ' + when(x.seen_ms);
-      info.appendChild(s);
-      b.textContent = 'Log out';
-      b.onclick = function () { out({ id: x.id }, 'Log out ' + x.name + '?'); };
-      card.appendChild(info);
-      card.appendChild(b);
-      $('list').appendChild(card);
+      var item = document.createElement('div');
+      item.className = 'item';
+      item.innerHTML = '<div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg></div><div class="info"><span></span><small></small></div><button type="button" class="red">Log out</button>';
+      item.querySelector('span').textContent = x.name;
+      item.querySelector('small').textContent = 'Last active ' + when(x.seen_ms);
+      item.querySelector('button').onclick = function () { out({ id: x.id }, 'Log out ' + x.name + '?'); };
+      $('list').appendChild(item);
     });
   }).catch(function (e) { $('msg').textContent = e.message || 'Cannot reach the server'; });
 }
+$('add').onclick = function () { window.MyChatLink.scan(); };
 $('all').onclick = function () { out({ all: true }, 'Log out all devices?'); };
 load();
+setInterval(function () { if (!document.hidden) load(); }, 5000);
 </script>
+<script src="back.js"></script>
 </body>
 </html>
