@@ -57,7 +57,8 @@
     <button id="lPrimary" class="link hide">Make this your primary phone</button>
     <div id="lCodeBox" class="hide">
       <input id="lCode" type="tel" inputmode="numeric" maxlength="6" placeholder="6-digit code" autocomplete="off">
-      <button id="lVerify">Verify</button>
+         <button id="lVerify">Verify</button>
+      <div id="lTimer" class="note"></div>
     </div>
     <button id="toSignup" class="link">New user? Sign up</button>
     <div id="webNote" class="note hide">New accounts can be created only in the MyChat Android app.</div>
@@ -182,7 +183,21 @@ async function post(url, body) {
   return { ok: r.ok, data: data };
 }
 
-var primaryData = null;
+var primaryData = null, codeTimer = 0;
+function codeCountdown() {
+  var end = Date.now() + 300000;
+  function tick() {
+    var s = Math.ceil((end - Date.now()) / 1000);
+    if (s > 0) { $('lTimer').textContent = 'Code expires in ' + Math.floor(s / 60) + ':' + pad(s % 60); return; }
+    clearInterval(codeTimer);
+    $('lCodeBox').classList.add('hide');
+    $('lPrimary').classList.remove('hide');
+    say($('lMsg'), 'Code expired. Tap to get a new one.');
+  }
+  clearInterval(codeTimer);
+  codeTimer = setInterval(tick, 1000);
+  tick();
+}
 function showPrimary(d) {
   primaryData = d;
   $('lForgot').classList.add('hide');
@@ -191,8 +206,9 @@ function showPrimary(d) {
 }
 ['lMobile', 'lPass'].forEach(function (id) {
   $(id).addEventListener('input', function () {
-    if (!primaryData) return;
+       if (!primaryData) return;
     primaryData = null;
+    clearInterval(codeTimer);
     $('lPrimary').classList.add('hide');
     $('lCodeBox').classList.add('hide');
     say($('lMsg'), '');
@@ -206,7 +222,9 @@ $('lPrimary').onclick = async function () {
     if (r.ok) {
       $('lPrimary').classList.add('hide');
       $('lCodeBox').classList.remove('hide');
-      $('lCode').value = '';
+          $('lCode').value = '';
+      $('lVerify').disabled = false;
+      codeCountdown();
       say($('lMsg'), 'Code sent to your email. Check Spam too.', true);
     } else say($('lMsg'), r.data.error || 'Could not send the code');
   } catch (e) { say($('lMsg'), 'Network error. Try again.'); }
@@ -217,12 +235,14 @@ $('lVerify').onclick = async function () {
   try {
     var v = await post('/api/auth/main/verify', { token: primaryData.token, code: $('lCode').value.trim(), deviceSecret: phoneSecret() });
     if (v.ok) {
+      clearInterval(codeTimer);
       say($('lMsg'), 'This is now your primary phone', true);
       setTimeout(function () { saveLogin(primaryData); }, 1500);
       return;
     }
     say($('lMsg'), v.data.error || 'Wrong code');
-    if (String(v.data.error).indexOf('expired') > -1) {
+      if (String(v.data.error).indexOf('expired') > -1) {
+      clearInterval(codeTimer);
       $('lCodeBox').classList.add('hide');
       $('lPrimary').classList.remove('hide');
     }
