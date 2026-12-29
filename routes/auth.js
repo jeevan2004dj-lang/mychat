@@ -4,6 +4,7 @@ const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
 const db = require("../db");
 const invite = require("./invite"); // INVITE
+const link = require("./link"); // LINK
 
 const router = express.Router();
 
@@ -312,11 +313,22 @@ router.post("/login", async (req, res) => {
 
     await db.query("DELETE FROM login_tries WHERE k IN (?, ?)", [here, mobile]);
       await saveMainPhone(rows[0].id, req.body.deviceSecret);
-    const newMain = await isOtherPhone(rows[0].id, req.body.deviceSecret);
-    res.json({ token: makeToken(rows[0]), username: rows[0].username, id: rows[0].id, newMain: newMain });
+      // LINK: any device other than the main phone needs approval
+    const [mp] = await db.query("SELECT secret_hash FROM main_phones WHERE user_id = ?", [rows[0].id])
+      .catch(function (e) { if (e.code === "ER_NO_SUCH_TABLE") return [[]]; throw e; });
+    if (mp.length && mp[0].secret_hash !== sha(req.body.deviceSecret || "")) {
+      const newMain = await isOtherPhone(rows[0].id, req.body.deviceSecret);
+      let approve = null, why = "";
+      try { approve = await link.start(rows[0].id, req.body.name, req.body.pub); }
+      catch (e) { if (!e.status || !newMain) throw e; why = e.message; }
+      // this short token works only for "Make this your primary phone"
+      const mainToken = newMain ? jwt.sign({ id: rows[0].id }, process.env.JWT_SECRET + ":main", { expiresIn: "15m" }) : undefined;
+      return res.json({ approve: approve, why: why, newMain: newMain, token: mainToken });
+    }
+    res.json({ token: makeToken(rows[0]), username: rows[0].username, id: rows[0].id });
   } catch (e) {
-    console.error(e);
-    res.status(500).json({ error: "Server error" });
+    if (!e.status) console.error(e);
+    res.status(e.status || 500).json({ error: e.status ? e.message : "Server error" });
   }
 });
 
@@ -346,7 +358,7 @@ async function mainMail(userId, subject, text, code) {
   } catch (e) { console.error(e); return false; }
 }
 function mainUser(req) {
-  try { return jwt.verify(String(req.body.token || ""), process.env.JWT_SECRET).id; } catch (e) { return null; }
+  try { return jwt.verify(String(req.body.token || ""), process.env.JWT_SECRET + ":main").id; } catch (e) { return null; }
 }
 
 router.post("/main/code", async (req, res) => {
@@ -375,8 +387,10 @@ router.post("/main/verify", async (req, res) => {
     if (!(await bcrypt.compare(String(req.body.code || "").trim(), r[0].code_hash))) return res.status(400).json({ error: "Wrong code" });
     await db.query("UPDATE main_phones SET secret_hash = ?, created_ms = ? WHERE user_id = ?", [sha(secret), Date.now(), me]);
     await db.query("DELETE FROM main_codes WHERE user_id = ?", [me]);
-    await mainMail(me, "Your MyChat primary phone changed", "A new phone is now your primary phone. If this was not you, change your password now.");
-    res.json({ ok: true });
+     await mainMail(me, "Your MyChat primary phone changed", "A new phone is now your primary phone. If this was not you, change your password now.");
+    await db.query("DELETE FROM linked_devices WHERE user_id = ?", [me]).catch(function () {});
+    const [u] = await db.query("SELECT id, username FROM users WHERE id = ?", [me]);
+    res.json({ ok: true, token: makeToken(u[0]), username: u[0].username, id: u[0].id });
   } catch (e) { console.error(e); res.status(500).json({ error: "Server error" }); }
 });
 
