@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linked devices</title>
+<style>
+body{margin:0;font-family:sans-serif;background:#f7f7f9;color:#222}
+main{max-width:520px;margin:auto;padding:16px}
+a{color:#128c7e;text-decoration:none;font-size:22px}
+h1{display:inline;font-size:20px;margin-left:12px}
+.card{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#fff;border:1px solid #ececf2;border-radius:14px;padding:14px;margin-top:14px}
+small{display:block;color:#777;margin-top:4px}
+button{border:1px solid #d32f2f;background:#fff;color:#d32f2f;border-radius:10px;padding:9px 14px}
+#all{width:100%;margin-top:18px;display:none}
+</style>
+</head>
+<body>
+<main>
+  <a href="index.html">&#8592;</a><h1>Linked devices</h1>
+  <p id="msg">Loading...</p>
+  <div id="list"></div>
+  <button id="all">Log out all devices</button>
+</main>
+<script>
+function $(id) { return document.getElementById(id); }
+function api(path, body) {
+  return fetch('/api/link' + path, {
+    method: body ? 'POST' : 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: 'Bearer ' + localStorage.getItem('mychat_token'),
+      'x-device-secret': window.MCDevice && window.MCDevice.secret ? String(window.MCDevice.secret()) : ''
+    },
+    body: body ? JSON.stringify(body) : undefined
+  }).then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error); return d; }); });
+}
+function when(ms) { return new Date(Number(ms)).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); }
+function out(body, text) {
+  if (confirm(text)) api('/logout', body).then(load).catch(function (e) { $('msg').textContent = e.message; });
+}
+function load() {
+  api('/devices').then(function (d) {
+    $('msg').textContent = d.devices.length ? d.devices.length + ' of 4 devices linked' : 'No devices are linked.';
+    $('all').style.display = d.devices.length ? 'block' : 'none';
+    $('list').textContent = '';
+    d.devices.forEach(function (x) {
+      var card = document.createElement('div'), info = document.createElement('div');
+      var s = document.createElement('small'), b = document.createElement('button');
+      card.className = 'card';
+      info.textContent = x.name;
+      s.textContent = 'Last active ' + when(x.seen_ms);
+      info.appendChild(s);
+      b.textContent = 'Log out';
+      b.onclick = function () { out({ id: x.id }, 'Log out ' + x.name + '?'); };
+      card.appendChild(info);
+      card.appendChild(b);
+      $('list').appendChild(card);
+    });
+  }).catch(function (e) { $('msg').textContent = e.message || 'Cannot reach the server'; });
+}
+$('all').onclick = function () { out({ all: true }, 'Log out all devices?'); };
+load();
+</script>
+</body>
+</html>
