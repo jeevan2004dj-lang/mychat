@@ -8,6 +8,9 @@ const db = require("./db");
 
 const app = express();
 app.use(express.json());
+const link = require("./routes/link"); // LINK
+app.use("/api", link.guard); // LINK
+app.use("/api/link", link); // LINK
 const track = require("./routes/track"); // TRACK
 track.setup(app, function () { return Object.keys(online); });
 app.use(express.static(path.join(__dirname, "public")));
@@ -1451,15 +1454,17 @@ app.set("callDecline", function (uid, callId) {
 });
 // Check login token for every live connection
 io.use(function (socket, next) {
-  try {
-    const token = socket.handshake.auth && socket.handshake.auth.token;
-    socket.user = jwt.verify(token, process.env.JWT_SECRET);
-        socket.deviceId = String((socket.handshake.auth && socket.handshake.auth.deviceId) || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
-    next();
   } catch (e) {
     next(new Error("Please login again"));
   }
 });
+
+// LINK: cut off devices that were logged out
+setInterval(function () {
+  io.sockets.sockets.forEach(function (s) {
+    link.alive(s.user).then(function (ok) { if (!ok) s.disconnect(true); }).catch(function () {});
+  });
+}, 30000);
 
 io.on("connection", function (socket) {
   const me = socket.user.id;
