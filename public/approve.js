@@ -183,7 +183,7 @@
     if (!icon) return;
     n = Number(n) || 0;
     icon.style.display = n ? "flex" : "none";
-    icon.innerHTML = '<span style="font-size:28px;line-height:1">\uD83D\uDCBB</span><span style="line-height:1">' + n + '</span>';
+  icon.innerHTML = '<span style="font-size:23px;line-height:1">\uD83D\uDCBB</span><span style="line-height:1">' + n + '</span>';
   }
   if (get("mychat_token")) showCount(get(cacheKey()));
   function check() {
