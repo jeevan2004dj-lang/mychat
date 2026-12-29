@@ -53,7 +53,12 @@
     <label>Password</label>
     <input id="lPass" type="password" placeholder="Password" autocomplete="new-password">
     <button id="lBtn">Login</button>
-    <button id="lForgot" class="link hide">Forgot password?</button>
+       <button id="lForgot" class="link hide">Forgot password?</button>
+    <button id="lPrimary" class="link hide">Make this your primary phone</button>
+    <div id="lCodeBox" class="hide">
+      <input id="lCode" type="tel" inputmode="numeric" maxlength="6" placeholder="6-digit code" autocomplete="off">
+      <button id="lVerify">Verify</button>
+    </div>
     <button id="toSignup" class="link">New user? Sign up</button>
     <div id="webNote" class="note hide">New accounts can be created only in the MyChat Android app.</div>
     <div id="lMsg" class="msg"></div>
@@ -177,18 +182,53 @@ async function post(url, body) {
   return { ok: r.ok, data: data };
 }
 
-async function askMain(token) {
-  if (!confirm('Make this your main phone? We will email you a code.')) return;
-  var r = await post('/api/auth/main/code', { token: token });
-  if (!r.ok) { alert(r.data.error || 'Could not send the code'); return; }
-  for (var i = 0; i < 3; i++) {
-    var code = prompt('Enter the 6-digit code from your email');
-    if (code === null) return;
-    var v = await post('/api/auth/main/verify', { token: token, code: code, deviceSecret: phoneSecret() });
-    if (v.ok) { alert('This is now your main phone'); return; }
-    alert(v.data.error || 'Wrong code');
-  }
+var primaryData = null;
+function showPrimary(d) {
+  primaryData = d;
+  $('lForgot').classList.add('hide');
+  $('lPrimary').classList.remove('hide');
+  say($('lMsg'), '');
 }
+['lMobile', 'lPass'].forEach(function (id) {
+  $(id).addEventListener('input', function () {
+    if (!primaryData) return;
+    primaryData = null;
+    $('lPrimary').classList.add('hide');
+    $('lCodeBox').classList.add('hide');
+    say($('lMsg'), '');
+    updateForgotLink();
+  });
+});
+$('lPrimary').onclick = async function () {
+  $('lPrimary').disabled = true;
+  try {
+    var r = await post('/api/auth/main/code', { token: primaryData.token });
+    if (r.ok) {
+      $('lPrimary').classList.add('hide');
+      $('lCodeBox').classList.remove('hide');
+      $('lCode').value = '';
+      say($('lMsg'), 'Code sent to your email. Check Spam too.', true);
+    } else say($('lMsg'), r.data.error || 'Could not send the code');
+  } catch (e) { say($('lMsg'), 'Network error. Try again.'); }
+  $('lPrimary').disabled = false;
+};
+$('lVerify').onclick = async function () {
+  $('lVerify').disabled = true;
+  try {
+    var v = await post('/api/auth/main/verify', { token: primaryData.token, code: $('lCode').value.trim(), deviceSecret: phoneSecret() });
+    if (v.ok) {
+      say($('lMsg'), 'This is now your primary phone', true);
+      setTimeout(function () { saveLogin(primaryData); }, 1500);
+      return;
+    }
+    say($('lMsg'), v.data.error || 'Wrong code');
+    if (String(v.data.error).indexOf('expired') > -1) {
+      $('lCodeBox').classList.add('hide');
+      $('lPrimary').classList.remove('hide');
+    }
+  } catch (e) { say($('lMsg'), 'Network error. Try again.'); }
+  $('lVerify').disabled = false;
+};
 
 function saveLogin(d) {
   localStorage.setItem('mychat_token', d.token);
@@ -303,6 +343,7 @@ $('lForgot').addEventListener('click', function () { clearInterval(lockTimer); }
 
 /* ---------- login ---------- */
 async function doLogin() {
+  if (primaryData) return saveLogin(primaryData);
   var mobile = $('lMobile').value.trim();
   var password = $('lPass').value;
   if (!mobileRe.test(mobile)) return say($('lMsg'), 'Enter a valid 10-digit mobile');
@@ -310,9 +351,11 @@ async function doLogin() {
   $('lBtn').disabled = true;
   try {
     var r = await post('/api/auth/login', { mobile: mobile, password: password, deviceSecret: phoneSecret() });
-    if (r.ok) {
-      if (r.data.newMain) await askMain(r.data.token);
-      return saveLogin(r.data);
+      if (r.ok) {
+      if (!r.data.newMain) return saveLogin(r.data);
+      showPrimary(r.data);
+      $('lBtn').disabled = false;
+      return;
     }
     if (r.data.error === 'Wrong mobile or password') {
       var n = Number(sessionStorage.getItem('fails') || 0) + 1;
