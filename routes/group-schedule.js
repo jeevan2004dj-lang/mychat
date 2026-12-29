@@ -154,6 +154,6 @@ async function run() {
 router.init = function (a, socketIo, helpers) {
   app = a; io = socketIo; h = helpers;
   ensure().catch(console.error);
-  setInterval(run, 15000);
+    setInterval(run, 60000);
 };
 module.exports = router;
