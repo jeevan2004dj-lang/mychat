@@ -387,6 +387,9 @@ router.post("/main/verify", async (req, res) => {
     if (!(await bcrypt.compare(String(req.body.code || "").trim(), r[0].code_hash))) return res.status(400).json({ error: "Wrong code" });
     await db.query("UPDATE main_phones SET secret_hash = ?, created_ms = ? WHERE user_id = ?", [sha(secret), Date.now(), me]);
     await db.query("DELETE FROM main_codes WHERE user_id = ?", [me]);
+    // log out every older login, including the old phone
+    await db.query("CREATE TABLE IF NOT EXISTS login_cut (user_id INT NOT NULL PRIMARY KEY, cut_s BIGINT NOT NULL)");
+    await db.query("REPLACE INTO login_cut (user_id, cut_s) VALUES (?, ?)", [me, Math.floor(Date.now() / 1000)]);
      await mainMail(me, "Your MyChat primary phone changed", "A new phone is now your primary phone. If this was not you, change your password now.");
     await db.query("DELETE FROM linked_devices WHERE user_id = ?", [me]).catch(function () {});
     const [u] = await db.query("SELECT id, username FROM users WHERE id = ?", [me]);
