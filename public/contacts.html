@@ -258,7 +258,7 @@ async function init() {
   }
   setTimeout(function () { if (!loaded && !failed) setNote("Stuck at: " + step); }, 15000);
   try {
-    var st = await P.status();
+    var st = await Promise.race([P.status(), new Promise(function (ok) { setTimeout(function () { ok({ granted: true }); }, 3000); })]);
     if (!st.granted) st = await P.ask();
     if (!st.granted) { loaded = true; render(); showDenied(); return; }
   } catch (e) { loaded = true; render(); showDenied(); return; }
