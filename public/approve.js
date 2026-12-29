@@ -180,8 +180,8 @@
     api("/pending").then(function (d) {
       var icon = document.getElementById("linkCount");
       if (icon) {
-        icon.style.display = d.count ? "" : "none";
-        icon.textContent = "\uD83D\uDCBB " + d.count;
+               icon.style.display = d.count ? "flex" : "none";
+        icon.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg>' + Number(d.count);
       }
       if (d.request && d.request.id !== seen) ask(d.request);
     }).catch(function (e) { if (e.status === 403) notMain = true; });
