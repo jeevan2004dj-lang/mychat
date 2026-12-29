@@ -611,6 +611,7 @@
 <script src="/socket.io/socket.io.js"></script>
 <script src="e2e.js"></script>
 <script src="e2e-chat.js"></script>
+<script src="approve.js"></script>
 <script>
 (function () {
 var token = localStorage.getItem("mychat_token");
@@ -685,6 +686,7 @@ function toast(t) {
    The shared version lives in panic.js (MyChatPanic.logout). */
 function logout() {
   try { if (socket) socket.disconnect(); } catch (e) {}
+  try { fetch("/api/link/leave", { method: "POST", keepalive: true, headers: { Authorization: "Bearer " + localStorage.getItem("mychat_token") } }).catch(function () {}); } catch (e) {}
   if (window.MyChatPanic && window.MyChatPanic.logout) { window.MyChatPanic.logout(); return; }
   try {
     localStorage.removeItem("mychat_token");
