@@ -371,7 +371,7 @@ router.post("/main/verify", async (req, res) => {
     if (!(await bcrypt.compare(String(req.body.code || "").trim(), r[0].code_hash))) return res.status(400).json({ error: "Wrong code" });
     await db.query("UPDATE main_phones SET secret_hash = ?, created_ms = ? WHERE user_id = ?", [sha(secret), Date.now(), me]);
     await db.query("DELETE FROM main_codes WHERE user_id = ?", [me]);
-    await mainMail(me, "Your MyChat main phone changed", "A new phone is now your main phone. If this was not you, change your password now.");
+    await mainMail(me, "Your MyChat primary phone changed", "A new phone is now your primary phone. If this was not you, change your password now.");
     res.json({ ok: true });
   } catch (e) { console.error(e); res.status(500).json({ error: "Server error" }); }
 });
