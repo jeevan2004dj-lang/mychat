@@ -53,7 +53,12 @@
 
   /* ---------- sockets (so we can disconnect them) ---------- */
   var socks = [];
-  function registerSocket(s) { if (s && socks.indexOf(s) < 0) socks.push(s); }
+  function registerSocket(s) {
+    if (!s || socks.indexOf(s) >= 0) return;
+    socks.push(s);
+    // server cut this login: reconnect once, so the page gets "Please login again"
+    s.on("disconnect", function (why) { if (why === "io server disconnect") s.connect(); });
+  }
   function disconnectAll() {
     socks.forEach(function (s) { try { s.disconnect(); } catch (e) {} });
     try { if (window.socket && window.socket.disconnect) window.socket.disconnect(); } catch (e) {}
@@ -114,6 +119,35 @@
       if (NP) await NP.clearAuth();
     } catch (e) {}
   }
+  /* old phone or removed device: delete everything saved here */
+  function emptyDb(name) {
+    return new Promise(function (ok) {
+      var open = indexedDB.open(name);
+      open.onupgradeneeded = function () { open.transaction.abort(); };
+      open.onerror = function (e) { e.preventDefault(); ok(); };
+      open.onsuccess = function () {
+        var db = open.result, names = Array.from(db.objectStoreNames);
+        if (!names.length) { db.close(); ok(); return; }
+        var tx = db.transaction(names, "readwrite");
+        names.forEach(function (n) { tx.objectStore(n).clear(); });
+        tx.oncomplete = tx.onabort = function () { db.close(); ok(); };
+      };
+    });
+  }
+  async function wipeIfCut() {
+    try {
+      var r = await fetch("/api/push/panic", { headers: { Authorization: "Bearer " + tok() } });
+      if (r.status !== 401 || !(await r.json()).loggedOut) return;
+      await Promise.all(["mychat_offline", "mychat_files", "mychat_e2e", "mychat_status"].map(emptyDb));
+      if (window.caches) {
+        await caches.delete("mychat-img-v1");
+        await caches.delete("mychat-share");
+      }
+      Object.keys(localStorage).forEach(function (k) {
+        if (["mychat_token", "mychat_user", "mychat_fcm", "mychat_device", "mychat_pc_id"].indexOf(k) < 0) localStorage.removeItem(k);
+      });
+    } catch (e) {}
+  }
   function logout() {
     return new Promise(function (resolve) {
       var done = false;
@@ -127,11 +161,10 @@
         try { getTop().location.href = "/login.html"; } catch (e) { window.location.href = "/login.html"; }
         resolve();
       }
-      setTimeout(finish, 4000);
-           nativeCleanup().then(steps).then(finish, finish);
+      setTimeout(finish, 8000);
+      wipeIfCut().then(nativeCleanup).then(steps).then(finish, finish);
     });
   }
-
   /* ---------- the config ---------- */
   function pull() {
     var t = tok();
