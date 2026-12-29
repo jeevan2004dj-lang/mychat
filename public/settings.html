@@ -756,7 +756,8 @@ function switchEl(on, fn) {
     s.classList.toggle("on", !on);
     setTimeout(function () {
       s.busy = false;
-      fn(!on);
+        var res = fn(!on);
+      if (res && res.then) return;
       if (s.isConnected) s.classList.toggle("on", on);
     }, 320);
   };
@@ -3552,9 +3553,9 @@ function pageBusy(b) {
       f.end = dft.end;
       BUSY.dirty = true;
     }
-    if (v && f.gender && String(f.message || "").trim()) { busySave(true); return; }
+    if (v && f.gender && String(f.message || "").trim()) { return busySave(true); }
     BUSY.open = v;
-    if (!v && BUSY.enabled) busySave(false); else render();
+    if (!v && BUSY.enabled) return busySave(false); else render();
   }, "clock")]));
   if (!shown) { b.appendChild(mk("div", "hint", "To use Busy mode, turn on the toggle.")); return; }
 
