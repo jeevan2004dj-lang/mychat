@@ -181,7 +181,7 @@
       var icon = document.getElementById("linkCount");
       if (icon) {
                icon.style.display = d.count ? "flex" : "none";
-        icon.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg>' + Number(d.count);
+               icon.innerHTML = '<span style="font-size:24px;line-height:1">\uD83D\uDCBB</span><span style="line-height:1">' + Number(d.count) + '</span>';
       }
          var item = document.getElementById("linkItem");
       if (item) { item.style.display = ""; item.onclick = scanQR; }
