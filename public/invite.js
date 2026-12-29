@@ -32,6 +32,7 @@
   }
 
   function go(url) {
+    if (window.MCOpen && url.indexOf("https://wa.me/") === 0) { window.MCOpen.open(url); return; }
     var inApp = !!(window.Capacitor || window.MCDevice);
     if (inApp || url.indexOf("sms:") === 0) location.href = url;
     else window.open(url, "_blank", "noopener");
