@@ -318,10 +318,22 @@ b.appendChild(el("span", "font-size:14px;font-weight:600;color:#0a9d12;", "Unloc
       };
     });
   }
+  // true = primary phone. The server refuses (403) every other device
+  function isPrimary() {
+    var secret = "";
+    [window, window.parent, window.top].forEach(function (w) {
+      try { if (!secret && w.MCDevice && w.MCDevice.secret) secret = String(w.MCDevice.secret() || ""); } catch (e) {}
+    });
+    if (!secret) return Promise.resolve(false);
+    return fetch("/api/link/devices", {
+      headers: { Authorization: "Bearer " + localStorage.getItem("mychat_token"), "x-device-secret": secret }
+    }).then(function (r) { return r.status !== 403; }, function () { return true; });
+  }
   window.MyChatLogoutWarn = function (done) {
-      var app = false;
-    try { app = !!(window.MCDevice || window.Capacitor || window.parent.MCDevice || window.parent.Capacitor || window.top.MCDevice || window.top.Capacitor); } catch (e) {}
-    if (!app) {
+    isPrimary().then(function (primary) { logoutPopup(done, primary); });
+  };
+  function logoutPopup(done, primary) {
+    if (!primary) {
           var q = popup("Log out?", "You will need to log in again.");
       q.ov.style.background = "rgba(40,40,60,.35)";
       q.ov.onclick = function (e) { if (e.target === q.ov) q.ov.remove(); };
