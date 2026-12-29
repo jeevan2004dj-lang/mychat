@@ -1453,7 +1453,13 @@ app.set("callDecline", function (uid, callId) {
   return callDecline(uid, { callId: callId });
 });
 // Check login token for every live connection
-io.use(function (socket, next) {
+io.use(async function (socket, next) {
+  try {
+    const token = socket.handshake.auth && socket.handshake.auth.token;
+    socket.user = jwt.verify(token, process.env.JWT_SECRET);
+        socket.deviceId = String((socket.handshake.auth && socket.handshake.auth.deviceId) || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
+    if (!(await link.alive(socket.user))) return next(new Error("Please login again")); // LINK
+    next();
   } catch (e) {
     next(new Error("Please login again"));
   }
