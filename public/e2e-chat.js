@@ -234,10 +234,10 @@
       var p = popup("Restore older messages", "");
       var title = p.box.children[0], info = p.box.children[1];
       p.box.style.cssText += "max-width:356px;max-height:100%;display:flex;flex-direction:column;border-radius:24px;padding:22px 16px 16px;box-sizing:border-box;";
-      title.style.cssText = "font-size:22px;font-weight:600;text-align:center;margin-bottom:6px;";
-      info.style.cssText = "font-size:16px;text-align:center;opacity:.7;margin-bottom:12px;";
-      var icon = el("div", "width:64px;height:64px;flex:none;margin:0 auto 14px;border-radius:50%;background:#def3de;color:#0a7a10;display:flex;align-items:center;justify-content:center;");
-      icon.innerHTML = '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>';
+      title.style.cssText = "font-size:18px;font-weight:600;text-align:center;margin-bottom:6px;";
+      info.style.cssText = "font-size:14px;text-align:center;opacity:.7;margin-bottom:12px;";
+      var icon = el("div", "width:52px;height:52px;flex:none;margin:0 auto 14px;border-radius:50%;background:#def3de;color:#0a7a10;display:flex;align-items:center;justify-content:center;");
+      icon.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>';
       p.box.insertBefore(icon, title);
 
       // newest first; two periods on the same dates get (1), (2)
@@ -277,13 +277,13 @@
         }
         info.textContent = !list.length ? "Nothing is hidden" : show.length + " locked period" + (show.length === 1 ? "" : "s");
         rows.textContent = "";
-        if (list.length && !show.length) rows.appendChild(el("div", "font-size:16px;text-align:center;padding:20px 0;", "No locked messages on this date"));
+        if (list.length && !show.length) rows.appendChild(el("div", "font-size:14px;text-align:center;padding:20px 0;", "No locked messages on this date"));
         show.forEach(function (row, i) {
           var b = el("button", "width:100%;min-height:56px;flex:none;display:flex;align-items:center;gap:12px;text-align:left;margin-bottom:10px;padding:8px 14px;border:1px solid var(--bd,#ccc);border-radius:16px;background:none;color:inherit;cursor:pointer;");
           b.type = "button";
-          b.appendChild(el("span", "font-size:20px;", "\uD83D\uDD12"));
-          b.appendChild(el("span", "flex:1;font-size:16px;", row.name || row.label));
-          b.appendChild(el("span", "font-size:15px;font-weight:600;color:#0a9d12;", "Unlock"));
+b.appendChild(el("span", "font-size:18px;", "\uD83D\uDD12"));
+b.appendChild(el("span", "flex:1;font-size:14px;", row.name || row.label));
+b.appendChild(el("span", "font-size:14px;font-weight:600;color:#0a9d12;", "Unlock"));
           b.onclick = function () { p.ov.style.display = "none"; restoreForm(row, function () { p.ov.style.display = "flex"; }); };
           rows.appendChild(b);
           if (b.animate && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -295,7 +295,7 @@
       draw();
 
       var close = button(p.box, "Close", false, function () { p.ov.remove(); });
-      close.style.cssText += "flex:none;font-size:17px;font-weight:600;padding:13px;background:#fdecec;color:#c53030;border:1.5px solid #f2a0a0;";
+      close.style.cssText += "flex:none;font-size:15px;font-weight:600;padding:11px;background:#fdecec;color:#c53030;border:1.5px solid #f2a0a0;";
       if (p.box.animate && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
         p.box.animate([{ opacity: 0, transform: "translateY(30px) scale(.94)" }, { opacity: 1, transform: "none" }], { duration: 350, easing: "ease" });
       }
