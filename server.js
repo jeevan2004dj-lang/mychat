@@ -11,6 +11,7 @@ app.use(express.json());
 const link = require("./routes/link"); // LINK
 app.use("/api", link.guard); // LINK
 app.use("/api/link", link); // LINK
+app.use("/api/official", require("./routes/official")); // OFFICIAL
 const track = require("./routes/track"); // TRACK
 track.setup(app, function () { return Object.keys(online); });
 app.use(express.static(path.join(__dirname, "public")));
