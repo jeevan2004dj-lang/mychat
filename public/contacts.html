@@ -54,7 +54,9 @@
 (function () {
 var token = localStorage.getItem("mychat_token");
 if (!token) { window.location.href = "login.html"; return; }
-var P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.MCContacts;
+var C = window.Capacitor;
+try { if (window.top.Capacitor) C = window.top.Capacitor; } catch (e) {}
+var P = C && C.Plugins && C.Plugins.MCContacts;
 
 var items = [];      // phone contacts: { name, number, user }
 var looked = {};     // typed numbers: number -> username or ""
@@ -258,7 +260,7 @@ async function init() {
   }
   setTimeout(function () { if (!loaded && !failed) setNote("Stuck at: " + step); }, 15000);
   try {
-    var st = await Promise.race([P.status(), new Promise(function (ok) { setTimeout(function () { ok({ granted: true }); }, 3000); })]);
+    var st = await P.status();
     if (!st.granted) st = await P.ask();
     if (!st.granted) { loaded = true; render(); showDenied(); return; }
   } catch (e) { loaded = true; render(); showDenied(); return; }
