@@ -248,12 +248,12 @@ router.post("/signup/verify", async (req, res) => {
 /* ---------- Block wrong password tries ---------- */
 const LOGIN_WAIT = 15 * 60000;
 let triesReady = false;
-async function countTry(key) {
+async function countTry(key, span) {
   if (!triesReady) {
     await db.query("CREATE TABLE IF NOT EXISTS login_tries (k VARCHAR(100) NOT NULL PRIMARY KEY, n INT NOT NULL, start_ms BIGINT NOT NULL)");
     triesReady = true;
   }
-  const now = Date.now(), old = now - LOGIN_WAIT;
+  const now = Date.now(), old = now - (span || LOGIN_WAIT);
   await db.query(
     "INSERT INTO login_tries (k, n, start_ms) VALUES (?, 1, ?) " +
     "ON DUPLICATE KEY UPDATE n = IF(start_ms < ?, 1, n + 1), start_ms = IF(start_ms < ?, VALUES(start_ms), start_ms)",
@@ -311,12 +311,69 @@ router.post("/login", async (req, res) => {
     }
 
     await db.query("DELETE FROM login_tries WHERE k IN (?, ?)", [here, mobile]);
-    await saveMainPhone(rows[0].id, req.body.deviceSecret);
-    res.json({ token: makeToken(rows[0]), username: rows[0].username, id: rows[0].id });
+      await saveMainPhone(rows[0].id, req.body.deviceSecret);
+    const newMain = await isOtherPhone(rows[0].id, req.body.deviceSecret);
+    res.json({ token: makeToken(rows[0]), username: rows[0].username, id: rows[0].id, newMain: newMain });
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: "Server error" });
   }
+});
+
+/* ---------- Make this phone the main phone (password login + email code) ---------- */
+const sha = function (v) { return crypto.createHash("sha256").update(String(v)).digest("hex"); };
+async function isOtherPhone(userId, secret) {
+  if (!/^[a-f0-9]{64}$/.test(String(secret || ""))) return false;
+  try {
+    const [r] = await db.query("SELECT secret_hash FROM main_phones WHERE user_id = ?", [userId]);
+    return r.length > 0 && r[0].secret_hash !== sha(secret);
+  } catch (e) { return false; }
+}
+async function mainMail(userId, subject, text) {
+  const [u] = await db.query("SELECT email FROM users WHERE id = ?", [userId]);
+  if (!u.length) return false;
+  try {
+    const r = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: { "api-key": process.env.BREVO_API_KEY, "content-type": "application/json" },
+      body: JSON.stringify({ sender: { name: "MyChat", email: process.env.MAIL_FROM }, to: [{ email: u[0].email }], subject: subject, textContent: text })
+    });
+    return r.ok;
+  } catch (e) { console.error(e); return false; }
+}
+function mainUser(req) {
+  try { return jwt.verify(String(req.body.token || ""), process.env.JWT_SECRET).id; } catch (e) { return null; }
+}
+
+router.post("/main/code", async (req, res) => {
+  try {
+    const me = mainUser(req);
+    if (!me) return res.status(401).json({ error: "Please login again" });
+    await db.query("CREATE TABLE IF NOT EXISTS main_codes (user_id INT NOT NULL PRIMARY KEY, code_hash VARCHAR(100) NOT NULL, expires_ms BIGINT NOT NULL, tries INT NOT NULL DEFAULT 0)");
+    if ((await countTry("main|" + me, 86400000)) > 5) return res.status(429).json({ error: "Daily code limit reached. Try again tomorrow." });
+    const code = String(crypto.randomInt(100000, 1000000));
+    await db.query("REPLACE INTO main_codes (user_id, code_hash, expires_ms, tries) VALUES (?, ?, ?, 0)", [me, await bcrypt.hash(code, 8), Date.now() + 300000]);
+    const sent = await mainMail(me, "Your MyChat main phone code", "Your code is " + code + ". It is valid for 5 minutes. Do not share it.");
+    if (!sent) return res.status(500).json({ error: "Could not send the email. Try again later." });
+    res.json({ ok: true });
+  } catch (e) { console.error(e); res.status(500).json({ error: "Server error" }); }
+});
+
+router.post("/main/verify", async (req, res) => {
+  try {
+    const me = mainUser(req);
+    if (!me) return res.status(401).json({ error: "Please login again" });
+    const secret = String(req.body.deviceSecret || "");
+    if (!/^[a-f0-9]{64}$/.test(secret)) return res.status(400).json({ error: "Use the MyChat app" });
+    const [r] = await db.query("SELECT code_hash, expires_ms, tries FROM main_codes WHERE user_id = ?", [me]);
+    if (!r.length || Number(r[0].expires_ms) <= Date.now() || Number(r[0].tries) >= 3) return res.status(400).json({ error: "Code expired. Log in again for a new code." });
+    await db.query("UPDATE main_codes SET tries = tries + 1 WHERE user_id = ?", [me]);
+    if (!(await bcrypt.compare(String(req.body.code || "").trim(), r[0].code_hash))) return res.status(400).json({ error: "Wrong code" });
+    await db.query("UPDATE main_phones SET secret_hash = ?, created_ms = ? WHERE user_id = ?", [sha(secret), Date.now(), me]);
+    await db.query("DELETE FROM main_codes WHERE user_id = ?", [me]);
+    await mainMail(me, "Your MyChat main phone changed", "A new phone is now your main phone. If this was not you, change your password now.");
+    res.json({ ok: true });
+  } catch (e) { console.error(e); res.status(500).json({ error: "Server error" }); }
 });
 
 /* ---------- Forgot password helpers ---------- */
@@ -424,6 +481,9 @@ router.post("/forgot", async (req, res) => {
 
     const code = String(crypto.randomInt(100000, 1000000));
     const hash = await bcrypt.hash(code, 8);
+    if ((await countTry("reset|" + u.userId, 86400000)) > 5) {
+      return res.status(429).json({ error: "Daily code limit reached. Try again tomorrow." });
+    }
 
     await db.query("DELETE FROM password_resets WHERE user_id = ?", [u.userId]);
     const [ins] = await db.query(
