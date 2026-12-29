@@ -329,14 +329,18 @@ async function isOtherPhone(userId, secret) {
     return r.length > 0 && r[0].secret_hash !== sha(secret);
   } catch (e) { return false; }
 }
-async function mainMail(userId, subject, text) {
+async function mainMail(userId, subject, text, code) {
+  const big = code ? '<div style="font-size:32px;font-weight:bold;letter-spacing:8px;text-align:center;background:#e9f5ee;border-radius:8px;padding:14px;margin:12px 0">' + code + '</div>' : '';
+  const html = '<div style="font-family:Arial,sans-serif;max-width:420px;margin:auto;border:1px solid #e0e0e0;border-radius:12px;padding:24px">' +
+    '<h2 style="color:#128c7e;margin:0 0 12px">MyChat</h2><p style="font-size:15px;color:#333">' + text + '</p>' + big +
+    (code ? '<p style="font-size:14px;color:#333">This code is valid for <b>5 minutes</b> only. Do not share it with anyone.</p>' : '') + '</div>';
   const [u] = await db.query("SELECT email FROM users WHERE id = ?", [userId]);
   if (!u.length) return false;
   try {
     const r = await fetch("https://api.brevo.com/v3/smtp/email", {
       method: "POST",
       headers: { "api-key": process.env.BREVO_API_KEY, "content-type": "application/json" },
-      body: JSON.stringify({ sender: { name: "MyChat", email: process.env.MAIL_FROM }, to: [{ email: u[0].email }], subject: subject, textContent: text })
+      body: JSON.stringify({ sender: { name: "MyChat", email: process.env.MAIL_FROM }, to: [{ email: u[0].email }], subject: subject, htmlContent: html })
     });
     return r.ok;
   } catch (e) { console.error(e); return false; }
@@ -353,7 +357,7 @@ router.post("/main/code", async (req, res) => {
     if ((await countTry("main|" + me, 86400000)) > 5) return res.status(429).json({ error: "Daily code limit reached. Try again tomorrow." });
     const code = String(crypto.randomInt(100000, 1000000));
     await db.query("REPLACE INTO main_codes (user_id, code_hash, expires_ms, tries) VALUES (?, ?, ?, 0)", [me, await bcrypt.hash(code, 8), Date.now() + 300000]);
-    const sent = await mainMail(me, "Your MyChat primary phone code", "Your code is " + code + ". It is valid for 5 minutes. Do not share it.");
+    const sent = await mainMail(me, "Your MyChat primary phone code", "Your code to make this your primary phone is:", code);
     if (!sent) return res.status(500).json({ error: "Could not send the email. Try again later." });
     res.json({ ok: true });
   } catch (e) { console.error(e); res.status(500).json({ error: "Server error" }); }
