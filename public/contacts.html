@@ -61,6 +61,7 @@ var looked = {};     // typed numbers: number -> username or ""
 var q = "";
 var loaded = false;
 var failed = false;
+var step = "permission";
 var COLS = ["#e1fbe1", "#eee0fd", "#fdf4d5", "#ddf2fd", "#fde2e8"];
 
 function $(id) { return document.getElementById(id); }
@@ -190,7 +191,7 @@ function render() {
     var e = document.createElement("div");
     e.className = "empty";
     e.textContent = failed ? "Cannot reach the server. Go back and open again."
-      : (loaded || !P) ? "No contacts found." : "Loading...";
+      : (loaded || !P) ? "No contacts found." : "Loading... " + step;
     list.appendChild(e);
   }
 }
@@ -213,6 +214,7 @@ $("q").oninput = function () {
 
 async function loadList() {
   try {
+    step = "reading contacts"; render();
     var r = await P.list();
     var seen = {};
     var arr = [];
@@ -224,13 +226,16 @@ async function loadList() {
     });
     var map = {};
     var nums = arr.map(function (x) { return x.number; });
+    step = "matching " + nums.length + " numbers"; render();
     if (nums.length) map = await match(nums);   // only numbers go to the server
     arr.forEach(function (x) { x.user = map[x.number] || ""; });
     items = arr;
     loaded = true;
     failed = false;
+    setNote("");
   } catch (e) {
     failed = true;
+    setNote("Error at " + step + ": " + (e && e.message));
   }
   render();
 }
@@ -251,6 +256,7 @@ async function init() {
     setNote("Contact list works in the Android app. You can still search a number or username above and invite.");
     return;
   }
+  setTimeout(function () { if (!loaded && !failed) setNote("Stuck at: " + step); }, 15000);
   try {
     var st = await P.status();
     if (!st.granted) st = await P.ask();
