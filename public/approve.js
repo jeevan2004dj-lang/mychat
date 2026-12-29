@@ -183,11 +183,123 @@
                icon.style.display = d.count ? "flex" : "none";
         icon.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg>' + Number(d.count);
       }
+         var item = document.getElementById("linkItem");
+      if (item) { item.style.display = ""; item.onclick = scanQR; }
       if (d.request && d.request.id !== seen) ask(d.request);
     }).catch(function (e) { if (e.status === 403) notMain = true; });
   }
   // inside the home screen's right side, only the outer page asks
   if (window.top === window) { setInterval(check, 4000); setTimeout(check, 500); }
 
-  window.MyChatLink = { sendRequest: sendRequest, newDevice: newDevice, wait: wait };
+  /* ---------- QR linking ---------- */
+  function load(src, hash) {
+    return new Promise(function (res, rej) {
+      var s = document.createElement("script");
+      s.src = src;
+      s.integrity = hash;
+      s.crossOrigin = "anonymous";
+      s.onload = res;
+      s.onerror = function () { s.remove(); rej(new Error("Check your internet and try again")); };
+      document.head.appendChild(s);
+    });
+  }
+
+  // new device: show the QR and wait
+  function showQR() {
+    var p = popup("Scan with your main phone");
+    var info = el("div", "font-size:14px;color:#666;margin-top:8px;", "Please wait...");
+    var over = false, timer;
+    p.box.appendChild(info);
+    button(p.box, "Cancel", false, function () { over = true; clearInterval(timer); p.ov.remove(); });
+    function stop(text) { over = true; clearInterval(timer); info.textContent = text; }
+    var dev;
+    load("https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js", "sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k")
+      .then(newDevice)
+      .then(function (d) { dev = d; return api("/qr", d); })
+      .then(function (data) {
+        if (over) return;
+        var q = window.qrcode(0, "M");
+        q.addData(["mychat", data.id, dev.pub, dev.name].join("|"));
+        q.make();
+        var img = el("img", "width:100%;max-width:260px;image-rendering:pixelated;");
+        img.src = q.createDataURL(6, 24);
+        p.box.insertBefore(img, info);
+        var end = Date.now() + data.seconds * 1000, busy = false;
+        timer = setInterval(function () {
+          var left = Math.ceil((end - Date.now()) / 1000);
+          if (left <= 0) { img.remove(); return stop("QR expired. Tap Cancel and try again."); }
+          info.textContent = "On your phone: menu > Link a device. " + left + " sec";
+          if (busy || left % 2) return;
+          busy = true;
+          api("/poll", { id: data.id, secret: data.secret }).then(function (d) {
+            busy = false;
+            if (over || d.status !== "ok") return;
+            stop("Linked. Opening...");
+            saveKeys(d).catch(function () {}).then(function () {
+              localStorage.setItem("mychat_token", d.token);
+              localStorage.setItem("mychat_user", d.username);
+              localStorage.setItem("userId", d.id);
+              try { window.Capacitor.Plugins.NotifPlugin.saveAuth({ token: d.token }); } catch (e) {}
+              location.replace("chat-password.html");
+            });
+          }).catch(function () { busy = false; });
+        }, 1000);
+      })
+      .catch(function (e) { stop(e.message || "Could not make the QR"); });
+  }
+
+  // main phone: open the camera and scan
+  function scanQR() {
+    var p = popup("Scan the QR code");
+    var video = el("video", "width:100%;border-radius:12px;background:#000;");
+    video.muted = true;
+    video.setAttribute("playsinline", "");
+    p.box.appendChild(video);
+    var info = el("div", "font-size:14px;color:#666;margin-top:8px;", "Point the camera at the QR code");
+    p.box.appendChild(info);
+    var stream, over = false;
+    function close() {
+      over = true;
+      if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+      p.ov.remove();
+    }
+    button(p.box, "Cancel", false, close);
+    var canvas = document.createElement("canvas"), ctx = canvas.getContext("2d", { willReadFrequently: true });
+    function look() {
+      if (over) return;
+      if (video.videoWidth) {
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        ctx.drawImage(video, 0, 0);
+        var img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        var hit = window.jsQR(img.data, img.width, img.height);
+        var part = hit ? hit.data.split("|") : [];
+        if (part[0] === "mychat" && part.length === 4) { close(); return confirmLink(part[1], part[2], part[3]); }
+      }
+      setTimeout(look, 250);
+    }
+    load("https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js", "sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx")
+      .then(function () { return navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } }); })
+      .then(function (s) {
+        stream = s;
+        if (over) return close();
+        video.srcObject = s;
+        return video.play().then(look);
+      })
+      .catch(function () { info.textContent = "Camera did not open. Allow the camera permission."; });
+  }
+  function confirmLink(id, pub, name) {
+    var p = popup("Link " + name.slice(0, 30) + "?");
+    p.box.appendChild(el("div", "font-size:14px;color:#666;", "It will open your account and chats. Link only your own device. Never scan a QR that someone sent you."));
+    var go = button(p.box, "Link", true, function () {
+      go.disabled = true;
+      lockKeys(pub)
+        .then(function (k) { return api("/qr/approve", { id: id, box: k.box, phonePub: k.phonePub }); })
+        .then(function () { p.ov.remove(); alert("Device linked"); })
+        .catch(function (e) { go.disabled = false; alert(e.message || "Could not link"); });
+    });
+    button(p.box, "Cancel", false, function () { p.ov.remove(); });
+  }
+
+  window.MyChatLink = { sendRequest: sendRequest, newDevice: newDevice, wait: wait, showQR: showQR };
 })();
