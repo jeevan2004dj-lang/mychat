@@ -353,7 +353,7 @@ router.post("/main/code", async (req, res) => {
     if ((await countTry("main|" + me, 86400000)) > 5) return res.status(429).json({ error: "Daily code limit reached. Try again tomorrow." });
     const code = String(crypto.randomInt(100000, 1000000));
     await db.query("REPLACE INTO main_codes (user_id, code_hash, expires_ms, tries) VALUES (?, ?, ?, 0)", [me, await bcrypt.hash(code, 8), Date.now() + 300000]);
-    const sent = await mainMail(me, "Your MyChat main phone code", "Your code is " + code + ". It is valid for 5 minutes. Do not share it.");
+    const sent = await mainMail(me, "Your MyChat primary phone code", "Your code is " + code + ". It is valid for 5 minutes. Do not share it.");
     if (!sent) return res.status(500).json({ error: "Could not send the email. Try again later." });
     res.json({ ok: true });
   } catch (e) { console.error(e); res.status(500).json({ error: "Server error" }); }
