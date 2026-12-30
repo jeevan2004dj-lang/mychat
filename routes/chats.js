@@ -173,6 +173,7 @@ async function sendChatList(req, res, locked) {
          SELECT m2.chat_id,
                 CAST(SUBSTRING(MAX(CONCAT(DATE_FORMAT(m2.created_at, '%Y%m%d%H%i%s'), LPAD(m2.id, 12, '0'))), 15) AS UNSIGNED) AS mid
          FROM messages m2
+                 JOIN chats mc ON mc.id = m2.chat_id AND (mc.user1_id = ${Number(me)} OR mc.user2_id = ${Number(me)})
          LEFT JOIN message_hidden h ON h.message_id = m2.id AND h.user_id = ?
                  WHERE h.message_id IS NULL AND NOT (m2.bc_hidden = 1 AND m2.sender_id = ${Number(me)})
          GROUP BY m2.chat_id
