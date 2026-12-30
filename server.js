@@ -5,7 +5,7 @@ const http = require("http");
 const jwt = require("jsonwebtoken");
 const { Server } = require("socket.io");
 const db = require("./db");
-
+const timer = require("./timer"); // TIMER
 const app = express();
 app.use(express.json());
 const link = require("./routes/link"); // LINK
@@ -1467,6 +1467,9 @@ io.use(async function (socket, next) {
 });
 
 // LINK: cut off devices that were logged out
+// TIMER: tell the app at once, so it does not keep asking
+link.io = io;
+require("./routes/official").io = io;
 setInterval(function () {
   io.sockets.sockets.forEach(function (s) {
     link.alive(s.user).then(function (ok) { if (!ok) s.disconnect(true); }).catch(function () {});
@@ -4352,19 +4355,19 @@ const PORT = process.env.PORT || 3000;
 ensurePrivacyColumns().then(ensureHideTables).then(ensureNotifColumn).then(ensureFeatureTables).then(tasksRoutes.ensureTables).then(ensureGroupTables).then(ensureChatExtras).then(safetripRoutes.ensureTables).then(statusRoutes.ensureTables).then(jobsRoutes.ensureTables).then(function () {
   server.listen(PORT, () => {
     console.log("MyChat running on http://localhost:" + PORT);
-        setInterval(deliverDueScheduled, 60 * 1000);
-    setInterval(deliverDueReminders, 60 * 1000);
-    setInterval(deliverDuePollReminders, 60 * 1000);
-    setInterval(checkBusy, 60 * 1000);
-        setInterval(runDisappear, 60 * 1000);
+           setInterval(timer.job(deliverDueScheduled, "scheduled_messages", 60, "SELECT TIMESTAMPDIFF(SECOND, '1970-01-01', MIN(send_at)) * 1000 AS t FROM scheduled_messages WHERE status = 'pending'"), 60 * 1000);
+    setInterval(timer.job(deliverDueReminders, "reminders", 60, "SELECT MIN(remind_ms) AS t FROM reminders WHERE status = 'pending'"), 60 * 1000);
+    setInterval(timer.job(deliverDuePollReminders, "polls", 5, "SELECT MIN(p.remind_ms) AS t FROM polls p JOIN group_messages gm ON gm.id = p.message_id WHERE p.scope = 'group' AND p.reminded = 0 AND gm.deleted = 0 AND (p.closes_ms IS NULL OR p.closes_ms > UNIX_TIMESTAMP() * 1000)"), 60 * 1000);
+    setInterval(timer.job(checkBusy, "users", 60, "SELECT IF(COUNT(*) > 0, 0, NULL) AS t FROM users WHERE busy_on = 1"), 60 * 1000);
+    setInterval(timer.job(runDisappear, "chat_prefs|group_prefs", 60, "SELECT IF(EXISTS(SELECT 1 FROM chat_prefs WHERE disap_secs > 0) OR EXISTS(SELECT 1 FROM group_prefs WHERE disap_secs > 0), 0, NULL) AS t"), 60 * 1000);
     setInterval(cleanupFiles, 60 * 60 * 1000);
         setTimeout(cleanupFiles, 120000);
     setInterval(cleanupGroupFiles, 60 * 60 * 1000);
     setTimeout(cleanupGroupFiles, 150000);
-       setInterval(tasksRoutes.runReminders, 60 * 1000);
-      setInterval(safetripRoutes.runTimer, 15 * 1000);
-    setInterval(statusRoutes.cleanup, 5 * 60 * 1000); // STATUS
-        setInterval(statusRoutes.runScheduled, 60 * 1000); // STATUS
+    setInterval(timer.job(tasksRoutes.runReminders, "tasks|task_reminders", 5, "SELECT LEAST(COALESCE((SELECT MIN(fire_ms) FROM task_reminders WHERE fired = 0), 9e15), COALESCE((SELECT MIN(snooze_until) FROM tasks WHERE status = 'snoozed'), 9e15), UNIX_TIMESTAMP() * 1000 + 300000) AS t"), 60 * 1000);
+    setInterval(timer.job(safetripRoutes.runTimer, "safe_trips", 1, "SELECT IF(COUNT(*) > 0, 0, NULL) AS t FROM safe_trips WHERE state IN ('active','alerting','sharing')"), 15 * 1000);
+    setInterval(timer.job(statusRoutes.cleanup, "status_posts", 60, "SELECT MIN(expires_ms) AS t FROM status_posts"), 5 * 60 * 1000); // STATUS
+    setInterval(timer.job(statusRoutes.runScheduled, "status_scheduled", 60, "SELECT MIN(send_ms) AS t FROM status_scheduled"), 60 * 1000); // STATUS
         setInterval(jobsRoutes.runFetch, 10 * 60 * 1000);
     setTimeout(jobsRoutes.runFetch, 90000);
     if (process.env.RENDER_EXTERNAL_URL) {
