@@ -941,6 +941,7 @@ var sbT = null;
     var m = curMode();
     if (m === mode) return;
     mode = m;
+       if (m) countUnread();
     if (view !== "none") closeAll();
     else syncFab();
   }
@@ -963,8 +964,7 @@ var sbT = null;
       badge.style.display = n > 0 ? "block" : "none";
     });
   }
-  countUnread();
-  setInterval(function () { if (view === "none") countUnread(); }, 20000);
+  setInterval(function () { if (view === "none" && curMode() && !document.hidden) countUnread(); }, 60000);
 
   refreshMode();
   placeFab();
