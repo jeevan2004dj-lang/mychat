@@ -47,6 +47,7 @@ async function start(userId, name, pub) {
   await db.query("UPDATE link_requests SET status = 'denied' WHERE user_id = ? AND status = 'wait'", [userId]);
   await db.query("INSERT INTO link_requests (id, user_id, poll_hash, num, choices, name, pub, status, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?, 'wait', ?)",
     [id, userId, sha(secret), num, nums.join(","), String(name || "New device").slice(0, 60), pub, now]);
+  if (router.io) router.io.to("user:" + userId).emit("link_request");
   return { id, secret, number: num, seconds: WAIT / 1000 };
 }
 
@@ -149,10 +150,14 @@ router.post("/leave", safe(async (req, res) => {
 }));
 
 // server.js uses these to stop logged-out devices
+let cutReady = false;
 async function alive(user) {
   if (!user) return true;
   if (!user.did) {
-    await db.query("CREATE TABLE IF NOT EXISTS login_cut (user_id INT NOT NULL PRIMARY KEY, cut_s BIGINT NOT NULL)");
+      if (!cutReady) {
+      await db.query("CREATE TABLE IF NOT EXISTS login_cut (user_id INT NOT NULL PRIMARY KEY, cut_s BIGINT NOT NULL)");
+      cutReady = true;
+    }
     const [c] = await db.query("SELECT cut_s FROM login_cut WHERE user_id = ?", [user.id]);
     return !c.length || Number(user.iat) >= Number(c[0].cut_s);
   }
