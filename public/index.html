@@ -2981,8 +2981,8 @@ loadJobDot();
 window.addEventListener("pageshow", function (ev) { if (ev.persisted) loadJobDot(); });
 setInterval(function () {
   if (document.hidden) return;
-  loadTaskDot(); loadStatusRing(); loadJobDot();
-}, 30000);
+ loadTaskDot(); loadStatusRing(); loadJobDot();
+}, 120000);
 
 // Wide screen: a chat link (from chat.html) opens on the right side
 (function () {
