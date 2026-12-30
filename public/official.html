@@ -909,7 +909,19 @@ var msgs = document.getElementById("msgs");
       if (parts.length > 1) {
         var q = el("div", "quote");
         q.appendChild(el("div", "qn", "MyChat Official"));
-        q.appendChild(el("div", "qt", parts[0]));
+               q.appendChild(el("div", "qt", parts[0]));
+        q.onclick = function () {
+          for (var j = msgs.indexOf(m) - 1; j >= 0; j--) {
+            if (String(msgs[j].body).split("\u001f").pop() !== parts[0]) continue;
+            var t = box.querySelectorAll(".mrow")[j];
+            t.scrollIntoView({ block: "center", behavior: "smooth" });
+            t.classList.remove("flash");
+            void t.offsetWidth;
+            t.classList.add("flash");
+            setTimeout(function () { t.classList.remove("flash"); }, 1500);
+            return;
+          }
+        };
         b.appendChild(q);
       }
       b.appendChild(el("span", "mtext", parts[parts.length - 1]));
