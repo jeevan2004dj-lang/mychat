@@ -91,7 +91,7 @@ var PAGE_LABELS = { home: "Home", chats: "Chats", lock: "Hide and lock", locked:
   // EDIT 1: group.html counts as the "Chats" page (same as chat.html)
   function pageKey() {
     var p = (location.pathname.split("/").pop() || "index.html").toLowerCase();
-    if (p === "chat.html" || p === "group.html") return "chats";
+    if (p === "chat.html" || p === "group.html" || p === "official.html") return "chats";
     if (p === "locked.html") return "locked";
     if (p === "entertainment.html") return "entertainment";
     if (p === "tasks.html") return "tasks";
