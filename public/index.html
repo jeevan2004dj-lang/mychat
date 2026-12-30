@@ -1373,6 +1373,7 @@ function render() {
   applyRead();
   chatBadge();
   var keepTop = list.scrollTop;
+  if (window.officialRow) list.appendChild(window.officialRow);
   list.innerHTML = "";
 
   var qRaw = searchQuery.trim();
