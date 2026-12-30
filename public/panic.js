@@ -56,6 +56,8 @@
   function registerSocket(s) {
     if (!s || socks.indexOf(s) >= 0) return;
     socks.push(s);
+      s.on("link_request", function () { window.dispatchEvent(new Event("mc-link")); });
+    s.on("official", function () { window.dispatchEvent(new Event("mc-official")); });
     // server cut this login: reconnect once, so the page gets "Please login again"
     s.on("disconnect", function (why) { if (why === "io server disconnect") s.connect(); });
   }
