@@ -905,7 +905,14 @@ var msgs = document.getElementById("msgs");
         box.appendChild(line);
       }
       var row = el("div", "mrow in"), col = el("div", "mcol"), b = el("div", "msg in");
-      b.appendChild(el("span", "mtext", m.body));
+      var parts = String(m.body).split("\u001f");
+      if (parts.length > 1) {
+        var q = el("div", "quote");
+        q.appendChild(el("div", "qn", "MyChat Official"));
+        q.appendChild(el("div", "qt", parts[0]));
+        b.appendChild(q);
+      }
+      b.appendChild(el("span", "mtext", parts[parts.length - 1]));
       b.appendChild(el("span", "meta", d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })));
       col.appendChild(b);
       row.appendChild(col);
