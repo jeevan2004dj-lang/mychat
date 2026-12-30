@@ -150,8 +150,8 @@ function openReady(kind, url) {
     }
     var d = f.contentDocument, box = d && d.getElementById("msgs");
     if (box) dress(f);
-    var ready = box && box.querySelector(".mrow") && now - start >= 320;
-    if (!ready && now - opened < 900) return;
+    var ready = box && box.querySelector(".mrow") && now - start >= 100;
+    if (!ready && now - opened < 400) return;
     clearInterval(timer);
     f.onload = function () {
       var p = f.contentWindow.location.pathname;
@@ -160,7 +160,7 @@ function openReady(kind, url) {
     requestAnimationFrame(function () {
       requestAnimationFrame(function () {
         document.body.style.pointerEvents = "";
-        f.style.transition = "transform .38s cubic-bezier(.25,.8,.25,1)";
+        f.style.transition = "transform .2s cubic-bezier(.25,.8,.25,1)";
         f.style.transform = "translate3d(0,0,0)";
       });
     });
