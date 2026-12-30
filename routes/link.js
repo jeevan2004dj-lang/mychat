@@ -134,17 +134,22 @@ router.get("/devices", safe(async (req, res) => {
 }));
 router.post("/logout", safe(async (req, res) => {
   const me = await mainOnly(req);
+  const [gone] = req.body.all
+    ? await db.query("SELECT name FROM linked_devices WHERE user_id = ?", [me])
+    : await db.query("SELECT name FROM linked_devices WHERE user_id = ? AND id = ?", [me, String(req.body.id || "")]);
   if (req.body.all) await db.query("DELETE FROM linked_devices WHERE user_id = ?", [me]);
   else await db.query("DELETE FROM linked_devices WHERE user_id = ? AND id = ?", [me, String(req.body.id || "")]);
-   await official.notify(me, "A linked device was logged out from your primary phone.");
+  // text before \u001f is shown as the message being replied to
+  for (const d of gone) await official.notify(me, "A new device was linked: " + d.name + "\u001f" + d.name + " was logged out from your primary phone.");
   res.json({ ok: true });
 }));
 // A linked device logging itself out
 router.post("/leave", safe(async (req, res) => {
   const me = who(req);
   if (me.did) {
+    const [gone] = await db.query("SELECT name FROM linked_devices WHERE id = ? AND user_id = ?", [me.did, me.id]);
     await db.query("DELETE FROM linked_devices WHERE id = ? AND user_id = ?", [me.did, me.id]);
-    await official.notify(me.id, "A linked device logged out.");
+    if (gone.length) await official.notify(me.id, "A new device was linked: " + gone[0].name + "\u001f" + gone[0].name + " logged out.");
   }
   res.json({ ok: true });
 }));
