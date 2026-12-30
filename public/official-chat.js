@@ -29,7 +29,8 @@
   row.appendChild(el("div", "width:44px;height:44px;flex:none;border-radius:50%;background:url('/mychat_logo.png?v=3') center/cover;"));
   row.appendChild(mid);
   row.appendChild(badge);
-  list.parentNode.insertBefore(row, list);
+  list.insertBefore(row, list.firstChild);
+  window.officialRow = row;
 
   function paint() {
     var unread = msgs.filter(function (m) { return !m.seen; }).length;
