@@ -12,6 +12,7 @@ function table() {
 }
 async function add(userId, text) {
   await db.query("INSERT INTO official_msgs (user_id, body, created_ms) VALUES (?, ?, ?)", [userId, String(text).slice(0, 500), Date.now()]);
+  if (router.io) router.io.to("user:" + userId).emit("official");
 }
 // used by other files; a failure here never breaks login
 async function notify(userId, text) {
