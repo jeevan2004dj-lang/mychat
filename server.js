@@ -4372,7 +4372,7 @@ ensurePrivacyColumns().then(ensureHideTables).then(ensureNotifColumn).then(ensur
     setTimeout(jobsRoutes.runFetch, 90000);
     if (process.env.RENDER_EXTERNAL_URL) {
       setInterval(function () {
-        fetch(process.env.RENDER_EXTERNAL_URL + "/api/health").catch(function () {});
+        fetch(process.env.RENDER_EXTERNAL_URL + "/appversion.json").catch(function () {});
       }, 4 * 60 * 1000);
     }
   });
