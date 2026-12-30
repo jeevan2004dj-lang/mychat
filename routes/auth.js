@@ -394,6 +394,7 @@ router.post("/main/verify", async (req, res) => {
     await db.query("REPLACE INTO login_cut (user_id, cut_s) VALUES (?, ?)", [me, Math.floor(Date.now() / 1000)]);
      await mainMail(me, "Your MyChat primary phone changed", "A new phone is now your primary phone. If this was not you, change your password now.");
     await db.query("DELETE FROM linked_devices WHERE user_id = ?", [me]).catch(function () {});
+       link.forget();
     const [u] = await db.query("SELECT id, username FROM users WHERE id = ?", [me]);
        await official.notify(me, "Your primary phone was changed. If this was not you, change your password now.");
     res.json({ ok: true, token: makeToken(u[0]), username: u[0].username, id: u[0].id });
