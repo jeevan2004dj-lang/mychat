@@ -4,6 +4,7 @@ const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
 const db = require("../db");
 const router = express.Router();
+const official = require("./official"); // OFFICIAL
 const MAX = 4, WAIT = 90000, PER_HOUR = 3;
 const sha = v => crypto.createHash("sha256").update(String(v)).digest("hex");
 const rid = () => crypto.randomBytes(16).toString("hex");
@@ -91,6 +92,7 @@ router.post("/poll", safe(async (req, res) => {
   const did = rid(), now = Date.now();
   await db.query("INSERT INTO linked_devices (id, user_id, name, created_ms, seen_ms) VALUES (?, ?, ?, ?, ?)", [did, q.user_id, q.name, now, now]);
   const token = jwt.sign({ id: u[0].id, username: u[0].username, did }, process.env.JWT_SECRET, { expiresIn: "7d" });
+   await official.notify(q.user_id, "A new device was linked: " + q.name);
   res.json({ status: "ok", token, id: u[0].id, username: u[0].username, box: q.box, phonePub: q.phone_pub });
 }));
 
@@ -133,12 +135,16 @@ router.post("/logout", safe(async (req, res) => {
   const me = await mainOnly(req);
   if (req.body.all) await db.query("DELETE FROM linked_devices WHERE user_id = ?", [me]);
   else await db.query("DELETE FROM linked_devices WHERE user_id = ? AND id = ?", [me, String(req.body.id || "")]);
+   await official.notify(me, "A linked device was logged out from your primary phone.");
   res.json({ ok: true });
 }));
 // A linked device logging itself out
 router.post("/leave", safe(async (req, res) => {
   const me = who(req);
-  if (me.did) await db.query("DELETE FROM linked_devices WHERE id = ? AND user_id = ?", [me.did, me.id]);
+  if (me.did) {
+    await db.query("DELETE FROM linked_devices WHERE id = ? AND user_id = ?", [me.did, me.id]);
+    await official.notify(me.id, "A linked device logged out.");
+  }
   res.json({ ok: true });
 }));
 
