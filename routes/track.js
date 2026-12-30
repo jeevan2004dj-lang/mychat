@@ -124,7 +124,7 @@ function setup(app, onlineIds) {
       return db.query("INSERT INTO online_users (user_id, seen_at) VALUES " + ids.map(function () { return "(?, NOW())"; }).join(",") +
         " ON DUPLICATE KEY UPDATE seen_at = NOW()", ids);
     }).catch(function (e) { console.error("online", e.message); });
-  }, 30000).unref();
+  }, 120000).unref();
 
   // Keep 6 months of events
   setInterval(function () {
