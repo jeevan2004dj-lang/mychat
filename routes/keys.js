@@ -3,7 +3,7 @@
 const express = require("express");
 const jwt = require("jsonwebtoken");
 const db = require("../db");
-
+const official = require("./official"); // OFFICIAL
 const router = express.Router();
 
 let ready = null;
@@ -95,6 +95,7 @@ router.put("/:id/pin", safe(async function (req, res, me) {
   if (!Number.isInteger(id) || !okText(box, 2000)) return res.status(400).json({ error: "Invalid request" });
   const [u] = await db.query("UPDATE user_keys SET pin_box = ? WHERE id = ? AND user_id = ?", [box, id, me]);
   if (!u.affectedRows) return res.status(404).json({ error: "Key not found" });
+    await official.notify(me, "Your chat password was updated. If this was not you, change your login password now.");
   res.json({ ok: true });
 }));
 // new recovery key (new locked box)
