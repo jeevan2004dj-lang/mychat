@@ -40,8 +40,9 @@
   }
   function load() {
     api("GET", "").then(function (d) {
-      msgs = d.messages;
+         msgs = d.messages;
       paint();
+      try { localStorage.setItem("mychat_official_" + localStorage.getItem("mychat_user"), JSON.stringify(msgs)); } catch (e) {}
     }).catch(function () {});
   }
   // opens like a normal chat: right side on PC, page on top on phone
@@ -61,5 +62,7 @@
   document.addEventListener("visibilitychange", function () { if (!document.hidden) load(); });
   window.addEventListener("mc-official", load);
   setInterval(function () { if (!document.hidden) load(); }, 300000);
+  try { msgs = JSON.parse(localStorage.getItem("mychat_official_" + localStorage.getItem("mychat_user"))) || []; } catch (e) {}
+  paint();
   load();
 })();
