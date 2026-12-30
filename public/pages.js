@@ -125,6 +125,16 @@ function prepare(kind) {
   f.src = kind + ".html?prep=1&embed=1";
   document.body.appendChild(f);
 }
+function slideIn(f) {
+  requestAnimationFrame(function () {
+    requestAnimationFrame(function () {
+      document.body.style.pointerEvents = "";
+      if (MCPG !== f) return;
+      f.style.transition = "transform .38s cubic-bezier(.25,.8,.25,1)";
+      f.style.transform = "translate3d(0,0,0)";
+    });
+  });
+}
 function openReady(kind, url) {
   prepare(kind); /* does nothing if it is already ready */
   var f = spares[kind], start = Date.now(), opened = 0;
@@ -134,6 +144,7 @@ function openReady(kind, url) {
   f.style.visibility = "visible";
   fitPage();
   document.body.style.pointerEvents = "none";
+  slideIn(f); /* move at once, messages fill in while it slides */
   var timer = setInterval(function () {
     var w = f.contentWindow, now = Date.now();
     if (MCPG !== f) return clearInterval(timer);
@@ -150,28 +161,22 @@ function openReady(kind, url) {
     }
     var d = f.contentDocument, box = d && d.getElementById("msgs");
     if (box) dress(f);
-    var ready = box && box.querySelector(".mrow") && now - start >= 100;
-    if (!ready && now - opened < 400) return;
     clearInterval(timer);
     f.onload = function () {
       var p = f.contentWindow.location.pathname;
       if (p === "/" || /index\.html$/.test(p)) MCclose(); else dress(f);
     };
-    requestAnimationFrame(function () {
-      requestAnimationFrame(function () {
-        document.body.style.pointerEvents = "";
-        f.style.transition = "transform .2s cubic-bezier(.25,.8,.25,1)";
-        f.style.transform = "translate3d(0,0,0)";
-      });
-    });
   }, 16);
 }
 MCpage = function (url) {
   var m = /^(chat|group)\.html\?id=\d+&name=[^&]*$/.exec(url);
-  if (!MCPG && m) openReady(m[1], url); else openPage(url);
+  if (!MCPG && m) return openReady(m[1], url);
+  var official = !MCPG && url === "official.html";
+  openPage(url);
+  if (official) { MCPG.style.transform = "translate3d(100%,0,0)"; slideIn(MCPG); }
 };
 dropPage = function () {
-  var f = MCPG, m = /(chat|group)\.html/.exec(f.src);
+  var f = MCPG, m = /(chat|group|official)\.html/.exec(f.src);
   if (!m) return dropNow();
   MCPG = null;
   openChatId = null;
@@ -185,7 +190,7 @@ dropPage = function () {
     render();
     loadChats();
     loadGroups();
-    setTimeout(function () { prepare(m[1]); }, 600);
+    if (m[1] !== "official") setTimeout(function () { prepare(m[1]); }, 600);
   }, 420);
 };
 setTimeout(function () { prepare("chat"); }, 1200);
