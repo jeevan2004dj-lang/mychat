@@ -198,8 +198,12 @@
       if (e.status === 403) { notMain = true; localStorage.removeItem(cacheKey()); showCount(0); }
     });
   }
-  // inside the home screen's right side, only the outer page asks
-  if (window.top === window) { setInterval(check, 4000); setTimeout(check, 500); }
+  // inside the home screen's right side, only the outer page asks  if (window.top === window) {
+    window.addEventListener("mc-link", check);
+    document.addEventListener("visibilitychange", check);
+    setInterval(check, 30000);
+    setTimeout(check, 500);
+  }
 
   /* ---------- QR linking ---------- */
   function load(src, hash) {
