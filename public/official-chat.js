@@ -121,6 +121,11 @@
     paint();
   };
   window.addEventListener("popstate", hide);
+    var backNext = window.__mcBack;
+  window.__mcBack = function () {
+    if (panel) { history.back(); return "handled"; }
+    return backNext ? backNext() : "exit";
+  };
   document.addEventListener("visibilitychange", function () { if (!document.hidden) load(); });
   window.addEventListener("mc-official", load);
   setInterval(function () { if (!document.hidden) load(); }, 300000);
