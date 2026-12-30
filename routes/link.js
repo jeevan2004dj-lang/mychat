@@ -139,6 +139,7 @@ router.post("/logout", safe(async (req, res) => {
     : await db.query("SELECT name FROM linked_devices WHERE user_id = ? AND id = ?", [me, String(req.body.id || "")]);
   if (req.body.all) await db.query("DELETE FROM linked_devices WHERE user_id = ?", [me]);
   else await db.query("DELETE FROM linked_devices WHERE user_id = ? AND id = ?", [me, String(req.body.id || "")]);
+    forget();
   // text before \u001f is shown as the message being replied to
   for (const d of gone) await official.notify(me, "A new device was linked: " + d.name + "\u001f" + d.name + " was logged out from your primary phone.");
   res.json({ ok: true });
@@ -149,6 +150,7 @@ router.post("/leave", safe(async (req, res) => {
   if (me.did) {
     const [gone] = await db.query("SELECT name FROM linked_devices WHERE id = ? AND user_id = ?", [me.did, me.id]);
     await db.query("DELETE FROM linked_devices WHERE id = ? AND user_id = ?", [me.did, me.id]);
+        forget();
     if (gone.length) await official.notify(me.id, "A new device was linked: " + gone[0].name + "\u001f" + gone[0].name + " logged out.");
   }
   res.json({ ok: true });
@@ -156,7 +158,21 @@ router.post("/leave", safe(async (req, res) => {
 
 // server.js uses these to stop logged-out devices
 let cutReady = false;
+// Remember a good login for 5 minutes, so the database is not asked again
+const okCache = new Map();
+let okRound = 0;
+function forget() { okRound++; okCache.clear(); }
+router.forget = forget;
 async function alive(user) {
+  if (!user) return true;
+  const key = user.did || user.id + ":" + user.iat;
+  if (okCache.get(key) > Date.now()) return true;
+  const round = okRound;
+  const ok = await check(user);
+  if (ok && round === okRound) okCache.set(key, Date.now() + 5 * 60000);
+  return ok;
+}
+async function check(user) {
   if (!user) return true;
   if (!user.did) {
       if (!cutReady) {
