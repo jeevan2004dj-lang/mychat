@@ -84,6 +84,7 @@
   };
   window.addEventListener("popstate", hide);
   document.addEventListener("visibilitychange", function () { if (!document.hidden) load(); });
-  setInterval(function () { if (!document.hidden) load(); }, 30000);
+  window.addEventListener("mc-official", load);
+  setInterval(function () { if (!document.hidden) load(); }, 300000);
   load();
 })();
