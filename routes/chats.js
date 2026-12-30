@@ -142,6 +142,21 @@ async function lockedGroups(me) {
   }
 }
 
+// Indexes so the database finds messages without reading all of them
+let indexReady = null;
+function chatIndexes() {
+  if (!indexReady) indexReady = (async function () {
+    for (const sql of [
+      "ALTER TABLE messages ADD INDEX idx_msg_last (chat_id, created_at)",
+      "ALTER TABLE messages ADD INDEX idx_msg_deliv (delivered, sender_id)"
+    ]) {
+      try { await db.query(sql); }
+      catch (e) { if (e.code !== "ER_DUP_KEYNAME") console.error("index:", e.message); }
+    }
+  })();
+  return indexReady;
+}
+
 // My chats list (unread, last message, ticks info, pin, mute)
 async function sendChatList(req, res, locked) {
   try {
@@ -149,7 +164,17 @@ async function sendChatList(req, res, locked) {
     const [mp] = await db.query("SELECT priv_receipts FROM users WHERE id = ?", [me]);
     const myReceipts = mp.length ? Number(mp[0].priv_receipts) === 1 : true;
 
-    const [rows] = await db.query(
+    await chatIndexes();
+    const [mine] = await db.query("SELECT id FROM chats WHERE user1_id = ? OR user2_id = ?", [me, me]);
+    // Read only the newest message of each chat, not every old message
+    const lastSql = mine.map(function (c) {
+      return `(SELECT m2.chat_id, m2.id AS mid FROM messages m2
+         LEFT JOIN message_hidden h ON h.message_id = m2.id AND h.user_id = ${Number(me)}
+         WHERE m2.chat_id = ${Number(c.id)} AND h.message_id IS NULL AND NOT (m2.bc_hidden = 1 AND m2.sender_id = ${Number(me)})
+         ORDER BY m2.created_at DESC, m2.id DESC LIMIT 1)`;
+    }).join(" UNION ALL ") || "SELECT 0 AS chat_id, 0 AS mid";
+
+    let [rows] = await db.query(
       `SELECT c.id, c.created_at, u.id AS other_id, u.username AS other_username, COALESCE(NULLIF(p.nickname, ''), u.username) AS other_name, u.avatar_url AS other_avatar,
         u.priv_photo AS other_photo_on,
         u.priv_receipts AS other_receipts_on,
@@ -162,29 +187,39 @@ async function sendChatList(req, res, locked) {
         lm.created_at AS last_time,
         lm.sender_id AS last_sender,
         lm.seen AS last_read,
-        lm.delivered AS last_delivered,
-        (SELECT COUNT(*) FROM messages m
-          WHERE m.chat_id = c.id AND m.sender_id <> ? AND m.seen = 0
-            AND m.id > COALESCE(p.cleared_upto, 0)) AS unread
+        lm.delivered AS last_delivered
        FROM chats c
        JOIN users u ON u.id = IF(c.user1_id = ?, c.user2_id, c.user1_id)
        LEFT JOIN chat_prefs p ON p.chat_id = c.id AND p.user_id = ?
-                    LEFT JOIN (
-         SELECT m2.chat_id,
-                CAST(SUBSTRING(MAX(CONCAT(DATE_FORMAT(m2.created_at, '%Y%m%d%H%i%s'), LPAD(m2.id, 12, '0'))), 15) AS UNSIGNED) AS mid
-         FROM messages m2
-                 JOIN chats mc ON mc.id = m2.chat_id AND (mc.user1_id = ${Number(me)} OR mc.user2_id = ${Number(me)})
-         LEFT JOIN message_hidden h ON h.message_id = m2.id AND h.user_id = ?
-                 WHERE h.message_id IS NULL AND NOT (m2.bc_hidden = 1 AND m2.sender_id = ${Number(me)})
-         GROUP BY m2.chat_id
-       ) lmx ON lmx.chat_id = c.id
+       LEFT JOIN (${lastSql}) lmx ON lmx.chat_id = c.id
        LEFT JOIN messages lm ON lm.id = lmx.mid
        WHERE (c.user1_id = ? OR c.user2_id = ?)
                  AND (COALESCE(p.cleared_upto, 0) = 0 OR (lm.id IS NOT NULL AND lm.id > p.cleared_upto))
-               AND (lm.id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM messages x WHERE x.chat_id = c.id AND x.bc_hidden = 1 AND x.sender_id = ${Number(me)}))
          AND COALESCE(p.locked, 0) = ?`,
-      [me, me, me, me, me, me, locked]
+      [me, me, me, me, locked]
     );
+
+    // A chat that has only my hidden broadcast messages stays out of the list
+    const empty = rows.filter(function (r) { return !r.last_id; }).map(function (r) { return r.id; });
+    if (empty.length) {
+      const [bc] = await db.query("SELECT DISTINCT chat_id FROM messages WHERE chat_id IN (?) AND bc_hidden = 1 AND sender_id = ?", [empty, me]);
+      const skip = new Set(bc.map(function (x) { return Number(x.chat_id); }));
+      rows = rows.filter(function (r) { return r.last_id || !skip.has(Number(r.id)); });
+    }
+
+    // Unread numbers for all chats in one small query
+    const unread = {};
+    if (rows.length) {
+      const [u] = await db.query(
+        `SELECT m.chat_id, COUNT(*) AS n FROM messages m
+         LEFT JOIN chat_prefs p ON p.chat_id = m.chat_id AND p.user_id = ?
+         WHERE m.chat_id IN (?) AND m.seen = 0 AND m.sender_id <> ? AND m.id > COALESCE(p.cleared_upto, 0)
+         GROUP BY m.chat_id`,
+        [me, rows.map(function (r) { return r.id; }), me]
+      );
+      u.forEach(function (x) { unread[x.chat_id] = Number(x.n); });
+    }
+    rows.forEach(function (r) { r.unread = unread[r.id] || 0; });
 
     // Privacy: hide the other person's photo, and hide blue ticks if either side turned receipts off
     rows.forEach(function (r) {
