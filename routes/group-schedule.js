@@ -154,6 +154,6 @@ async function run() {
 router.init = function (a, socketIo, helpers) {
   app = a; io = socketIo; h = helpers;
   ensure().catch(console.error);
-    setInterval(run, 60000);
+ setInterval(require("../timer").job(run, "group_scheduled", 60, "SELECT MIN(send_ms) AS t FROM group_scheduled"), 60000);
 };
 module.exports = router;
