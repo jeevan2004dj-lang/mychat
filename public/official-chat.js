@@ -26,7 +26,7 @@
   var badge = el("span", "display:none;min-width:20px;height:20px;border-radius:10px;background:var(--accent);color:#fff;font-size:12px;align-items:center;justify-content:center;");
   mid.appendChild(title());
   mid.appendChild(last);
-  row.appendChild(el("div", "width:44px;height:44px;flex:none;border-radius:50%;background:var(--accent);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;", "M"));
+  row.appendChild(el("div", "width:44px;height:44px;flex:none;border-radius:50%;background:url('/mychat_logo.png?v=3') center/cover;"));
   row.appendChild(mid);
   row.appendChild(badge);
   list.parentNode.insertBefore(row, list);
