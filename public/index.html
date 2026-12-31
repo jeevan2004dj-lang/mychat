@@ -1374,7 +1374,7 @@ function render() {
   chatBadge();
   var keepTop = list.scrollTop;
   list.innerHTML = "";
-  if (window.officialRow) list.appendChild(window.officialRow);
+  if (window.officialRow && !chats.length && !groups.length) list.appendChild(window.officialRow);
 
   var qRaw = searchQuery.trim();
   var q = qRaw.toLowerCase();
@@ -1448,8 +1448,12 @@ function render() {
     list.appendChild(sr);
   }
 
+  var offDone = !window.officialRow || !!qRaw || !(chatFilter === "all" || (chatFilter === "unread" && window.officialUnread > 0));
+  function placeOfficial() { list.appendChild(window.officialRow); offDone = true; }
   entries.forEach(function (en) {
-    if (en.g) { list.appendChild(groupRow(en.g)); return; }
+    var x = en.c || en.g;
+    if (!offDone && Number(x.pinned) !== 1 && new Date(x.last_time || x.created_at).getTime() < window.officialTime) placeOfficial();
+    if (en.g) {list.appendChild(groupRow(en.g)); return; }
     var c = en.c;
     var unread = Number(c.unread) || 0;
     var isSel = !!selected["c" + c.id];
@@ -1559,6 +1563,7 @@ function render() {
        ringAv(av, c.other_id);
     list.appendChild(a);
   });
+   if (!offDone) placeOfficial();
   // save each person's icon colour, so the Status page shows the same one
   if (chatFilter === "all" && !searchQuery.trim()) {
     var colors = ["#e1fbe1", "#eee0fd", "#fdf4d5", "#ddf2fd", "#fde2e8"];
