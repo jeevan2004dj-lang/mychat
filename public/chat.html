@@ -1440,6 +1440,7 @@ function mediaLabel(m) {
   if (m.poll) return "\uD83D\uDCCA Poll: " + m.poll.question;
   if (m.view_once) return "\uD83D\uDD12 View once";
   if (hasLoc(m)) return "\uD83D\uDCCD Location";
+   if (/^fp1:/.test(m.media_name || "")) return "\uD83D\uDCF7 Photo";
   if (m.image_url) return "\uD83D\uDCF7 Photo";
   if (m.media_url) {
     if (m.media_type === "video") return "\uD83C\uDFA5 Video";
