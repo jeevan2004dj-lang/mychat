@@ -177,15 +177,35 @@ async function upload(blob, kind, name) {
     return null;
   }
 }
-function download(url, name) {
-  if (cfg.onSave) { try { cfg.onSave(url); } catch (e) {} }
+function realName(n) {
+  return String(n || "File").replace(/^fk1:[^:]+:/, "");
+}
+function saveAs(href, name) {
   var a = document.createElement("a");
-  a.href = String(url).replace("/upload/", "/upload/fl_attachment/");
+  a.href = href;
   a.download = name || "file";
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
   say("Downloading");
+}
+function download(url, name) {
+  var p = /^fk1:([^:]+):(.*)$/.exec(name || "");
+  if (p) {
+    say("Opening...");
+    fetch(url)
+      .then(function (r) { if (!r.ok) throw new Error("load"); return r.blob(); })
+      .then(function (b) { return window.MyChatE2E.unlockFile(b, p[1], "application/octet-stream"); })
+      .then(function (b) {
+        var u = URL.createObjectURL(b);
+        saveAs(u, p[2]);
+        setTimeout(function () { URL.revokeObjectURL(u); }, 60000);
+      })
+      .catch(function () { say("Could not open the file"); });
+    return;
+  }
+  if (cfg.onSave) { try { cfg.onSave(url); } catch (e) {} }
+  saveAs(String(url).replace("/upload/", "/upload/fl_attachment/"), name);
 }
 
 /* ---------- Preview screen: DOM ---------- */
@@ -1013,16 +1033,18 @@ function ensureFileCard() {
 }
 function openFile(m) {
   ensureFileCard();
-  var name = m.media_name || "File";
+  var raw = m.media_name || "File";
+  var locked = /^fk1:/.test(raw);
+  var name = realName(raw);
   var e = ext(name, m.media_url);
-  foCur = { url: m.media_url, name: name };
+  foCur = { url: m.media_url, name: raw };
   foBig.textContent = e ? e.toUpperCase().slice(0, 4) : "FILE";
   foName.textContent = name;
-  if (VIEWABLE[e]) {
+  if (VIEWABLE[e] && !locked) {
     foSub.textContent = "Tap View to open it here";
     foView.style.display = "block";
   } else {
-    foSub.textContent = "No preview for this file type";
+    foSub.textContent = locked ? "Locked file. Tap Download to open it" : "No preview for this file type";
     foView.style.display = "none";
   }
   fo.style.display = "flex";
@@ -1177,7 +1199,7 @@ function bubble(b, m, sel) {
   } else if(m.media_type === "audio") {
       b.appendChild(voicePlayer(m, selecting));
   } else {
-    var name = m.media_name || "File";
+       var name = realName(m.media_name);
     var e = ext(name, m.media_url);
     var c = el("div", "mm-fc");
     var fi = el("div", "mm-fi");
