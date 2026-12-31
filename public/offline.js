@@ -549,13 +549,14 @@ async function sendItem(item) {
         upKind = "file";
         upName = "voice.dat";
       }
-      if (item.event === "send_message" && item.upload.kind === "file" && item.payload.chatId && !item.payload.once) {
+          if (item.event === "send_message" && (item.upload.kind === "file" || item.upload.kind === "image") && item.payload.chatId && !item.payload.once) {
         if (!window.MyChatE2E) return failItem(item, "Could not lock the file");
         var short = Array.from(upName);
         while (new TextEncoder().encode(short.join("")).length > 45) short.shift();
         var lockedDoc = await window.MyChatE2E.lockFile(blob);
-        voiceKey = "fk1:" + lockedDoc.key + ":" + short.join("");
+        voiceKey = (item.upload.kind === "image" ? "fp1:" : "fk1:") + lockedDoc.key + ":" + short.join("");
         blob = lockedDoc.blob;
+        upKind = "file";
         upName = "file.dat";
       }
      var url = await uploadBlob(blob, upKind, upName, item.cid);
@@ -566,8 +567,8 @@ async function sendItem(item) {
       }
       if (item.upload.trim) url = url.replace("/upload/", "/upload/" + item.upload.trim + "/");
       if (url.length > 500) return failItem(item, "Link is too long");
-      if (item.upload.kind === "image") item.payload.image = url;
-      else item.payload.media = { url: url, type: item.upload.kind, name: voiceKey || item.upload.name };
+        if (item.upload.kind === "image" && !voiceKey) item.payload.image = url;
+      else item.payload.media = { url: url, type: upKind === "file" ? "file" : item.upload.kind, name: voiceKey || item.upload.name };
       item.upload = null;
       await saveItem(item);
       await idbDel("blobs", item.cid);
