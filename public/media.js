@@ -1040,8 +1040,8 @@ function openFile(m) {
   foCur = { url: m.media_url, name: raw };
   foBig.textContent = e ? e.toUpperCase().slice(0, 4) : "FILE";
   foName.textContent = name;
-  foSub.textContent = locked ? "Locked file. Tap Download to open it" : "Tap Download to open it";
-  foView.style.display = "none";
+  foSub.textContent = (locked ? "Locked file. " : "") + (e === "pdf" ? "Tap View or Download" : "Tap Download to open it");
+  foView.style.display = e === "pdf" ? "block" : "none";
   fo.style.display = "flex";
 }
 function ensureViewer() {
@@ -1063,15 +1063,61 @@ function ensureViewer() {
   fv.appendChild(note);
   cfg.app.appendChild(fv);
 }
+var pdfRun = 0;
+function loadPdfJs() {
+  if (window.pdfjsLib) return Promise.resolve();
+  return new Promise(function (ok, no) {
+    var sc = document.createElement("script");
+    sc.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+    sc.onload = function () {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+      ok();
+    };
+    sc.onerror = function () { sc.remove(); no(); };
+    document.head.appendChild(sc);
+  });
+}
 function openViewer(url, name) {
   ensureViewer();
-  fvTitle.textContent = name;
-  fvFrame.src = "https://docs.google.com/gview?embedded=1&url=" + encodeURIComponent(url);
+  var run = ++pdfRun;
+  var p = /^fk1:([^:]+):/.exec(name || "");
+  fvTitle.textContent = realName(name);
+  fvFrame.style.display = "none";
+  var old = fv.querySelector(".mm-pdf");
+  if (old) old.remove();
+  var box = el("div", "mm-pdf");
+  box.style.cssText = "flex:1;overflow:auto;background:#555;color:#fff;text-align:center";
+  box.textContent = "Opening...";
+  fv.insertBefore(box, fvFrame);
   fv.style.display = "flex";
+  fetch(url)
+    .then(function (r) { if (!r.ok) throw new Error("load"); return r.blob(); })
+    .then(function (b) { return p ? window.MyChatE2E.unlockFile(b, p[1], "application/pdf") : b; })
+    .then(function (b) { return Promise.all([b.arrayBuffer(), loadPdfJs()]); })
+    .then(function (r) { return window.pdfjsLib.getDocument({ data: r[0], isEvalSupported: false }).promise; })
+    .then(function (doc) {
+      box.textContent = "";
+      function page(n) {
+        if (run !== pdfRun || n > doc.numPages) return;
+        return doc.getPage(n).then(function (pg) {
+          var v = pg.getViewport({ scale: 1.5 });
+          var c = document.createElement("canvas");
+          c.width = v.width;
+          c.height = v.height;
+          c.style.cssText = "display:block;width:100%;margin:0 auto 8px";
+          box.appendChild(c);
+          return pg.render({ canvasContext: c.getContext("2d"), viewport: v }).promise.then(function () { return page(n + 1); });
+        });
+      }
+      return page(1);
+    })
+    .catch(function () { box.textContent = "Could not open. Tap the download icon."; });
 }
 function closeViewer() {
   if (!fv) return;
-  fvFrame.removeAttribute("src");
+  pdfRun++;
+  var old = fv.querySelector(".mm-pdf");
+  if (old) old.remove();
   fv.style.display = "none";
 }
 
