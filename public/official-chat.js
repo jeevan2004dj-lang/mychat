@@ -14,27 +14,33 @@
     return fetch("/api/official" + path, { method: method, headers: { Authorization: "Bearer " + localStorage.getItem("mychat_token") } })
       .then(function (r) { if (!r.ok) throw new Error(); return r.json(); });
   }
-  function title() {
-    var t = el("div", "font-weight:600;display:flex;align-items:center;gap:6px;", "MyChat Official");
-    t.appendChild(el("span", "display:inline-flex;width:16px;height:16px;border-radius:50%;background:var(--accent);color:#fff;font-size:11px;align-items:center;justify-content:center;", "\u2713"));
-    return t;
+   function make(tag, cls, parent) {
+    var n = document.createElement(tag);
+    n.className = cls;
+    if (parent) parent.appendChild(n);
+    return n;
   }
-
-  var row = el("div", "display:none;flex:none;gap:12px;align-items:center;padding:10px 16px;cursor:pointer;background:var(--inb);border-bottom:1px solid var(--bd);color:var(--txt);");
-  var mid = el("div", "flex:1;min-width:0;");
-  var last = el("div", "font-size:13px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;");
-  var badge = el("span", "display:none;min-width:20px;height:20px;border-radius:10px;background:var(--accent);color:#fff;font-size:12px;align-items:center;justify-content:center;");
-  mid.appendChild(title());
-  mid.appendChild(last);
-  row.appendChild(el("div", "width:44px;height:44px;flex:none;border-radius:50%;background:url('/mychat_logo.png?v=3') center/cover;"));
-  row.appendChild(mid);
-  row.appendChild(badge);
+  var row = make("a", "row");
+  make("div", "avatar", row).style.background = "url('/mychat_logo.png?v=3') center/cover";
+  var mid = make("div", "mid", row);
+  var name = make("div", "name", mid);
+  name.textContent = "MyChat Official ";
+  name.appendChild(el("span", "display:inline-flex;width:16px;height:16px;border-radius:50%;background:var(--accent);color:#fff;font-size:11px;align-items:center;justify-content:center;", "\u2713"));
+  var last = make("div", "last", mid);
+  var right = make("div", "right", row);
+  var time = make("div", "time", right);
+  var badge = make("div", "badge", right);
   list.insertBefore(row, list.firstChild);
   window.officialRow = row;
 
   function paint() {
     var unread = msgs.filter(function (m) { return !m.seen; }).length;
-    row.style.display = msgs.length ? "flex" : "none";
+      var at = msgs.length ? Number(msgs[msgs.length - 1].created_ms) : 0;
+    window.officialTime = at;
+    window.officialUnread = unread;
+    row.style.display = msgs.length ? "" : "none";
+    time.textContent = at ? fmtDay(at) : "";
+    time.className = unread ? "time unread" : "time";
     last.textContent = msgs.length ? msgs[msgs.length - 1].body.split("\u001f").pop() : "";
     badge.textContent = unread;
     badge.style.display = unread ? "inline-flex" : "none";
@@ -42,7 +48,8 @@
   function load() {
     api("GET", "").then(function (d) {
          msgs = d.messages;
-      paint();
+           paint();
+      if (list.querySelectorAll(".row").length > 1) render();
       try { localStorage.setItem("mychat_official_" + localStorage.getItem("mychat_user"), JSON.stringify(msgs)); } catch (e) {}
     }).catch(function () {});
   }
