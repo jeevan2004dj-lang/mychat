@@ -14,7 +14,7 @@ var SHELL_FILES = [
   "/style.css", "/viewer.js", "/e2e.js", "/e2e-chat.js", "/offline.js", "/filestore.js", "/media.js", "/lock.js", "/panic.js",
   "/appearance.js", "/badge.js", "/backup.js", "/call.js", "/alert.js",
   "/miniplayer.js", "/safetrip.html", "/socket.io/socket.io.js", "/manifest.json",
-  "/mychat_logo.png", "/badge-96.png", "/emojipanel.js"
+  "/mychat_logo.png", "/badge-96.png", "/emojipanel.js", "/official-chat.js"
 ];
 // Show a notification with the icon that matches the chosen app icon
 function notify(title, opts) {
