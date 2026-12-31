@@ -84,7 +84,7 @@
 
       socket.emit = function (name, data) {
         var args = arguments;
-             var voice = !!(data && data.media && String(data.media.name).indexOf("vk1:") === 0);
+             var voice = !!(data && data.media && /^(vk1|fk1):/.test(String(data.media.name)));
         if (!voice && ((name !== "send_message" && name !== "edit_message") || !data || !data.text)) {
           return realEmit.apply(socket, args);
         }
