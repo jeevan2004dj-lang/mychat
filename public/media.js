@@ -1040,13 +1040,8 @@ function openFile(m) {
   foCur = { url: m.media_url, name: raw };
   foBig.textContent = e ? e.toUpperCase().slice(0, 4) : "FILE";
   foName.textContent = name;
-  if (VIEWABLE[e] && !locked) {
-    foSub.textContent = "Tap View to open it here";
-    foView.style.display = "block";
-  } else {
-    foSub.textContent = locked ? "Locked file. Tap Download to open it" : "No preview for this file type";
-    foView.style.display = "none";
-  }
+  foSub.textContent = locked ? "Locked file. Tap Download to open it" : "Tap Download to open it";
+  foView.style.display = "none";
   fo.style.display = "flex";
 }
 function ensureViewer() {
