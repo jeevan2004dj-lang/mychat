@@ -23,14 +23,39 @@ const safe = fn => async (req, res) => {
   let me;
   try { me = jwt.verify(String(req.headers.authorization || "").slice(7), process.env.JWT_SECRET).id; }
   catch (e) { return res.status(401).json({ error: "Please login again" }); }
-  try { await table(); await fn(res, me); }
+  try { await table(); await fn(res, me, req.body || {}); }
   catch (e) { console.error(e); res.status(500).json({ error: "Server error" }); }
 };
+let prefReady;
+function prefTable() {
+  if (!prefReady) prefReady = db.query("CREATE TABLE IF NOT EXISTS official_prefs (user_id INT PRIMARY KEY, pinned TINYINT NOT NULL DEFAULT 0, muted TINYINT NOT NULL DEFAULT 0, archived TINYINT NOT NULL DEFAULT 0, cleared_id INT NOT NULL DEFAULT 0)")
+    .catch(e => { prefReady = null; throw e; });
+  return prefReady;
+}
+async function prefs(me) {
+  await prefTable();
+  await db.query("INSERT IGNORE INTO official_prefs (user_id) VALUES (?)", [me]);
+  const [r] = await db.query("SELECT pinned, muted, archived, cleared_id FROM official_prefs WHERE user_id = ?", [me]);
+  return r[0];
+}
+router.post("/prefs", safe(async (res, me, body) => {
+  await prefs(me);
+  for (const k of ["pinned", "muted", "archived"])
+    if (typeof body[k] === "boolean") await db.query("UPDATE official_prefs SET " + k + " = ? WHERE user_id = ?", [body[k] ? 1 : 0, me]);
+  if (body.archived === true) await db.query("UPDATE official_prefs SET pinned = 0 WHERE user_id = ?", [me]);
+  res.json({ ok: true });
+}));
+router.post("/clear", safe(async (res, me) => {
+  await prefs(me);
+  await db.query("UPDATE official_prefs SET pinned = 0, cleared_id = (SELECT COALESCE(MAX(id), 0) FROM official_msgs WHERE user_id = ?) WHERE user_id = ?", [me, me]);
+  res.json({ ok: true });
+}));
 router.get("/", safe(async (res, me) => {
   const [c] = await db.query("SELECT COUNT(*) AS n FROM official_msgs WHERE user_id = ?", [me]);
   if (!Number(c[0].n)) await add(me, "Welcome to MyChat! Only MyChat can send messages here. We never ask for your password or OTP.");
-  const [r] = await db.query("SELECT id, body, created_ms, seen FROM official_msgs WHERE user_id = ? ORDER BY id DESC LIMIT 100", [me]);
-  res.json({ messages: r.reverse() });
+  const p = await prefs(me);
+  const [r] = await db.query("SELECT id, body, created_ms, seen FROM official_msgs WHERE user_id = ? AND id > ? ORDER BY id DESC LIMIT 100", [me, p.cleared_id]);
+  res.json({ messages: r.reverse(), prefs: p });
 }));
 router.post("/seen", safe(async (res, me) => {
   await db.query("UPDATE official_msgs SET seen = 1 WHERE user_id = ?", [me]);
