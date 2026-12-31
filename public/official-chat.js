@@ -71,6 +71,7 @@
   window.addEventListener("mc-official", load);
   setInterval(function () { if (!document.hidden) load(); }, 300000);
   try { msgs = JSON.parse(localStorage.getItem("mychat_official_" + localStorage.getItem("mychat_user"))) || []; } catch (e) {}
-  paint();
+   paint();
+  if (list.querySelectorAll(".row").length > 1) render();
   load();
 })();
