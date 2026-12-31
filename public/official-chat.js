@@ -62,7 +62,7 @@
     openChatId = null;
     openGroupId = null;
     f.removeAttribute("data-id");
-    f.src = "official.html?embed=1";
+    if (f.getAttribute("src") !== "official.html?embed=1") f.src = "official.html?embed=1";
     f.style.display = "block";
     document.getElementById("placeholder").style.display = "none";
     render();
