@@ -84,18 +84,22 @@
 
       socket.emit = function (name, data) {
         var args = arguments;
-        if ((name !== "send_message" && name !== "edit_message") || !data || !data.text) {
+             var voice = !!(data && data.media && String(data.media.name).indexOf("vk1:") === 0);
+        if (!voice && ((name !== "send_message" && name !== "edit_message") || !data || !data.text)) {
           return realEmit.apply(socket, args);
         }
         out = out.then(function () {
           var list = Array.prototype.slice.call(args);
           var ack = list[list.length - 1];
           function stop(why) { if (typeof ack === "function") ack({ error: why }); }
+                  if (voice && !data.chatId) return stop("Locked voice notes can't be sent to groups yet");
           return otherOf(data.chatId).then(function (o) {
             if (!o) return stop("No answer from server");   // tried again later
-            return E.encrypt(o, data.text).then(function (locked) {
-              if (!locked) return stop(NO_KEY);
-              list[1] = Object.assign({}, data, { text: locked });
+            return Promise.all([data.text ? E.encrypt(o, data.text) : "", voice ? E.encrypt(o, data.media.name) : ""]).then(function (r) {
+              if ((data.text && !r[0]) || (voice && !r[1])) return stop(NO_KEY);
+              list[1] = Object.assign({}, data);
+              if (data.text) list[1].text = r[0];
+              if (voice) list[1].media = Object.assign({}, data.media, { name: r[1] });
               realEmit.apply(socket, list);
             });
           });
