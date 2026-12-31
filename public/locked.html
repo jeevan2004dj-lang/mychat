@@ -358,7 +358,7 @@ function chatLast(c, unread) {
     if (c.last_text && Number(c.last_sender) === myId) {
       ls.appendChild(makeTick(Number(c.last_read) === 1, Number(c.last_delivered) === 1));
     }
-    ls.appendChild(document.createTextNode(c.last_text || "Say hello"));
+    ls.appendChild(document.createTextNode(String(c.last_text || "Say hello").replace(/^fp1:[\s\S]*/, "\uD83D\uDCF7 Photo").replace(/^fk1:[^:]+:/, "\uD83D\uDCCE ")));
   }
   return ls;
 }
