@@ -540,7 +540,7 @@ async function sendItem(item) {
           var blob = memBlobs[item.cid] || await idbGet("blobs", item.cid);
       if (!blob) return failItem(item, "File is missing");
          // voice notes in one-to-one chats are locked before upload
-      var voiceKey = "", upKind = item.upload.kind, upName = item.upload.name;
+           var voiceKey = "", upKind = item.upload.kind, upName = item.upload.name;
       if (item.event === "send_message" && upKind === "audio" && item.payload.chatId && !item.payload.once &&
           !item.upload.trim && /^voice-/.test(upName) && window.MyChatE2E) {
         var locked = await window.MyChatE2E.lockFile(blob);
@@ -548,6 +548,15 @@ async function sendItem(item) {
         blob = locked.blob;
         upKind = "file";
         upName = "voice.dat";
+      }
+      if (item.event === "send_message" && item.upload.kind === "file" && item.payload.chatId && !item.payload.once) {
+        if (!window.MyChatE2E) return failItem(item, "Could not lock the file");
+        var short = Array.from(upName);
+        while (new TextEncoder().encode(short.join("")).length > 45) short.shift();
+        var lockedDoc = await window.MyChatE2E.lockFile(blob);
+        voiceKey = "fk1:" + lockedDoc.key + ":" + short.join("");
+        blob = lockedDoc.blob;
+        upName = "file.dat";
       }
      var url = await uploadBlob(blob, upKind, upName, item.cid);
            if (stopped[item.cid]) return failItem(item, "Stopped");
