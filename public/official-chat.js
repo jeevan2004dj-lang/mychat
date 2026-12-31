@@ -30,15 +30,52 @@
   var right = make("div", "right", row);
   var time = make("div", "time", right);
   var badge = make("div", "badge", right);
-  list.insertBefore(row, list.firstChild);
   window.officialRow = row;
+  var key = "mychat_official_prefs_" + localStorage.getItem("mychat_user");
+  var chat = { pinned: 0, muted: 0, archived: 0, unread: 0, last_time: 0, has: false };
+  try { var p = JSON.parse(localStorage.getItem(key)); if (p) { chat.pinned = p.pinned; chat.muted = p.muted; chat.archived = p.archived; } } catch (e) {}
+  window.officialChat = chat;
+  attachPress(row, "o0");
+
+  // called by the chat list every time it draws
+  window.officialDraw = function () {
+    localStorage.setItem(key, JSON.stringify(chat));
+    row.getAnimations && row.getAnimations().forEach(function (a) { a.cancel(); });
+    row.style.cssText = "";
+    var isSel = !!selected.o0;
+    row.className = "row" + (isSel ? " sel" : "");
+    var av = row.querySelector(".avatar");
+    av.textContent = "";
+    if (isSel) make("span", "chk", av).textContent = "\u2713";
+    selAnim(row, av, "o0", isSel);
+    var old = right.querySelector(".icons");
+    if (old) old.remove();
+    var ic = make("div", "icons", right);
+    if (Number(chat.muted) === 1) ic.appendChild(muteBadge());
+    if (Number(chat.pinned) === 1) make("span", "", ic).textContent = "\uD83D\uDCCC";
+    badge.className = "badge" + (Number(chat.muted) === 1 ? " muted" : "");
+    ic.appendChild(badge);
+  };
+  window.officialPost = function (sub, body) {
+    return fetch("/api/official/" + sub, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + localStorage.getItem("mychat_token") }, body: JSON.stringify(body || {}) })
+      .then(function (r) { return r.ok; }, function () { return false; });
+  };
+  // after Delete: empty it, a new message brings it back
+  window.officialCleared = function () {
+    msgs = [];
+    chat.pinned = 0;
+    localStorage.setItem("mychat_official_" + localStorage.getItem("mychat_user"), "[]");
+    paint();
+    var f = document.getElementById("chatFrame");
+    if (String(f.getAttribute("src")).indexOf("official.html") === 0) closeRight();
+  };
 
   function paint() {
     var unread = msgs.filter(function (m) { return !m.seen; }).length;
       var at = msgs.length ? Number(msgs[msgs.length - 1].created_ms) : 0;
-    window.officialTime = at;
-    window.officialUnread = unread;
-    row.style.display = msgs.length ? "" : "none";
+       chat.last_time = at;
+    chat.unread = unread;
+    chat.has = msgs.length > 0;
     time.textContent = at ? fmtDay(at) : "";
     time.className = unread ? "time unread" : "time";
     last.textContent = msgs.length ? msgs[msgs.length - 1].body.split("\u001f").pop() : "";
@@ -47,14 +84,17 @@
   }
   function load() {
     api("GET", "").then(function (d) {
-         msgs = d.messages;
-           paint();
-      if (list.querySelectorAll(".row").length > 1) render();
+            msgs = d.messages;
+      if (d.prefs) { chat.pinned = d.prefs.pinned; chat.muted = d.prefs.muted; chat.archived = d.prefs.archived; }
+      paint();
+      if (window.__drawn) render();
       try { localStorage.setItem("mychat_official_" + localStorage.getItem("mychat_user"), JSON.stringify(msgs)); } catch (e) {}
     }).catch(function () {});
   }
   // opens like a normal chat: right side on PC, page on top on phone
   row.onclick = function () {
+        if (Date.now() < ignoreClickUntil) return;
+    if (selectedIds().length > 0) { toggleSelect("o0"); return; }
     msgs.forEach(function (m) { m.seen = 1; });
     paint();
     if (!window.matchMedia("(min-width: 900px)").matches) { MCpage("official.html"); return; }
@@ -72,6 +112,5 @@
   setInterval(function () { if (!document.hidden) load(); }, 300000);
   try { msgs = JSON.parse(localStorage.getItem("mychat_official_" + localStorage.getItem("mychat_user"))) || []; } catch (e) {}
    paint();
-  if (list.querySelectorAll(".row").length > 1) render();
   load();
 })();
