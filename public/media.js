@@ -1196,6 +1196,9 @@ function bubble(b, m, sel) {
     };
       b.appendChild(w);
     if (!m.text) b.classList.add("imgonly");
+  } else if (/^fp1:/.test(m.media_name || "")) {
+      b.appendChild(lockedPhoto(m, selecting));
+      if (!m.text) b.classList.add("imgonly");
   } else if(m.media_type === "audio") {
       b.appendChild(voicePlayer(m, selecting));
   } else {
@@ -1239,7 +1242,31 @@ async function shareInApp(url, name) {
   } catch (e) { say("Could not share"); }
 }
 /* ---------- Public API ---------- */
-window.MyChatMedia = {
+function lockedPhoto(m, selecting) {
+  var p = m.media_name.split(":");
+  var im = el("img", "mimg");
+  if (!voiceOpen[m.media_url]) {
+    voiceOpen[m.media_url] = fetch(m.media_url)
+      .then(function (r) { if (!r.ok) throw new Error("load"); return r.blob(); })
+      .then(function (b) { return window.MyChatE2E.unlockFile(b, p[1], "image/jpeg"); })
+      .then(function (b) { return URL.createObjectURL(b); });
+  }
+  voiceOpen[m.media_url].then(function (u) { im.src = u; }).catch(function () { delete voiceOpen[m.media_url]; im.alt = "Could not open photo"; });
+  im.onclick = function (ev) {
+    if (selecting() || !im.src) return;
+    ev.stopPropagation();
+    var full = el("div");
+    full.style.cssText = "position:fixed;inset:0;z-index:2147483000;background:#000;display:flex;align-items:center;justify-content:center";
+    var big = el("img");
+    big.src = im.src;
+    big.style.cssText = "max-width:100%;max-height:100%";
+    full.appendChild(big);
+    full.onclick = function () { full.remove(); };
+    document.body.appendChild(full);
+  };
+  return im;
+}
+   window.MyChatMedia = {
   setup: function (o) {
         cfg.app = o.app;
     cfg.emit = o.emit;
