@@ -1123,6 +1123,7 @@ function selectedIds() {
 }
 
 function selItem(k) {
+    if (k === "o0") return window.officialChat;
   var id = Number(String(k).slice(1));
   return String(k).charAt(0) === "g" ? getGroup(id) : getChat(id);
 }
@@ -1374,7 +1375,6 @@ function render() {
   chatBadge();
   var keepTop = list.scrollTop;
   list.innerHTML = "";
-  if (window.officialRow && !chats.length && !groups.length) list.appendChild(window.officialRow);
 
   var qRaw = searchQuery.trim();
   var q = qRaw.toLowerCase();
@@ -1387,7 +1387,8 @@ function render() {
     if (!exact && !exactG) startUser = qRaw;
   }
 
-  if (chats.length === 0 && groups.length === 0 && !startUser) {
+   var off = window.officialChat && window.officialChat.has ? window.officialChat : null;
+  if (chats.length === 0 && groups.length === 0 && !startUser && !off) {
     var e = document.createElement("p");
     e.className = "empty";
     e.textContent = "No chats yet. Type a username above to start one.";
@@ -1401,17 +1402,18 @@ function render() {
   // GROUPS: chats and groups together, newest first (pinned chats on top)
   var entries = shownChats.map(function (c) { return { c: c }; })
     .concat(visibleGroups().map(function (g) { return { g: g }; }));
+  if (off && "mychat official".indexOf(q) >= 0) entries.push({ o: off });
   entries.sort(function (a, b) {
-    var pa = Number((a.c || a.g).pinned) || 0;
-    var pb = Number((b.c || b.g).pinned) || 0;
+    var pa = Number((a.c || a.g || a.o).pinned) || 0;
+    var pb = Number((b.c || b.g || b.o).pinned) || 0;
     if (pb !== pa) return pb - pa;
-    var ta = a.c ? (a.c.last_time || a.c.created_at) : (a.g.last_time || a.g.created_at);
-    var tb = b.c ? (b.c.last_time || b.c.created_at) : (b.g.last_time || b.g.created_at);
+     var ta = (a.c || a.g || a.o).last_time || (a.c || a.g || a.o).created_at;
+    var tb = (b.c || b.g || b.o).last_time || (b.c || b.g || b.o).created_at;
     return new Date(tb) - new Date(ta);
   });
    paintArch();
   entries = entries.filter(function (en) {
-    return inTab(en.c || en.g, !!en.g);
+    return inTab(en.c || en.g || en.o, !!en.g);
   });
   if (entries.length === 0 && !startUser) {
     var e2 = document.createElement("p");
@@ -1448,11 +1450,8 @@ function render() {
     list.appendChild(sr);
   }
 
-  var offDone = !window.officialRow || !!qRaw || !(chatFilter === "all" || (chatFilter === "unread" && window.officialUnread > 0));
-  function placeOfficial() { list.appendChild(window.officialRow); offDone = true; }
   entries.forEach(function (en) {
-    var x = en.c || en.g;
-    if (!offDone && Number(x.pinned) !== 1 && new Date(x.last_time || x.created_at).getTime() < window.officialTime) placeOfficial();
+    if (en.o) { window.officialDraw(); list.appendChild(window.officialRow); return; }
     if (en.g) {list.appendChild(groupRow(en.g)); return; }
     var c = en.c;
     var unread = Number(c.unread) || 0;
@@ -1563,7 +1562,6 @@ function render() {
        ringAv(av, c.other_id);
     list.appendChild(a);
   });
-   if (!offDone) placeOfficial();
   // save each person's icon colour, so the Status page shows the same one
   if (chatFilter === "all" && !searchQuery.trim()) {
     var colors = ["#e1fbe1", "#eee0fd", "#fdf4d5", "#ddf2fd", "#fde2e8"];
@@ -1895,6 +1893,7 @@ async function postGroup(path, body) {
 
 // key = "c12" (chat) or "g5" (group)
 function postItem(k, sub, body) {
+  if (k === "o0") return window.officialPost(sub, body);
   var id = String(k).slice(1);
   return String(k).charAt(0) === "g" ? postGroup(id + "/" + sub, body) : postChat(id + "/" + sub, body);
 }
@@ -1906,6 +1905,8 @@ document.getElementById("selAll").onclick = function () {
   var keys = [];
   visibleChats().forEach(function (c) { if (inTab(c, false)) keys.push("c" + c.id); });
   visibleGroups().forEach(function (g) { if (inTab(g, true)) keys.push("g" + g.id); });
+   var off = window.officialChat;
+  if (off && off.has && inTab(off, false) && "mychat official".indexOf(searchQuery.trim().toLowerCase()) >= 0) keys.push("o0");
   if (keys.every(function (k) { return selected[k]; })) { clearSelection(); return; }
   keys.forEach(function (k) { selected[k] = true; });
   updateSelUI();
@@ -1929,6 +1930,7 @@ document.getElementById("selPin").onclick = async function () {
     }).length + groups.filter(function (g) {
       return Number(g.pinned) === 1 && !selected["g" + g.id];
     }).length;
+      if (window.officialChat && Number(window.officialChat.pinned) === 1 && !selected.o0) others++;
     if (others + keys.length > 3) {
       showErr("You can pin only 3 chats");
       return;
@@ -1984,6 +1986,7 @@ document.getElementById("selDel").onclick = async function () {
     return;
   }
   // chats leave the list; groups stay (only their messages are cleared for me)
+    if (keys.indexOf("o0") >= 0) window.officialCleared();
   chats = chats.filter(function (c) { return keys.indexOf("c" + c.id) < 0; });
   groups.forEach(function (g) {
     if (keys.indexOf("g" + g.id) >= 0) { g.last_text = ""; g.unread = 0; }
@@ -2007,7 +2010,8 @@ function inTab(x, isGroup) {
   return true;
 }
 function paintArch() {
-  var arch = chats.concat(groups).filter(isArch);
+  var off = window.officialChat && window.officialChat.has ? [window.officialChat] : [];
+  var arch = chats.concat(groups, off).filter(isArch);
   var chip = document.getElementById("archChip");
   chip.style.display = arch.length ? "" : "none";
   chip.classList.toggle("hasnew", arch.some(function (x) { return Number(x.unread) > 0; }));
