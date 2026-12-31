@@ -12,4 +12,17 @@ const pool = mysql.createPool({
   connectionLimit: 15
 });
 
+// MySQL does not support "ADD COLUMN IF NOT EXISTS"
+const raw = pool.query.bind(pool);
+pool.query = function (sql, ...args) {
+  if (typeof sql === "string" && /ADD COLUMN IF NOT EXISTS/i.test(sql)) {
+    return raw(sql.replace(/ADD COLUMN IF NOT EXISTS/i, "ADD COLUMN"), ...args)
+      .catch(function (e) {
+        if (e.errno === 1060) return [[], []]; // column already there
+        throw e;
+      });
+  }
+  return raw(sql, ...args);
+};
+
 module.exports = pool;
