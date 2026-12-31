@@ -1252,7 +1252,7 @@ function bubble(b, m, sel) {
     var nb = el("b");
     nb.textContent = name;
     var sp = el("span");
-    sp.textContent = VIEWABLE[e] ? "Tap to view or download" : "Tap to download";
+    sp.textContent = e === "pdf" ? "Tap to view or download" : "Tap to download";
     fm.appendChild(nb);
     fm.appendChild(sp);
     c.appendChild(fi);
