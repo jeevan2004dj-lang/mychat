@@ -183,7 +183,7 @@ async function sendChatList(req, res, locked) {
                 COALESCE(p.archived, 0) AS archived,
                         COALESCE(p.disap_secs, 0) AS disap_secs,
         lm.id AS last_id,
-       CASE WHEN lm.deleted = 1 THEN '🚫 This message was deleted' WHEN lm.media_type = 'video' AND lm.text = '' THEN '🎥 Video' WHEN lm.media_type = 'audio' AND lm.text = '' THEN '🎤 Voice message' WHEN lm.media_name LIKE 'fp1:%' AND lm.text = '' THEN '📷 Photo' WHEN lm.media_type = 'file' AND lm.text = '' THEN CONCAT('📎 ', COALESCE(IF(lm.media_name LIKE 'fk1:%', SUBSTRING(lm.media_name, LOCATE(':', lm.media_name, 5) + 1), lm.media_name), 'File')) WHEN lm.image_url IS NOT NULL AND lm.text = '' THEN '📷 Photo' ELSE lm.text END AS last_text,
+       CASE WHEN lm.deleted = 1 THEN '🚫 This message was deleted' WHEN lm.media_type = 'video' AND lm.text = '' THEN '🎥 Video' WHEN lm.media_type = 'audio' AND lm.text = '' THEN '🎤 Voice message' WHEN lm.media_name LIKE 'fp1:%' AND lm.text = '' THEN '📷 Photo' WHEN lm.media_type = 'file' AND lm.text = '' AND lm.media_name LIKE 'e2e1.%' THEN lm.media_name WHEN lm.media_type = 'file' AND lm.text = '' THEN CONCAT('📎 ', COALESCE(IF(lm.media_name LIKE 'fk1:%', SUBSTRING(lm.media_name, LOCATE(':', lm.media_name, 5) + 1), lm.media_name), 'File')) WHEN lm.image_url IS NOT NULL AND lm.text = '' THEN '📷 Photo' ELSE lm.text END AS last_text,
         lm.created_at AS last_time,
         lm.sender_id AS last_sender,
         lm.seen AS last_read,
