@@ -298,7 +298,21 @@
     return store("readwrite", function (s) { s.delete("c" + myId()); return s.delete("u" + myId()); });
   }
 
+  /* ---------- lock photos and files ---------- */
+  // each file gets its own key; the key will travel inside the locked message
+  function lockFile(blob) {
+    var raw = crypto.getRandomValues(new Uint8Array(32)), iv = crypto.getRandomValues(new Uint8Array(12));
+    return Promise.all([crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt"]), blob.arrayBuffer()])
+      .then(function (r) { return crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, r[0], r[1]); })
+      .then(function (ct) { return { blob: new Blob([iv, ct]), key: b64(raw) }; });
+  }
+  function unlockFile(blob, key, type) {
+    return Promise.all([crypto.subtle.importKey("raw", bytes(key), "AES-GCM", false, ["decrypt"]), blob.arrayBuffer()])
+      .then(function (r) { return crypto.subtle.decrypt({ name: "AES-GCM", iv: new Uint8Array(r[1], 0, 12) }, r[0], new Uint8Array(r[1], 12)); })
+      .then(function (out) { return new Blob([out], { type: type || "" }); });
+  }
   window.MyChatE2E = {
+    lockFile: lockFile, unlockFile: unlockFile,
     status: status, setup: setup, unlock: unlock, unlockWithRecovery: unlockWithRecovery,
     changePin: changePin, showCode: showCode, newCode: newCode, encrypt: encrypt, decrypt: decrypt, isLocked: isLocked, forget: forget, hidden: hidden, restore: restore
   };
