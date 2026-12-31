@@ -152,6 +152,13 @@ function addCss() {
     ".mm-fm span{font-size:12px;color:var(--sub,#667)}"
   ].join("\n");
   var st = document.createElement("style");
+  // file popup, same look as the other popups
+  css += ".mm-fbox{background:#fff;color:#222;border-radius:20px;width:100%;max-width:280px;box-sizing:border-box;padding:22px 18px 16px;text-align:center}" +
+    ".mm-fico{width:52px;height:52px;margin:0 auto 12px;border-radius:50%;background:#EEEDFE;color:#534AB7;display:flex;align-items:center;justify-content:center}" +
+    ".mm-fbox .mm-fn{font-size:18px}.mm-fbox .mm-sub{font-size:13px;color:#666;margin:6px 0 18px}" +
+    ".mm-acts{display:flex;flex-wrap:wrap;gap:10px}" +
+    ".mm-act{flex:1;border:0;border-radius:22px;padding:11px;font-size:14px;font-weight:600;font-family:inherit;cursor:pointer;background:#E4F7E4;color:#0A6B10}" +
+    ".mm-act.no{background:#FCEBEB;color:#A32D2D}";
   css += ".mm-pv{background:#fff;color:#111}.mm-pv .mm-ib,.mm-pv .mm-card{color:#111}.mm-pv .mm-ib.on{background:#e4f5e4}" +
     ".mm-pv .mm-cap{background:#fff;color:#111;border:1px solid #c9ccd1}.mm-pv .mm-once{border-color:#111;color:#111}.mm-pv .mm-once.on{color:#fff}" +
     ".mm-pv .mm-th.on{border-color:#0a9d12}.mm-pv .mm-dot{border-color:#bbb}.mm-pv .mm-dot.on{border-color:#111}" +
@@ -1004,22 +1011,24 @@ function ensureFileCard() {
   if (fo) return;
   addCss();
   fo = el("div", "mm-ov");
-  var box = el("div", "mm-box");
-  foBig = el("div", "mm-big");
+  var box = el("div", "mm-fbox");
+  foBig = el("div", "mm-fico");
   foName = el("div", "mm-fn");
   foSub = el("div", "mm-sub");
-  foView = el("button", "mm-btn main", "View");
+  var acts = el("div", "mm-acts");
+  foView = el("button", "mm-act", "View");
   foView.type = "button";
-  foDl = el("button", "mm-btn", "Download");
+  foDl = el("button", "mm-act", "Download");
   foDl.type = "button";
-  foClose = el("button", "mm-btn", "Close");
+  foClose = el("button", "mm-act no", "Cancel");
   foClose.type = "button";
   box.appendChild(foBig);
   box.appendChild(foName);
   box.appendChild(foSub);
-  box.appendChild(foView);
-  box.appendChild(foDl);
-  box.appendChild(foClose);
+  acts.appendChild(foView);
+  acts.appendChild(foDl);
+  acts.appendChild(foClose);
+  box.appendChild(acts);
   fo.appendChild(box);
   fo.onclick = function (e) { if (e.target === fo) fo.style.display = "none"; };
   foClose.onclick = function () { fo.style.display = "none"; };
@@ -1038,10 +1047,13 @@ function openFile(m) {
   var name = realName(raw);
   var e = ext(name, m.media_url);
   foCur = { url: m.media_url, name: raw };
-  foBig.textContent = e ? e.toUpperCase().slice(0, 4) : "FILE";
+  foBig.innerHTML = ic(I.file, 24);
   foName.textContent = name;
-  foSub.textContent = (locked ? "Locked file. " : "") + (e === "pdf" ? "Tap View or Download" : "Tap Download to open it");
-  foView.style.display = e === "pdf" ? "block" : "none";
+  foSub.textContent = locked ? "Locked file" : (e ? e.toUpperCase() + " file" : "File");
+  foView.style.display = e === "pdf" ? "" : "none";
+  // PDF: View, Download, then Cancel below. Others: Cancel and Download side by side.
+  foClose.style.flexBasis = e === "pdf" ? "100%" : "0";
+  foClose.style.order = e === "pdf" ? "0" : "-1";
   fo.style.display = "flex";
 }
 function ensureViewer() {
