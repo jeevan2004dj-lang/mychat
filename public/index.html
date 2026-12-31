@@ -1352,6 +1352,7 @@ function chatBadge() {
 /* Status reply: hide the hidden code in the preview */
 function cleanLast(t) {
   t = String(t || "");
+    t = t.replace(/^fp1:[\s\S]*/, "\uD83D\uDCF7 Photo").replace(/^fk1:[^:]+:/, "\uD83D\uDCCE ");
   var m = /\[\[status:(\w+)[\s\S]*?(\]\]|$)/.exec(t);
   if (!m) return t;
   var icon = m[1] === "image" ? "\uD83D\uDCF7" : (m[1] === "video" ? "\uD83C\uDFAC" : "\u270F\uFE0F");
