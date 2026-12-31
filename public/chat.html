@@ -4734,7 +4734,7 @@ function openGallery() {
           r.onclick = function () { if (u) window.open(u, "_blank", "noopener"); else openMsg(it); };
         } else {
           ic.textContent = it.media_type === "audio" ? "\uD83C\uDFA4" : "\uD83D\uDCCE";
-          g1.textContent = /^vk1:/.test(it.media_name) ? "Voice note" : it.media_name || (it.media_type === "audio" ? "Audio" : "File");
+          g1.textContent = /^vk1:/.test(it.media_name) ? "Voice note" : String(it.media_name || "").replace(/^fk1:[^:]+:/, "") || (it.media_type === "audio" ? "Audio" : "File");
           r.onclick = function () { openMsg(it); };
         }
         tx.appendChild(g1);
