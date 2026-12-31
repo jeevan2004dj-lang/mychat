@@ -539,7 +539,17 @@ async function sendItem(item) {
     if (item.upload) {
           var blob = memBlobs[item.cid] || await idbGet("blobs", item.cid);
       if (!blob) return failItem(item, "File is missing");
-     var url = await uploadBlob(blob, item.upload.kind, item.upload.name, item.cid);
+         // voice notes in one-to-one chats are locked before upload
+      var voiceKey = "", upKind = item.upload.kind, upName = item.upload.name;
+      if (item.event === "send_message" && upKind === "audio" && item.payload.chatId && !item.payload.once &&
+          !item.upload.trim && /^voice-/.test(upName) && window.MyChatE2E) {
+        var locked = await window.MyChatE2E.lockFile(blob);
+        voiceKey = "vk1:" + locked.key + ":" + blob.type;
+        blob = locked.blob;
+        upKind = "file";
+        upName = "voice.dat";
+      }
+     var url = await uploadBlob(blob, upKind, upName, item.cid);
            if (stopped[item.cid]) return failItem(item, "Stopped");
        if (!url) {
         if (!navigator.onLine) { item.status = "waiting"; await saveItem(item); return "net"; }
@@ -548,7 +558,7 @@ async function sendItem(item) {
       if (item.upload.trim) url = url.replace("/upload/", "/upload/" + item.upload.trim + "/");
       if (url.length > 500) return failItem(item, "Link is too long");
       if (item.upload.kind === "image") item.payload.image = url;
-      else item.payload.media = { url: url, type: item.upload.kind, name: item.upload.name };
+      else item.payload.media = { url: url, type: item.upload.kind, name: voiceKey || item.upload.name };
       item.upload = null;
       await saveItem(item);
       await idbDel("blobs", item.cid);
