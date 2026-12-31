@@ -1058,6 +1058,19 @@ function closeViewer() {
   fv.style.display = "none";
 }
 
+/* ---------- locked voice notes ---------- */
+var voiceOpen = {};
+function openVoice(au, url, name) {
+  var p = name.split(":");
+  if (!voiceOpen[url]) {
+    voiceOpen[url] = fetch(url)
+      .then(function (r) { if (!r.ok) throw new Error("load"); return r.blob(); })
+      .then(function (b) { return window.MyChatE2E.unlockFile(b, p[1], p[2]); })
+      .then(function (b) { return URL.createObjectURL(b); });
+  }
+  voiceOpen[url].then(function (u) { au.src = u; }).catch(function () { delete voiceOpen[url]; });
+}
+
 /* ---------- Media inside a chat bubble (video, audio, file) ---------- */
 function bubble(b, m, sel) {
   if (!m || (!m.media_url && !m.view_once)) return;
@@ -1105,7 +1118,8 @@ function bubble(b, m, sel) {
     if (!m.text) b.classList.add("imgonly");
   } else if(m.media_type === "audio") {
     var au = document.createElement("audio");
-    au.src = m.media_url;
+    if (/^vk1:/.test(m.media_name || "")) openVoice(au, m.media_url, m.media_name);
+    else au.src = m.media_url;
     au.controls = true;
     au.preload = "none";
     au.style.cssText = "display:block;width:230px;max-width:100%;margin-bottom:3px;";
