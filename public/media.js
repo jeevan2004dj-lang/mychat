@@ -1070,7 +1070,65 @@ function openVoice(au, url, name) {
   }
   voiceOpen[url].then(function (u) { au.src = u; }).catch(function () { delete voiceOpen[url]; });
 }
-
+/* ---------- voice player: length first, long slider below ---------- */
+var voiceAud = {};
+function clock(s) {
+  s = Math.max(0, Math.floor(s || 0));
+  return Math.floor(s / 60) + ":" + ("0" + s % 60).slice(-2);
+}
+function voicePlayer(m, selecting) {
+  var url = m.media_url;
+  var au = voiceAud[url] || (voiceAud[url] = new Audio());
+  au.preload = "auto";
+  if (!au.getAttribute("src")) {
+    if (/^vk1:/.test(m.media_name || "")) openVoice(au, url, m.media_name);
+    else au.src = url;
+  }
+  var box = document.createElement("div");
+  box.style.cssText = "width:240px;max-width:100%;margin-bottom:3px;";
+  box.innerHTML = '<div style="display:flex;align-items:center;gap:8px">' +
+    '<button type="button" style="width:38px;height:38px;flex:none;border:0;border-radius:50%;background:#0a9d12;color:#fff;cursor:pointer"></button>' +
+    '<input type="range" min="0" max="1" step="0.1" value="0" aria-label="Voice position" style="flex:1;min-width:0;height:28px;accent-color:#0a9d12"></div>' +
+    '<div style="display:flex;justify-content:space-between;font-size:12px;opacity:.75;padding-left:46px"><span></span><span></span></div>';
+  var btn = box.querySelector("button"), seek = box.querySelector("input"), t = box.querySelectorAll("span");
+  function paint() {
+    if (au.fixing) return;
+    var d = isFinite(au.duration) ? au.duration : 0;
+    seek.max = d || 1;
+    seek.value = au.currentTime;
+    btn.textContent = au.paused ? "\u25B6" : "\u275A\u275A";
+    btn.setAttribute("aria-label", au.paused ? "Play" : "Pause");
+    t[0].textContent = clock(au.currentTime);
+    t[1].textContent = d ? clock(d) : "--:--";
+  }
+  // recorded voice notes have no length at first: jump to the end once to find it
+  au.onloadedmetadata = function () {
+    if (au.duration === Infinity) { au.fixing = true; au.currentTime = 1e7; }
+    paint();
+  };
+  au.ondurationchange = function () {
+    if (au.fixing && isFinite(au.duration)) { au.fixing = false; au.currentTime = 0; }
+    paint();
+  };
+  au.onplay = function () {
+    Object.keys(voiceAud).forEach(function (k) { if (voiceAud[k] !== au) voiceAud[k].pause(); });
+    paint();
+  };
+  au.ontimeupdate = au.onpause = au.onended = au.onseeked = paint;
+  btn.onclick = function (ev) {
+    if (selecting()) return;
+    ev.stopPropagation();
+    if (au.paused) au.play().catch(function () {});
+    else au.pause();
+  };
+  seek.oninput = function () { if (isFinite(au.duration)) au.currentTime = Number(seek.value); };
+  // dragging the slider must not swipe or select the message
+  ["click", "touchstart", "touchmove", "touchend", "pointerdown", "mousedown"].forEach(function (n) {
+    seek.addEventListener(n, function (ev) { ev.stopPropagation(); });
+  });
+  paint();
+  return box;
+}
 /* ---------- Media inside a chat bubble (video, audio, file) ---------- */
 function bubble(b, m, sel) {
   if (!m || (!m.media_url && !m.view_once)) return;
@@ -1117,13 +1175,7 @@ function bubble(b, m, sel) {
       b.appendChild(w);
     if (!m.text) b.classList.add("imgonly");
   } else if(m.media_type === "audio") {
-    var au = document.createElement("audio");
-    if (/^vk1:/.test(m.media_name || "")) openVoice(au, m.media_url, m.media_name);
-    else au.src = m.media_url;
-    au.controls = true;
-    au.preload = "none";
-    au.style.cssText = "display:block;width:230px;max-width:100%;margin-bottom:3px;";
-    b.appendChild(au);
+      b.appendChild(voicePlayer(m, selecting));
   } else {
     var name = m.media_name || "File";
     var e = ext(name, m.media_url);
