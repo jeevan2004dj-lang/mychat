@@ -1359,6 +1359,16 @@ function cleanLast(t) {
   return icon + " Status reply" + (msg ? ": " + msg : "");
 }
 
+/* last message is a file or media with no text: what the list should show */
+function mediaLast(m) {
+  var n = String(m.media_name || "");
+  if (m.image_url || /^fp1:/.test(n)) return "\uD83D\uDCF7 Photo";
+  if (!m.media_url) return "";
+  if (m.media_type === "video") return "\uD83C\uDFA5 Video";
+  if (m.media_type === "audio") return "\uD83C\uDFA4 Voice message";
+  return "\uD83D\uDCCE " + (n.replace(/^fk1:[^:]+:/, "") || "File");
+}
+
 /* ---------- Draw the list ---------- */
 function validUsername(q) {
   return /^[A-Za-z0-9_ ]+$/.test(q);
@@ -1698,7 +1708,7 @@ function connectSocket() {
     clearGroupTyping(m.group_id, m.sender_id);
     var g = getGroup(m.group_id);
     if (!g) { loadGroups(); return; }
-    g.last_text = m.text || (m.image_url ? "📷 Photo" : (m.media_url ? "📎 File" : ""));
+    g.last_text = m.text || mediaLast(m);
     g.last_time = m.created_at;
     g.last_sender = m.sender_id;
     g.last_sender_name = m.sender_name;
@@ -1746,7 +1756,7 @@ function connectSocket() {
     }
     if (m.bc_hidden && m.sender_id === myId) return;
     found.last_id = m.id;
-    found.last_text = m.text || (m.image_url ? "\uD83D\uDCF7 Photo" : "");
+    found.last_text = m.text || mediaLast(m);
     found.last_time = m.created_at;
     found.last_sender = m.sender_id;
     found.last_read = 0;
