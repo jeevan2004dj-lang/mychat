@@ -1089,7 +1089,7 @@ function voicePlayer(m, selecting) {
   box.innerHTML = '<div style="display:flex;align-items:center;gap:8px">' +
     '<button type="button" style="width:38px;height:38px;flex:none;border:0;border-radius:50%;background:#0a9d12;color:#fff;cursor:pointer"></button>' +
     '<input type="range" min="0" max="1" step="0.1" value="0" aria-label="Voice position" style="flex:1;min-width:0;height:28px;accent-color:#0a9d12"></div>' +
-    '<div style="display:flex;justify-content:space-between;font-size:12px;opacity:.75;padding-left:46px"><span></span><span></span></div>';
+    '<div style="display:flex;justify-content:space-between;font-size:12px;font-weight:500;padding-left:46px"><span></span><span></span></div>';
   var btn = box.querySelector("button"), seek = box.querySelector("input"), t = box.querySelectorAll("span");
   function paint() {
     if (au.fixing) return;
