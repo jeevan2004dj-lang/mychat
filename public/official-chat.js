@@ -43,7 +43,7 @@
     time.className = unread ? "time unread" : "time";
     last.textContent = msgs.length ? msgs[msgs.length - 1].body.split("\u001f").pop() : "";
     badge.textContent = unread;
-    badge.style.display = unread ? "inline-flex" : "none";
+    badge.style.display = unread ? "" : "none";
   }
   function load() {
     api("GET", "").then(function (d) {
