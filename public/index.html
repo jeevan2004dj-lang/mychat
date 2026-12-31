@@ -806,7 +806,7 @@ function openGroup(id, name) {
     openChatId = null;
     openGroupId = Number(id);
     frame.removeAttribute("data-id");
-    frame.src = url + "&embed=1";
+    if (frame.getAttribute("src") !== url + "&embed=1") frame.src = url + "&embed=1";
     frame.style.display = "block";
     placeholder.style.display = "none";
     render();
