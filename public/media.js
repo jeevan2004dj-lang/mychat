@@ -1268,11 +1268,16 @@ function bubble(b, m, sel) {
 
   if (m.media_type === "video") {
     var w = el("div", "mm-vt");
-    var v = el("video");
-    v.src = m.media_url + "#t=0.1";
-    v.preload = "metadata";
-    v.muted = true;
-    v.setAttribute("playsinline", "");
+       var kept = window.__keptVid || (window.__keptVid = {});
+    var v = kept[m.media_url];
+    if (!v) {
+      v = el("video");
+      v.src = m.media_url + "#t=0.1";
+      v.preload = "metadata";
+      v.muted = true;
+      v.setAttribute("playsinline", "");
+      if (/^blob:/.test(m.media_url)) kept[m.media_url] = v;
+    }
     var pp = el("div", "mm-vp", ic(I.play, 22, true));
     w.appendChild(v);
     w.appendChild(pp);
