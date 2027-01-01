@@ -14,6 +14,7 @@ var CLOUD = "t2npjdqf";
 var PRESET = "mychat_upload";
 var MAX_IMG = 5 * 1024 * 1024;
 var MAX_OTHER = 25 * 1024 * 1024;
+var MAX_BIG = 2 * 1024 * 1024 * 1024; // over 25 MB goes to Backblaze B2
 var MAX_ITEMS = 20;
 var MAX_SIDE = 1600;
 var CROPPER_JS = "https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js";
@@ -408,8 +409,8 @@ function preview(list) {
   var items = [];
   files.forEach(function (f) {
     var k = kindOf(f);
-    var max = MAX_OTHER;
-    if (f.size > max) { say((f.name || "File") + " is larger than 25 MB"); return; }
+    var max = k === "image" ? MAX_OTHER : MAX_BIG;
+    if (f.size > max) { say((f.name || "File") + " is larger than " + (k === "image" ? "25 MB" : "2 GB")); return; }
     items.push({
       file: f, kind: k, name: f.name || (k === "image" ? "photo.jpg" : "file"),
       url: URL.createObjectURL(f), cv: null, hist: [], ops: 0, caption: "",
@@ -917,7 +918,41 @@ function toBlob(cv, q) {
 }
 function r1(x) { return Math.round(x * 10) / 10; }
 
+/* ---------- Big files (Backblaze B2) ---------- */
+async function bigApi(path, body) {
+  var r = await fetch("/api/bigfile" + path, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + localStorage.getItem("mychat_token") }, body: JSON.stringify(body || {}) });
+  var d = await r.json();
+  if (!r.ok) throw new Error(d.error || "Upload failed");
+  return d;
+}
+function bigPut(url, file) {
+  return new Promise(function (ok, no) {
+    var x = new XMLHttpRequest();
+    x.open("PUT", url);
+    x.upload.onprogress = function (e) { if (e.lengthComputable) say("Uploading " + Math.floor(e.loaded * 100 / e.total) + "%. Keep this chat open"); };
+    x.onload = function () { if (x.status >= 200 && x.status < 300) ok(); else no(new Error("Upload failed (" + x.status + ")")); };
+    x.onerror = function () { no(new Error("Network lost, send again")); };
+    x.send(file);
+  });
+}
+async function sendBig(it) {
+  if (it.once) { say("View once is not for files over 25 MB"); return false; }
+  try {
+    var group = /group/i.test(location.pathname);
+    var chatId = Number(new URLSearchParams(location.search).get("id"));
+    var a = await bigApi("/start", { chatId: chatId, group: group, size: it.file.size, name: it.name });
+    await bigPut(a.url, it.file);
+    await bigApi("/" + a.id + "/done");
+    var head = "\uD83D\uDCE6 " + it.name.slice(-100) + " (" + fmtSize(it.file.size) + ")";
+    var text = (it.caption ? it.caption.slice(0, 1500) + "\n" : "") + head + "\n" + location.origin + "/bigfile.html?id=" + a.id;
+    return await cfg.emit({ text: text });
+  } catch (e) {
+    say(e.message);
+    return false;
+  }
+}
 async function sendOne(it) {
+  if (it.kind !== "image" && it.file.size > MAX_OTHER) return sendBig(it);
   var blob = it.file;
   var name = it.name;
   if (it.kind === "image" && (it.ops > 0 || it.file.size > MAX_IMG)) {
