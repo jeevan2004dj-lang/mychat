@@ -38,8 +38,8 @@ function start() {
     "#imgView .iv-name{font-size:19px}#imgView .iv-time{font-size:15px}" +
     "#imgView .iv-stage{margin:clamp(14px,3vh,32px) 0}" +
     "#imgView .iv-bar{padding:12px 8px 18px}" +
-    "#imgView .iv-bar .iv-act{font-size:14px;gap:6px;padding:6px 4px}" +
-    "#imgView .iv-act svg{width:28px;height:28px}" +
+    "#imgView .iv-bar .iv-act{font-size:12px;gap:4px;padding:6px 4px}" +
+    "#imgView .iv-act svg{width:20px;height:20px}" +
     "#imgView .iv-menu{bottom:104px}" +
     "@media (min-width:600px){" +
     "#imgView .iv-top{padding-right:350px}" +
