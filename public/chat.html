@@ -6029,6 +6029,22 @@ function queueText(text, rep) {
 }
 
 // draw the waiting / failed items as bubbles
+function swapRings() {
+  var q = messages.filter(function (x) { return qIds[x.id]; });
+  var olds = [];
+  for (var i = 0; i < q.length; i++) {
+    var m = q[i];
+    if (!(m.image_url || m.media_url) || (m.failed && m.fail_error !== "Stopped")) return false;
+    var old = msgs.querySelector('.pend-ov[data-pcid="' + m.client_id + '"]');
+    if (!old) return false;
+    olds.push(old);
+  }
+  olds.forEach(function (old, i) {
+    var m = q[i];
+    old.replaceWith(m.failed ? MyChatOffline.retryRing(m.client_id) : MyChatOffline.stopRing(pendRing(m), m.client_id));
+  });
+  return q.length > 0;
+}
 function loadQueue(redraw) {
   if (!myId) return Promise.resolve();
   var before = Object.keys(qIds).length;
@@ -6074,6 +6090,7 @@ function loadQueue(redraw) {
     });
        var after = Object.keys(qIds).length;
    if (redraw === false) return;
+ if (after === before && swapRings()) return;
 clearTimeout(window.__qt);
 if (after < before) window.__qt = setTimeout(function () { render("keep"); }, 1500);
 else if (after !== before || after > 0) render(after > before ? "bottom" : "keep");
