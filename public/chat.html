@@ -2954,7 +2954,7 @@ if (window.twemoji) twemoji.parse(rc);
 col.appendChild(rc);
   }
 
-     if (m.failed) {
+     if (m.failed && !((m.image_url || m.media_url) && m.fail_error === "Stopped")) {
     var fb = document.createElement("div");
     fb.className = "failbar";
     var ft = document.createElement("span");
