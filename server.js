@@ -15,7 +15,7 @@ app.use("/api/official", require("./routes/official")); // OFFICIAL
 const track = require("./routes/track"); // TRACK
 track.setup(app, function () { return Object.keys(online); });
 app.use(express.static(path.join(__dirname, "public")));
-
+app.get("/drive-config", (req, res) => res.json({ clientId: process.env.GOOGLE_CLIENT_ID, apiKey: process.env.GOOGLE_DRIVE_API_KEY }));
 const pushRoutes = require("./routes/push");
 const tasksRoutes = require("./routes/tasks");
 const groupsRoutes = require("./routes/groups"); // GROUPS
