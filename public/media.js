@@ -1304,10 +1304,11 @@ function lockedPhoto(m, selecting) {
       .then(function (b) { return window.MyChatE2E.unlockFile(b, p[1], "image/jpeg"); })
       .then(function (b) { return URL.createObjectURL(b); });
   }
-  voiceOpen[m.media_url].then(function (u) { im.src = u; }).catch(function () { delete voiceOpen[m.media_url]; im.alt = "Could not open photo"; });
+  voiceOpen[m.media_url].then(function (u) { im.src = u; m._photo = u; }).catch(function () { delete voiceOpen[m.media_url]; im.alt = "Could not open photo"; });
   im.onclick = function (ev) {
     if (selecting() || !im.src) return;
     ev.stopPropagation();
+   if (window.openViewer) { window.openViewer(m.id); return; }
     var full = el("div");
     full.style.cssText = "position:fixed;inset:0;z-index:2147483000;background:#000;display:flex;align-items:center;justify-content:center";
     var big = el("img");
