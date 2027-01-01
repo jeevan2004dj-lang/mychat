@@ -6494,6 +6494,7 @@ MyDots.mark(m.client_id || m.id);
       return (ta - tb) || (a.id - b.id);
     });
       var after = Object.keys(qIds).length;
+      if (redraw !== false && after === before && swapRings()) return;
     if (redraw !== false && (after !== before || after > 0)) render(after > before ? "bottom" : "keep");
   });
 }
