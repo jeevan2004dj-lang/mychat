@@ -259,6 +259,7 @@ async function list(kind, targetId) {
 async function removeItem(cid) {
   await idbDel("outbox", cid);
   await idbDel("blobs", cid);
+  await idbDel("blobs", "L:" + cid);
   delete memBlobs[cid];
   delete saving[cid];
   if (urls[cid]) {
@@ -292,7 +293,7 @@ async function enqueue(o) {
     targetId: Number(o.targetId),
     event: o.event,
     payload: payload,
-    upload: o.file ? { kind: o.uploadKind || "file", name: o.name || "file", trim: o.trim || "" } : null,
+    upload: o.file ? { kind: o.uploadKind || "file", name: o.name || "file", trim: o.trim || "", big: o.uploadKind !== "image" && o.file.size > 25 * 1024 * 1024 } : null,
     coalesce: o.coalesce || "",
     meta: o.meta || {},
     status: "waiting",
@@ -335,7 +336,6 @@ function stripItem(item) {
 /* ---------- stop an upload, then retry it ---------- */
 function stopHere(cid) {
   stopped[cid] = true;
-  prog[cid] = 0;
   if (xhrs[cid]) xhrs[cid].abort();
 }
 function allow(cid) {
@@ -352,11 +352,10 @@ async function cancel(cid) {
 function stopRing(ov, cid) {
   var t = ov.querySelector(".pr-t");
   if (!t) return ov;
-  t.style.display = "none";
   var b = document.createElement("button");
   b.type = "button";
   b.setAttribute("aria-label", "Stop sending");
-  b.textContent = "\u2715";
+  b.innerHTML = '<span style="position:relative;top:14px;font-size:9px">\u275A\u275A</span>';
   b.style.cssText = "position:absolute;width:44px;height:44px;border:0;border-radius:50%;background:none;color:#1c2a21;font-size:20px;cursor:pointer;padding:0";
   b.onclick = function (e) { e.stopPropagation(); cancel(cid); };
   t.parentNode.appendChild(b);
@@ -368,7 +367,7 @@ function retryRing(cid) {
   var b = document.createElement("button");
   b.type = "button";
   b.setAttribute("aria-label", "Retry");
-  b.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>';
+  b.innerHTML = '<span style="font-size:13px;font-weight:600">\u25B6<br>' + (prog[cid] || 0) + "%</span>";
   b.style.cssText = "width:56px;height:56px;border:0;border-radius:50%;background:rgba(255,255,255,0.92);color:#1c2a21;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0";
   b.onclick = function (e) { e.stopPropagation(); retry(cid); };
   ov.appendChild(b);
@@ -509,6 +508,90 @@ async function uploadBlobOld(blob, kind, name) {
   }
 }
 
+var CHUNK = 6 * 1024 * 1024, running = {};
+function xhrSend(method, url, body, headers, cid, base, total) {
+  return new Promise(function (resolve) {
+    var x = xhrs[cid] = new XMLHttpRequest();
+    x.open(method, url);
+    for (var h in headers) x.setRequestHeader(h, headers[h]);
+    x.upload.onprogress = function (e) { setProg(cid, Math.min(99, Math.floor((base + e.loaded) * 100 / total))); };
+    x.onload = function () { resolve(x); };
+    x.onerror = x.onabort = function () { resolve(null); };
+    x.send(body);
+  });
+}
+// normal files over 6 MB: parts, continues where it stopped
+async function uploadParts(blob, kind, name, item) {
+  var up = item.up || (item.up = { id: newCid(), done: 0 });
+  var url = "https://api.cloudinary.com/v1_1/" + CLOUD + "/" + (kind === "image" ? "image" : (kind === "file" ? "raw" : "video")) + "/upload";
+  while (up.done < blob.size && !stopped[item.cid]) {
+    var end = Math.min(up.done + CHUNK, blob.size), fd = new FormData();
+    fd.append("file", blob.slice(up.done, end), name);
+    fd.append("upload_preset", PRESET);
+    var x = await xhrSend("POST", url, fd, { "X-Unique-Upload-Id": up.id, "Content-Range": "bytes " + up.done + "-" + (end - 1) + "/" + blob.size }, item.cid, up.done, blob.size);
+    if (!x || stopped[item.cid]) return null;
+    if (x.status >= 300) { item.up = null; return null; }
+    if (end === blob.size) { try { return JSON.parse(x.responseText).secure_url || null; } catch (e) { return null; } }
+    up.done = end;
+    item.tries = 0;
+    await saveItem(item);
+  }
+  return null;
+}
+async function bigApi(path, body) {
+  var r = await fetch("/api/bigfile" + path, { method: body ? "POST" : "GET", headers: { "Content-Type": "application/json", Authorization: "Bearer " + localStorage.getItem("mychat_token") }, body: body ? JSON.stringify(body) : undefined });
+  var d = await r.json();
+  if (!r.ok) { var err = new Error(d.error || "Upload failed"); err.status = r.status; throw err; }
+  return d;
+}
+// over 25 MB: Backblaze, continues from the last finished part
+async function uploadBig(blob, item) {
+  var cid = item.cid, u = item.upload;
+  if (!u.id) {
+    var a = await bigApi("/start", { chatId: item.targetId, group: item.kind === "group", size: blob.size, name: u.name });
+    u.id = a.id;
+    if (stopped[cid]) return false;
+    await saveItem(item);
+  }
+  var p = await bigApi("/" + u.id + "/parts");
+  if (!p.finished) {
+    var count = Math.ceil(blob.size / CHUNK);
+    for (var n = 1; n <= count; n++) {
+      if (stopped[cid]) return false;
+      if (p.done.indexOf(n) >= 0) continue;
+      var part = await bigApi("/" + u.id + "/part", { n: n });
+      if (stopped[cid]) return false;
+      var x = await xhrSend("PUT", part.url, blob.slice((n - 1) * CHUNK, n * CHUNK), {}, cid, (n - 1) * CHUNK, blob.size);
+      if (!x || x.status >= 300) throw new Error("Upload failed");
+      item.tries = 0;
+    }
+    if (stopped[cid]) return false;
+    await bigApi("/" + u.id + "/complete", {});
+    await bigApi("/" + u.id + "/done", {});
+  }
+  var head = "\uD83D\uDCE6 " + u.name.slice(-100) + " (" + (blob.size / 1048576).toFixed(1) + " MB)";
+  var cap = String(item.payload.text || "").slice(0, 1500);
+  item.payload.text = (cap ? cap + "\n" : "") + head + "\n" + location.origin + "/bigfile.html?id=" + u.id;
+  return true;
+}
+// big files run on their own, so other messages are not blocked
+function startBig(item) {
+  var cid = item.cid;
+  if (running[cid] || saving[cid]) return;
+  running[cid] = true;
+  var go = function () { return sendItem(item); };
+  var p = navigator.locks ? navigator.locks.request("mychat-big-" + cid, { ifAvailable: true }, function (l) { return l ? go() : null; }) : go();
+  var end = function () { delete running[cid]; };
+  p.then(end, end);
+}
+async function lockOnce(cid, blob) {
+  var old = await idbGet("blobs", "L:" + cid);
+  if (old) return old;
+  var made = await window.MyChatE2E.lockFile(blob);
+  await idbPut("blobs", "L:" + cid, made);
+  return made;
+}
+
 async function failItem(item, msg) {
   item.status = "failed";
   item.err = msg || "Could not send";
@@ -536,6 +619,21 @@ async function sendItem(item) {
   item.status = "sending";
   await saveItem(item);
   try {
+    if (item.upload && item.upload.big) {
+      var file = memBlobs[item.cid] || await idbGet("blobs", item.cid);
+      if (!file) return failItem(item, "File is missing");
+      try {
+        if (!(await uploadBig(file, item)) || stopped[item.cid]) return failItem(item, "Stopped");
+      } catch (err) {
+        if (stopped[item.cid]) return failItem(item, "Stopped");
+        if (err.status === 404 || err.status === 410) item.upload.id = 0;
+        else if (err.status >= 400 && err.status !== 500) return failItem(item, err.message);
+        return retryItem(item, err.message);
+      }
+      item.upload = null;
+      await saveItem(item);
+      await idbDel("blobs", item.cid);
+    }
     if (item.upload) {
           var blob = memBlobs[item.cid] || await idbGet("blobs", item.cid);
       if (!blob) return failItem(item, "File is missing");
@@ -543,7 +641,7 @@ async function sendItem(item) {
            var voiceKey = "", upKind = item.upload.kind, upName = item.upload.name;
       if (item.event === "send_message" && upKind === "audio" && item.payload.chatId && !item.payload.once &&
           !item.upload.trim && /^voice-/.test(upName) && window.MyChatE2E) {
-        var locked = await window.MyChatE2E.lockFile(blob);
+        var locked = await lockOnce(item.cid, blob);
         voiceKey = "vk1:" + locked.key + ":" + blob.type;
         blob = locked.blob;
         upKind = "file";
@@ -553,13 +651,13 @@ async function sendItem(item) {
         if (!window.MyChatE2E) return failItem(item, "Could not lock the file");
         var short = Array.from(upName);
         while (new TextEncoder().encode(short.join("")).length > 45) short.shift();
-        var lockedDoc = await window.MyChatE2E.lockFile(blob);
+        var lockedDoc = await lockOnce(item.cid, blob);
         voiceKey = (item.upload.kind === "image" ? "fp1:" : "fk1:") + lockedDoc.key + ":" + short.join("");
         blob = lockedDoc.blob;
         upKind = "file";
         upName = "file.dat";
       }
-     var url = await uploadBlob(blob, upKind, upName, item.cid);
+     var url = blob.size > CHUNK ? await uploadParts(blob, upKind, upName, item) : await uploadBlob(blob, upKind, upName, item.cid);
            if (stopped[item.cid]) return failItem(item, "Stopped");
        if (!url) {
         if (!navigator.onLine) { item.status = "waiting"; await saveItem(item); return "net"; }
@@ -599,6 +697,7 @@ async function run() {
      if (blocked[k]) continue;
     if (saving[it.cid]) { blocked[k] = true; continue; }
     if (it.nextAt > Date.now()) { blocked[k] = true; continue; }
+    if (it.upload && it.upload.big) { startBig(it); continue; }
     var res = await sendItem(it);
     if (res === "net") break;
     if (res === "retry") blocked[k] = true;
