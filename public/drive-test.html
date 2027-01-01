@@ -25,7 +25,7 @@
 var cfg, q = new URLSearchParams(location.search);
 var $ = function (i) { return document.getElementById(i); };
 function say(t) { $("log").textContent = t; }
-fetch("/drive-config").then(function (r) { return r.json(); }).then(function (c) {
+var ready = fetch("/drive-config").then(function (r) { return r.json(); }).then(function (c) {
   cfg = c;
   if (!c.clientId || !c.apiKey) say("ERROR: a key is missing in Render");
 }).catch(function () { say("ERROR: server.js edit is missing"); });
@@ -79,7 +79,9 @@ $("up").onclick = async function () {
 };
 $("down").onclick = async function () {
   try {
-    say("Starting...");
+      say("Starting...");
+    await ready;
+    if (!cfg || !cfg.apiKey) throw new Error("Key not loaded. Check the server and reload");
     var r = await check(await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(q.get("id")) + "?alt=media&key=" + encodeURIComponent(cfg.apiKey)));
     var reader = r.body.getReader(), parts = [], got = 0;
     for (;;) {
