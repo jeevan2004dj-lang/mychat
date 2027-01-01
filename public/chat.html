@@ -6514,9 +6514,9 @@ $("ivChat").onclick = function () {
   if (galClose) { galClose(); galClose = null; }
   goToMessage(m.id, m.created_at);
 };
-
+window.openViewer = openViewer;
 function openViewer(id, list) {
-  ivList = list || messages.filter(function (x) { return x.image_url && !x.deleted && !x.file_removed; });
+  ivList = (list || messages.filter(function (x) { return (x.image_url || x._photo) && !x.deleted && !x.file_removed; })).map(function (x) { return x._photo ? Object.assign({}, x, { image_url: x._photo }) : x; });
   ivPos = 0;
   for (var i = 0; i < ivList.length; i++) if (ivList[i].id === id) ivPos = i;
   $("imgView").style.display = "flex";
