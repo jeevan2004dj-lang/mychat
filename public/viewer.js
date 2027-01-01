@@ -45,7 +45,7 @@ function start() {
     "#imgView .iv-top{padding-right:350px}" +
     "#imgView .iv-bar{top:17px;right:14px;padding:0;gap:6px}" +
     "#imgView .iv-bar .iv-act{padding:10px 8px}" +
-    "#imgView .iv-act svg{width:24px;height:24px}" +
+    "#imgView .iv-act svg{width:20px;height:20px}" +
     "#imgView .iv-menu{top:72px;bottom:auto}}" +
     "@media (min-width:1000px){" +
     "#imgView .iv-top{padding-right:530px}" +
