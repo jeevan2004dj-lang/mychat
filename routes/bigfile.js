@@ -48,6 +48,7 @@ function tables() {
   if (!ready) ready = (async () => {
     await db.query("CREATE TABLE IF NOT EXISTS big_files (id INT AUTO_INCREMENT PRIMARY KEY, obj_key VARCHAR(300) NOT NULL, owner_id INT NOT NULL, chat_id INT NOT NULL, is_group TINYINT NOT NULL, name VARCHAR(200) NOT NULL, size BIGINT NOT NULL, done TINYINT NOT NULL DEFAULT 0, delete_at BIGINT NOT NULL, removed TINYINT NOT NULL DEFAULT 0)");
     await db.query("CREATE TABLE IF NOT EXISTS big_file_saves (file_id INT NOT NULL, user_id INT NOT NULL, PRIMARY KEY (file_id, user_id))");
+    await db.query("CREATE TABLE IF NOT EXISTS big_uploads (file_id INT PRIMARY KEY, upload_id VARCHAR(300) NOT NULL)");
   })().catch((e) => { ready = null; throw e; });
   return ready;
 }
@@ -67,6 +68,8 @@ async function sweep() {
   const [rows] = await db.query("SELECT id, obj_key FROM big_files WHERE removed = 0 AND delete_at < ? LIMIT 50", [Date.now()]);
   for (const f of rows) {
     const r = await fetch(sign("DELETE", f.obj_key, 600), { method: "DELETE" });
+       const [u] = await db.query("SELECT upload_id FROM big_uploads WHERE file_id = ?", [f.id]);
+    if (u.length) await fetch(sign("DELETE", f.obj_key, 600, { uploadId: u[0].upload_id }), { method: "DELETE" });
     if (r.ok || r.status === 404) await db.query("UPDATE big_files SET removed = 1 WHERE id = ?", [f.id]);
   }
 }
@@ -105,9 +108,53 @@ router.post("/start", safe(async (req, res) => {
   if (Number(u[0].used) + size > MAX_ALL) return res.status(507).json({ error: "Storage full, try later" });
   const key = "big/" + crypto.randomBytes(12).toString("hex") + "/" + name;
   const [ins] = await db.query("INSERT INTO big_files (obj_key, owner_id, chat_id, is_group, name, size, delete_at) VALUES (?, ?, ?, ?, ?, ?, ?)", [key, req.me, chatId, group, name, size, Date.now() + DAY]);
-  res.json({ id: ins.insertId, url: sign("PUT", key, 6 * 3600) });
+  const x = await (await fetch(sign("POST", key, 600, { uploads: "" }), { method: "POST" })).text();
+  const up = (x.match(/<UploadId>([^<]+)/) || [])[1];
+  if (!up) return res.status(502).json({ error: "Storage did not start" });
+  await db.query("INSERT INTO big_uploads (file_id, upload_id) VALUES (?, ?)", [ins.insertId, up]);
+  res.json({ id: ins.insertId });
 }));
-
+// Upload in parts, so it can stop and continue
+async function mine(req, res) {
+  const f = await find(req, res);
+  if (!f) return null;
+  if (Number(f.owner_id) !== req.me) { res.status(403).json({ error: "Not allowed" }); return null; }
+  const [u] = await db.query("SELECT upload_id FROM big_uploads WHERE file_id = ?", [f.id]);
+  f.upload = u.length ? u[0].upload_id : "";
+  return f;
+}
+async function listParts(f) {
+  const r = await fetch(sign("GET", f.obj_key, 600, { uploadId: f.upload }));
+  if (!r.ok) return null;
+  const x = await r.text();
+  return (x.match(/<Part>[\s\S]*?<\/Part>/g) || []).map((p) => ({ n: Number(p.match(/<PartNumber>(\d+)/)[1]), tag: p.match(/<ETag>([^<]+)/)[1] }));
+}
+router.get("/:id/parts", safe(async (req, res) => {
+  const f = await mine(req, res);
+  if (!f) return;
+  if (f.done) return res.json({ finished: true });
+  const parts = await listParts(f);
+  if (!parts) return res.status(404).json({ error: "Upload lost, starting again" });
+  res.json({ done: parts.map((p) => p.n) });
+}));
+router.post("/:id/part", safe(async (req, res) => {
+  const f = await mine(req, res);
+  if (!f) return;
+  const n = Number(req.body.n) || 0;
+  if (f.done || n < 1 || n > 400) return res.status(400).json({ error: "Bad part" });
+  res.json({ url: sign("PUT", f.obj_key, 3600, { partNumber: String(n), uploadId: f.upload }) });
+}));
+router.post("/:id/complete", safe(async (req, res) => {
+  const f = await mine(req, res);
+  if (!f) return;
+  const parts = await listParts(f);
+  if (!parts || !parts.length) return res.status(404).json({ error: "Upload lost, starting again" });
+  const xml = "<CompleteMultipartUpload>" + parts.map((p) => "<Part><PartNumber>" + p.n + "</PartNumber><ETag>" + p.tag + "</ETag></Part>").join("") + "</CompleteMultipartUpload>";
+  const r = await fetch(sign("POST", f.obj_key, 600, { uploadId: f.upload }), { method: "POST", body: xml });
+  const t = await r.text();
+  if (!r.ok || t.includes("<Error>")) return res.status(500).json({ error: "Could not join the file" });
+  res.json({ ok: true });
+}));
 // Called after the upload finishes: saves the real size, starts the 5 days
 router.post("/:id/done", safe(async (req, res) => {
   const f = await find(req, res);
