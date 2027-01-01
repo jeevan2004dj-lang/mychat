@@ -261,6 +261,7 @@ async function removeItem(cid) {
   await idbDel("blobs", cid);
   await idbDel("blobs", "L:" + cid);
   delete memBlobs[cid];
+  localStorage.removeItem("pr:" + cid);
   delete saving[cid];
   if (urls[cid]) {
     var u = urls[cid];
@@ -371,6 +372,9 @@ function stopRing(ov, cid) {
      addDel(ov, cid);
   var t = ov.querySelector(".pr-t");
   if (!t) return ov;
+  var p = getProg(cid), c = ov.querySelector(".pr-c");
+  t.textContent = p + "%";
+  if (c) c.style.strokeDashoffset = String(144.5 - 144.5 * p / 100);
   var b = document.createElement("button");
   b.type = "button";
   b.setAttribute("aria-label", "Stop sending");
@@ -387,7 +391,7 @@ function retryRing(cid) {
   var b = document.createElement("button");
   b.type = "button";
   b.setAttribute("aria-label", "Retry");
-  b.innerHTML = '<span style="font-size:13px;font-weight:600">\u25B6<br>' + (prog[cid] || 0) + "%</span>";
+  b.innerHTML = '<span style="font-size:13px;font-weight:600">\u25B6<br>' + getProg(cid) + "%</span>";
   b.style.cssText = "width:56px;height:56px;border:0;border-radius:50%;background:rgba(255,255,255,0.92);color:#1c2a21;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0";
   b.onclick = function (e) { e.stopPropagation(); retry(cid); };
   ov.appendChild(b);
@@ -483,8 +487,10 @@ function emitAck(event, payload) {
 }
 
 var prog = {};
+function getProg(cid) { return prog[cid] || Number(localStorage.getItem("pr:" + cid)) || 0; }
 function setProg(cid, p) {
   prog[cid] = p;
+  try { localStorage.setItem("pr:" + cid, p); } catch (e) {}
   var els = document.querySelectorAll('[data-pcid="' + cid + '"]');
   for (var i = 0; i < els.length; i++) {
     var c = els[i].querySelector(".pr-c"), t = els[i].querySelector(".pr-t");
