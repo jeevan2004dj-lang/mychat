@@ -31,6 +31,26 @@ function start() {
     "#imgView .iv-bar .iv-mid{display:flex}" +
     "#imgView .iv-menu{top:58px;bottom:auto}}" +
     "@media (min-width:1000px){#imgView .iv-bar .iv-wide{display:flex}}";
+  css.textContent +=
+    "#imgView .iv-top{padding:16px 14px;gap:14px}" +
+    "#imgView .iv-who{overflow:hidden}" +
+    "#imgView .iv-name,#imgView .iv-time{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+    "#imgView .iv-name{font-size:19px}#imgView .iv-time{font-size:15px}" +
+    "#imgView .iv-stage{margin:clamp(14px,3vh,32px) 0}" +
+    "#imgView .iv-bar{padding:12px 8px 18px}" +
+    "#imgView .iv-bar .iv-act{font-size:14px;gap:6px;padding:6px 4px}" +
+    "#imgView .iv-act svg{width:28px;height:28px}" +
+    "#imgView .iv-menu{bottom:104px}" +
+    "@media (min-width:600px){" +
+    "#imgView .iv-top{padding-right:350px}" +
+    "#imgView .iv-bar{top:17px;right:14px;padding:0;gap:6px}" +
+    "#imgView .iv-bar .iv-act{padding:10px 8px}" +
+    "#imgView .iv-act svg{width:24px;height:24px}" +
+    "#imgView .iv-menu{top:72px;bottom:auto}}" +
+    "@media (min-width:1000px){" +
+    "#imgView .iv-top{padding-right:530px}" +
+    "#imgView .iv-bar{gap:12px}" +
+    "#imgView .iv-bar .iv-act{padding:10px}}";
   document.head.appendChild(css);
 
   var cap = document.createElement("div");
