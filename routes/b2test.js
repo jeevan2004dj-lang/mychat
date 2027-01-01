@@ -44,7 +44,32 @@ router.use(login, (req, res, next) => {
   next();
 });
 
-router.post("/upload", (req, res) => {
+// Sets the bucket's upload rule (CORS), once after each server start
+let corsDone = false;
+async function setCors() {
+  if (corsDone) return;
+  const id = env("B2_SETUP_KEY_ID") || env("B2_KEY_ID");
+  const secret = env("B2_SETUP_APP_KEY") || env("B2_APP_KEY");
+  const call = async (url, options) => {
+    const r = await fetch(url, options);
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.code + " " + d.message);
+    return d;
+  };
+  const a = await call("https://api.backblazeb2.com/b2api/v3/b2_authorize_account", { headers: { Authorization: "Basic " + Buffer.from(id + ":" + secret).toString("base64") } });
+  const api = (name, body) => call(a.apiInfo.storageApi.apiUrl + "/b2api/v3/" + name, { method: "POST", headers: { Authorization: a.authorizationToken }, body: JSON.stringify(body) });
+  const list = await api("b2_list_buckets", { accountId: a.accountId, bucketName: env("B2_BUCKET") });
+  if (!list.buckets.length) throw new Error("Bucket not found");
+  await api("b2_update_bucket", {
+    accountId: a.accountId,
+    bucketId: list.buckets[0].bucketId,
+    corsRules: [{ corsRuleName: "mychatUpload", allowedOrigins: ["https://mychat-okno.onrender.com"], allowedHeaders: ["*"], allowedOperations: ["s3_put", "s3_get", "s3_head"], maxAgeSeconds: 3600 }]
+  });
+  corsDone = true;
+}
+
+router.post("/upload", async (req, res) => {
+  try { await setCors(); } catch (e) { return res.status(500).json({ error: "CORS setup: " + e.message }); }
   const name = String(req.body.name || "file").replace(/[\/\\"\r\n]/g, "_").slice(-100);
   const key = "b2test/" + crypto.randomBytes(12).toString("hex") + "/" + name;
   res.json({ key: key, url: sign("PUT", key, 3600) });
