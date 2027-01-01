@@ -1,5 +1,5 @@
 // App shell cache (works offline). Not related to push.
-var SHELL = "mychat-shell-v189";
+var SHELL = "mychat-shell-v190";
 var SHELL_FILES = [
   "/chat-password.html",
   "/approve.js", "/linked.html",
@@ -14,7 +14,7 @@ var SHELL_FILES = [
   "/style.css", "/viewer.js", "/e2e.js", "/e2e-chat.js", "/offline.js", "/filestore.js", "/media.js", "/lock.js", "/panic.js",
   "/appearance.js", "/badge.js", "/backup.js", "/call.js", "/alert.js",
   "/miniplayer.js", "/safetrip.html", "/socket.io/socket.io.js", "/manifest.json",
-  "/mychat_logo.png", "/badge-96.png", "/emojipanel.js", "/official-chat.js", "/list-anim.js"
+  "/mychat_logo.png", "/badge-96.png", "/emojipanel.js", "/official-chat.js", "/list-anim.js", "/bigvid.js"
 ];
 // Show a notification with the icon that matches the chosen app icon
 function notify(title, opts) {
