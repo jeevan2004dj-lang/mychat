@@ -37,7 +37,7 @@ function sign(method, key, seconds, extra) {
   return "https://" + host + path + "?" + query + "&X-Amz-Signature=" + hmac(k, text).toString("hex");
 }
 
-router.use(login, (req, res, next) => {
+router.use((req, res, next) => {
   const missing = ["B2_KEY_ID", "B2_APP_KEY", "B2_BUCKET", "B2_ENDPOINT"].filter((n) => !env(n));
   if (missing.length) return res.status(500).json({ error: "Missing in Render: " + missing.join(", ") });
   next();
