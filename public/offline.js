@@ -349,14 +349,15 @@ function addDel(ov, cid) {
     var k = first.upload && first.upload.kind;
     var word = k === "image" ? "photo" : k === "video" ? "video" : "file";
     var back = document.createElement("div");
-    back.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;padding:20px";
-    back.innerHTML = '<div style="width:100%;max-width:280px;background:#fff;border-radius:14px;padding:18px;text-align:center">' +
-      '<div style="width:44px;height:44px;margin:0 auto 8px;border-radius:50%;background:#FCEBEB;color:' + red + ';display:flex;align-items:center;justify-content:center">' + bin + '</div>' +
-      '<div style="font-size:17px;font-weight:600;color:#222">Delete ' + word + '?</div>' +
-      '<div style="font-size:13px;color:#666;margin:6px 0 14px">The upload will stop and the ' + word + ' will be removed.</div>' +
+      back.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(40,40,60,.35);display:flex;align-items:center;justify-content:center;padding:20px";
+    var btn = "flex:1;padding:11px;border:0;border-radius:22px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;";
+    back.innerHTML = '<div style="width:100%;max-width:280px;background:#fff;color:#222;border-radius:20px;padding:22px 18px 16px;text-align:center">' +
+      '<div style="width:52px;height:52px;margin:0 auto 12px;border-radius:50%;background:#EEEDFE;color:#534AB7;display:flex;align-items:center;justify-content:center">' + bin + '</div>' +
+      '<div style="font-size:18px;font-weight:600">Delete ' + word + '?</div>' +
+      '<div style="font-size:13px;color:#777;margin:6px 0 18px">The upload will stop and the ' + word + ' will be removed.</div>' +
       '<div style="display:flex;gap:10px">' +
-      '<button type="button" style="flex:1;padding:10px;border:0;border-radius:10px;background:#f1f1f4;color:#222;font-size:14px">Cancel</button>' +
-      '<button type="button" style="flex:1;padding:10px;border:0;border-radius:10px;background:' + red + ';color:#fff;font-size:14px">Delete</button>' +
+      '<button type="button" style="' + btn + 'background:#f2f2f6;color:#222">Cancel</button>' +
+      '<button type="button" style="' + btn + 'background:#FCEBEB;color:#A32D2D">Delete</button>' +
       '</div></div>';
     var btns = back.querySelectorAll("button");
     back.onclick = function (ev) {
