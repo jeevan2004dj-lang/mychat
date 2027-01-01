@@ -413,6 +413,7 @@ function stopRing(ov, cid) {
 function retryRing(cid) {
   var ov = document.createElement("div");
   ov.className = "pend-ov";
+  ov.setAttribute("data-pcid", cid);
   addDel(ov, cid);
   var b = document.createElement("button");
   b.type = "button";
