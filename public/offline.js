@@ -335,20 +335,45 @@ function stripItem(item) {
 }
 var gone = {};
 function addDel(ov, cid) {
+  var red = "#c62f2f";
+  var bin = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
   var d = document.createElement("button");
   d.type = "button";
   d.setAttribute("aria-label", "Delete");
-  d.textContent = "\uD83D\uDDD1";
-  d.style.cssText = "position:absolute;top:4px;right:4px;width:30px;height:30px;border:0;border-radius:50%;background:rgba(255,255,255,0.92);cursor:pointer;padding:0;font-size:15px";
+  d.innerHTML = bin;
+  d.style.cssText = "position:absolute;top:6px;right:6px;width:32px;height:32px;border:0;border-radius:50%;background:#fff;color:" + red + ";display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0";
   d.onclick = async function (e) {
     e.stopPropagation();
-    if (!confirm("Delete?")) return;
-    var item = await idbGet("outbox", cid);
-    if (!item || (!item.upload && item.status !== "failed")) return; // already sent
-    gone[cid] = true;
-    stopHere(cid);
-    if (bc) { try { bc.postMessage({ t: "stop", cid: cid }); } catch (err) {} }
-    await discard(cid);
+    var first = await idbGet("outbox", cid);
+    if (!first) return;
+    var k = first.upload && first.upload.kind;
+    var word = k === "image" ? "photo" : k === "video" ? "video" : "file";
+    var back = document.createElement("div");
+    back.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;padding:20px";
+    back.innerHTML = '<div style="width:100%;max-width:280px;background:#fff;border-radius:14px;padding:18px;text-align:center">' +
+      '<div style="width:44px;height:44px;margin:0 auto 8px;border-radius:50%;background:#FCEBEB;color:' + red + ';display:flex;align-items:center;justify-content:center">' + bin + '</div>' +
+      '<div style="font-size:17px;font-weight:600;color:#222">Delete ' + word + '?</div>' +
+      '<div style="font-size:13px;color:#666;margin:6px 0 14px">The upload will stop and the ' + word + ' will be removed.</div>' +
+      '<div style="display:flex;gap:10px">' +
+      '<button type="button" style="flex:1;padding:10px;border:0;border-radius:10px;background:#f1f1f4;color:#222;font-size:14px">Cancel</button>' +
+      '<button type="button" style="flex:1;padding:10px;border:0;border-radius:10px;background:' + red + ';color:#fff;font-size:14px">Delete</button>' +
+      '</div></div>';
+    var btns = back.querySelectorAll("button");
+    back.onclick = function (ev) {
+      ev.stopPropagation();
+      if (ev.target === back) back.remove();
+    };
+    btns[0].onclick = function () { back.remove(); };
+    btns[1].onclick = async function () {
+      back.remove();
+      var item = await idbGet("outbox", cid);
+      if (!item || (!item.upload && item.status !== "failed")) return; // already sent
+      gone[cid] = true;
+      stopHere(cid);
+      if (bc) { try { bc.postMessage({ t: "stop", cid: cid }); } catch (err) {} }
+      await discard(cid);
+    };
+    document.body.appendChild(back);
   };
   ov.appendChild(d);
 }
