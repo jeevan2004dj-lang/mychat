@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drive test</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: sans-serif; max-width: 420px; margin: 20px auto; padding: 0 16px; }
+  input, button { font-size: 16px; padding: 10px; margin: 8px 0; max-width: 100%; }
+  #log { white-space: pre-wrap; word-break: break-all; }
+</style>
+<script src="https://accounts.google.com/gsi/client" async></script>
+</head>
+<body>
+<h3>Google Drive test</h3>
+<p>Not locked yet. Use a file that is not private.</p>
+<div id="send">
+  <input type="file" id="file">
+  <button id="up">1. Send to my Drive</button>
+</div>
+<button id="down" hidden>2. Download file</button>
+<div id="log">Ready</div>
+<script>
+var cfg, q = new URLSearchParams(location.search);
+var $ = function (i) { return document.getElementById(i); };
+function say(t) { $("log").textContent = t; }
+fetch("/drive-config").then(function (r) { return r.json(); }).then(function (c) {
+  cfg = c;
+  if (!c.clientId || !c.apiKey) say("ERROR: a key is missing in Render");
+}).catch(function () { say("ERROR: server.js edit is missing"); });
+
+if (q.get("id")) { $("send").hidden = true; $("down").hidden = false; }
+
+function token() {
+  return new Promise(function (ok, no) {
+    google.accounts.oauth2.initTokenClient({
+      client_id: cfg.clientId,
+      scope: "https://www.googleapis.com/auth/drive.file",
+      callback: function (r) { r.access_token ? ok(r.access_token) : no(new Error(r.error)); },
+      error_callback: function (e) { no(new Error(e.type)); }
+    }).requestAccessToken();
+  });
+}
+async function check(r) {
+  if (!r.ok) throw new Error(r.status + " " + (await r.text()).slice(0, 300));
+  return r;
+}
+function put(url, file) {
+  return new Promise(function (ok, no) {
+    var x = new XMLHttpRequest();
+    x.open("PUT", url);
+    x.upload.onprogress = function (e) { say("Uploading " + Math.round(e.loaded / e.total * 100) + "%"); };
+    x.onload = function () { x.status < 300 ? ok(JSON.parse(x.responseText)) : no(new Error(x.status + " " + x.responseText.slice(0, 300))); };
+    x.onerror = function () { no(new Error("Upload blocked or network lost")); };
+    x.send(file);
+  });
+}
+$("up").onclick = async function () {
+  var f = $("file").files[0];
+  if (!f) return say("Choose a file first");
+  try {
+    say("Waiting for Google...");
+    var t = await token();
+    var start = await check(await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" },
+      body: JSON.stringify({ name: f.name })
+    }));
+    var done = await put(start.headers.get("Location"), f);
+    await check(await fetch("https://www.googleapis.com/drive/v3/files/" + done.id + "/permissions", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" },
+      body: JSON.stringify({ role: "reader", type: "anyone" })
+    }));
+    var link = location.origin + location.pathname + "?id=" + done.id + "&name=" + encodeURIComponent(f.name);
+    say("UPLOAD WORKS.\nSend this link to your phone:\n" + link);
+  } catch (e) { say("ERROR: " + e.message); }
+};
+$("down").onclick = async function () {
+  try {
+    say("Starting...");
+    var r = await check(await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(q.get("id")) + "?alt=media&key=" + encodeURIComponent(cfg.apiKey)));
+    var reader = r.body.getReader(), parts = [], got = 0;
+    for (;;) {
+      var p = await reader.read();
+      if (p.done) break;
+      parts.push(p.value);
+      got += p.value.length;
+      say("Downloading " + (got / 1048576).toFixed(1) + " MB");
+    }
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(parts));
+    a.download = q.get("name") || "file";
+    document.body.appendChild(a);
+    a.click();
+    say("DOWNLOAD WORKS. " + (got / 1048576).toFixed(1) + " MB");
+  } catch (e) { say("ERROR: " + e.message); }
+};
+</script>
+</body>
+</html>
