@@ -326,13 +326,31 @@ async function enqueue(o) {
   return item;
 }
 
-async function saveItem(item) { await idbPut("outbox", item.cid, stripItem(item)); }
+async function saveItem(item) { if (gone[item.cid]) return; await idbPut("outbox", item.cid, stripItem(item)); }
 function stripItem(item) {
   var c = Object.assign({}, item);
   delete c.previewUrl;
   return c;
 }
-
+var gone = {};
+function addDel(ov, cid) {
+  var d = document.createElement("button");
+  d.type = "button";
+  d.setAttribute("aria-label", "Delete");
+  d.textContent = "\uD83D\uDDD1";
+  d.style.cssText = "position:absolute;top:4px;right:4px;width:30px;height:30px;border:0;border-radius:50%;background:rgba(255,255,255,0.92);cursor:pointer;padding:0;font-size:15px";
+  d.onclick = async function (e) {
+    e.stopPropagation();
+    if (!confirm("Delete?")) return;
+    var item = await idbGet("outbox", cid);
+    if (!item || (!item.upload && item.status !== "failed")) return; // already sent
+    gone[cid] = true;
+    stopHere(cid);
+    if (bc) { try { bc.postMessage({ t: "stop", cid: cid }); } catch (err) {} }
+    await discard(cid);
+  };
+  ov.appendChild(d);
+}
 /* ---------- stop an upload, then retry it ---------- */
 function stopHere(cid) {
   stopped[cid] = true;
@@ -350,6 +368,7 @@ async function cancel(cid) {
   await failItem(item, "Stopped");
 }
 function stopRing(ov, cid) {
+     addDel(ov, cid);
   var t = ov.querySelector(".pr-t");
   if (!t) return ov;
   var b = document.createElement("button");
@@ -364,6 +383,7 @@ function stopRing(ov, cid) {
 function retryRing(cid) {
   var ov = document.createElement("div");
   ov.className = "pend-ov";
+  addDel(ov, cid);
   var b = document.createElement("button");
   b.type = "button";
   b.setAttribute("aria-label", "Retry");
@@ -671,6 +691,7 @@ async function sendItem(item) {
       await saveItem(item);
       await idbDel("blobs", item.cid);
     }
+       if (gone[item.cid]) return "failed";
     var r = await emitAck(item.event, item.payload);
     if (r && r.error) {
       if (TRANSIENT.indexOf(r.error) >= 0) return retryItem(item, r.error);
