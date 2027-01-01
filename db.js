@@ -9,7 +9,9 @@ const pool = mysql.createPool({
   database: process.env.DB_NAME,
   ssl: { minVersion: "TLSv1.2", rejectUnauthorized: true, ca: process.env.DB_CA || undefined },
   waitForConnections: true,
-  connectionLimit: 15
+  connectionLimit: 5,
+  maxIdle: 2,
+  idleTimeout: 30000
 });
 
 // MySQL does not support "ADD COLUMN IF NOT EXISTS"
