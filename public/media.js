@@ -952,7 +952,7 @@ async function sendBig(it) {
   }
 }
 async function sendOne(it) {
-  if (it.kind !== "image" && it.file.size > MAX_OTHER) return sendBig(it);
+  if (it.kind !== "image" && it.file.size > MAX_OTHER && (!cfg.queue || it.once)) return sendBig(it);
   var blob = it.file;
   var name = it.name;
   if (it.kind === "image" && (it.ops > 0 || it.file.size > MAX_IMG)) {
