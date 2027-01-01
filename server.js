@@ -36,6 +36,7 @@ app.use("/api/status", statusRoutes); // STATUS
 app.use("/api/jobs", jobsRoutes);
 const broadcastRoutes = require("./routes/broadcast"); // BROADCAST
 app.use("/api/broadcast", broadcastRoutes); // BROADCAST
+app.use("/api/b2test", require("./routes/b2test")); // B2TEST
 /* ---------- PIN lock (saved hashed on the server) ---------- */
 const nodeCrypto = require("crypto");
 let pinTableReady = false;
