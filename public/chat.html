@@ -2968,8 +2968,7 @@ col.appendChild(rc);
     fd.textContent = "Delete";
     fd.onclick = function (ev) { ev.stopPropagation(); MyChatOffline.discard(m.client_id); };
     fb.appendChild(ft);
-    fb.appendChild(fr);
-    fb.appendChild(fd);
+      if (!m.image_url && !m.media_url) { fb.appendChild(fr); fb.appendChild(fd); }
     col.appendChild(fb);
   }
   row.appendChild(col);
