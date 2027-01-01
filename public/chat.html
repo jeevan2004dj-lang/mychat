@@ -1286,7 +1286,7 @@ function saveDraft(v) {
     else localStorage.removeItem(draftKey);
   } catch (e) {}
 }
-function autosize() { inp.style.height = "auto"; inp.style.height = Math.max(40, Math.min(inp.scrollHeight + 2, 120)) + "px"; }
+function autosize() { var gap = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight; inp.style.height = "auto"; inp.style.height = Math.max(40, Math.min(inp.scrollHeight + 2, 120)) + "px"; msgs.scrollTop = msgs.scrollHeight - msgs.clientHeight - gap; }
 try { inp.value = localStorage.getItem(draftKey) || ""; } catch (e) {}
 autosize();
 
