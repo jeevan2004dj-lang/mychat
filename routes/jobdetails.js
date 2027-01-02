@@ -103,7 +103,7 @@ async function describe(job, cache) {
   if (type === "wd") {
     const m = /^https:\/\/([a-z0-9-]+)\.(wd\d+)\.myworkdayjobs\.com\/en-US\/([^/]+)(\/job\/.+)$/i.exec(job.apply_url);
     if (!m) return "";
-    await sleep(1000);
+    await sleep(2500);
     const d = await getJson("https://" + m[1] + "." + m[2] + ".myworkdayjobs.com/wday/cxs/" + m[1] + "/" + m[3] + m[4]);
     return d.jobPostingInfo && d.jobPostingInfo.jobDescription;
   }
@@ -137,12 +137,15 @@ async function run(db) {
   try {
     const [rows] = await db.query(
       "SELECT id, source_id, apply_url FROM jobs WHERE source = 'ats' AND status = 'open' " +
-      "AND detail_state = 0 AND detail_tries < 3 ORDER BY posted_ms DESC LIMIT " + BATCH
+      "AND detail_state = 0 AND detail_tries < 3 ORDER BY RAND() LIMIT " + BATCH
     );
     const cache = {};
-    let ok = 0;
+    const busy = {};
+    let ok = 0, skipped = 0;
     for (let i = 0; i < rows.length; i++) {
       const job = rows[i];
+      const site = job.source_id.split(":").slice(0, 2).join(":");
+      if (busy[site]) { skipped++; continue; }
       try {
         const desc = text(await describe(job, cache)).slice(0, 15000);
         if (desc.length < 200) {
@@ -156,12 +159,13 @@ async function run(db) {
           ok++;
         }
       } catch (e) {
-        if (e.status !== 429) await db.query("UPDATE jobs SET detail_tries = detail_tries + 1 WHERE id = ?", [job.id]);
+        if (e.status === 429 || /not valid JSON/.test(e.message)) { busy[site] = true; console.log("Job details: " + site + " is busy, trying later"); continue; }
+        await db.query("UPDATE jobs SET detail_tries = detail_tries + 1 WHERE id = ?", [job.id]);
         console.error("Job details " + job.source_id + " failed: " + e.message);
       }
       await sleep(300);
     }
-    console.log("Job details: " + ok + " of " + rows.length + " filled");
+    console.log("Job details: " + ok + " of " + rows.length + " filled, " + skipped + " left for later");
   } finally {
     running = false;
   }
