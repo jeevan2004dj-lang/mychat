@@ -594,16 +594,19 @@ function jobCard(j) {
   card.appendChild(head);
 
   var info = mk("div");
-  info.style.cssText = "font-size:12px;line-height:1.5;color:var(--sub);margin:6px 0;overflow-wrap:anywhere";
+  info.style.cssText = "font-size:13px;line-height:1.5;color:var(--txt);margin:18px 0 10px;overflow-wrap:anywhere";
   if (j.has_details) {
-    [["Skills", j.skills], ["Experience", j.experience], ["Qualification", j.qualification]].forEach(function (x) {
-      var line = mk("div");
-      var k = mk("b", "", x[0] + ": ");
-      k.style.color = "var(--txt)";
-      line.appendChild(k);
-      line.appendChild(document.createTextNode(x[1] || "Not mentioned"));
-      info.appendChild(line);
+    var table = mk("div");
+    table.style.cssText = "display:grid;grid-template-columns:max-content max-content minmax(0,1fr);column-gap:8px;row-gap:6px";
+    [["Skills", j.skills], ["Experience", j.experience], ["Qualification", j.qualification]].forEach(function (x, i) {
+      [x[0], ":", x[1] || "Not mentioned"].forEach(function (t, c) {
+        var cell = mk("div", "", t);
+        if (c === 0) cell.style.fontWeight = "700";
+        if (i === 0) cell.style.marginBottom = "8px";
+        table.appendChild(cell);
+      });
     });
+    info.appendChild(table);
   } else {
     info.textContent = "Description not available. Check the official website.";
   }
