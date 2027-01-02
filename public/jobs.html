@@ -186,7 +186,7 @@ var chipsEl = document.getElementById("chips");
 var chans = [], view = "ch", filter = "all", cur = null, before = 0, busy = false, hasMore = false, jobMap = {};
 var PEND = "mychat_jobpend";
 var LOGO = "pk_aCJgJ9bNSp2DwCl1W8gOjg";
-var F = { city: "", days: "", type: "", mode: "", sort: "" };
+var F = { role: "", skills: "", exp: "", qual: "", city: "", days: "", type: "", mode: "", sort: "" };
 var COLORS = [["#e1fbe1", "#0a7d10"], ["#eee0fd", "#6a4fb0"], ["#fdf4d5", "#7a6200"], ["#ddf2fd", "#1d7787"], ["#fde2e8", "#b3402f"], ["#e6effc", "#2c64b8"]];
 var mq = window.matchMedia("(min-width: 900px)");
 
@@ -413,12 +413,16 @@ function openFilters() {
       op.value = o[0];
       el.appendChild(op);
     });
-    if (!opts) el.placeholder = "Example: Bengaluru";
+    if (!opts) el.placeholder = key === "role" ? "Example: Developer" : key === "skills" ? "Example: Java, SQL" : "Example: Bengaluru";
     el.value = F[key];
     l.appendChild(el);
     s.pop.appendChild(l);
     els[key] = el;
   }
+  field("role", "Job role");
+  field("skills", "Your skills (use commas)");
+  field("exp", "Your experience", [["", "Any"], ["0", "Fresher"], ["1", "1 year"], ["2", "2 years"], ["3", "3 years"], ["5", "5 years"], ["8", "8 years"], ["10", "10+ years"]]);
+  field("qual", "Qualification", [["", "Any"], ["B.Tech", "B.Tech / B.E"], ["M.Tech", "M.Tech"], ["BCA", "BCA"], ["MCA", "MCA"], ["MBA", "MBA"], ["B.Com", "B.Com"], ["B.Sc", "B.Sc"], ["Bachelor", "Bachelor's degree"], ["Diploma", "Diploma"]]);
   field("city", "City");
   field("days", "Date posted", [["", "Any time"], ["1", "Last 24 hours"], ["3", "Last 3 days"], ["7", "Last 7 days"]]);
   field("type", "Job type", [["", "All"], ["fresher", "Fresher"], ["internship", "Internship"]]);
@@ -589,6 +593,27 @@ function jobCard(j) {
   head.appendChild(mk("span", "jtm", ago(j.posted_ms)));
   card.appendChild(head);
 
+  var info = mk("div");
+  info.style.cssText = "font-size:12px;line-height:1.5;color:var(--sub);margin:6px 0;overflow-wrap:anywhere";
+  if (j.has_details) {
+    [["Skills", j.skills], ["Experience", j.experience], ["Qualification", j.qualification]].forEach(function (x) {
+      var line = mk("div");
+      var k = mk("b", "", x[0] + ": ");
+      k.style.color = "var(--txt)";
+      line.appendChild(k);
+      line.appendChild(document.createTextNode(x[1] || "Not mentioned"));
+      info.appendChild(line);
+    });
+  } else {
+    info.textContent = "Description not available. Check the official website.";
+  }
+  if (j.missing && j.missing.length) {
+    var ms = mk("div", "", "Not matched: " + j.missing.join(", "));
+    ms.style.color = "#c62f2f";
+    info.appendChild(ms);
+  }
+  card.appendChild(info);
+
   var foot = mk("div", "jcf");
   var tags = mk("div", "jtags");
   if (j.fresher) tags.appendChild(mk("span", "jtag", "Fresher"));
@@ -652,6 +677,20 @@ function loadJobs(first) {
     busy = false;
     if (cur !== c || box() !== el) return;
     if (!W() && view !== "jobs") return;
+    if (d.groups) {
+      el.innerHTML = "";
+      jobMap = {};
+      hasMore = false;
+      [["exact", "Exact match"], ["partial", "Partial match"], ["nodesc", "No description: check the official website"]].forEach(function (x) {
+        var h = mk("div", "", x[1] + " (" + d.counts[x[0]] + ")");
+        h.style.cssText = "padding:14px 14px 4px;font-size:15px;font-weight:700;color:var(--txt)";
+        el.appendChild(h);
+        var g = mk("div", "jgrid");
+        d.groups[x[0]].forEach(function (j) { jobMap[j.id] = j; g.appendChild(jobCard(j)); });
+        el.appendChild(g);
+      });
+      return;
+    }
     var jobs = d.jobs || [];
     var oldFoot = el.querySelector(".jfoot");
     if (oldFoot) oldFoot.remove();
