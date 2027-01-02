@@ -146,6 +146,7 @@ function addCss() {
 ".mcol .msg:not(.autoreply) > .meta{color:#1f2a24;font-weight:600}",
 ".mcol .msg:not(.autoreply) > .meta .tick:not(.seen){color:#1f2a24}",
 ".mcol .msg > .meta .gtick{color:#1f2a24 !important}",
+".mrow.in .mcol .msg:not(.autoreply) > .meta{color:#5f6b65;font-weight:500}",
      ".msg:has(> .mm-vt){width:240px;max-width:100%;padding:3px 3px 4px}",
     ".mm-vt{position:relative;display:block;margin-bottom:3px;cursor:pointer;line-height:0}",
     ".mm-vt video{display:block;width:100%;height:340px;object-fit:cover;border-radius:8px;background:#000;pointer-events:none}",
