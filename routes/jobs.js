@@ -205,6 +205,51 @@ router.post("/follow", wrap(async function (req, res) {
   res.json({ ok: true });
 }));
 
+function jobOut(r) {
+  return {
+    id: Number(r.id), title: r.title, company: r.company, location: r.location, country: r.country,
+    qualification: r.qualification, experience: r.experience, skills: r.skills, has_details: Number(r.detail_state) === 1,
+    fresher: Number(r.fresher) === 1, remote: Number(r.remote) === 1, internship: Number(r.internship) === 1,
+    apply_url: r.apply_url, posted_ms: Number(r.posted_ms),
+    expires_ms: r.expiry_known ? Number(r.expires_ms) : 0,
+    mine: r.my || "", liked: !!Number(r.liked), saved: !!Number(r.saved)
+  };
+}
+
+// Splits jobs into: exact match, partial match, no description
+function groupJobs(rows, q) {
+  const role = String(q.role || "").toLowerCase().slice(0, 60).split(/\s+/).filter(Boolean);
+  const skills = String(q.skills || "").slice(0, 200).split(",").map(function (s) { return s.trim(); }).filter(Boolean).slice(0, 15);
+  const years = q.exp === undefined || q.exp === "" ? null : Number(q.exp);
+  const qual = String(q.qual || "").toLowerCase();
+  const g = { exact: [], partial: [], nodesc: [] };
+  rows.forEach(function (r) {
+    const title = String(r.title).toLowerCase();
+    const roleOk = role.every(function (w) { return title.indexOf(w) >= 0; });
+    if (Number(r.detail_state) !== 1) {
+      if (!role.length || roleOk) g.nodesc.push(jobOut(r));
+      return;
+    }
+    const has = String(r.skills).toLowerCase().split(", ");
+    const missing = [];
+    let met = 0;
+    function check(ok, name) { if (ok) met++; else missing.push(name); }
+    if (role.length) check(roleOk, "role");
+    skills.forEach(function (s) { check(has.indexOf(s.toLowerCase()) >= 0, s); });
+    if (years !== null) {
+      const need = Number(r.fresher) === 1 ? 0 : parseInt(r.experience, 10);
+      check(need <= years, isNaN(need) ? "experience not mentioned" : "experience");
+    }
+    if (qual) check(String(r.qualification).toLowerCase().indexOf(qual) >= 0, "qualification");
+    if (!met) return;
+    const j = jobOut(r);
+    j.missing = missing;
+    (missing.length ? g.partial : g.exact).push(j);
+  });
+  g.partial.sort(function (a, b) { return a.missing.length - b.missing.length; });
+  return g;
+}
+
 // Jobs of one channel, 20 at a time (newest first). Use ?before=<posted_ms> for "load more".
 router.get("/list", wrap(async function (req, res) {
   const me = Number(req.user.id);
@@ -234,7 +279,8 @@ router.get("/list", wrap(async function (req, res) {
   if (q.type === "fresher") extra += " AND j.fresher = 1";
   if (q.type === "internship") extra += " AND j.internship = 1";
   if (q.mode === "remote") extra += " AND j.remote = 1";
-  if (before) { extra += old ? " AND j.posted_ms > ?" : " AND j.posted_ms < ?"; ex.push(before); }
+  const matching = !!(q.role || q.skills || q.exp || q.qual);
+  if (before && !matching) { extra += old ? " AND j.posted_ms > ?" : " AND j.posted_ms < ?"; ex.push(before); }
 
   const [rows] = await db.query(
     "SELECT j.id, j.title, j.company, j.location, j.country, j.qualification, j.experience, j.skills, j.detail_state, " +
@@ -244,23 +290,18 @@ router.get("/list", wrap(async function (req, res) {
     "EXISTS (SELECT 1 FROM job_marks v WHERE v.user_id = ? AND v.job_id = j.id AND v.kind = 'save') AS saved " +
     "FROM jobs j WHERE j.status = 'open' AND j.country IN (?)" + cf.sql + extra +
     " AND (SELECT COUNT(*) FROM job_actions u WHERE u.job_id = j.id AND u.action = 'unavail') < 5" +
-    " ORDER BY j.posted_ms " + (old ? "ASC" : "DESC") + " LIMIT 21",
+    " ORDER BY j.posted_ms " + (old ? "ASC" : "DESC") + " LIMIT " + (matching ? 2000 : 21),
     [me, me, me, countries].concat(cf.params, ex)
   );
-  const more = rows.length > 20;
-  res.json({
-    more: more,
-    jobs: rows.slice(0, 20).map(function (r) {
-      return {
-        id: Number(r.id), title: r.title, company: r.company, location: r.location, country: r.country,
-        qualification: r.qualification, experience: r.experience, skills: r.skills, has_details: Number(r.detail_state) === 1,
-        fresher: Number(r.fresher) === 1, remote: Number(r.remote) === 1, internship: Number(r.internship) === 1,
-        apply_url: r.apply_url, posted_ms: Number(r.posted_ms),
-        expires_ms: r.expiry_known ? Number(r.expires_ms) : 0,
-        mine: r.my || "", liked: !!Number(r.liked), saved: !!Number(r.saved)
-      };
-    })
-  });
+  if (matching) {
+    const g = groupJobs(rows, q);
+    return res.json({
+      more: false,
+      counts: { exact: g.exact.length, partial: g.partial.length, nodesc: g.nodesc.length },
+      groups: { exact: g.exact.slice(0, 100), partial: g.partial.slice(0, 100), nodesc: g.nodesc.slice(0, 100) }
+    });
+  }
+  res.json({ more: rows.length > 20, jobs: rows.slice(0, 20).map(jobOut) });
 }));
 
 router.post("/react", wrap(async function (req, res) {
