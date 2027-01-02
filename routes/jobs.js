@@ -237,7 +237,7 @@ router.get("/list", wrap(async function (req, res) {
   if (before) { extra += old ? " AND j.posted_ms > ?" : " AND j.posted_ms < ?"; ex.push(before); }
 
   const [rows] = await db.query(
-    "SELECT j.id, j.title, j.company, j.location, j.country, j.qualification, j.experience, " +
+    "SELECT j.id, j.title, j.company, j.location, j.country, j.qualification, j.experience, j.skills, j.detail_state, " +
     "j.fresher, j.remote, j.internship, j.apply_url, j.posted_ms, j.expires_ms, j.expiry_known, " +
     "(SELECT a.action FROM job_actions a WHERE a.user_id = ? AND a.job_id = j.id) AS my, " +
     "EXISTS (SELECT 1 FROM job_marks l WHERE l.user_id = ? AND l.job_id = j.id AND l.kind = 'like') AS liked, " +
@@ -253,7 +253,7 @@ router.get("/list", wrap(async function (req, res) {
     jobs: rows.slice(0, 20).map(function (r) {
       return {
         id: Number(r.id), title: r.title, company: r.company, location: r.location, country: r.country,
-        qualification: r.qualification, experience: r.experience,
+        qualification: r.qualification, experience: r.experience, skills: r.skills, has_details: Number(r.detail_state) === 1,
         fresher: Number(r.fresher) === 1, remote: Number(r.remote) === 1, internship: Number(r.internship) === 1,
         apply_url: r.apply_url, posted_ms: Number(r.posted_ms),
         expires_ms: r.expiry_known ? Number(r.expires_ms) : 0,
@@ -450,6 +450,7 @@ async function runFetch() {
 }
 
 const jobsources = require("./jobsources");
+const jobdetails = require("./jobdetails");
 const govjobs = require("./govjobs");
 router.runFetch = async function () {
   try { await govjobs.run(db); } catch (e) { console.error("Govt jobs failed: " + e.message); }
@@ -457,7 +458,8 @@ router.runFetch = async function () {
   try { await jobsources.run(db, classify); } catch (e) { console.error(e); }
   try { await jobsources.runCo(db, classify); } catch (e) { console.error(e); }
 };
-router.ensureTables = ensureTables;
+router.ensureTables = function () { return ensureTables().then(function () { return jobdetails.ensure(db); }); };
+setInterval(function () { jobdetails.run(db).catch(function (e) { console.error(e); }); }, 10 * 60 * 1000);
 router.CHANNELS = CHANNELS;
 router.COUNTRIES = COUNTRIES;
 module.exports = router;
